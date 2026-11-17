@@ -1,0 +1,139 @@
+/* ============================================================
+   MoArk Primitives — 原始设计值
+   ------------------------------------------------------------
+   AGENT: 只从本文件取值,不要造新值(禁止 13.5px 这类凭空数字)。
+   组件请优先用 02-semantic/semantic.css 的语义 token,而非基元。
+
+   来源与可信度 [confirmed] = 已交叉核对 Figma + 生产环境,可直接使用。
+                [draft]     = 仍是草稿/待确认,见 OPEN-QUESTIONS.md。
+
+   2026-11-10:已用 Figma Personal Access Token 读取
+   "MoArk Design System" 文件(file key lSA7p2jnDxwymLKJC2AKX4)的
+   Styles(颜色/文字/阴影)与关键组件(button/badge/model card/
+   Status-APP/Status-Endpoints),并与生产环境 moark.com 控制台页面
+   的真实渲染值交叉核对,两者完全一致。色板 [confirmed]。
+   ============================================================ */
+
+:root {
+  /* ---------- Color — [confirmed] 与 Tailwind 默认色阶逐值一致 ---------- */
+
+  --white: #ffffff;
+  --black: #000000;
+
+  /* slate — 中性色,UI 骨架/边框/正文弱化色的主力 */
+  --slate-50:  #f8fafc;
+  --slate-100: #f1f5f9;
+  --slate-200: #e2e8f0;
+  --slate-300: #cbd5e1;
+  --slate-400: #94a3b8;
+  --slate-500: #64748b;
+  --slate-600: #475569;
+  --slate-700: #334155;
+  --slate-800: #1e293b;
+  --slate-900: #0f172a;
+  --slate-950: #020617;
+
+  /* blue — 页面内"选中/高亮"强调色(导航高亮、筛选 chip 选中态) */
+  --blue-50:  #eff6ff;
+  --blue-100: #dbeafe;
+  --blue-200: #bfdbfe;
+  --blue-300: #93c5fd;
+  --blue-400: #60a5fa;
+  --blue-500: #3b82f6;
+  --blue-600: #2563eb;
+  --blue-700: #1d4ed8;
+  --blue-800: #1e40af;
+  --blue-900: #1e3a8a;
+  --blue-950: #172554;
+
+  /* red — 错误/失败/破坏性操作 */
+  --red-50:  #fef2f2;
+  --red-100: #fee2e2;
+  --red-200: #fecaca;
+  --red-500: #ef4444;
+  --red-600: #dc2626;
+  --red-950: #450a0a;
+
+  /* amber — 警告 / 等待中 / 缺失类状态 */
+  --amber-50:  #fffbeb;
+  --amber-100: #fef3c7;
+  --amber-500: #f59e0b;
+  --amber-600: #d97706;
+
+  /* orange — ⚠️ 目前只在"营销角标"(如"推荐")里见到,
+     不等同于 amber 警告语义,不要混用,见 OPEN-QUESTIONS.md */
+  --orange-50:  #fff7ed;
+  --orange-100: #ffedd5;
+  --orange-200: #fed7aa;
+  --orange-600: #ea580c;
+
+  /* teal — [confirmed] 真正的"运行中/成功"状态色(不是 green!) */
+  --teal-50:  #f0fdfa;
+  --teal-500: #14b8a6;
+  --teal-600: #0d9488;
+
+  /* green — [confirmed] 运行中/成功状态色(2026-11-10 拍板改回 green,
+     见 02-semantic/semantic.css 的 status-running 说明);此前也在
+     "免费"价格标签里见到过 green-600 文本 */
+  --green-50:  #f0fdf4;
+  --green-100: #dcfce7;
+  --green-500: #22c55e;
+  --green-600: #16a34a;
+  --green-950: #052e16;
+
+  /* sky — "构建中/更新中/初始化中"等进行时状态 */
+  --sky-50:  #f0f9ff;
+  --sky-500: #0ea5e9;
+
+  /* indigo — "缩容至0" 等特殊中性信息状态 */
+  --indigo-50:  #eef2ff;
+  --indigo-500: #6366f1;
+
+  /* ---------- Type — [confirmed] 取自 Figma Typography 文字样式 ---------- */
+  --font-sans-latin: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans-zh: "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Menlo", monospace;
+
+  --text-xs: 12px;   /* detail */
+  --text-sm: 14px;   /* body / subtle / small / badge 文本 */
+  --text-base: 16px; /* p / p-ui / large 的字号基准,Inter 系走这档 */
+  --text-lg: 18px;   /* large */
+  --text-xl: 20px;   /* h4 / lead */
+  --text-2xl: 24px;  /* h3 */
+  --text-3xl: 30px;  /* h2 */
+  --text-4xl: 48px;  /* h1 */
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* ---------- Spacing — [confirmed 子集] 4/8/16 取自 badge 与 model-card 组件的
+     真实 padding/gap;其余阶梯延用 Tailwind 标准步进,未逐一核对,见 OPEN-QUESTIONS.md */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  /* ---------- Radius — [confirmed] ---------- */
+  --radius-sm: 4px;  /* badge / status 胶囊圆角(Figma 实测 cornerRadius=4) */
+  --radius-md: 8px;  /* 生产环境 --radius: .5rem,卡片/弹层默认圆角 */
+  --radius-lg: 12px; /* [draft] 待确认更大容器(如 Dialog)的圆角 */
+  --radius-full: 9999px;
+
+  /* ---------- Shadow — [confirmed] 取自 Figma Effect 样式 "shadow" 与 "Shadow" ---------- */
+  --shadow-sm: 0 4px 6px rgb(0 0 0 / 0.09);
+  --shadow-lg:
+    0 0.4px 3.6px rgb(0 0 0 / 0.024),
+    0 1.1px 10px rgb(0 0 0 / 0.035),
+    0 2.7px 24.1px rgb(0 0 0 / 0.046),
+    0 9px 80px rgb(0 0 0 / 0.07);
+
+  /* ---------- Motion — ⚠️ [draft] Figma 静态稿未包含动效参数,待确认 ---------- */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 150ms;
+  --duration-normal: 200ms;
+  --duration-slow: 300ms;
+}

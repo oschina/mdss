@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>可用模型 — MoArk 控制台 (Figma 原稿 1:1 对齐)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            primary: {
+              DEFAULT: '#2563eb', // MoArk 拍板统一主色 (blue-600)
+              hover: '#1d4ed8',   // blue-700
+              foreground: '#ffffff',
+            },
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --fg: #0f172a;
+      --card-bg: #ffffff;
+      --card-fg: #0f172a;
+      --border: #e2e8f0;
+      --muted: #f1f5f9;
+      --muted-fg: #64748b;
+    }
+    .dark {
+      --bg: #0b0f19;
+      --fg: #f8fafc;
+      --card-bg: #111827;
+      --card-fg: #f8fafc;
+      --border: #1f2937;
+      --muted: #1e293b;
+      --muted-fg: #94a3b8;
+    }
+    body {
+      background-color: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", sans-serif;
+    }
+    .scrollbar-none::-webkit-scrollbar {
+      display: none;
+    }
+    .scrollbar-none {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* 卡片悬浮进深与抬升质感 (Figma State=Hover 对齐) */
+    .model-card {
+      transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s ease;
+    }
+    .model-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px -4px rgba(15, 23, 42, 0.08), 0 4px 8px -2px rgba(15, 23, 42, 0.04);
+    }
+    .dark .model-card:hover {
+      box-shadow: 0 12px 28px -4px rgba(0, 0, 0, 0.5), 0 4px 10px -2px rgba(0, 0, 0, 0.3);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased transition-colors duration-200">
+
+  <!-- ========================================== -->
+  <!-- 1. 全局顶栏 (Block: global-nav) - 严格 60px / 主导航水平居中 / 右侧全正圆形按钮 -->
+  <!-- ========================================== -->
+  <header class="relative h-[60px] border-b border-slate-200 dark:border-slate-800 px-4 lg:px-6 flex items-center justify-between bg-white dark:bg-slate-900 shrink-0 sticky top-0 z-40 transition-colors">
+    
+    <!-- 1.1 左侧：品牌 Logo + 组织上下文切换器 (靠左排布) -->
+    <div class="flex items-center gap-4 select-none">
+      <div class="flex items-center gap-2">
+        <span class="text-blue-600 dark:text-blue-500 text-xl font-black tracking-tighter">MoArk</span>
+        <span class="text-xs text-slate-500 font-normal">模力方舟</span>
+      </div>
+
+      <!-- 组织上下文切换器 (Figma Node: navigation menu item 125x36px) -->
+      <div class="hidden sm:flex items-center">
+        <button
+          type="button"
+          onclick="alert('打开组织切换选择器')"
+          class="flex items-center gap-2 h-9 px-2.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 transition-colors text-xs"
+        >
+          <svg class="h-4 w-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
+          <span class="font-medium max-w-[85px] truncate">计科二班</span>
+          <!-- 组织类型微标签: 教育 (Frame 267) -->
+          <span class="h-[18px] px-1 inline-flex items-center text-[10px] rounded border border-lime-600/70 dark:border-lime-500/70 text-lime-600 dark:text-lime-400 font-normal leading-none">
+            教育
+          </span>
+          <span class="h-4 w-[1px] bg-slate-200 dark:bg-slate-700" />
+          <svg class="h-3 w-3 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 1.2 中间：主航道产品导航 (严格绝对水平居中 / Node: items) -->
+    <nav class="hidden md:flex items-center gap-1 lg:gap-2 text-sm font-medium text-slate-700 dark:text-slate-300 absolute left-1/2 -translate-x-1/2">
+      <a href="#" class="h-9 px-3 flex items-center gap-1 hover:text-blue-600 transition-colors">
+        <span>产品</span>
+        <svg class="h-3 w-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
+      </a>
+      <a href="#" class="h-9 px-3 flex items-center hover:text-blue-600 text-slate-900 dark:text-white font-semibold transition-colors">
+        模型广场
+      </a>
+      <a href="#" class="h-9 px-3 flex items-center hover:text-blue-600 transition-colors">
+        算力市场
+      </a>
+      <a href="#" class="h-9 px-3 flex items-center gap-1.5 hover:text-blue-600 transition-colors">
+        <span>PocketClaw</span>
+        <!-- 营销角标: HOT (红底实心 24x14px / Node: new) -->
+        <span class="bg-red-600 text-white text-[10px] font-semibold px-1 py-0.2 rounded leading-tight">
+          HOT
+        </span>
+      </a>
+      <a href="#" class="h-9 px-3 flex items-center gap-1 hover:text-blue-600 transition-colors">
+        <span>文档</span>
+        <svg class="h-3 w-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
+      </a>
+    </nav>
+
+    <!-- 1.3 右侧：操作区 (40px 全正圆形按钮 / Node: Group 42) -->
+    <div class="flex items-center gap-2.5">
+      <!-- 走查审查专用：骨架屏 Loading 开关 -->
+      <button
+        id="toggleLoadingBtn"
+        type="button"
+        title="走查开关：切换真实卡片 / 骨架屏加载态"
+        class="hidden sm:inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-full border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:border-slate-300 transition-colors mr-1"
+      >
+        <svg class="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+        <span id="loadingBtnText">模拟骨架屏</span>
+      </button>
+
+      <!-- 双主题切换图标按钮 (40x40px 正圆形) -->
+      <button
+        id="themeToggleBtn"
+        type="button"
+        title="切换浅色 / 深色模式"
+        class="h-10 w-10 flex items-center justify-center rounded-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+      >
+        <span id="themeIcon">🌙</span>
+      </button>
+
+      <!-- 全局搜索图标按钮 (Figma Node: 40x40px 正圆形 / cornerRadius: 96.0) -->
+      <button
+        type="button"
+        onclick="alert('打开全局检索 (Cmd+K)')"
+        title="全局检索 (Cmd+K)"
+        class="h-10 w-10 flex items-center justify-center rounded-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+      >
+        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+      </button>
+
+      <!-- 全局通知铃铛图标按钮 (Figma Node: 40x40px 正圆形 / cornerRadius: 96.0) -->
+      <button
+        type="button"
+        onclick="alert('查看通知中心')"
+        title="通知中心"
+        class="h-10 w-10 flex items-center justify-center rounded-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors relative"
+      >
+        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
+        <span class="absolute top-2.5 right-2.5 h-1.5 w-1.5 rounded-full bg-red-500"></span>
+      </button>
+
+      <!-- 用户头像 (Figma Node: Avatar-32 正圆形) -->
+      <div class="relative ml-1">
+        <div class="h-10 w-10 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300 text-xs font-semibold flex items-center justify-center border border-slate-200 dark:border-slate-700 select-none">
+          P
+        </div>
+        <span class="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ring-white dark:ring-slate-900"></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================== -->
+  <!-- 2. 主体外壳 (Block: nav-shell) -->
+  <!-- ========================================== -->
+  <div class="flex-1 flex overflow-hidden">
+    
+    <!-- 侧边栏 (Block: sidebar) - 严格宽度 272px / 中性灰高亮 / 防折行排布 -->
+    <!-- 侧边栏 (Block: sidebar) - 严格宽度 272px / 单项严格 40px (h-10) / 高对比正文黑 text-slate-900 / 防折行排布 -->
+    <aside class="w-[272px] border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 hidden md:flex flex-col py-3.5 px-3 overflow-y-auto transition-colors select-none">
+      
+      <!-- 顶部平台标识区 (User Container: 248x28px) -->
+      <div class="flex items-center justify-between px-3 py-1 mb-2">
+        <div class="flex items-center gap-2">
+          <span class="font-bold text-base text-slate-900 dark:text-white tracking-tight">
+            模力方舟
+          </span>
+          <span class="px-1.5 py-0.2 rounded text-[10px] border border-blue-600/70 text-blue-600 dark:border-blue-400 dark:text-blue-400 font-medium leading-tight">
+            组织
+          </span>
+        </div>
+      </div>
+
+      <!-- 独立顶置工作台入口 (Dashboard Container: 严格 40px / h-10，高对比正文黑 text-slate-900) -->
+      <button
+        type="button"
+        onclick="alert('跳转至组织工作台')"
+        class="w-full h-10 flex items-center gap-3 px-3 py-2 rounded-md text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-left font-normal flex-nowrap"
+      >
+        <svg class="h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>
+        <span class="whitespace-nowrap truncate">组织工作台</span>
+      </button>
+
+      <!-- 核心业务分组列表 (间距 16px / space-y-4) -->
+      <div class="space-y-4 mt-3">
+
+        <!-- 分组 1：资源 -->
+        <div class="space-y-1">
+          <div class="flex items-center justify-between px-3 py-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span>资源</span>
+            <!-- 快捷新建模型微按钮 (20x20px / icon/plus) -->
+            <button
+              type="button"
+              onclick="alert('快捷创建新模型接入')"
+              title="新建模型"
+              class="h-5 w-5 rounded bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center transition-colors shadow-2xs shrink-0"
+            >
+              <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
+            </button>
+          </div>
+
+          <!-- 可用模型 (当前激活项: 严格 40px / h-10，中性灰底 bg-slate-100 + 深色字 text-slate-900 font-medium，严格防折行) -->
+          <button
+            type="button"
+            class="w-full h-10 flex items-center justify-between px-3 py-2 rounded-md text-sm bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white font-medium transition-colors text-left flex-nowrap"
+          >
+            <div class="flex items-center gap-3 min-w-0 flex-1 flex-nowrap">
+              <svg class="h-4 w-4 shrink-0 text-slate-900 dark:text-slate-100" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
+              <span class="truncate whitespace-nowrap">可用模型</span>
+            </div>
+          </button>
+
+          <!-- Token 资源包 (严格 40px / h-10，默认文字 text-slate-900，带数量徽标: 8，严格防折行) -->
+          <button
+            type="button"
+            onclick="alert('跳转至 Token 资源包')"
+            class="w-full h-10 flex items-center justify-between px-3 py-2 rounded-md text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-left font-normal flex-nowrap"
+          >
+            <div class="flex items-center gap-3 min-w-0 flex-1 flex-nowrap">
+              <svg class="h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+              <span class="truncate whitespace-nowrap">Token 资源包</span>
+            </div>
+            <span class="h-5 px-1.5 flex items-center justify-center rounded text-xs bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-normal shrink-0">
+              8
+            </span>
+          </button>
+
+          <!-- 算力容器 (严格 40px / h-10，默认文字 text-slate-900，带数量徽标: 8，严格防折行) -->
+          <button
+            type="button"
+            onclick="alert('跳转至算力容器')"
+            class="w-full h-10 flex items-center justify-between px-3 py-2 rounded-md text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-left font-normal flex-nowrap"
+          >
+            <div class="flex items-center gap-3 min-w-0 flex-1 flex-nowrap">
+              <svg class="h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01" /></svg>
+              <span class="truncate whitespace-nowrap">算力容器</span>
+            </div>
+            <span class="h-5 px-1.5 flex items-center justify-center rounded text-xs bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-normal shrink-0">
+              8
+            </span>
+          </button>
+
+          <!-- 展开更多 (严格 40px / h-10，浅灰字 text-slate-400) -->
+          <button
+            type="button"
+            class="w-full h-10 flex items-center gap-2 px-3 py-2 text-sm text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 transition-colors text-left flex-nowrap"
+          >
+            <svg class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
+            <span class="whitespace-nowrap">展开更多</span>
+          </button>
+        </div>
+
+        <!-- 分组 2：治理 -->
+        <div class="space-y-1">
+          <div class="px-3 py-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+            治理
+          </div>
+          <!-- 统计与日志 (严格 40px / h-10，默认文字 text-slate-900) -->
+          <button
+            type="button"
+            onclick="alert('跳转至统计与日志')"
+            class="w-full h-10 flex items-center gap-3 px-3 py-2 rounded-md text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-left font-normal flex-nowrap"
+          >
+            <svg class="h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+            <span class="truncate whitespace-nowrap">统计与日志</span>
+          </button>
+        </div>
+
+        <!-- 分组 3：费用 -->
+        <div class="space-y-1">
+          <div class="px-3 py-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+            费用
+          </div>
+          <!-- 费用中心 (严格 40px / h-10，默认文字 text-slate-900) -->
+          <button
+            type="button"
+            class="w-full h-10 flex items-center gap-3 px-3 py-2 rounded-md text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-left font-normal flex-nowrap"
+          >
+            <svg class="h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
+            <span class="truncate whitespace-nowrap">费用中心</span>
+          </button>
+          <!-- 订单与发票 (严格 40px / h-10，默认文字 text-slate-900) -->
+          <button
+            type="button"
+            class="w-full h-10 flex items-center gap-3 px-3 py-2 rounded-md text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-left font-normal flex-nowrap"
+          >
+            <svg class="h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+            <span class="truncate whitespace-nowrap">订单与发票</span>
+          </button>
+        </div>
+
+        <!-- 分组 4：账号 -->
+        <div class="space-y-1">
+          <div class="px-3 py-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+            账号
+          </div>
+          <!-- 访问令牌 (严格 40px / h-10，默认文字 text-slate-900) -->
+          <button
+            type="button"
+            class="w-full h-10 flex items-center gap-3 px-3 py-2 rounded-md text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-left font-normal flex-nowrap"
+          >
+            <svg class="h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" /></svg>
+            <span class="truncate whitespace-nowrap">访问令牌</span>
+          </button>
+          
+          <!-- 额度设置与审核 (严格 40px / h-10，默认文字 text-slate-900，带徽标 12，强制单行防折行) -->
+          <button
+            type="button"
+            class="w-full h-10 flex items-center justify-between px-3 py-2 rounded-md text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-left font-normal flex-nowrap"
+          >
+            <div class="flex items-center gap-3 min-w-0 flex-1 flex-nowrap">
+              <svg class="h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
+              <span class="truncate whitespace-nowrap">额度设置与审核</span>
+            </div>
+            <span class="h-5 px-1.5 flex items-center justify-center rounded text-xs bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-normal shrink-0">
+              12
+            </span>
+          </button>
+
+          <!-- 设置 (严格 40px / h-10，默认文字 text-slate-900，带右箭头) -->
+          <button
+            type="button"
+            class="w-full h-10 flex items-center justify-between px-3 py-2 rounded-md text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-left font-normal flex-nowrap"
+          >
+            <div class="flex items-center gap-3 min-w-0 flex-1 flex-nowrap">
+              <svg class="h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+              <span class="truncate whitespace-nowrap">设置</span>
+            </div>
+            <svg class="h-3.5 w-3.5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+          </button>
+        </div>
+
+      </div>
+    </aside>
+
+    <!-- 工作区主体 (Main Area Wrapper) - 右侧自适应，顶部通栏标头 + 内部滚动区 -->
+    <div class="flex-1 flex flex-col overflow-hidden bg-white dark:bg-slate-900 transition-colors">
+      
+      <!-- 3. 通栏页面标头 (Header Container / Node 22812:23176) - 100% 占满 Main Area 宽度，浅灰背景与底边框 -->
+      <section class="w-full shrink-0 border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/60 py-5 sm:py-6 px-4 sm:px-6 lg:px-8 transition-colors select-none">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5">
+            <div class="h-11 w-11 rounded-lg bg-blue-100/70 dark:bg-blue-950/70 border border-blue-200/50 dark:border-blue-800/50 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0 shadow-2xs">
+              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">可用模型</h1>
+                <span class="px-2 py-0.5 rounded text-xs bg-blue-50 dark:bg-blue-950/60 border border-blue-200/70 dark:border-blue-800/70 text-blue-600 dark:text-blue-400 font-medium">86 款可用</span>
+              </div>
+              <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                浏览并接入已支持的高性能大语言模型、视觉及多模态推理端点
+              </p>
+            </div>
+          </div>
+
+          <!-- 【铁律落地】页面级别唯一 Primary 按钮 (高度 36px / h-9，蓝底实心) -->
+          <button 
+            type="button" 
+            onclick="alert('打开申请新模型接入对话框')"
+            class="inline-flex items-center justify-center gap-2 h-9 px-4 py-2 rounded-md text-sm font-medium bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-xs transition-colors shrink-0 self-start sm:self-auto cursor-pointer"
+          >
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" /></svg>
+            <span>申请新模型接入</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 4. 独立滚动的 Main Content 工作区 -->
+      <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <div class="max-w-7xl mx-auto space-y-6">
+
+          <!-- 4.1 分类筛选胶囊行 (Filter Chip Group) - 多行平铺 flex-wrap / 紧凑高度 h-7 (28px) -->
+          <section aria-label="模型分类过滤">
+            <div id="filterChipContainer" class="flex flex-wrap items-center gap-2">
+              <!-- 由 JS 渲染多行平铺全量分类胶囊 -->
+            </div>
+          </section>
+
+          <!-- 4.2 列表工具栏 (Toolbar Row) - 高度统一锁定 36px / h-9 -->
+          <section aria-label="模型检索与工具">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 py-1">
+              <!-- 左侧：排序 + 搜索输入框 (带一键清空与 Focus 环) -->
+              <div class="flex items-center gap-3 flex-1 max-w-xl">
+                <div class="relative w-[140px] shrink-0">
+                  <select id="sortSelect" class="h-9 w-full appearance-none rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 pl-3 pr-8 text-sm outline-none transition-colors hover:border-slate-300 dark:hover:border-slate-700 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 cursor-pointer">
+                    <option value="latest">最新上线</option>
+                    <option value="popular">最受欢迎</option>
+                    <option value="price-asc">价格由低到高</option>
+                    <option value="price-desc">价格由高到低</option>
+                  </select>
+                  <svg class="pointer-events-none absolute right-2.5 top-2.5 h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
+                </div>
+
+                <!-- 搜索框（带清空 x 图标） -->
+                <div class="relative flex-1">
+                  <svg class="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                  <input
+                    id="searchInput"
+                    type="text"
+                    placeholder="搜索模型名称或厂商..."
+                    class="h-9 w-full rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 pl-9 pr-8 text-sm placeholder:text-slate-400 outline-none transition-colors hover:border-slate-400 dark:hover:border-slate-600 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+                  />
+                  <!-- 一键清空按钮 (当有文本时显示) -->
+                  <button
+                    id="clearSearchBtn"
+                    type="button"
+                    title="清空搜索"
+                    class="hidden absolute right-2 top-2 h-5 w-5 items-center justify-center rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 右侧：网格 / 列表切换 -->
+              <div class="flex items-center self-end sm:self-auto border border-slate-200 dark:border-slate-800 rounded-md p-0.5 bg-slate-50 dark:bg-slate-900/50">
+                <button id="viewGridBtn" class="h-7 w-7 rounded-sm flex items-center justify-center bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-medium transition-colors" title="网格视图">
+                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>
+                </button>
+                <button id="viewListBtn" class="h-7 w-7 rounded-sm flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors" title="列表视图">
+                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- 4.3 模型卡片展示区 (Model Card Grid / List) - 严格 3 列排布 (xl:grid-cols-3) -->
+          <section aria-label="模型列表呈现">
+            <div id="modelContainer" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              <!-- 由 JS 渲染模型卡片 -->
+            </div>
+            <!-- 由 JS 渲染模型卡片 -->
+          </div>
+
+          <!-- 空状态 (Empty State) - 次级 outline 按钮，严禁 Primary -->
+          <div id="emptyContainer" class="hidden flex-col items-center justify-center py-16 px-4 text-center border border-dashed border-slate-300 dark:border-slate-800 rounded-lg bg-slate-50/50 dark:bg-slate-900/30">
+            <div class="h-12 w-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 mb-3">
+              <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+            </div>
+            <h3 class="text-base font-medium">未找到匹配的模型</h3>
+            <p id="emptySubText" class="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-sm">
+              当前分类或搜索关键词没有结果，请尝试清除关键词或切换其他分类。
+            </p>
+            <button
+              type="button"
+              id="resetFilterBtn"
+              class="mt-4 px-3 py-1.5 rounded-md text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              重置筛选条件
+            </button>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- 7. 悬浮辅助操作组 (Floating Action Buttons) - 右下角常驻 -->
+  <aside class="fixed bottom-6 right-6 z-50 flex flex-col gap-3">
+    <button
+      type="button"
+      onclick="alert('已连接 MoArk 在线技术客服支持')"
+      title="在线客服"
+      class="group flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg hover:shadow-xl hover:border-slate-300 dark:hover:border-slate-600 hover:-translate-y-0.5 transition-all"
+    >
+      <svg class="h-5 w-5 text-slate-500 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
+    </button>
+    <button
+      type="button"
+      onclick="alert('打开用户体验与产品反馈问卷')"
+      title="反馈建议"
+      class="group flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg hover:shadow-xl hover:border-slate-300 dark:hover:border-slate-600 hover:-translate-y-0.5 transition-all"
+    >
+      <svg class="h-5 w-5 text-slate-500 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" /></svg>
+    </button>
+  </aside>
+
+  <!-- ========================================== -->
+  <!-- 业务逻辑与数据驱动脚本 -->
+  <!-- ========================================== -->
+  <script>
+    // 生产环境全量真实分类体系 (18 项)
+    const CATEGORIES = [
+      { id: "all", label: "全部", count: 86 },
+      { id: "decision", label: "决策模型", count: 8 },
+      { id: "text", label: "文本生成", count: 32 },
+      { id: "code", label: "AI 编程模型", count: 12 },
+      { id: "openclaw", label: "OpenClaw 模型", count: 6 },
+      { id: "vision", label: "视觉模型", count: 14 },
+      { id: "multimodal", label: "语音多模态", count: 8 },
+      { id: "image", label: "图像生成与处理", count: 14 },
+      { id: "science", label: "AI for Science", count: 6 },
+      { id: "3d", label: "3D生成", count: 4 },
+      { id: "ocr", label: "文档处理OCR", count: 9 },
+      { id: "video", label: "视频生成", count: 7 },
+      { id: "asr", label: "自动语音识别", count: 5 },
+      { id: "tts", label: "语音和音频合成", count: 8 },
+      { id: "embedding", label: "向量化和重排", count: 11 },
+      { id: "risk", label: "风控识别", count: 3 },
+      { id: "industry", label: "行业大模型", count: 10 },
+      { id: "global", label: "海外模型", count: 15 },
+    ];
+
+    // 全量模型数据 (包含真实定价、官方正式矢量 Logo、单位 /M、双向指示箭头标签)
+    const MODELS = [
+      {
+        id: "neohorse-jev-4b",
+        name: "NeoHorse-Jev-4B",
+        provider: "TokenRhythm",
+        category: "decision",
+        inputPrice: "¥ 0.1 /M",
+        outputPrice: "¥ 0 /M",
+        numericPrice: 0.1,
+        popularity: 100,
+        description: "NeoHorse-Jev-4B 是 TokenRhythm 发布的 4B 级结构化决策模型，基于 NeoHorse-1-4B 构建，面向 Agent 工作流中的路由、条件判断、工具选...",
+        tags: ["32K", "多模态"],
+        isRecommended: true,
+        logoSvg: `<svg viewBox="0 0 32 32" class="w-full h-full fill-current text-slate-900 dark:text-white" xmlns="http://www.w3.org/2000/svg"><path d="M4 6h24v5H19v15h-5.5V11H4V6z"/><path d="M4 11h5.5l5.5 15H9.5L4 11z"/><path d="M21.5 13.5h5l5 12.5h-5.5L21.5 13.5z"/></svg>`
+      },
+      {
+        id: "deepseek-v3",
+        name: "DeepSeek-V3",
+        provider: "DeepSeek",
+        category: "text",
+        inputPrice: "¥ 2.0 /M",
+        outputPrice: "¥ 8.0 /M",
+        numericPrice: 2.0,
+        popularity: 99,
+        description: "671B 参数 MoE 架构旗舰大模型，具备极致性价比与顶尖的中英文推理、逻辑和代码生成能力。",
+        tags: ["64K", "开源", "MoE架构", "高吞吐"],
+        isRecommended: true,
+        logoSvg: `<svg viewBox="0 0 24 24" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M23.748 4.482c-.254-.124-.364.113-.512.234-.051.039-.094.09-.137.136-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.156-.708-.311-.955-.65-.172-.241-.219-.51-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.093.172.187.129.323-.082.28-.18.552-.266.833-.055.179-.137.217-.329.14-.649-.279-1.238-.68-1.736-1.18-.857-.828-1.631-1.742-2.597-2.458-.224-.166-.454-.323-.689-.471-.985-.957.13-1.743.388-1.836.27-.098.093-.432-.779-.428-.872.004-1.67.295-2.687.684-.151.058-.307.104-.465.137-.95.179-1.922.213-2.883.325-1.885.21-3.39 1.102-4.497 2.623-1.33 1.828-1.643 3.906-1.26 6.072.403 2.284 1.569 4.175 3.36 5.653 1.858 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.133-.284 4.994-1.86.47.234.962.327 1.78.397.63.059 1.236-.03 1.705-.128.735-.156.684-.837.419-.961-2.155-1.004-1.682-.595-2.113-.926 1.096-1.296 2.746-2.642 3.392-7.003.05-.347.007-.565 0-.845-.004-.17.035-.237.23-.256.541-.056 1.066-.217 1.545-.475 1.396-.763 1.96-2.015 2.093-3.517.02-.23-.004-.466-.247-.587zm-12.167 13.518c-2.089-1.642-3.102-2.183-3.52-2.16-.392.024-.321.471-.235.763.09.288.207.486.371.739.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.167-1.361-.802-2.5-1.86-3.301-3.307-.774-1.393-1.224-2.887-1.298-4.482-.02-.386.093-.522.477-.592.504-.097 1.02-.11 1.529-.039 2.132.312 3.946 1.265 5.468 2.774.868.86 1.525 1.887 2.202 2.891.72 1.066 1.494 2.082 2.48 2.914.348.292.625.514.891.677-.802.09-2.14.11-3.054-.412zm.999-6.44c0-.05.012-.099.035-.143.023-.044.056-.082.097-.11.041-.028.088-.046.137-.052.049-.006.099 0 .146.018.059.021.11.06.146.112.036.052.055.113.054.176 0 .041-.008.081-.023.119-.016.037-.039.071-.067.1-.029.028-.063.051-.101.066-.038.015-.078.023-.119.022a.33.33 0 0 1-.223-.09.337.337 0 0 1-.082-.218zm3.11 1.596c-.2.081-.399.151-.59.16-.287.01-.569-.08-.798-.254-.274-.23-.47-.358-.552-.758a1.69 1.69 0 0 1-.01-.588c.07-.327-.008-.537-.239-.727-.187-.156-.426-.199-.688-.199a.66.66 0 0 0-.254-.078c-.11-.054-.2-.19-.114-.358.028-.054.16-.186.192-.21.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.391.451.462.576.685.914.176.265.336.537.445.848.067.195-.019.354-.25.452z" fill="#4D6BFE"/></svg>`
+      },
+      {
+        id: "qwen-2.5-72b-instruct",
+        name: "Qwen2.5-72B-Instruct",
+        provider: "Alibaba",
+        category: "text",
+        inputPrice: "¥ 8.0 /M",
+        outputPrice: "¥ 24.0 /M",
+        numericPrice: 8.0,
+        popularity: 95,
+        description: "通义千问开源旗舰大语言模型，全面提升复杂逻辑推理、超长指令遵循与代码综合生成水准。",
+        tags: ["128K", "开源", "Function Calling", "长文本"],
+        logoSvg: `<svg viewBox="0 0 20 20" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10.503 1.117c.328.575.654 1.152.979 1.729.013.023.032.042.055.055.023.014.049.021.076.021h4.626c.145 0 .268.092.372.273l1.211 2.141c.159.281.2.399.02.698-.216.359-.427.72-.633 1.084l-.306.548c-.088.163-.186.233-.033.427l2.21 3.864c.143.251.092.412-.036.642-.364.654-.735 1.303-1.112 1.95-.133.226-.294.312-.567.308-.648-.013-1.293-.008-1.94.013a.12.12 0 0 0-.068.03c-.012.007-.021.017-.028.03-.745 1.32-1.497 2.636-2.254 3.95-.141.244-.317.302-.604.303-.831.003-1.669.004-2.515.002a.4.4 0 0 1-.224-.06.4.4 0 0 1-.163-.165l-1.113-1.936a.12.12 0 0 0-.041-.041.11.11 0 0 0-.041-.01h-4.265c-.237.025-.461 0-.67-.076l-1.336-2.308a.42.42 0 0 1-.061-.225c0-.079.02-.157.06-.225l1.005-1.767a.12.12 0 0 0 0-.082c-.524-.907-1.045-1.816-1.562-2.727l-.659-1.162c-.133-.258-.144-.413.08-.804.387-.677.772-1.354 1.155-2.03.11-.195.253-.278.487-.279.719-.003 1.438-.003 2.157 0a.11.11 0 0 0 .052-.012c.015-.01.028-.023.037-.039l2.338-4.079a.4.4 0 0 1 .148-.15c.062-.036.132-.055.204-.055.436-.001.877 0 1.319-.005l.847-.02c.285-.002.604.027.751.284zm-2.86.336a.08.08 0 0 0-.043.025l-2.389 4.179a.15.15 0 0 1-.112.065H2.71c-.046 0-.058.02-.034.062l4.842 8.463c.02.035.01.052-.029.053l-2.329.012a.15.15 0 0 0-.097.025.15.15 0 0 0-.07.072l-1.1 1.925c-.037.065-.018.098.056.098l4.764.007c.038 0 .066.017.086.051l1.17 2.045c.038.067.076.068.115 0l4.172-7.3l.652-1.152a.08.08 0 0 1 .08-.024l1.187 2.108a.11.11 0 0 0 .089.052l2.302-.017a.04.04 0 0 0 .034-.033.04.04 0 0 0-.004-.033l-2.417-4.238a.12.12 0 0 1-.013-.094l.244-.423.933-1.647c.02-.035.01-.052-.029-.052H7.667c-.049 0-.06-.022-.035-.065l1.194-2.087a.11.11 0 0 0 0-.095l-1.138-1.996a.08.08 0 0 0-.045-.026zm5.242 6.683c.038 0 .048.017.028.05l-.693 1.221-2.178 3.821a.07.07 0 0 1-.082.024L7.082 8.201c-.017-.028-.008-.043.023-.045l.18-.01 5.602-.01z" fill="url(#paint_qwen)"/><defs><linearGradient id="paint_qwen" x1="0.83" y1="0.83" x2="18.33" y2="0.83" gradientUnits="userSpaceOnUse"><stop stop-color="#00055F" stop-opacity="0.9"/><stop offset="1" stop-color="#6F69F7"/></linearGradient></defs></svg>`
+      },
+      {
+        id: "glm-4-plus",
+        name: "GLM-4-Plus",
+        provider: "Zhipu AI",
+        category: "text",
+        inputPrice: "¥ 10.0 /M",
+        outputPrice: "¥ 30.0 /M",
+        numericPrice: 10.0,
+        popularity: 92,
+        description: "智谱最新全功能高智能通用模型，全面支持长文本分析、深度工具调用与企业级知识问答。",
+        tags: ["128K", "全功能", "企业级"],
+        isRecommended: true,
+        logoSvg: `<svg viewBox="0 0 36 36" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18 2L21.5 14.5L34 18L21.5 21.5L18 34L14.5 21.5L2 18L14.5 14.5L18 2Z" fill="#3B82F6"/><path d="M18 6L20.5 15.5L30 18L20.5 20.5L18 30L15.5 20.5L6 18L15.5 15.5L18 6Z" fill="#1D4ED8"/></svg>`
+      },
+      {
+        id: "internlm2.5-20b-chat",
+        name: "InternLM2.5-20B-Chat",
+        provider: "Shanghai AI Lab",
+        category: "text",
+        inputPrice: "免费",
+        outputPrice: "免费",
+        numericPrice: 0.0,
+        popularity: 88,
+        description: "专为数学与代码推理优化的轻量开源大模型，支持 1M 超长上下文与极低时延端点部署。",
+        tags: ["开源", "1M上下文", "极低延迟"],
+        isFree: true,
+        logoSvg: `<svg viewBox="0 0 36 36" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="4" width="28" height="28" rx="8" fill="#0284C7" fill-opacity="0.12"/><path d="M18 7L27 12.2V22.6L18 27.8L9 22.6V12.2L18 7Z" stroke="#0284C7" stroke-width="2.5" stroke-linejoin="round"/><path d="M18 17.5L27 12.2M18 17.5V27.8M18 17.5L9 12.2" stroke="#0284C7" stroke-width="2" stroke-linejoin="round"/></svg>`
+      },
+      {
+        id: "qwen-2.5-coder-32b",
+        name: "Qwen2.5-Coder-32B",
+        provider: "Alibaba",
+        category: "code",
+        inputPrice: "¥ 4.0 /M",
+        outputPrice: "¥ 12.0 /M",
+        numericPrice: 4.0,
+        popularity: 94,
+        description: "顶尖的代码生成与调试专属模型，匹配甚至超越主流全尺寸模型在多语言编码基准上的表现。",
+        tags: ["代码补全", "128K", "Bug修复", "开源"],
+        isRecommended: true,
+        logoSvg: `<svg viewBox="0 0 20 20" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10.503 1.117c.328.575.654 1.152.979 1.729.013.023.032.042.055.055.023.014.049.021.076.021h4.626c.145 0 .268.092.372.273l1.211 2.141c.159.281.2.399.02.698-.216.359-.427.72-.633 1.084l-.306.548c-.088.163-.186.233-.033.427l2.21 3.864c.143.251.092.412-.036.642-.364.654-.735 1.303-1.112 1.95-.133.226-.294.312-.567.308-.648-.013-1.293-.008-1.94.013a.12.12 0 0 0-.068.03c-.012.007-.021.017-.028.03-.745 1.32-1.497 2.636-2.254 3.95-.141.244-.317.302-.604.303-.831.003-1.669.004-2.515.002a.4.4 0 0 1-.224-.06.4.4 0 0 1-.163-.165l-1.113-1.936a.12.12 0 0 0-.041-.041.11.11 0 0 0-.041-.01h-4.265c-.237.025-.461 0-.67-.076l-1.336-2.308a.42.42 0 0 1-.061-.225c0-.079.02-.157.06-.225l1.005-1.767a.12.12 0 0 0 0-.082c-.524-.907-1.045-1.816-1.562-2.727l-.659-1.162c-.133-.258-.144-.413.08-.804.387-.677.772-1.354 1.155-2.03.11-.195.253-.278.487-.279.719-.003 1.438-.003 2.157 0a.11.11 0 0 0 .052-.012c.015-.01.028-.023.037-.039l2.338-4.079a.4.4 0 0 1 .148-.15c.062-.036.132-.055.204-.055.436-.001.877 0 1.319-.005l.847-.02c.285-.002.604.027.751.284zm-2.86.336a.08.08 0 0 0-.043.025l-2.389 4.179a.15.15 0 0 1-.112.065H2.71c-.046 0-.058.02-.034.062l4.842 8.463c.02.035.01.052-.029.053l-2.329.012a.15.15 0 0 0-.097.025.15.15 0 0 0-.07.072l-1.1 1.925c-.037.065-.018.098.056.098l4.764.007c.038 0 .066.017.086.051l1.17 2.045c.038.067.076.068.115 0l4.172-7.3l.652-1.152a.08.08 0 0 1 .08-.024l1.187 2.108a.11.11 0 0 0 .089.052l2.302-.017a.04.04 0 0 0 .034-.033.04.04 0 0 0-.004-.033l-2.417-4.238a.12.12 0 0 1-.013-.094l.244-.423.933-1.647c.02-.035.01-.052-.029-.052H7.667c-.049 0-.06-.022-.035-.065l1.194-2.087a.11.11 0 0 0 0-.095l-1.138-1.996a.08.08 0 0 0-.045-.026zm5.242 6.683c.038 0 .048.017.028.05l-.693 1.221-2.178 3.821a.07.07 0 0 1-.082.024L7.082 8.201c-.017-.028-.008-.043.023-.045l.18-.01 5.602-.01z" fill="url(#paint_qwen)"/></svg>`
+      },
+      {
+        id: "deepseek-coder-v2",
+        name: "DeepSeek-Coder-V2",
+        provider: "DeepSeek",
+        category: "code",
+        inputPrice: "¥ 2.0 /M",
+        outputPrice: "¥ 8.0 /M",
+        numericPrice: 2.0,
+        popularity: 91,
+        description: "基于 MoE 架构的高性能代码大模型，全面支持 300+ 编程语言与复杂算法实现。",
+        tags: ["开源", "MoE架构", "300+语言", "数学优化"],
+        logoSvg: `<svg viewBox="0 0 24 24" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M23.748 4.482c-.254-.124-.364.113-.512.234-.051.039-.094.09-.137.136-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.156-.708-.311-.955-.65-.172-.241-.219-.51-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.093.172.187.129.323-.082.28-.18.552-.266.833-.055.179-.137.217-.329.14-.649-.279-1.238-.68-1.736-1.18-.857-.828-1.631-1.742-2.597-2.458-.224-.166-.454-.323-.689-.471-.985-.957.13-1.743.388-1.836.27-.098.093-.432-.779-.428-.872.004-1.67.295-2.687.684-.151.058-.307.104-.465.137-.95.179-1.922.213-2.883.325-1.885.21-3.39 1.102-4.497 2.623-1.33 1.828-1.643 3.906-1.26 6.072.403 2.284 1.569 4.175 3.36 5.653 1.858 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.133-.284 4.994-1.86.47.234.962.327 1.78.397.63.059 1.236-.03 1.705-.128.735-.156.684-.837.419-.961-2.155-1.004-1.682-.595-2.113-.926 1.096-1.296 2.746-2.642 3.392-7.003.05-.347.007-.565 0-.845-.004-.17.035-.237.23-.256.541-.056 1.066-.217 1.545-.475 1.396-.763 1.96-2.015 2.093-3.517.02-.23-.004-.466-.247-.587zm-12.167 13.518c-2.089-1.642-3.102-2.183-3.52-2.16-.392.024-.321.471-.235.763.09.288.207.486.371.739.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.167-1.361-.802-2.5-1.86-3.301-3.307-.774-1.393-1.224-2.887-1.298-4.482-.02-.386.093-.522.477-.592.504-.097 1.02-.11 1.529-.039 2.132.312 3.946 1.265 5.468 2.774.868.86 1.525 1.887 2.202 2.891.72 1.066 1.494 2.082 2.48 2.914.348.292.625.514.891.677-.802.09-2.14.11-3.054-.412zm.999-6.44c0-.05.012-.099.035-.143.023-.044.056-.082.097-.11.041-.028.088-.046.137-.052.049-.006.099 0 .146.018.059.021.11.06.146.112.036.052.055.113.054.176 0 .041-.008.081-.023.119-.016.037-.039.071-.067.1-.029.028-.063.051-.101.066-.038.015-.078.023-.119.022a.33.33 0 0 1-.223-.09.337.337 0 0 1-.082-.218zm3.11 1.596c-.2.081-.399.151-.59.16-.287.01-.569-.08-.798-.254-.274-.23-.47-.358-.552-.758a1.69 1.69 0 0 1-.01-.588c.07-.327-.008-.537-.239-.727-.187-.156-.426-.199-.688-.199a.66.66 0 0 0-.254-.078c-.11-.054-.2-.19-.114-.358.028-.054.16-.186.192-.21.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.391.451.462.576.685.914.176.265.336.537.445.848.067.195-.019.354-.25.452z" fill="#4D6BFE"/></svg>`
+      },
+      {
+        id: "qwen2-vl-72b-instruct",
+        name: "Qwen2-VL-72B-Instruct",
+        provider: "Alibaba",
+        category: "vision",
+        inputPrice: "¥ 12.0 /M",
+        outputPrice: "¥ 36.0 /M",
+        numericPrice: 12.0,
+        popularity: 90,
+        description: "新一代视觉多模态大模型，支持高分辨率图片精准解析、视频长序列理解与图表数据抽取。",
+        tags: ["视觉大模型", "视频理解", "多模态", "图表抽取"],
+        isRecommended: true,
+        logoSvg: `<svg viewBox="0 0 20 20" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10.503 1.117c.328.575.654 1.152.979 1.729.013.023.032.042.055.055.023.014.049.021.076.021h4.626c.145 0 .268.092.372.273l1.211 2.141c.159.281.2.399.02.698-.216.359-.427.72-.633 1.084l-.306.548c-.088.163-.186.233-.033.427l2.21 3.864c.143.251.092.412-.036.642-.364.654-.735 1.303-1.112 1.95-.133.226-.294.312-.567.308-.648-.013-1.293-.008-1.94.013a.12.12 0 0 0-.068.03c-.012.007-.021.017-.028.03-.745 1.32-1.497 2.636-2.254 3.95-.141.244-.317.302-.604.303-.831.003-1.669.004-2.515.002a.4.4 0 0 1-.224-.06.4.4 0 0 1-.163-.165l-1.113-1.936a.12.12 0 0 0-.041-.041.11.11 0 0 0-.041-.01h-4.265c-.237.025-.461 0-.67-.076l-1.336-2.308a.42.42 0 0 1-.061-.225c0-.079.02-.157.06-.225l1.005-1.767a.12.12 0 0 0 0-.082c-.524-.907-1.045-1.816-1.562-2.727l-.659-1.162c-.133-.258-.144-.413.08-.804.387-.677.772-1.354 1.155-2.03.11-.195.253-.278.487-.279.719-.003 1.438-.003 2.157 0a.11.11 0 0 0 .052-.012c.015-.01.028-.023.037-.039l2.338-4.079a.4.4 0 0 1 .148-.15c.062-.036.132-.055.204-.055.436-.001.877 0 1.319-.005l.847-.02c.285-.002.604.027.751.284zm-2.86.336a.08.08 0 0 0-.043.025l-2.389 4.179a.15.15 0 0 1-.112.065H2.71c-.046 0-.058.02-.034.062l4.842 8.463c.02.035.01.052-.029.053l-2.329.012a.15.15 0 0 0-.097.025.15.15 0 0 0-.07.072l-1.1 1.925c-.037.065-.018.098.056.098l4.764.007c.038 0 .066.017.086.051l1.17 2.045c.038.067.076.068.115 0l4.172-7.3l.652-1.152a.08.08 0 0 1 .08-.024l1.187 2.108a.11.11 0 0 0 .089.052l2.302-.017a.04.04 0 0 0 .034-.033.04.04 0 0 0-.004-.033l-2.417-4.238a.12.12 0 0 1-.013-.094l.244-.423.933-1.647c.02-.035.01-.052-.029-.052H7.667c-.049 0-.06-.022-.035-.065l1.194-2.087a.11.11 0 0 0 0-.095l-1.138-1.996a.08.08 0 0 0-.045-.026zm5.242 6.683c.038 0 .048.017.028.05l-.693 1.221-2.178 3.821a.07.07 0 0 1-.082.024L7.082 8.201c-.017-.028-.008-.043.023-.045l.18-.01 5.602-.01z" fill="url(#paint_qwen)"/></svg>`
+      },
+      {
+        id: "cogvlm2-llama3-chinese",
+        name: "CogVLM2-Llama3-Chinese",
+        provider: "Zhipu AI",
+        category: "vision",
+        inputPrice: "¥ 10.0 /M",
+        outputPrice: "¥ 30.0 /M",
+        numericPrice: 10.0,
+        popularity: 85,
+        description: "深度融合中英文图像认知与视觉问答的强大多模态模型，支持 OCR 与空间坐标精确定位。",
+        tags: ["高分辨率OCR", "视觉问答", "8K上下文"],
+        logoSvg: `<svg viewBox="0 0 36 36" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18 2L21.5 14.5L34 18L21.5 21.5L18 34L14.5 21.5L2 18L14.5 14.5L18 2Z" fill="#3B82F6"/><path d="M18 6L20.5 15.5L30 18L20.5 20.5L18 30L15.5 20.5L6 18L15.5 15.5L18 6Z" fill="#1D4ED8"/></svg>`
+      },
+    ];
+
+    let currentCategory = "all";
+    let searchQuery = "";
+    let currentSort = "latest";
+    let viewMode = "grid";
+    let isLoading = false; // 骨架屏开关状态
+
+    // 渲染全量分类胶囊行 - 多行平铺呈现，紧凑高度 h-7 (28px)
+    function renderCategories() {
+      const container = document.getElementById("filterChipContainer");
+      container.innerHTML = CATEGORIES.map(cat => {
+        const isSelected = cat.id === currentCategory;
+        return `
+          <button
+            type="button"
+            onclick="setCategory('${cat.id}')"
+            class="h-7 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-normal whitespace-nowrap transition-colors border outline-none cursor-pointer select-none ${
+              isSelected
+                ? 'bg-blue-50 border-blue-600 text-blue-600 dark:bg-blue-950/50 dark:border-blue-500 dark:text-blue-400 font-medium shadow-2xs'
+                : 'bg-slate-50/80 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+            }"
+          >
+            <span>${cat.label}</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[11px] leading-tight ${
+              isSelected
+                ? 'bg-blue-100/80 text-blue-600 dark:bg-blue-900/80 dark:text-blue-300 font-medium'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-normal'
+            }">${cat.count}</span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    // 骨架屏 1:1 镜像生成函数 (严格 3 列网格排布)
+    function renderSkeletons() {
+      const container = document.getElementById("modelContainer");
+      const emptyContainer = document.getElementById("emptyContainer");
+      container.classList.remove("hidden");
+      emptyContainer.classList.add("hidden");
+      emptyContainer.classList.remove("flex");
+
+      if (viewMode === "grid") {
+        container.className = "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4";
+      } else {
+        container.className = "flex flex-col gap-3";
+      }
+
+      container.innerHTML = Array.from({ length: 6 }).map(() => `
+        <div class="relative p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 animate-pulse space-y-3.5 overflow-hidden">
+          <div class="flex items-start gap-3">
+            <div class="h-9 w-9 rounded bg-slate-200 dark:bg-slate-800 shrink-0"></div>
+            <div class="flex-1 space-y-2">
+              <div class="h-4 w-36 bg-slate-200 dark:bg-slate-800 rounded"></div>
+              <div class="h-3 w-48 bg-slate-100 dark:bg-slate-800/60 rounded"></div>
+            </div>
+          </div>
+          <div class="space-y-1.5 pt-1">
+            <div class="h-3 w-full bg-slate-100 dark:bg-slate-800/60 rounded"></div>
+            <div class="h-3 w-4/5 bg-slate-100 dark:bg-slate-800/60 rounded"></div>
+          </div>
+          <div class="flex gap-1.5 pt-1">
+            <div class="h-5 w-12 bg-slate-200 dark:bg-slate-800 rounded"></div>
+            <div class="h-5 w-16 bg-slate-200 dark:bg-slate-800 rounded"></div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // 渲染真实模型卡片 (严格 3 列网格排布，注入 model-card 悬浮动效)
+    function renderModels() {
+      if (isLoading) {
+        renderSkeletons();
+        return;
+      }
+
+      const container = document.getElementById("modelContainer");
+      const emptyContainer = document.getElementById("emptyContainer");
+
+      const filtered = MODELS.filter(m => {
+        const matchCat = currentCategory === "all" || m.category === currentCategory;
+        const q = searchQuery.trim().toLowerCase();
+        const matchSearch = !q || m.name.toLowerCase().includes(q) || m.description.toLowerCase().includes(q) || m.tags.some(t => t.toLowerCase().includes(q));
+        return matchCat && matchSearch;
+      });
+
+      filtered.sort((a, b) => {
+        if (currentSort === "price-asc") return a.numericPrice - b.numericPrice;
+        if (currentSort === "price-desc") return b.numericPrice - a.numericPrice;
+        if (currentSort === "popular") return b.popularity - a.popularity;
+        return 0;
+      });
+
+      if (filtered.length === 0) {
+        container.classList.add("hidden");
+        emptyContainer.classList.remove("hidden");
+        emptyContainer.classList.add("flex");
+        return;
+      }
+
+      container.classList.remove("hidden");
+      emptyContainer.classList.add("hidden");
+      emptyContainer.classList.remove("flex");
+
+      if (viewMode === "grid") {
+        container.className = "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4";
+      } else {
+        container.className = "flex flex-col gap-3";
+      }
+
+      container.innerHTML = filtered.map(m => `
+        <div class="model-card group relative flex flex-col justify-between p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-200 cursor-pointer overflow-hidden">
+          
+          <!-- 1. 绝对贴角「推荐」挂标 (absolute top-0 right-0) -->
+          ${m.isRecommended ? `
+            <div class="absolute top-0 right-0 rounded-tr-lg rounded-bl-md bg-orange-50 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 text-xs font-medium px-2.5 py-0.5 tracking-wide border-b border-l border-orange-200/50 dark:border-orange-800/40 select-none">
+              推荐
+            </div>
+          ` : ''}
+
+          <div>
+            <!-- 2. 头部：左侧官方矢量 Logo (36x36px) + 右侧(第一行标题加粗紧贴复制 / 第二行价格行缩进) -->
+            <div class="flex items-start gap-3">
+              <!-- 厂商/模型正式 Logo (36x36px) -->
+              <div class="h-9 w-9 shrink-0 rounded-md bg-slate-50 dark:bg-slate-800/80 border border-slate-100 dark:border-slate-800 flex items-center justify-center p-1.5 overflow-hidden">
+                ${m.logoSvg}
+              </div>
+
+              <!-- 标题 + 价格列 -->
+              <div class="flex-1 min-w-0 pr-8">
+                <!-- 模型名称 + 紧贴其后的复制小图标 -->
+                <div class="flex items-center gap-1.5">
+                  <h3 class="text-base font-semibold truncate leading-snug text-slate-900 dark:text-slate-100">${m.name}</h3>
+                  <button
+                    type="button"
+                    onclick="copyId('${m.id}', this)"
+                    title="复制模型标识"
+                    class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+                  >
+                    <svg class="h-3.5 w-3.5 copy-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                  </button>
+                </div>
+
+                <!-- 价格行：紧跟在标题正下方，缩进在 Logo 右侧，单位严格统一为 /M -->
+                <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-1 font-normal">
+                  ${m.isFree ? `
+                    <span class="text-green-600 dark:text-green-400 font-medium">全端点免费提供</span>
+                  ` : `
+                    <span>输入 ${m.inputPrice}</span>
+                    <span class="text-slate-300 dark:text-slate-700">|</span>
+                    <span>输出 ${m.outputPrice}</span>
+                  `}
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. 描述文本 (两行超出截断) -->
+            <p class="text-sm text-slate-600 dark:text-slate-400 line-clamp-2 mt-3 leading-relaxed">
+              ${m.description}
+            </p>
+          </div>
+
+          <!-- 4. 底部能力标签 (中性细描边胶囊，带容量双向箭头 ↓↑) -->
+          <div class="mt-3.5 flex flex-wrap gap-1.5 items-center">
+            ${m.tags.map(t => `
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 font-normal">
+                ${(t.includes('k') || t.includes('K') || t.includes('M')) ? `
+                  <svg class="h-3 w-3 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" /></svg>
+                ` : ''}
+                <span>${t}</span>
+              </span>
+            `).join("")}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function setCategory(catId) {
+      currentCategory = catId;
+      renderCategories();
+      renderModels();
+    }
+
+    function copyId(id, btn) {
+      navigator.clipboard?.writeText(id);
+      btn.innerHTML = `<svg class="h-3.5 w-3.5 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>`;
+      setTimeout(() => {
+        btn.innerHTML = `<svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>`;
+      }, 1500);
+    }
+
+    // 事件绑定
+    const searchInput = document.getElementById("searchInput");
+    const clearSearchBtn = document.getElementById("clearSearchBtn");
+
+    searchInput.addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      if (searchQuery.length > 0) {
+        clearSearchBtn.classList.remove("hidden");
+        clearSearchBtn.classList.add("inline-flex");
+      } else {
+        clearSearchBtn.classList.add("hidden");
+        clearSearchBtn.classList.remove("inline-flex");
+      }
+      renderModels();
+    });
+
+    clearSearchBtn.addEventListener("click", () => {
+      searchInput.value = "";
+      searchQuery = "";
+      clearSearchBtn.classList.add("hidden");
+      clearSearchBtn.classList.remove("inline-flex");
+      searchInput.focus();
+      renderModels();
+    });
+
+    document.getElementById("sortSelect").addEventListener("change", (e) => {
+      currentSort = e.target.value;
+      renderModels();
+    });
+
+    document.getElementById("resetFilterBtn").addEventListener("click", () => {
+      currentCategory = "all";
+      searchQuery = "";
+      searchInput.value = "";
+      clearSearchBtn.classList.add("hidden");
+      clearSearchBtn.classList.remove("inline-flex");
+      renderCategories();
+      renderModels();
+    });
+
+    // 视图切换
+    const viewGridBtn = document.getElementById("viewGridBtn");
+    const viewListBtn = document.getElementById("viewListBtn");
+
+    viewGridBtn.addEventListener("click", () => {
+      viewMode = "grid";
+      viewGridBtn.className = "h-7 w-7 rounded-sm flex items-center justify-center bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-medium transition-colors";
+      viewListBtn.className = "h-7 w-7 rounded-sm flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors";
+      renderModels();
+    });
+
+    viewListBtn.addEventListener("click", () => {
+      viewMode = "list";
+      viewListBtn.className = "h-7 w-7 rounded-sm flex items-center justify-center bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-medium transition-colors";
+      viewGridBtn.className = "h-7 w-7 rounded-sm flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors";
+      renderModels();
+    });
+
+    // 双主题切换
+    const themeToggleBtn = document.getElementById("themeToggleBtn");
+    const themeIcon = document.getElementById("themeIcon");
+
+    themeToggleBtn.addEventListener("click", () => {
+      const html = document.documentElement;
+      if (html.classList.contains("dark")) {
+        html.classList.remove("dark");
+        html.classList.add("light");
+        themeIcon.textContent = "🌙";
+      } else {
+        html.classList.remove("light");
+        html.classList.add("dark");
+        themeIcon.textContent = "☀️";
+      }
+    });
+
+    // 走查专用：模拟骨架屏 Loading 开关
+    const toggleLoadingBtn = document.getElementById("toggleLoadingBtn");
+    const loadingBtnText = document.getElementById("loadingBtnText");
+    toggleLoadingBtn.addEventListener("click", () => {
+      isLoading = !isLoading;
+      if (isLoading) {
+        loadingBtnText.textContent = "退出骨架屏";
+        toggleLoadingBtn.classList.add("border-blue-500", "text-blue-600");
+      } else {
+        loadingBtnText.textContent = "模拟骨架屏";
+        toggleLoadingBtn.classList.remove("border-blue-500", "text-blue-600");
+      }
+      renderModels();
+    });
+
+    // 初始化运行
+    renderCategories();
+    renderModels();
+  </script>
+</body>
+</html>

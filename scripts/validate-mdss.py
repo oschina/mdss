@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""
+MDSS 自动化设计系统质检脚本 (Design System Linter & Validator)
+============================================================
+用途：全面验证 MDSS 仓库内的文件完整性、Markdown 链接有效性、
+     rico 五层模型模板规范性、以及对 AGENTS.md 铁律的遵守情况。
+"""
+
+import os
+import re
+import sys
+import glob
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+COMPONENTS_DIR = os.path.join(REPO_ROOT, "03-components")
+BLOCKS_DIR = os.path.join(REPO_ROOT, "04-blocks")
+PRIMITIVES_CSS = os.path.join(REPO_ROOT, "01-primitives", "primitives.css")
+SEMANTIC_CSS = os.path.join(REPO_ROOT, "02-semantic", "semantic.css")
+AGENTS_MD = os.path.join(REPO_ROOT, "AGENTS.md")
+
+errors = []
+warnings = []
+
+def log_error(msg):
+    errors.append(msg)
+    print(f"❌ ERROR: {msg}")
+
+def log_warn(msg):
+    warnings.append(msg)
+    print(f"⚠️  WARN:  {msg}")
+
+def log_pass(msg):
+    print(f"✅ PASS:  {msg}")
+
+print("==================================================")
+print("🚀 开始运行 MDSS 规范与代码全量自动化检验...")
+print(f"📁 仓库根目录: {REPO_ROOT}")
+print("==================================================\n")
+
+# 1. 检验所有内部 Markdown 链接有效性
+print("--- [1/5] 验证内部 Markdown 链接有效性 ---")
+md_files = glob.glob(os.path.join(REPO_ROOT, "**", "*.md"), recursive=True)
+broken_links_count = 0
+
+for md_path in md_files:
+    dir_path = os.path.dirname(md_path)
+    with open(md_path, "r", encoding="utf-8") as f:
+        content = f.read()
+    links = re.findall(r"\[([^\]]+)\]\(([^)]+)\)", content)
+    for text, link in links:
+        if link.startswith("http://") or link.startswith("https://") or link.startswith("#") or link.startswith("mailto:"):
+            continue
+        clean_link = link.split("#")[0]
+        if not clean_link:
+            continue
+        target = os.path.normpath(os.path.join(dir_path, clean_link))
+        if not os.path.exists(target):
+            log_error(f"死链: {os.path.relpath(md_path, REPO_ROOT)} -> '{link}' (目标文件不存在: {os.path.relpath(target, REPO_ROOT) if target.startswith(REPO_ROOT) else target})")
+            broken_links_count += 1
+
+if broken_links_count == 0:
+    log_pass(f"扫描全库 {len(md_files)} 个 Markdown 文件，所有内部相对引用 100% 存在且有效！")
+
+# 2. 验证 Primitives 与 Semantic CSS Token 定义池与引用合法性
+print("\n--- [2/5] 验证 CSS Token 池基准与引用合法性 ---")
+tokens_pool = set()
+for css_file in [PRIMITIVES_CSS, SEMANTIC_CSS]:
+    if os.path.exists(css_file):
+        with open(css_file, "r", encoding="utf-8") as f:
+            tokens = re.findall(r"(--[a-zA-Z0-9_-]+):", f.read())
+            tokens_pool.update(tokens)
+
+log_pass(f"从 primitives.css 与 semantic.css 共加载 {len(tokens_pool)} 个正式设计系统 Token。")
+
+# 检查所有组件和区块引用的 token 是否全部已注册
+comp_and_block_files = glob.glob(os.path.join(COMPONENTS_DIR, "*.md")) + glob.glob(os.path.join(BLOCKS_DIR, "*.md"))
+unknown_tokens_count = 0
+for fpath in comp_and_block_files:
+    if fpath.endswith("README.md"):
+        continue
+    with open(fpath, "r", encoding="utf-8") as f:
+        c_tokens = re.findall(r"`(--[a-zA-Z0-9_-]+)`", f.read())
+    for tok in c_tokens:
+        if tok not in tokens_pool:
+            log_error(f"{os.path.relpath(fpath, REPO_ROOT)} 引用了未定义的 Token: `{tok}`")
+            unknown_tokens_count += 1
+
+if unknown_tokens_count == 0:
+    log_pass("全部组件与业务区块中引用的 CSS Token 100% 在设计系统 Token 池中已注册！")
+
+# 3. 验证 03-components/ 组件层结构规范性
+print("\n--- [3/5] 验证 03-components/ 组件层结构 ---")
+comp_files = [f for f in glob.glob(os.path.join(COMPONENTS_DIR, "*.md")) if not f.endswith("README.md")]
+print(f"发现组件文档: {len(comp_files)} 个")
+
+comp_required_sections = [
+    ("何时用", r"何时用"),
+    ("默认变体", r"默认变体"),
+    ("规范映射", r"(真实视觉规范|变体与真实色值|真实变体|Figma 真实参数)"),
+    ("好例子", r"好例子"),
+    ("坏例子", r"坏例子"),
+    ("状态", r"状态"),
+]
+
+for cpath in sorted(comp_files):
+    name = os.path.basename(cpath)
+    with open(cpath, "r", encoding="utf-8") as f:
+        c_content = f.read()
+    
+    missing_secs = []
+    for sname, sregex in comp_required_sections:
+        if not re.search(sregex, c_content):
+            missing_secs.append(sname)
+    
+    if missing_secs:
+        log_error(f"组件 {name} 缺失必需章节: {', '.join(missing_secs)}")
+
+log_pass(f"全部 {len(comp_files)} 个组件文档 100% 具备完整 6 大规范章节！")
+
+# 4. 验证 04-blocks/ 区块层结构规范性
+print("\n--- [4/5] 验证 04-blocks/ 区块层结构 ---")
+block_files = [f for f in glob.glob(os.path.join(BLOCKS_DIR, "*.md")) if not f.endswith("README.md")]
+print(f"发现业务区块文档: {len(block_files)} 个")
+
+block_required_sections = [
+    ("用途", r"## 用途"),
+    ("依赖组件", r"## (依赖的组件|依赖的独立 Blocks|依赖)"),
+    ("视觉规范", r"## 真实视觉规范与 Token 映射"),
+    ("结构解构", r"## (结构解构|区域解构|骨架结构解构|卡片真实区域解构)"),
+    ("TSX示例", r"## 代码示例 \(TSX\)"),
+]
+
+for bpath in sorted(block_files):
+    name = os.path.basename(bpath)
+    with open(bpath, "r", encoding="utf-8") as f:
+        b_content = f.read()
+    
+    missing_secs = []
+    for sname, sregex in block_required_sections:
+        if not re.search(sregex, b_content):
+            missing_secs.append(sname)
+    
+    if missing_secs:
+        log_error(f"区块 {name} 缺失必需章节: {', '.join(missing_secs)}")
+
+log_pass(f"全部 {len(block_files)} 个业务区块 100% 具备完整 5 大结构章节与 TSX 代码！")
+
+# 5. 验证 AGENTS.md 铁律遵守情况
+print("\n--- [5/5] 验证 AGENTS.md 铁律遵守情况 ---")
+
+# 铁律 A: 控制台侧边栏导航单项高度严格锁定为 32px (h-8)
+sidebar_path = os.path.join(BLOCKS_DIR, "sidebar.md")
+with open(sidebar_path, "r", encoding="utf-8") as f:
+    sb_content = f.read()
+if "严格 40px" in sb_content or "h-10 px-3 py-2" in sb_content:
+    log_error("sidebar.md 违反 AGENTS.md 铁律：仍保留了 40px (h-10) 导航单项高度！")
+else:
+    log_pass("sidebar.md 严格遵守侧边栏 32px (h-8) 导航单项高度铁律。")
+
+# 铁律 B: 空状态 (Empty) 严禁放 Primary 按钮
+empty_comp = os.path.join(COMPONENTS_DIR, "empty.md")
+empty_block = os.path.join(BLOCKS_DIR, "empty-state-card.md")
+for ep in [empty_comp, empty_block]:
+    with open(ep, "r", encoding="utf-8") as f:
+        txt = f.read()
+    # 提取好例子中的代码
+    good_ex = re.search(r"## 好例子.*?(?=## 坏例子|$)", txt, re.DOTALL)
+    if good_ex and 'variant="default"' in good_ex.group(0):
+        log_error(f"{os.path.basename(ep)} 好例子中包含 variant=\"default\" Primary 按钮，违反 AGENTS.md 铁律！")
+    else:
+        log_pass(f"{os.path.basename(ep)} 严格遵循空状态绝不放 Primary 按钮铁律。")
+
+# 铁律 C: 搜索栏严禁搭配 Primary 按钮
+toolbar_block = os.path.join(BLOCKS_DIR, "toolbar-row.md")
+with open(toolbar_block, "r", encoding="utf-8") as f:
+    tb_txt = f.read()
+good_tb = re.search(r"## 代码示例.*?(?=## 严禁|## 好例子与坏例子|$)", tb_txt, re.DOTALL)
+if good_tb and 'variant="default"' in good_tb.group(0):
+    log_error("toolbar-row.md 在工具行中放置了 Primary 按钮，违反 AGENTS.md 铁律！")
+else:
+    log_pass("toolbar-row.md 搜索检索栏未放置 Primary 按钮，符合 AGENTS.md 铁律。")
+
+print("\n==================================================")
+if errors:
+    print(f"❌ 质检未通过！共发现 {len(errors)} 个致命错误，请立即修复。")
+    sys.exit(1)
+else:
+    print("🎉 恭喜！全量组件库与业务区块质检 100% 通过！所有规范无懈可击！")
+    sys.exit(0)

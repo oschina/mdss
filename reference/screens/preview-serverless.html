@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Token 资源包 — MoArk 控制台 (开放式主从展开表格 1:1 对齐)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            primary: {
+              DEFAULT: '#2563eb', // MoArk 拍板统一主色 (blue-600)
+              hover: '#1d4ed8',   // blue-700
+              foreground: '#ffffff',
+            },
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --fg: #0f172a;
+      --card-bg: #ffffff;
+      --card-fg: #0f172a;
+      --border: #e2e8f0;
+      --muted: #f8fafc;
+      --muted-fg: #64748b;
+    }
+    .dark {
+      --bg: #090d16;
+      --fg: #f8fafc;
+      --card-bg: #0f172a;
+      --card-fg: #f8fafc;
+      --border: #1e293b;
+      --muted: #111827;
+      --muted-fg: #94a3b8;
+    }
+    body {
+      background-color: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", sans-serif;
+    }
+    .font-mono {
+      font-family: "Menlo", "Consolas", "Courier New", monospace;
+    }
+    .scrollbar-mini::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+    .scrollbar-mini::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .scrollbar-mini::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 9999px;
+    }
+    .scrollbar-mini::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.5);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased transition-colors duration-200">
+
+  <!-- ========================================== -->
+  <!-- 1. 全局顶栏 (Block: global-nav) - 严格 60px / 主导航水平居中 / 右侧全正圆形按钮 -->
+  <!-- ========================================== -->
+  <header class="relative h-[60px] border-b border-slate-200 dark:border-slate-800 px-4 lg:px-6 flex items-center justify-between bg-white dark:bg-slate-900 shrink-0 sticky top-0 z-40 transition-colors">
+    
+    <!-- 1.1 左侧：品牌 Logo + 组织上下文切换器 -->
+    <div class="flex items-center gap-4 select-none">
+      <div class="flex items-center gap-2">
+        <span class="text-blue-600 dark:text-blue-500 text-xl font-black tracking-tighter">MoArk</span>
+        <span class="text-xs text-slate-500 font-normal">模力方舟</span>
+      </div>
+
+      <!-- 组织上下文切换器 (当前选中为 开源中国 · 组织) -->
+      <div class="hidden sm:flex items-center">
+        <button
+          type="button"
+          onclick="alert('打开组织切换器')"
+          class="flex items-center gap-2 h-9 px-2.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 transition-colors text-xs"
+        >
+          <svg class="h-4 w-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+          </svg>
+          <span class="font-medium max-w-[90px] truncate">开源中国</span>
+          <span class="h-[18px] px-1 inline-flex items-center text-[10px] rounded border border-blue-600/70 dark:border-blue-500/70 text-blue-600 dark:text-blue-400 font-normal leading-none">
+            组织
+          </span>
+          <span class="h-4 w-[1px] bg-slate-200 dark:bg-slate-700"></span>
+          <svg class="h-3 w-3 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 1.2 中间：主航道导航序列 (绝对居中) -->
+    <nav class="hidden md:flex items-center gap-1 lg:gap-2 absolute left-1/2 -translate-x-1/2">
+      <a href="#products" class="px-3 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">产品</a>
+      <a href="#models" class="px-3 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">模型广场</a>
+      <a href="#compute" class="px-3 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">算力市场</a>
+      <a href="#training" class="px-3 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">模型微调</a>
+      <a href="#pocketclaw" class="relative px-3 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
+        PocketClaw
+        <span class="absolute -top-1 right-0 px-1 py-0.2 bg-red-600 text-white text-[9px] font-bold rounded-sm leading-tight">HOT</span>
+      </a>
+      <a href="#docs" class="px-3 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">文档</a>
+    </nav>
+
+    <!-- 1.3 右侧：40px 正圆工具群 + 深浅主题切换 + 头像 -->
+    <div class="flex items-center gap-2">
+      <!-- 搜索快捷按钮 (40px 正圆) -->
+      <button class="w-10 h-10 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="搜索 (⌘K)">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+      </button>
+
+      <!-- 深浅主题切换按钮 (40px 正圆) -->
+      <button id="themeToggleBtn" onclick="toggleTheme()" class="w-10 h-10 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="切换深浅主题">
+        <!-- 太阳图标 (浅色显示) -->
+        <svg id="sunIcon" class="w-5 h-5 hidden dark:block text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 9h-1m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+        </svg>
+        <!-- 月亮图标 (深色显示) -->
+        <svg id="moonIcon" class="w-5 h-5 block dark:hidden text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+        </svg>
+      </button>
+
+      <!-- 个人头像 -->
+      <div class="w-9 h-9 rounded-full bg-blue-600/10 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400 flex items-center justify-center text-xs font-semibold select-none border border-blue-500/20">
+        PF
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================== -->
+  <!-- 2. 控制台主框架 (Block: nav-shell) = 侧边栏 + 通栏标头 + 主内容区 -->
+  <!-- ========================================== -->
+  <div class="flex-1 flex overflow-hidden">
+    
+    <!-- 2.1 垂直侧边栏 (Block: sidebar) - 严格 272px / 严格 32px 锁定 / 中性灰底激活 -->
+    <aside class="w-[272px] shrink-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col justify-between overflow-y-auto select-none transition-colors hidden md:flex">
+      <div class="p-3 space-y-5">
+        <!-- 顶置工作台入口 -->
+        <a href="#workbench" class="flex items-center gap-2.5 px-3 h-8 rounded text-sm font-normal text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+          </svg>
+          <span class="truncate">组织工作台</span>
+        </a>
+
+        <!-- 分组 1: 资源 -->
+        <div>
+          <div class="flex items-center justify-between px-3 mb-1">
+            <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">资源</span>
+            <button class="w-4 h-4 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center text-xs" title="新建资源">+</button>
+          </div>
+          <div class="space-y-0.5">
+            <a href="#available-models" class="flex items-center justify-between px-3 h-8 rounded text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap">
+              <span class="flex items-center gap-2.5 truncate">
+                <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
+                可用模型
+              </span>
+              <span class="text-xs text-slate-400 font-mono">227</span>
+            </a>
+
+            <!-- 当前激活项: Token 资源包 (严格 32px 锁定 / 中性灰底 / 深色粗字) -->
+            <a href="#serverless" class="flex items-center justify-between px-3 h-8 rounded text-sm font-semibold bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white transition-colors whitespace-nowrap">
+              <span class="flex items-center gap-2.5 truncate">
+                <svg class="w-4 h-4 text-slate-900 dark:text-white shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
+                Token 资源包
+              </span>
+              <span class="px-1.5 py-0.2 text-[11px] font-mono font-medium rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">2</span>
+            </a>
+
+            <a href="#compute-containers" class="flex items-center justify-between px-3 h-8 rounded text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap">
+              <span class="flex items-center gap-2.5 truncate">
+                <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01" /></svg>
+                算力容器
+              </span>
+              <span class="text-xs text-slate-400 font-mono">3</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- 分组 2: 治理 -->
+        <div>
+          <div class="px-3 mb-1 text-xs font-medium text-slate-400 uppercase tracking-wider">治理</div>
+          <div class="space-y-0.5">
+            <a href="#router" class="flex items-center px-3 h-8 rounded text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+              <span class="truncate">模型智能路由</span>
+            </a>
+            <a href="#whitelist" class="flex items-center px-3 h-8 rounded text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+              <span class="truncate">模型白名单</span>
+            </a>
+            <a href="#statistics" class="flex items-center px-3 h-8 rounded text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+              <span class="truncate">统计与日志</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- 分组 3: 费用 -->
+        <div>
+          <div class="px-3 mb-1 text-xs font-medium text-slate-400 uppercase tracking-wider">费用</div>
+          <div class="space-y-0.5">
+            <a href="#billing" class="flex items-center px-3 h-8 rounded text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+              <span class="truncate">费用中心</span>
+            </a>
+            <a href="#orders" class="flex items-center px-3 h-8 rounded text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+              <span class="truncate">订单与发票</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 2.2 右侧主体内容容器 (独立滚动) -->
+    <div class="flex-1 flex flex-col overflow-y-auto bg-white dark:bg-slate-950 transition-colors">
+      
+      <!-- ========================================== -->
+      <!-- 3. 通栏页面标头 (Block: page-header) - 100% 贯穿 / 浅灰底 / 48px 彩色风车图标 -->
+      <!-- ========================================== -->
+      <section class="w-full border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 py-6 px-4 sm:px-6 shrink-0 transition-colors">
+        <div class="mx-auto w-full max-w-[1440px] flex flex-wrap items-center justify-between gap-4">
+          <!-- 左侧：48px 渐变风车图标 + 主标题 -->
+          <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-lg bg-gradient-to-tr from-blue-600 via-cyan-500 to-indigo-600 flex items-center justify-center shadow-sm shrink-0">
+              <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6">
+                <path d="M12 2v20M2 12h20M7 7l10 10M17 7L7 17" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="text-xl font-semibold text-slate-900 dark:text-slate-100">Token 资源包</h1>
+            </div>
+          </div>
+
+          <!-- 右侧：动作按钮 -->
+          <div class="flex items-center gap-3">
+            <!-- 演示调试按钮: 切换真实数据 vs 空状态 -->
+            <button
+              type="button"
+              onclick="toggleEmptyState()"
+              class="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 rounded-md transition-colors"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+              <span id="emptyBtnText">模拟空状态</span>
+            </button>
+
+            <!-- 真实生产页面按钮：购买 Token 资源包 (次级 Outline 样式 / 礼盒图标) -->
+            <a
+              href="#buy-package"
+              onclick="alert('前往订购页: /serverless-api/order?namespace=oschina')"
+              class="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-md text-sm font-medium border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-sm transition-colors"
+            >
+              <svg class="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+              </svg>
+              购买 Token 资源包
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- 4. 主数据工作区 (Block: expandable-data-table) -->
+      <!-- ========================================== -->
+      <main class="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 py-6">
+        
+        <!-- 空状态容灾容器 (默认隐藏) -->
+        <div id="emptyContainer" class="hidden py-16 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-lg">
+          <div class="w-12 h-12 mx-auto rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 mb-3">
+            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" /></svg>
+          </div>
+          <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100">暂无任何 Token 资源包</h3>
+          <p class="text-sm text-slate-500 mt-1 max-w-sm mx-auto">当前组织尚未采购或分配任何 Token 资源包。购买后即可统一管理额度与流水。</p>
+          <div class="mt-5">
+            <!-- 严格遵守 AGENTS.md: 空状态只放 Outline 次要按钮 -->
+            <button onclick="toggleEmptyState()" class="inline-flex items-center justify-center h-9 px-4 rounded-md text-sm font-medium border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors">
+              返回资源包列表
+            </button>
+          </div>
+        </div>
+
+        <!-- 真实开放式数据表格容器 (variant="open") -->
+        <div id="tableContainer" class="w-full scrollbar-mini overflow-x-auto">
+          <table class="w-full text-left text-sm border-collapse">
+            
+            <!-- 8 列开放式表头 -->
+            <thead>
+              <tr class="h-10 border-b border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-slate-900/40 whitespace-nowrap">
+                <th class="px-4 py-2 w-[140px] whitespace-nowrap">编号</th>
+                <th class="px-4 py-2 whitespace-nowrap">服务</th>
+                <th class="px-4 py-2 w-[100px] whitespace-nowrap">状态</th>
+                <th class="px-4 py-2 text-right w-[160px] font-mono whitespace-nowrap">总额</th>
+                <th class="px-4 py-2 text-right w-[160px] font-mono whitespace-nowrap">余额</th>
+                <th class="px-4 py-2 w-[200px] whitespace-nowrap">创建人</th>
+                <th class="px-4 py-2 w-[160px] whitespace-nowrap">购买时间</th>
+                <th class="px-4 py-2 w-[180px] whitespace-nowrap">操作</th>
+              </tr>
+            </thead>
+
+            <!-- 数据行主体 -->
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+              
+              <!-- 记录 1: 红薯 1,000,000 元 (默认展开调用详情) -->
+              <tr id="row-1" class="transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-900/40 bg-slate-50/30 dark:bg-slate-900/20">
+                <td class="px-4 py-3.5 font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                  D5EAGU5K3S1C
+                </td>
+                <td class="px-4 py-3.5 whitespace-nowrap">
+                  <a href="#pkg-1" class="font-medium text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap">
+                    全模型 Token 资源包
+                    <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+                  </a>
+                </td>
+                <td class="px-4 py-3.5 whitespace-nowrap">
+                  <span class="inline-block rounded px-2 text-xs leading-5 font-normal bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 whitespace-nowrap">
+                    已到期
+                  </span>
+                </td>
+                <td class="px-4 py-3.5 text-right font-mono font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                  1,000,000.00 元
+                </td>
+                <td class="px-4 py-3.5 text-right font-mono font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                  978,203.84 元
+                </td>
+                <td class="px-4 py-3.5 whitespace-nowrap">
+                  <div class="flex items-center gap-2 flex-nowrap whitespace-nowrap">
+                    <div class="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-300 flex items-center justify-center text-[10px] font-bold shrink-0">
+                      红
+                    </div>
+                    <span class="text-sm font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">红薯</span>
+                  </div>
+                </td>
+                <td class="px-4 py-3.5 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                  2026-08-09 16:31
+                </td>
+                <td class="px-4 py-3.5 whitespace-nowrap">
+                  <div class="flex items-center gap-3 text-sm flex-nowrap whitespace-nowrap">
+                    <a href="#renew" onclick="alert('进入续费流程')" class="text-blue-600 dark:text-blue-400 hover:underline font-medium whitespace-nowrap shrink-0">续费</a>
+                    <a href="#orders" onclick="alert('进入订单流水')" class="text-blue-600 dark:text-blue-400 hover:underline font-medium whitespace-nowrap shrink-0">订单</a>
+                    <button
+                      type="button"
+                      onclick="toggleExpand('detail-1', 'arrow-1', 'btn-text-1')"
+                      class="text-blue-600 dark:text-blue-400 hover:underline font-medium inline-flex items-center gap-0.5 whitespace-nowrap shrink-0"
+                    >
+                      <span id="btn-text-1">收起详情</span>
+                      <svg id="arrow-1" class="w-3.5 h-3.5 rotate-180 transition-transform duration-200 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                      </svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- 记录 1 内嵌展开行: 最近调用流水 (13 列高密度嵌套表) -->
+              <tr id="detail-1" class="bg-transparent">
+                <td colspan="8" class="p-0 border-b border-slate-200 dark:border-slate-800">
+                  <div class="bg-slate-50/80 dark:bg-slate-900/70 p-5 space-y-3.5 border-y border-slate-200/80 dark:border-slate-800/80">
+                    
+                    <!-- 子面板头部 -->
+                    <div class="flex items-center justify-between">
+                      <div class="flex items-center gap-2">
+                        <span class="text-sm font-semibold text-slate-900 dark:text-slate-100">最近调用</span>
+                        <span class="text-xs text-slate-500 font-mono">(关联资源: D5EAGU5K3S1C)</span>
+                      </div>
+                      <a
+                        href="#all-logs"
+                        onclick="alert('跳转至完整用量日志: /oschina/dashboard/statistics/usage-logs?resources=28142&p=1')"
+                        class="text-xs text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1 font-medium"
+                      >
+                        查看更多历史记录
+                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
+                      </a>
+                    </div>
+
+                    <!-- 13 列从表 -->
+                    <div class="overflow-x-auto rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                      <table class="w-full text-xs text-left">
+                        <thead>
+                          <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 h-8 text-slate-500 dark:text-slate-400 font-medium whitespace-nowrap">
+                            <th class="px-3">调用者</th>
+                            <th class="px-3">请求时间</th>
+                            <th class="px-3 font-mono">Trace ID</th>
+                            <th class="px-3">令牌名称</th>
+                            <th class="px-3">资源</th>
+                            <th class="px-3">API</th>
+                            <th class="px-3">请求 IP</th>
+                            <th class="px-3 text-center">状态码</th>
+                            <th class="px-3">性能耗时</th>
+                            <th class="px-3">字节 (KB)</th>
+                            <th class="px-3 text-right font-mono">Tokens (入/出)</th>
+                            <th class="px-3 text-right font-mono">价格 (元)</th>
+                            <th class="px-3 text-center">操作</th>
+                          </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60 whitespace-nowrap">
+                          <!-- 流水 1 -->
+                          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                            <td class="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">
+                              彭文辉 <span class="text-slate-400 font-normal text-[11px]">(公有云/研发C组)</span>
+                            </td>
+                            <td class="px-3 py-2 text-slate-500">2026-08-11 15:57</td>
+                            <td class="px-3 py-2 font-mono text-slate-500 text-[11px]">
+                              <button onclick="copyText('7eee7d2e9c184ea48a9b3ee451f', this)" class="hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1" title="点击复制 Trace ID">
+                                <span>7eee7d2e…ee451f</span>
+                                <svg class="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                              </button>
+                            </td>
+                            <td class="px-3 py-2 text-slate-600 dark:text-slate-300">pengwhi</td>
+                            <td class="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">
+                              Claude Opus 4.8 专线
+                            </td>
+                            <td class="px-3 py-2 text-slate-500">文本对话</td>
+                            <td class="px-3 py-2 font-mono text-slate-500">167.234.*.*</td>
+                            <td class="px-3 py-2 text-center">
+                              <span class="inline-block px-1.5 py-0.2 rounded text-[10px] font-mono font-medium bg-green-50 text-green-700 border border-green-200 dark:bg-green-950/40 dark:text-green-400 dark:border-green-800">
+                                200
+                              </span>
+                            </td>
+                            <td class="px-3 py-2 font-mono text-slate-500">
+                              35.38s <span class="text-[10px] text-slate-400">(70.3 tok/s)</span>
+                            </td>
+                            <td class="px-3 py-2 font-mono text-slate-500">30.74</td>
+                            <td class="px-3 py-2 text-right font-mono font-medium text-slate-900 dark:text-slate-100">
+                              136,306 / 2,487
+                            </td>
+                            <td class="px-3 py-2 text-right font-mono font-medium text-slate-900 dark:text-slate-100">
+                              4.138
+                            </td>
+                            <td class="px-3 py-2 text-center">
+                              <button onclick="alert('查看该日志请求详情')" class="text-blue-600 dark:text-blue-400 hover:underline">详情</button>
+                            </td>
+                          </tr>
+
+                          <!-- 流水 2 -->
+                          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                            <td class="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">
+                              詹庆生 <span class="text-slate-400 font-normal text-[11px]">(公有云/研发B组)</span>
+                            </td>
+                            <td class="px-3 py-2 text-slate-500">2026-08-11 15:52</td>
+                            <td class="px-3 py-2 font-mono text-slate-500 text-[11px]">9a41c0bf…78d310</td>
+                            <td class="px-3 py-2 text-slate-600 dark:text-slate-300">codex_client</td>
+                            <td class="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">
+                              DeepSeek-V4-Flash-0731
+                            </td>
+                            <td class="px-3 py-2 text-slate-500">文本对话</td>
+                            <td class="px-3 py-2 font-mono text-slate-500">113.104.*.*</td>
+                            <td class="px-3 py-2 text-center">
+                              <span class="inline-block px-1.5 py-0.2 rounded text-[10px] font-mono font-medium bg-green-50 text-green-700 border border-green-200 dark:bg-green-950/40 dark:text-green-400 dark:border-green-800">
+                                200
+                              </span>
+                            </td>
+                            <td class="px-3 py-2 font-mono text-slate-500">
+                              12.10s <span class="text-[10px] text-slate-400">(112.5 tok/s)</span>
+                            </td>
+                            <td class="px-3 py-2 font-mono text-slate-500">14.20</td>
+                            <td class="px-3 py-2 text-right font-mono font-medium text-slate-900 dark:text-slate-100">
+                              24,510 / 1,200
+                            </td>
+                            <td class="px-3 py-2 text-right font-mono font-medium text-slate-900 dark:text-slate-100">
+                              0.0438
+                            </td>
+                            <td class="px-3 py-2 text-center">
+                              <button onclick="alert('查看该日志请求详情')" class="text-blue-600 dark:text-blue-400 hover:underline">详情</button>
+                            </td>
+                          </tr>
+
+                          <!-- 流水 3 (400 错误态) -->
+                          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                            <td class="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">
+                              白洋 <span class="text-slate-400 font-normal text-[11px]">(OSC 社区)</span>
+                            </td>
+                            <td class="px-3 py-2 text-slate-500">2026-08-11 15:30</td>
+                            <td class="px-3 py-2 font-mono text-slate-500 text-[11px]">3d22b8ca…991ab4</td>
+                            <td class="px-3 py-2 text-slate-600 dark:text-slate-300">OSC 社区-白洋</td>
+                            <td class="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">
+                              gpt-5.6-luna (号池)
+                            </td>
+                            <td class="px-3 py-2 text-slate-500">文本对话</td>
+                            <td class="px-3 py-2 font-mono text-slate-500">120.231.*.*</td>
+                            <td class="px-3 py-2 text-center">
+                              <span class="inline-block px-1.5 py-0.2 rounded text-[10px] font-mono font-medium bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                                400
+                              </span>
+                            </td>
+                            <td class="px-3 py-2 font-mono text-slate-500">
+                              0.85s <span class="text-[10px] text-slate-400">(0 tok/s)</span>
+                            </td>
+                            <td class="px-3 py-2 font-mono text-slate-500">0.45</td>
+                            <td class="px-3 py-2 text-right font-mono font-medium text-slate-900 dark:text-slate-100">
+                              1,024 / 0
+                            </td>
+                            <td class="px-3 py-2 text-right font-mono font-medium text-slate-900 dark:text-slate-100">
+                              0.000
+                            </td>
+                            <td class="px-3 py-2 text-center">
+                              <button onclick="alert('查看该日志请求详情')" class="text-blue-600 dark:text-blue-400 hover:underline">详情</button>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- 记录 2: 曾凯圳 11,300 元 (默认折叠) -->
+              <tr id="row-2" class="transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-900/40">
+                <td class="px-4 py-3.5 font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                  KUKYXDIGSIQC
+                </td>
+                <td class="px-4 py-3.5 whitespace-nowrap">
+                  <a href="#pkg-2" class="font-medium text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap">
+                    全模型 Token 资源包
+                    <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+                  </a>
+                </td>
+                <td class="px-4 py-3.5 whitespace-nowrap">
+                  <span class="inline-block rounded px-2 text-xs leading-5 font-normal bg-red-50 text-red-600 border border-red-200 dark:bg-red-950/40 dark:text-red-400 dark:border-red-800 whitespace-nowrap">
+                    已用完
+                  </span>
+                </td>
+                <td class="px-4 py-3.5 text-right font-mono font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                  11,300.00 元
+                </td>
+                <td class="px-4 py-3.5 text-right font-mono font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                  0 元
+                </td>
+                <td class="px-4 py-3.5 whitespace-nowrap">
+                  <div class="flex items-center gap-2 flex-nowrap whitespace-nowrap">
+                    <div class="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 flex items-center justify-center text-[10px] font-bold shrink-0">
+                      曾
+                    </div>
+                    <span class="text-sm font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">曾凯圳</span>
+                    <span class="text-xs text-slate-400 font-normal whitespace-nowrap">(公有云/产品)</span>
+                  </div>
+                </td>
+                <td class="px-4 py-3.5 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                  2026-08-07 18:26
+                </td>
+                <td class="px-4 py-3.5 whitespace-nowrap">
+                  <div class="flex items-center gap-3 text-sm flex-nowrap whitespace-nowrap">
+                    <a href="#renew" onclick="alert('进入续费流程')" class="text-blue-600 dark:text-blue-400 hover:underline font-medium whitespace-nowrap shrink-0">续费</a>
+                    <a href="#orders" onclick="alert('进入订单流水')" class="text-blue-600 dark:text-blue-400 hover:underline font-medium whitespace-nowrap shrink-0">订单</a>
+                    <button
+                      type="button"
+                      onclick="toggleExpand('detail-2', 'arrow-2', 'btn-text-2')"
+                      class="text-blue-600 dark:text-blue-400 hover:underline font-medium inline-flex items-center gap-0.5 whitespace-nowrap shrink-0"
+                    >
+                      <span id="btn-text-2">调用详情</span>
+                      <svg id="arrow-2" class="w-3.5 h-3.5 transition-transform duration-200 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                      </svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- 记录 2 内嵌展开行: 默认隐藏 -->
+              <tr id="detail-2" class="hidden bg-transparent">
+                <td colspan="8" class="p-0 border-b border-slate-200 dark:border-slate-800">
+                  <div class="bg-slate-50/80 dark:bg-slate-900/70 p-5 space-y-3.5 border-y border-slate-200/80 dark:border-slate-800/80">
+                    <div class="flex items-center justify-between">
+                      <div class="flex items-center gap-2">
+                        <span class="text-sm font-semibold text-slate-900 dark:text-slate-100">最近调用</span>
+                        <span class="text-xs text-slate-500 font-mono">(关联资源: KUKYXDIGSIQC)</span>
+                      </div>
+                      <a href="#all-logs" class="text-xs text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1 font-medium">
+                        查看更多历史记录
+                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
+                      </a>
+                    </div>
+                    <div class="overflow-x-auto rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-center text-xs text-slate-500">
+                      该资源包余额已用尽，暂无近 24 小时内的最新调用流水。
+                    </div>
+                  </div>
+                </td>
+              </tr>
+
+            </tbody>
+          </table>
+        </div>
+      </main>
+
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- 5. 悬浮辅助按钮群 (Block: floating-action-buttons) -->
+  <!-- ========================================== -->
+  <div class="fixed right-6 bottom-6 flex flex-col gap-3 z-50">
+    <button
+      onclick="alert('开启在线客服会话')"
+      class="w-11 h-11 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-lg flex items-center justify-center transition-all hover:scale-105 active:scale-95"
+      title="在线客服"
+    >
+      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z" />
+      </svg>
+    </button>
+    <button
+      onclick="alert('打开反馈表单: https://gitee.com/moark/feedback/issues/new')"
+      class="w-11 h-11 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-lg flex items-center justify-center transition-all hover:scale-105 active:scale-95"
+      title="反馈建议"
+    >
+      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+      </svg>
+    </button>
+  </div>
+
+  <!-- 交互脚本 -->
+  <script>
+    // 1. 深浅双主题切换
+    function toggleTheme() {
+      const html = document.documentElement;
+      if (html.classList.contains('dark')) {
+        html.classList.remove('dark');
+        html.classList.add('light');
+        localStorage.setItem('theme', 'light');
+      } else {
+        html.classList.remove('light');
+        html.classList.add('dark');
+        localStorage.setItem('theme', 'dark');
+      }
+    }
+
+    // 初始化读取本地存储的主题
+    if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      document.documentElement.classList.add('dark');
+      document.documentElement.classList.remove('light');
+    } else {
+      document.documentElement.classList.add('light');
+      document.documentElement.classList.remove('dark');
+    }
+
+    // 2. 主从折叠展开切换
+    function toggleExpand(detailId, arrowId, btnTextId) {
+      const detailRow = document.getElementById(detailId);
+      const arrowIcon = document.getElementById(arrowId);
+      const btnText = document.getElementById(btnTextId);
+
+      if (detailRow.classList.contains('hidden')) {
+        detailRow.classList.remove('hidden');
+        arrowIcon.classList.add('rotate-180');
+        btnText.textContent = '收起详情';
+      } else {
+        detailRow.classList.add('hidden');
+        arrowIcon.classList.remove('rotate-180');
+        btnText.textContent = '调用详情';
+      }
+    }
+
+    // 3. 空状态与真实表格切换
+    let isEmpty = false;
+    function toggleEmptyState() {
+      isEmpty = !isEmpty;
+      const emptyContainer = document.getElementById('emptyContainer');
+      const tableContainer = document.getElementById('tableContainer');
+      const emptyBtnText = document.getElementById('emptyBtnText');
+
+      if (isEmpty) {
+        emptyContainer.classList.remove('hidden');
+        tableContainer.classList.add('hidden');
+        emptyBtnText.textContent = '恢复数据';
+      } else {
+        emptyContainer.classList.add('hidden');
+        tableContainer.classList.remove('hidden');
+        emptyBtnText.textContent = '模拟空状态';
+      }
+    }
+
+    // 4. Trace ID 复制轻量反馈 (遵守 AGENTS.md 1.8 秒自动复位铁律)
+    function copyText(text, btn) {
+      navigator.clipboard?.writeText(text);
+      const originalHtml = btn.innerHTML;
+      btn.innerHTML = '<span class="text-green-600 dark:text-green-400 font-medium text-[11px]">已复制!</span>';
+      setTimeout(() => {
+        btn.innerHTML = originalHtml;
+      }, 1800);
+    }
+  </script>
+</body>
+</html>

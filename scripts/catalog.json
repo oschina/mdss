@@ -1,0 +1,1669 @@
+{
+  "version": "1.0.0",
+  "name": "MDSS Architecture Catalog",
+  "description": "MoArk Design System Skill (MDSS) 三级范例金字塔元数据资产索引与规则知识库",
+  "figmaSources": {
+    "designSystem": {
+      "title": "MoArk-Design-System",
+      "fileKey": "lSA7p2jnDxwymLKJC2AKX4",
+      "url": "https://www.figma.com/design/lSA7p2jnDxwymLKJC2AKX4/MoArk-Design-System",
+      "role": "设计系统基元与基础组件库",
+      "description": "包含 Tailwind 标准色阶、21 种 Typography、双主题语义色、核心原子组件（Button/Badge/Input 等）与运行状态角标体系"
+    },
+    "productionDesign": {
+      "title": "MoArk",
+      "fileKey": "6AExmD4DmJ0I8gHjfvQDri",
+      "url": "https://www.figma.com/design/6AExmD4DmJ0I8gHjfvQDri/MoArk",
+      "role": "生产级业务设计稿与控制台真实页面",
+      "description": "包含可用模型广场、Token 资源包明细、统计与日志监控仪表盘、API 密钥凭证管理等四大核心业务页面与 20 大复合区块"
+    }
+  },
+  "ironLaws": [
+    {
+      "id": "single-primary",
+      "title": "单页唯一 Primary 按钮",
+      "summary": "每个页面只允许存在一个实心主按钮（Primary），列表即时搜索栏与空状态（Empty）严禁配置 Primary 按钮。",
+      "reason": "如果什么都重要，就等于什么都不重要。全局唯一核心动作聚焦，避免视觉竞争。"
+    },
+    {
+      "id": "tabular-numeral-right-align",
+      "title": "表格金额与配额严格等宽右对齐",
+      "summary": "金融、金额与配额类表格列必须严格靠右对齐并使用等宽字体（text-right font-mono），关键数据列与操作列单行防折行（whitespace-nowrap）。",
+      "reason": "等宽字体与右对齐确保千分位和小数点纵向严格对齐，避免字符宽度不均造成的视觉跳跃，便于垂直扫视比对。"
+    },
+    {
+      "id": "sidebar-compact-locked",
+      "title": "控制台侧边栏高度与状态锁定",
+      "summary": "侧边栏单项高度严格锁定 40px (h-10)，内边距 px-3 py-2，激活项采用中性灰底深色字（bg-slate-100 text-slate-900 font-semibold），菜单项强制单行防折行。",
+      "reason": "严格对齐 Figma 官方业务原稿（Node 25827:36854）与线上生产环境，避免大面积高饱和色彩抢夺工作区主内容视觉焦点。"
+    }
+  ],
+  "pages": [
+    {
+      "id": "available-models",
+      "name": "可用模型",
+      "englishName": "Available Models",
+      "docPath": "reference/screens/available-models.md",
+      "tsxPath": "reference/screens/available-models.tsx",
+      "previewHtml": "reference/screens/preview.html",
+      "description": "模型检索与发现广场，包含核心模型卡片流、推荐挂标、多维分类筛选胶囊、工具栏与排序互斥视图切换",
+      "primaryAction": "申请接入 / 创建模型实例",
+      "firstActionAdvice": "推荐直接以 reference/screens/available-models.tsx 为脚手架复制并定制，优先复用已验证的 NavShell 与 FilterChipGroup，卡片流采用 ModelCard 与配套 Skeleton 骨架屏。",
+      "keywords": [
+        "模型广场",
+        "可用模型",
+        "模型列表",
+        "模型卡片",
+        "模型发现",
+        "模型检索",
+        "卡片流",
+        "available-models",
+        "model-square",
+        "models",
+        "cards",
+        "llm",
+        "deepseek",
+        "qwen",
+        "分类胶囊",
+        "筛选胶囊",
+        "工具栏",
+        "网格视图",
+        "列表视图",
+        "大模型",
+        "模型",
+        "model",
+        "available models",
+        "model card",
+        "card",
+        "算力规格",
+        "实例选配",
+        "规格选配"
+      ],
+      "blocks": [
+        "nav-shell",
+        "global-nav",
+        "sidebar",
+        "page-header",
+        "filter-chip-group",
+        "toolbar-row",
+        "model-card",
+        "config-spec-selector",
+        "empty-state-card",
+        "floating-action-buttons"
+      ],
+      "path": "reference/screens/available-models.md"
+    },
+    {
+      "id": "serverless",
+      "name": "Token 资源包",
+      "englishName": "Serverless / Token Packs",
+      "docPath": "reference/screens/serverless.md",
+      "tsxPath": "reference/screens/serverless.tsx",
+      "previewHtml": "reference/screens/preview-serverless.html",
+      "description": "Token 充值与用量流水管理，开放式数据表格、金额右对齐等宽、主从嵌套折叠展开调用明细流水",
+      "primaryAction": "购买资源包 / 立即充值",
+      "firstActionAdvice": "推荐直接以 reference/screens/serverless.tsx 为脚手架复制并定制，核心复用 ExpandableDataTable 实现开放式主表与内嵌流水折叠展开，注意金额与数字严格等宽右对齐。",
+      "keywords": [
+        "token流水",
+        "资源包",
+        "serverless",
+        "订单",
+        "充值",
+        "主从展开",
+        "调用流水",
+        "嵌套表格",
+        "财务",
+        "金额",
+        "开放式表格",
+        "调用明细",
+        "折叠明细",
+        "算力包",
+        "余额",
+        "token明细",
+        "明细表格",
+        "流水表格",
+        "用量明细",
+        "token",
+        "token消耗",
+        "token-pack",
+        "order",
+        "billing",
+        "expandable",
+        "tokens",
+        "finance",
+        "流水",
+        "明细",
+        "token packs",
+        "token pack",
+        "表格",
+        "发票",
+        "开票",
+        "待开票",
+        "发票汇总",
+        "invoice"
+      ],
+      "blocks": [
+        "nav-shell",
+        "global-nav",
+        "sidebar",
+        "page-header",
+        "invoice-summary-banner",
+        "expandable-data-table",
+        "data-table-shell",
+        "code-snippet-box",
+        "empty-state-card",
+        "floating-action-buttons"
+      ],
+      "path": "reference/screens/serverless.md"
+    },
+    {
+      "id": "statistics",
+      "name": "统计与日志",
+      "englishName": "Statistics / Usage Analytics",
+      "docPath": "reference/screens/statistics.md",
+      "tsxPath": "reference/screens/statistics.tsx",
+      "previewHtml": "reference/screens/preview-statistics.html",
+      "description": "用量指标与时序监控看板，DateRangePicker 日期区间选择、4 联排指标概览卡片、轻量响应式 SVG 趋势图表与模型分布",
+      "primaryAction": "导出报表 / 导出日志",
+      "firstActionAdvice": "推荐直接以 reference/screens/statistics.tsx 为脚手架复制并定制，直接接入 StatsMetricCard 4联排看板与 UsageTrendChart 自适应轻量 SVG 趋势图表，时序数据注意空状态容灾。",
+      "keywords": [
+        "用量图表",
+        "指标监控",
+        "统计分析",
+        "监控看板",
+        "时序图表",
+        "token用量",
+        "调用趋势",
+        "统计日志",
+        "费用中心",
+        "看板",
+        "仪表盘",
+        "折线图",
+        "日期区间",
+        "图表看板",
+        "监控",
+        "指标",
+        "statistics",
+        "analytics",
+        "metrics",
+        "chart",
+        "trend",
+        "dashboard",
+        "date-range",
+        "统计",
+        "图表",
+        "用量",
+        "趋势",
+        "usage",
+        "charts",
+        "工作台总览",
+        "资产概览",
+        "指标卡片群",
+        "总览指标"
+      ],
+      "blocks": [
+        "nav-shell",
+        "global-nav",
+        "sidebar",
+        "page-header",
+        "overview-metric-grid",
+        "stats-metric-card",
+        "usage-trend-chart",
+        "quota-usage-card",
+        "toolbar-row",
+        "data-table-shell",
+        "empty-state-card",
+        "floating-action-buttons"
+      ],
+      "path": "reference/screens/statistics.md"
+    },
+    {
+      "id": "api-keys",
+      "name": "访问令牌",
+      "englishName": "API Keys / Credentials",
+      "docPath": "reference/screens/api-keys.md",
+      "tsxPath": "reference/screens/api-keys.tsx",
+      "previewHtml": "reference/screens/preview-api-keys.html",
+      "description": "API 访问凭证管理，开放式密钥表格、创建新密钥多维授权弹窗、Secret 单次展示警告与一键复制、撤销二次确认",
+      "primaryAction": "创建新令牌 (Create API Key)",
+      "firstActionAdvice": "推荐直接以 reference/screens/api-keys.tsx 为脚手架复制并定制，核心复用 ApiKeyDialogModal 凭证弹窗与 DataTableShell 开放式表格，严格实施 Secret 单次展示警告与 1.8s 复制复位。",
+      "keywords": [
+        "访问令牌",
+        "api密钥",
+        "访问凭证",
+        "安全弹窗",
+        "令牌管理",
+        "创建密钥",
+        "密钥",
+        "secret警告",
+        "权限配置",
+        "凭据",
+        "凭证",
+        "撤销确认",
+        "敏感信息",
+        "密钥管理",
+        "安全提示",
+        "api-keys",
+        "api-token",
+        "access-token",
+        "credentials",
+        "dialog",
+        "secret",
+        "permission",
+        "modal",
+        "apikey",
+        "令牌",
+        "访问凭证与安全弹窗",
+        "api key",
+        "api keys",
+        "apikeys",
+        "token"
+      ],
+      "blocks": [
+        "nav-shell",
+        "global-nav",
+        "sidebar",
+        "page-header",
+        "data-table-shell",
+        "api-key-dialog-modal",
+        "dialog-modal",
+        "code-snippet-box",
+        "empty-state-card",
+        "floating-action-buttons"
+      ],
+      "path": "reference/screens/api-keys.md"
+    }
+  ],
+  "blocks": [
+    {
+      "id": "nav-shell",
+      "name": "控制台全局布局外壳",
+      "category": "Shell & Navigation",
+      "path": "04-blocks/nav-shell.md",
+      "description": "控制台全局顶层布局外壳，自顶向下组合 global-nav + sidebar + page-header + 主内容滚动区",
+      "components": [
+        "button",
+        "badge",
+        "avatar",
+        "dropdown-menu",
+        "scroll-area",
+        "breadcrumb"
+      ],
+      "keywords": [
+        "外壳",
+        "布局外壳",
+        "控制台外壳",
+        "全局外壳",
+        "nav-shell",
+        "layout",
+        "shell",
+        "container"
+      ],
+      "filePath": "04-blocks/nav-shell.md",
+      "scenario": "控制台全局顶层布局外壳，自顶向下组合 global-nav + sidebar + page-header + 主内容滚动区"
+    },
+    {
+      "id": "global-nav",
+      "name": "全局顶栏",
+      "category": "Shell & Navigation",
+      "path": "04-blocks/global-nav.md",
+      "description": "全局顶栏，严格 60px 高度，含 Logo、组织微标签切换器、绝对居中主航道、40px 正圆形工具按钮与头像",
+      "components": [
+        "avatar",
+        "button",
+        "badge",
+        "dropdown-menu",
+        "tooltip"
+      ],
+      "keywords": [
+        "顶栏",
+        "导航栏",
+        "Header",
+        "顶部导航",
+        "global-nav",
+        "navbar",
+        "top-bar",
+        "header",
+        "nav"
+      ],
+      "filePath": "04-blocks/global-nav.md",
+      "scenario": "全局顶栏，严格 60px 高度，含 Logo、组织微标签切换器、绝对居中主航道、40px 正圆形工具按钮与头像"
+    },
+    {
+      "id": "sidebar",
+      "name": "垂直侧边栏",
+      "category": "Shell & Navigation",
+      "path": "04-blocks/sidebar.md",
+      "description": "垂直侧边栏，严格 272px 宽度，顶置工作台、快捷新建(+)、严格 40px 单项高度锁定、中性灰底激活项、单行防折行",
+      "components": [
+        "button",
+        "badge",
+        "scroll-area",
+        "tooltip"
+      ],
+      "keywords": [
+        "侧边栏",
+        "左侧菜单",
+        "侧栏导航",
+        "垂直导航",
+        "sidebar",
+        "aside",
+        "menu",
+        "navigation",
+        "侧栏"
+      ],
+      "filePath": "04-blocks/sidebar.md",
+      "scenario": "垂直侧边栏，严格 272px 宽度，顶置工作台、快捷新建(+)、严格 40px 单项高度锁定、中性灰底激活项、单行防折行"
+    },
+    {
+      "id": "page-header",
+      "name": "统一页面标头",
+      "category": "Shell & Navigation",
+      "path": "04-blocks/page-header.md",
+      "description": "统一页面标头，横向 100% 贯穿 Main Area，面包屑 + 24px 大标题 + 分类微标 + 承载页面唯一 Primary 按钮",
+      "components": [
+        "breadcrumb",
+        "badge",
+        "button"
+      ],
+      "keywords": [
+        "页面标头",
+        "页面标题",
+        "标头",
+        "页头",
+        "page-header",
+        "title",
+        "breadcrumb-header"
+      ],
+      "filePath": "04-blocks/page-header.md",
+      "scenario": "统一页面标头，横向 100% 贯穿 Main Area，面包屑 + 24px 大标题 + 分类微标 + 承载页面唯一 Primary 按钮"
+    },
+    {
+      "id": "global-footer",
+      "name": "全域统一页脚",
+      "category": "Shell & Navigation",
+      "path": "04-blocks/global-footer.md",
+      "description": "全域统一页脚，覆盖全站公共门户，5 业务分组、双重备案号与多语言切换",
+      "components": [
+        "select",
+        "button",
+        "separator"
+      ],
+      "keywords": [
+        "页脚",
+        "底部",
+        "Footer",
+        "全域页脚",
+        "global-footer",
+        "footer"
+      ],
+      "filePath": "04-blocks/global-footer.md",
+      "scenario": "全域统一页脚，覆盖全站公共门户，5 业务分组、双重备案号与多语言切换"
+    },
+    {
+      "id": "filter-chip-group",
+      "name": "分类筛选胶囊组",
+      "category": "Filter & Toolbar",
+      "path": "04-blocks/filter-chip-group.md",
+      "description": "分类筛选胶囊组，严格 28px~32px 紧凑高度，全圆角，多行自然平铺 flex-wrap，选中项蓝边蓝字浅蓝底",
+      "components": [
+        "button",
+        "badge"
+      ],
+      "keywords": [
+        "筛选胶囊",
+        "分类胶囊",
+        "标签组",
+        "分类筛选",
+        "filter-chip",
+        "chips",
+        "tags",
+        "filter",
+        "胶囊",
+        "筛选",
+        "分类"
+      ],
+      "filePath": "04-blocks/filter-chip-group.md",
+      "scenario": "分类筛选胶囊组，严格 28px~32px 紧凑高度，全圆角，多行自然平铺 flex-wrap，选中项蓝边蓝字浅蓝底"
+    },
+    {
+      "id": "toolbar-row",
+      "name": "列表工具行",
+      "category": "Filter & Toolbar",
+      "path": "04-blocks/toolbar-row.md",
+      "description": "列表工具条，排序下拉 + 搜索框带一键清空 + 网格/列表视图互斥切换，高度绝对齐平 h-9 (36px)",
+      "components": [
+        "input",
+        "select",
+        "toggle-group",
+        "button"
+      ],
+      "keywords": [
+        "工具条",
+        "工具栏",
+        "操作行",
+        "搜索工具行",
+        "toolbar",
+        "toolbar-row",
+        "search-bar",
+        "action-bar",
+        "搜索",
+        "search"
+      ],
+      "filePath": "04-blocks/toolbar-row.md",
+      "scenario": "列表工具条，排序下拉 + 搜索框带一键清空 + 网格/列表视图互斥切换，高度绝对齐平 h-9 (36px)"
+    },
+    {
+      "id": "floating-action-buttons",
+      "name": "悬浮辅助操作组",
+      "category": "Filter & Toolbar",
+      "path": "04-blocks/floating-action-buttons.md",
+      "description": "悬浮辅助操作组，右下角常驻在线客服与反馈圆形按钮",
+      "components": [
+        "button",
+        "tooltip"
+      ],
+      "keywords": [
+        "悬浮按钮",
+        "客服",
+        "反馈",
+        "floating-action",
+        "fab",
+        "support",
+        "help"
+      ],
+      "filePath": "04-blocks/floating-action-buttons.md",
+      "scenario": "悬浮辅助操作组，右下角常驻在线客服与反馈圆形按钮"
+    },
+    {
+      "id": "hero-banner",
+      "name": "首屏营销与价值号召区块",
+      "category": "Cards & Data Display",
+      "path": "04-blocks/hero-banner.md",
+      "description": "首屏营销与价值号召区块，超大标题 + 特性胶囊 + 双 CTA 行，承载单页唯一 Primary 按钮",
+      "components": [
+        "badge",
+        "button"
+      ],
+      "keywords": [
+        "Hero",
+        "横幅",
+        "首屏营销",
+        "号召区块",
+        "hero-banner",
+        "banner",
+        "cta"
+      ],
+      "filePath": "04-blocks/hero-banner.md",
+      "scenario": "首屏营销与价值号召区块，超大标题 + 特性胶囊 + 双 CTA 行，承载单页唯一 Primary 按钮"
+    },
+    {
+      "id": "model-card",
+      "name": "核心模型卡片",
+      "category": "Cards & Data Display",
+      "path": "04-blocks/model-card.md",
+      "description": "核心模型卡片，绝对贴角推荐挂标、左图右两行排布、单价 /M、两行截断、能力胶囊与官方矢量 Logo",
+      "components": [
+        "card",
+        "badge",
+        "button",
+        "skeleton"
+      ],
+      "keywords": [
+        "模型卡片",
+        "模型项",
+        "模型网格卡片",
+        "model-card",
+        "ai-model",
+        "card-item",
+        "llm-card",
+        "模型",
+        "卡片",
+        "模型广场",
+        "大模型",
+        "ai模型",
+        "model",
+        "models",
+        "card",
+        "cards",
+        "llm"
+      ],
+      "filePath": "04-blocks/model-card.md",
+      "scenario": "核心模型卡片，绝对贴角推荐挂标、左图右两行排布、单价 /M、两行截断、能力胶囊与官方矢量 Logo"
+    },
+    {
+      "id": "app-card",
+      "name": "应用市场卡片",
+      "category": "Cards & Data Display",
+      "path": "04-blocks/app-card.md",
+      "description": "应用市场卡片，48px 大圆角应用图标、官方认证标、两行简介、热度指标与体验按钮",
+      "components": [
+        "card",
+        "avatar",
+        "badge",
+        "button"
+      ],
+      "keywords": [
+        "应用卡片",
+        "应用市场",
+        "App卡片",
+        "app-card",
+        "marketplace"
+      ],
+      "filePath": "04-blocks/app-card.md",
+      "scenario": "应用市场卡片，48px 大圆角应用图标、官方认证标、两行简介、热度指标与体验按钮"
+    },
+    {
+      "id": "stats-metric-card",
+      "name": "指标概览卡片",
+      "category": "Cards & Data Display",
+      "path": "04-blocks/stats-metric-card.md",
+      "description": "工作台总览与报表核心卡，24px 加粗等宽大数字，红/绿趋势微标，支持 4 联排栅格布局",
+      "components": [
+        "card",
+        "badge",
+        "skeleton"
+      ],
+      "keywords": [
+        "指标卡",
+        "指标看板",
+        "数据卡片",
+        "概览卡",
+        "stats-card",
+        "metric-card",
+        "kpi",
+        "dashboard-card",
+        "指标",
+        "指标监控",
+        "概览",
+        "metric",
+        "metrics"
+      ],
+      "filePath": "04-blocks/stats-metric-card.md",
+      "scenario": "工作台总览与报表核心卡，24px 加粗等宽大数字，红/绿趋势微标，支持 4 联排栅格布局"
+    },
+    {
+      "id": "usage-trend-chart",
+      "name": "用量与负载趋势图表",
+      "category": "Cards & Data Display",
+      "path": "04-blocks/usage-trend-chart.md",
+      "description": "响应式轻量自适应 SVG 架构，支持 Token/调用量/费用三维度切换、悬浮准星 Tooltip 与 Top 模型分布条",
+      "components": [
+        "card",
+        "tabs",
+        "tooltip",
+        "badge",
+        "skeleton"
+      ],
+      "keywords": [
+        "用量图表",
+        "趋势图",
+        "折线图",
+        "时序图表",
+        "SVG图表",
+        "usage-chart",
+        "trend-chart",
+        "chart",
+        "图表",
+        "趋势",
+        "用量监控",
+        "图表看板",
+        "监控",
+        "用量",
+        "charts",
+        "trend"
+      ],
+      "filePath": "04-blocks/usage-trend-chart.md",
+      "scenario": "响应式轻量自适应 SVG 架构，支持 Token/调用量/费用三维度切换、悬浮准星 Tooltip 与 Top 模型分布条"
+    },
+    {
+      "id": "quota-usage-card",
+      "name": "配额用量监控卡",
+      "category": "Cards & Data Display",
+      "path": "04-blocks/quota-usage-card.md",
+      "description": "Token 包与算力时数用量，数字比例 + 动态阈值预警进度条（>90% 变红）",
+      "components": [
+        "card",
+        "progress",
+        "badge",
+        "button"
+      ],
+      "keywords": [
+        "配额卡",
+        "用量监控",
+        "配额进度",
+        "quota-card",
+        "usage-quota",
+        "progress-card",
+        "配额",
+        "用量",
+        "进度条",
+        "配额监控",
+        "quota"
+      ],
+      "filePath": "04-blocks/quota-usage-card.md",
+      "scenario": "Token 包与算力时数用量，数字比例 + 动态阈值预警进度条（>90% 变红）"
+    },
+    {
+      "id": "data-table-shell",
+      "name": "通用数据表格区块",
+      "category": "Containers & Table Shell",
+      "path": "04-blocks/data-table-shell.md",
+      "description": "通用数据表格区块，40px 浅灰表头、复选框批量操作、状态角标列、行末操作菜单与底部分页条",
+      "components": [
+        "table",
+        "checkbox",
+        "badge",
+        "dropdown-menu",
+        "pagination",
+        "skeleton",
+        "empty"
+      ],
+      "keywords": [
+        "数据表格",
+        "表格外壳",
+        "通用表格",
+        "表格行",
+        "table-shell",
+        "data-table",
+        "grid",
+        "表格",
+        "数据表",
+        "列表表格",
+        "table",
+        "tables",
+        "组织成员",
+        "成员列表",
+        "用户列表",
+        "人员名单"
+      ],
+      "filePath": "04-blocks/data-table-shell.md",
+      "scenario": "通用数据表格区块，40px 浅灰表头、复选框批量操作、状态角标列、行末操作菜单与底部分页条"
+    },
+    {
+      "id": "expandable-data-table",
+      "name": "主从折叠展开数据表格",
+      "category": "Containers & Table Shell",
+      "path": "04-blocks/expandable-data-table.md",
+      "description": "主从折叠展开数据表格，开放式主表 + 内嵌调用流水展开子行，colSpan 全宽贯穿与弱对比凹陷背景",
+      "components": [
+        "table",
+        "badge",
+        "avatar",
+        "button",
+        "skeleton"
+      ],
+      "keywords": [
+        "折叠表格",
+        "嵌套表格",
+        "主从表格",
+        "展开流水",
+        "明细表格",
+        "token明细",
+        "流水表格",
+        "expandable-table",
+        "master-detail",
+        "token流水",
+        "调用流水",
+        "token明细表格",
+        "流水",
+        "明细",
+        "表格",
+        "折叠",
+        "展开",
+        "table",
+        "tables"
+      ],
+      "filePath": "04-blocks/expandable-data-table.md",
+      "scenario": "主从折叠展开数据表格，开放式主表 + 内嵌调用流水展开子行，colSpan 全宽贯穿与弱对比凹陷背景"
+    },
+    {
+      "id": "dialog-modal",
+      "name": "通用表单对话框",
+      "category": "Containers & Table Shell",
+      "path": "04-blocks/dialog-modal.md",
+      "description": "通用表单对话框，居中 512px 弹窗、表单布局、取消与唯一主提交按钮",
+      "components": [
+        "dialog",
+        "label",
+        "input",
+        "button"
+      ],
+      "keywords": [
+        "对话框",
+        "模态框",
+        "表单弹窗",
+        "dialog-modal",
+        "modal",
+        "form-dialog",
+        "弹窗",
+        "模态",
+        "表单",
+        "dialog"
+      ],
+      "filePath": "04-blocks/dialog-modal.md",
+      "scenario": "通用表单对话框，居中 512px 弹窗、表单布局、取消与唯一主提交按钮"
+    },
+    {
+      "id": "api-key-dialog-modal",
+      "name": "访问令牌与凭证管理弹窗族",
+      "category": "Containers & Table Shell",
+      "path": "04-blocks/api-key-dialog-modal.md",
+      "description": "访问令牌与凭证管理弹窗族，支持创建令牌多选授权、Secret 仅展示一次安全警告及一键复制、破坏性撤销确认",
+      "components": [
+        "dialog",
+        "alert-dialog",
+        "alert",
+        "radio-group",
+        "checkbox",
+        "input",
+        "button"
+      ],
+      "keywords": [
+        "密钥弹窗",
+        "令牌对话框",
+        "Secret弹窗",
+        "安全警告弹窗",
+        "撤销确认",
+        "api-key-modal",
+        "credential-dialog",
+        "安全弹窗",
+        "访问凭证",
+        "访问凭证与安全弹窗",
+        "凭证弹窗",
+        "创建密钥",
+        "api密钥",
+        "api key",
+        "api keys",
+        "secret"
+      ],
+      "filePath": "04-blocks/api-key-dialog-modal.md",
+      "scenario": "访问令牌与凭证管理弹窗族，支持创建令牌多选授权、Secret 仅展示一次安全警告及一键复制、破坏性撤销确认"
+    },
+    {
+      "id": "code-snippet-box",
+      "name": "多语言代码调用示例块",
+      "category": "Containers & Table Shell",
+      "path": "04-blocks/code-snippet-box.md",
+      "description": "多语言代码调用示例块，cURL / Python / Node.js 切换，纯黑 Menlo 字体，1.8 秒自动复位复制反馈",
+      "components": [
+        "tabs",
+        "button",
+        "scroll-area",
+        "kbd"
+      ],
+      "keywords": [
+        "代码片段",
+        "代码框",
+        "调用示例",
+        "SDK示例",
+        "code-snippet",
+        "code-box",
+        "curl",
+        "代码",
+        "示例",
+        "code",
+        "snippet"
+      ],
+      "filePath": "04-blocks/code-snippet-box.md",
+      "scenario": "多语言代码调用示例块，cURL / Python / Node.js 切换，纯黑 Menlo 字体，1.8 秒自动复位复制反馈"
+    },
+    {
+      "id": "empty-state-card",
+      "name": "标准空状态与容灾卡",
+      "category": "Containers & Table Shell",
+      "path": "04-blocks/empty-state-card.md",
+      "description": "标准空状态与容灾卡，居中 48px 圆底图标 + 16px 标题 + 解释说明 + 严格 Outline 次要重置按钮",
+      "components": [
+        "card",
+        "button"
+      ],
+      "keywords": [
+        "空状态",
+        "容灾卡",
+        "无数据",
+        "Empty",
+        "empty-state",
+        "no-data",
+        "容灾",
+        "缺省",
+        "empty",
+        "no data"
+      ],
+      "filePath": "04-blocks/empty-state-card.md",
+      "scenario": "标准空状态与容灾卡，居中 48px 圆底图标 + 16px 标题 + 解释说明 + 严格 Outline 次要重置按钮"
+    },
+    {
+      "id": "overview-metric-grid",
+      "name": "工作台总览核心指标卡片群",
+      "category": "Cards & Data Display",
+      "path": "04-blocks/overview-metric-grid.md",
+      "description": "工作台总览核心指标卡片群，4 联排资产概览卡（我的模型/数据集/应用/组织），48px 正方图符、指标计数与右上角快捷新建(+)按钮，支持空态展示与骨架屏，下方可无缝承接趋势图表",
+      "components": [
+        "card",
+        "button",
+        "badge",
+        "skeleton",
+        "tooltip",
+        "empty"
+      ],
+      "keywords": [
+        "总览指标",
+        "指标卡片群",
+        "核心指标",
+        "工作台总览",
+        "资产概览",
+        "概览卡片",
+        "指标网格",
+        "overview-metric-grid",
+        "overview",
+        "metric-grid",
+        "overview grid",
+        "assets overview",
+        "dashboard grid"
+      ],
+      "filePath": "04-blocks/overview-metric-grid.md",
+      "scenario": "工作台总览核心指标卡片群，4 联排资产概览卡（我的模型/数据集/应用/组织），48px 正方图符、指标计数与右上角快捷新建(+)按钮，支持空态展示与骨架屏，下方可无缝承接趋势图表"
+    },
+    {
+      "id": "invoice-summary-banner",
+      "name": "待开票汇总通栏横梁区块",
+      "category": "Filter & Toolbar",
+      "path": "04-blocks/invoice-summary-banner.md",
+      "description": "待开票汇总通栏横梁区块，高 70px 浅灰底边线横梁 (bg-slate-50)，左侧等宽大数字展示「待开票金额：X 元」，右侧承载页面唯一实心 Primary 按钮「申请开票」或双动作取消/确认",
+      "components": [
+        "button",
+        "badge",
+        "skeleton",
+        "tooltip"
+      ],
+      "keywords": [
+        "发票",
+        "开票",
+        "待开票",
+        "发票汇总",
+        "开票横梁",
+        "开票申请",
+        "申请开票",
+        "发票管理",
+        "invoice",
+        "invoice-summary-banner",
+        "invoice summary",
+        "billing banner",
+        "invoice banner"
+      ],
+      "filePath": "04-blocks/invoice-summary-banner.md",
+      "scenario": "待开票汇总通栏横梁区块，高 70px 浅灰底边线横梁 (bg-slate-50)，左侧等宽大数字展示「待开票金额：X 元」，右侧承载页面唯一实心 Primary 按钮「申请开票」或双动作取消/确认"
+    },
+    {
+      "id": "config-spec-selector",
+      "name": "算力与模型微调实例规格选配区块",
+      "category": "Cards & Data Display",
+      "path": "04-blocks/config-spec-selector.md",
+      "description": "算力与模型微调实例规格选配区块，卡片式单选网格（GPU/CPU 型号、核心数、显存、单价 ¥/时），支持当前选中项蓝边高亮 (border-primary bg-blue-50/20)、售罄库存不足禁用态与即时费用换算",
+      "components": [
+        "card",
+        "badge",
+        "button",
+        "skeleton"
+      ],
+      "keywords": [
+        "算力规格",
+        "实例选配",
+        "规格选配",
+        "GPU选配",
+        "实例配置",
+        "算力选配",
+        "机型选择",
+        "实例规格",
+        "config-spec-selector",
+        "spec selector",
+        "gpu spec",
+        "config spec",
+        "instance spec"
+      ],
+      "filePath": "04-blocks/config-spec-selector.md",
+      "scenario": "算力与模型微调实例规格选配区块，卡片式单选网格（GPU/CPU 型号、核心数、显存、单价 ¥/时），支持当前选中项蓝边高亮 (border-primary bg-blue-50/20)、售罄库存不足禁用态与即时费用换算"
+    }
+  ],
+  "components": [
+    {
+      "id": "button",
+      "name": "Button 按钮",
+      "category": "Actions",
+      "path": "03-components/button.md",
+      "summary": "按钮组件，含真实变体/色值（primary 明确为蓝色覆盖旧值，单页唯一主按钮铁律）",
+      "keywords": [
+        "按钮",
+        "主按钮",
+        "button",
+        "primary",
+        "cta",
+        "次要按钮",
+        "outline"
+      ],
+      "description": "按钮组件，含真实变体/色值（primary 明确为蓝色覆盖旧值，单页唯一主按钮铁律）"
+    },
+    {
+      "id": "toggle",
+      "name": "Toggle 切换按钮",
+      "category": "Actions",
+      "path": "03-components/toggle.md",
+      "summary": "压下式切换按钮（36px/32px，用于独立单属性开启/关闭、置顶与标记）",
+      "keywords": [
+        "切换按钮",
+        "压下切换",
+        "toggle"
+      ],
+      "description": "压下式切换按钮（36px/32px，用于独立单属性开启/关闭、置顶与标记）"
+    },
+    {
+      "id": "toggle-group",
+      "name": "Toggle Group 胶囊互斥组",
+      "category": "Actions",
+      "path": "03-components/toggle-group.md",
+      "summary": "胶囊互斥组（统一 h-9 / 36px，用于网格 Grid 与列表 List 视图切换）",
+      "keywords": [
+        "互斥组",
+        "胶囊组",
+        "视图切换",
+        "toggle-group",
+        "segmented",
+        "grid-list"
+      ],
+      "description": "胶囊互斥组（统一 h-9 / 36px，用于网格 Grid 与列表 List 视图切换）"
+    },
+    {
+      "id": "kbd",
+      "name": "Kbd 键盘快捷键指示器",
+      "category": "Actions",
+      "path": "03-components/kbd.md",
+      "summary": "键盘快捷键指示器（Menlo 等宽字体，用于 ⌘K、ESC、回车键等全局快捷键说明）",
+      "keywords": [
+        "快捷键",
+        "键盘",
+        "kbd",
+        "shortcut"
+      ],
+      "description": "键盘快捷键指示器（Menlo 等宽字体，用于 ⌘K、ESC、回车键等全局快捷键说明）"
+    },
+    {
+      "id": "input",
+      "name": "Input 文本输入框",
+      "category": "Inputs",
+      "path": "03-components/input.md",
+      "summary": "文本/搜索输入框（统一 h-9 / 36px，focus 蓝色高亮环，带清除与图标变体）",
+      "keywords": [
+        "输入框",
+        "文本框",
+        "搜索框",
+        "input",
+        "search"
+      ],
+      "description": "文本/搜索输入框（统一 h-9 / 36px，focus 蓝色高亮环，带清除与图标变体）"
+    },
+    {
+      "id": "textarea",
+      "name": "Textarea 多行文本输入",
+      "category": "Inputs",
+      "path": "03-components/textarea.md",
+      "summary": "多行文本输入（min-h-[80px]，用于 System Prompt、问题反馈、大段文本）",
+      "keywords": [
+        "多行文本",
+        "文本域",
+        "textarea",
+        "prompt"
+      ],
+      "description": "多行文本输入（min-h-[80px]，用于 System Prompt、问题反馈、大段文本）"
+    },
+    {
+      "id": "checkbox",
+      "name": "Checkbox 复选框",
+      "category": "Inputs",
+      "path": "03-components/checkbox.md",
+      "summary": "复选框（严格 16×16px，全选与半选 indeterminate，协议与批量操作）",
+      "keywords": [
+        "复选框",
+        "多选框",
+        "勾选框",
+        "checkbox"
+      ],
+      "description": "复选框（严格 16×16px，全选与半选 indeterminate，协议与批量操作）"
+    },
+    {
+      "id": "radio-group",
+      "name": "Radio Group 单选框组",
+      "category": "Inputs",
+      "path": "03-components/radio-group.md",
+      "summary": "单选框组（16×16px，2~5 项互斥平铺选择，如计费模式与有效期）",
+      "keywords": [
+        "单选框",
+        "单选组",
+        "radio-group",
+        "radio"
+      ],
+      "description": "单选框组（16×16px，2~5 项互斥平铺选择，如计费模式与有效期）"
+    },
+    {
+      "id": "switch",
+      "name": "Switch 即时开关",
+      "category": "Inputs",
+      "path": "03-components/switch.md",
+      "summary": "即时开关（36×20px 轨道 + 16px 白球，主色高亮，用于流式响应/即刻生效配置）",
+      "keywords": [
+        "开关",
+        "即时开关",
+        "switch"
+      ],
+      "description": "即时开关（36×20px 轨道 + 16px 白球，主色高亮，用于流式响应/即刻生效配置）"
+    },
+    {
+      "id": "slider",
+      "name": "Slider 滑动条",
+      "category": "Inputs",
+      "path": "03-components/slider.md",
+      "summary": "滑动条（6px 纤细轨道，用于 Temperature / Top-P 数值调节，右侧配伴生数字）",
+      "keywords": [
+        "滑动条",
+        "滑块",
+        "slider",
+        "range"
+      ],
+      "description": "滑动条（6px 纤细轨道，用于 Temperature / Top-P 数值调节，右侧配伴生数字）"
+    },
+    {
+      "id": "select",
+      "name": "Select 下拉选择菜单",
+      "category": "Inputs",
+      "path": "03-components/select.md",
+      "summary": "下拉选择菜单（统一 h-9 / 36px，浮层中性投影，排序与枚举单选）",
+      "keywords": [
+        "下拉选择",
+        "选择器",
+        "select",
+        "dropdown"
+      ],
+      "description": "下拉选择菜单（统一 h-9 / 36px，浮层中性投影，排序与枚举单选）"
+    },
+    {
+      "id": "label",
+      "name": "Label 表单标签",
+      "category": "Inputs",
+      "path": "03-components/label.md",
+      "summary": "表单标签（14px font-medium，支持必填星号与 peer-disabled 联动）",
+      "keywords": [
+        "标签",
+        "表单标签",
+        "label"
+      ],
+      "description": "表单标签（14px font-medium，支持必填星号与 peer-disabled 联动）"
+    },
+    {
+      "id": "command",
+      "name": "Command 搜索命令面板",
+      "category": "Inputs",
+      "path": "03-components/command.md",
+      "summary": "搜索命令面板与下拉检索（基于 cmdk，全局 ⌘K 弹窗与 Combobox 下拉模糊过滤）",
+      "keywords": [
+        "命令面板",
+        "搜索面板",
+        "combobox",
+        "cmdk",
+        "command"
+      ],
+      "description": "搜索命令面板与下拉检索（基于 cmdk，全局 ⌘K 弹窗与 Combobox 下拉模糊过滤）"
+    },
+    {
+      "id": "dialog",
+      "name": "Dialog 模态对话框",
+      "category": "Overlays",
+      "path": "03-components/dialog.md",
+      "summary": "模态对话框（居中最大宽 512px，50% 遮罩，用于创建密钥、充值等子任务表单）",
+      "keywords": [
+        "对话框",
+        "模态弹窗",
+        "dialog",
+        "modal",
+        "弹窗",
+        "模态"
+      ],
+      "description": "模态对话框（居中最大宽 512px，50% 遮罩，用于创建密钥、充值等子任务表单）"
+    },
+    {
+      "id": "alert-dialog",
+      "name": "Alert Dialog 危险二次确认框",
+      "category": "Overlays",
+      "path": "03-components/alert-dialog.md",
+      "summary": "危险二次确认框（Destructive 红色按钮，用于不可逆删除与下线）",
+      "keywords": [
+        "确认框",
+        "警告弹窗",
+        "二次确认",
+        "alert-dialog",
+        "confirm"
+      ],
+      "description": "危险二次确认框（Destructive 红色按钮，用于不可逆删除与下线）"
+    },
+    {
+      "id": "sheet",
+      "name": "Sheet 侧滑抽屉",
+      "category": "Overlays",
+      "path": "03-components/sheet.md",
+      "summary": "侧滑抽屉（右侧滑出，自适应滚动，用于查看完整模型规格参数与长配置）",
+      "keywords": [
+        "抽屉",
+        "侧滑栏",
+        "sheet",
+        "drawer"
+      ],
+      "description": "侧滑抽屉（右侧滑出，自适应滚动，用于查看完整模型规格参数与长配置）"
+    },
+    {
+      "id": "popover",
+      "name": "Popover 气泡弹出卡",
+      "category": "Overlays",
+      "path": "03-components/popover.md",
+      "summary": "气泡弹出卡（锚点浮动，点击外部关闭，用于轻量复合筛选或列显隐）",
+      "keywords": [
+        "气泡卡",
+        "浮层卡",
+        "popover"
+      ],
+      "description": "气泡弹出卡（锚点浮动，点击外部关闭，用于轻量复合筛选或列显隐）"
+    },
+    {
+      "id": "tooltip",
+      "name": "Tooltip 文字提示",
+      "category": "Overlays",
+      "path": "03-components/tooltip.md",
+      "summary": "文字提示（200ms 延迟，反色深灰黑底，用于纯图标按钮与截断文字解释）",
+      "keywords": [
+        "提示",
+        "文字提示",
+        "气泡提示",
+        "tooltip"
+      ],
+      "description": "文字提示（200ms 延迟，反色深灰黑底，用于纯图标按钮与截断文字解释）"
+    },
+    {
+      "id": "dropdown-menu",
+      "name": "Dropdown Menu 下拉菜单",
+      "category": "Overlays",
+      "path": "03-components/dropdown-menu.md",
+      "summary": "下拉菜单（32px 项高，用于头像菜单与表格行操作菜单 ...）",
+      "keywords": [
+        "下拉菜单",
+        "菜单",
+        "dropdown-menu",
+        "menu"
+      ],
+      "description": "下拉菜单（32px 项高，用于头像菜单与表格行操作菜单 ...）"
+    },
+    {
+      "id": "tabs",
+      "name": "Tabs 选项卡",
+      "category": "Navigation",
+      "path": "03-components/tabs.md",
+      "summary": "选项卡（胶囊式 / 下划线式，统一 h-9 高度，用于多视图无刷新切换）",
+      "keywords": [
+        "选项卡",
+        "标签页",
+        "tabs",
+        "tab"
+      ],
+      "description": "选项卡（胶囊式 / 下划线式，统一 h-9 高度，用于多视图无刷新切换）"
+    },
+    {
+      "id": "breadcrumb",
+      "name": "Breadcrumb 面包屑",
+      "category": "Navigation",
+      "path": "03-components/breadcrumb.md",
+      "summary": "面包屑（斜杠/箭头分隔，末项当前页不可点，标定页面层级）",
+      "keywords": [
+        "面包屑",
+        "路径导航",
+        "breadcrumb"
+      ],
+      "description": "面包屑（斜杠/箭头分隔，末项当前页不可点，标定页面层级）"
+    },
+    {
+      "id": "pagination",
+      "name": "Pagination 分页条",
+      "category": "Navigation",
+      "path": "03-components/pagination.md",
+      "summary": "分页条（统一 h-9 / 36px 按钮，带上下页微箭头与页码省略号）",
+      "keywords": [
+        "分页",
+        "分页器",
+        "pagination",
+        "page"
+      ],
+      "description": "分页条（统一 h-9 / 36px 按钮，带上下页微箭头与页码省略号）"
+    },
+    {
+      "id": "card",
+      "name": "Card 基础卡片容器",
+      "category": "Layout",
+      "path": "03-components/card.md",
+      "summary": "基础卡片容器（标准 8px 圆角，p-4/p-6 规范留白，禁止容器嵌套）",
+      "keywords": [
+        "卡片",
+        "容器",
+        "card",
+        "cards"
+      ],
+      "description": "基础卡片容器（标准 8px 圆角，p-4/p-6 规范留白，禁止容器嵌套）"
+    },
+    {
+      "id": "separator",
+      "name": "Separator 分割线",
+      "category": "Layout",
+      "path": "03-components/separator.md",
+      "summary": "分割线（严格 1px --border，横向与纵向分隔）",
+      "keywords": [
+        "分割线",
+        "分隔条",
+        "separator",
+        "divider"
+      ],
+      "description": "分割线（严格 1px --border，横向与纵向分隔）"
+    },
+    {
+      "id": "accordion",
+      "name": "Accordion 折叠面板",
+      "category": "Layout",
+      "path": "03-components/accordion.md",
+      "summary": "手风琴折叠面板（180度平滑旋转箭头，用于 FAQ 与高级设置）",
+      "keywords": [
+        "折叠面板",
+        "手风琴",
+        "accordion",
+        "collapse"
+      ],
+      "description": "手风琴折叠面板（180度平滑旋转箭头，用于 FAQ 与高级设置）"
+    },
+    {
+      "id": "scroll-area",
+      "name": "Scroll Area 自定义滚动区",
+      "category": "Layout",
+      "path": "03-components/scroll-area.md",
+      "summary": "自定义滚动区（纤细半透明胶囊滚动条，用于侧栏与代码日志流）",
+      "keywords": [
+        "滚动区",
+        "自定义滚动条",
+        "scroll-area",
+        "scroll"
+      ],
+      "description": "自定义滚动区（纤细半透明胶囊滚动条，用于侧栏与代码日志流）"
+    },
+    {
+      "id": "aspect-ratio",
+      "name": "Aspect Ratio 宽高比容器",
+      "category": "Layout",
+      "path": "03-components/aspect-ratio.md",
+      "summary": "宽高比容器（16:9 封面 / 1:1 正方图符，防止异步加载布局跳动）",
+      "keywords": [
+        "宽高比",
+        "比例容器",
+        "aspect-ratio"
+      ],
+      "description": "宽高比容器（16:9 封面 / 1:1 正方图符，防止异步加载布局跳动）"
+    },
+    {
+      "id": "badge",
+      "name": "Badge 徽标角标",
+      "category": "Data",
+      "path": "03-components/badge.md",
+      "summary": "徽标角标（营销角标与运行状态角标两套独立体系，双主题色值映射）",
+      "keywords": [
+        "徽标",
+        "角标",
+        "标签",
+        "badge",
+        "tag"
+      ],
+      "description": "徽标角标（营销角标与运行状态角标两套独立体系，双主题色值映射）"
+    },
+    {
+      "id": "table",
+      "name": "Table 数据表格",
+      "category": "Data",
+      "path": "03-components/table.md",
+      "summary": "数据表格（统一 40px 表头，单行悬浮微变色，数值居右，操作居右）",
+      "keywords": [
+        "表格",
+        "数据表",
+        "table",
+        "grid",
+        "tables"
+      ],
+      "description": "数据表格（统一 40px 表头，单行悬浮微变色，数值居右，操作居右）"
+    },
+    {
+      "id": "avatar",
+      "name": "Avatar 头像",
+      "category": "Data",
+      "path": "03-components/avatar.md",
+      "summary": "头像（圆形 36~40px，1px 内描边，带首字母降级占位 Fallback）",
+      "keywords": [
+        "头像",
+        "用户头像",
+        "avatar"
+      ],
+      "description": "头像（圆形 36~40px，1px 内描边，带首字母降级占位 Fallback）"
+    },
+    {
+      "id": "progress",
+      "name": "Progress 进度条",
+      "category": "Data",
+      "path": "03-components/progress.md",
+      "summary": "进度条（8px 圆角胶囊槽，主色蓝色填充，超 90% 触发红色告警）",
+      "keywords": [
+        "进度条",
+        "进度指示器",
+        "progress",
+        "进度"
+      ],
+      "description": "进度条（8px 圆角胶囊槽，主色蓝色填充，超 90% 触发红色告警）"
+    },
+    {
+      "id": "alert",
+      "name": "Alert 静态警告框",
+      "category": "Feedback",
+      "path": "03-components/alert.md",
+      "summary": "静态警告框（常驻页面与表单顶部，info/warning/destructive 三重语义）",
+      "keywords": [
+        "警告框",
+        "提示条",
+        "alert",
+        "notice"
+      ],
+      "description": "静态警告框（常驻页面与表单顶部，info/warning/destructive 三重语义）"
+    },
+    {
+      "id": "toast",
+      "name": "Toast 浮层通知",
+      "category": "Feedback",
+      "path": "03-components/toast.md",
+      "summary": "浮层通知（右下角弹出，3~4 秒自动关闭，借用绿色状态图标限时 1.5~2s 复位）",
+      "keywords": [
+        "通知",
+        "吐司通知",
+        "轻提示",
+        "toast",
+        "notification"
+      ],
+      "description": "浮层通知（右下角弹出，3~4 秒自动关闭，借用绿色状态图标限时 1.5~2s 复位）"
+    },
+    {
+      "id": "skeleton",
+      "name": "Skeleton 骨架屏",
+      "category": "Feedback",
+      "path": "03-components/skeleton.md",
+      "summary": "骨架屏（浅灰 pulse 呼吸动效，尺寸外框 100% 贴合目标组件，防白屏闪烁）",
+      "keywords": [
+        "骨架屏",
+        "加载占位",
+        "skeleton",
+        "loading-placeholder",
+        "骨架",
+        "占位"
+      ],
+      "description": "骨架屏（浅灰 pulse 呼吸动效，尺寸外框 100% 贴合目标组件，防白屏闪烁）"
+    },
+    {
+      "id": "empty",
+      "name": "Empty 空状态",
+      "category": "Feedback",
+      "path": "03-components/empty.md",
+      "summary": "空状态（居中微圆图标 + 说明 + 次要 Outline 重置操作，严禁放 Primary 按钮）",
+      "keywords": [
+        "空状态",
+        "缺省页",
+        "无数据",
+        "empty",
+        "no-data",
+        "缺省",
+        "容灾",
+        "no data"
+      ],
+      "description": "空状态（居中微圆图标 + 说明 + 次要 Outline 重置操作，严禁放 Primary 按钮）"
+    },
+    {
+      "id": "combobox",
+      "name": "Combobox 组合输入选择框",
+      "category": "Inputs",
+      "path": "03-components/combobox.md",
+      "summary": "组合输入选择框（基于 Popover + Command，支持单选/检索/人员租户切换，统一 h-9 / h-10）",
+      "keywords": [
+        "组合框",
+        "下拉检索",
+        "combobox",
+        "combo-box",
+        "人员切换",
+        "租户切换",
+        "模糊搜索",
+        "带搜索下拉"
+      ],
+      "description": "组合输入选择框（基于 Popover + Command，支持单选/检索/人员租户切换，统一 h-9 / h-10）"
+    },
+    {
+      "id": "date-range-picker",
+      "name": "DateRangePicker 日期区间选择器",
+      "category": "Inputs",
+      "path": "03-components/date-range-picker.md",
+      "summary": "日期区间选择器（胶囊触发按钮 + 双月日历或日期区间浮层 + 快捷预设，用于发票流水与用量过滤）",
+      "keywords": [
+        "日期区间",
+        "时间范围",
+        "日期范围",
+        "date-range-picker",
+        "daterangepicker",
+        "date range picker",
+        "双月日历",
+        "日期选择器",
+        "时间筛选",
+        "近7天",
+        "近30天"
+      ],
+      "description": "日期区间选择器（胶囊触发按钮 + 双月日历或日期区间浮层 + 快捷预设，用于发票流水与用量过滤）"
+    },
+    {
+      "id": "stepper",
+      "name": "Stepper 流程向导步骤条",
+      "category": "Navigation",
+      "path": "03-components/stepper.md",
+      "summary": "流程向导步骤条（水平向导步骤条，清晰指示 completed/active/pending 状态，用于新建微调任务与实例创建流程）",
+      "keywords": [
+        "步骤条",
+        "流程向导",
+        "任务向导",
+        "stepper",
+        "step",
+        "steps",
+        "向导",
+        "新建向导",
+        "创建流程",
+        "流程步骤"
+      ],
+      "description": "流程向导步骤条（水平向导步骤条，清晰指示 completed/active/pending 状态，用于新建微调任务与实例创建流程）"
+    },
+    {
+      "id": "upload",
+      "name": "Upload 文件上传器",
+      "category": "Inputs",
+      "path": "03-components/upload.md",
+      "summary": "文件上传器（虚线拖拽区域 + 上传进度条 + 列表文件项，用于微调数据集与资质凭证）",
+      "keywords": [
+        "文件上传",
+        "上传",
+        "upload",
+        "uploader",
+        "拖拽上传",
+        "数据集上传",
+        "资质认证",
+        "实名认证",
+        "上传区域",
+        "附件上传"
+      ],
+      "description": "文件上传器（虚线拖拽区域 + 上传进度条 + 列表文件项，用于微调数据集与资质凭证）"
+    }
+  ],
+  "templates": [
+    {
+      "id": "console-overview",
+      "name": "工作台全局总览",
+      "englishName": "Console Overview",
+      "docPath": "06-templates/console-overview/template.md",
+      "tsxPath": "06-templates/console-overview/template.tsx",
+      "previewHtml": "workbench/storybook-static/index.html?path=/story/templates-consoleoverview--default",
+      "description": "控制台登录首页，包含 4 列响应式指标网格、时序趋势图表、高算力配额卡片与开放式近期实例表格",
+      "scenario": "工作台、控制台首页、算力监控、业务指标总览、近期实例列表",
+      "primaryAction": "部署新实例",
+      "blocks": [
+        "nav-shell",
+        "page-header",
+        "overview-metric-grid",
+        "usage-trend-chart",
+        "quota-usage-card",
+        "data-table-shell"
+      ],
+      "coreComponents": [
+        "button",
+        "badge",
+        "card",
+        "skeleton",
+        "table"
+      ],
+      "ironLaws": [
+        "单页唯一 Primary 按钮 (单页仅允许\"部署新实例\"为实心主按钮)",
+        "侧栏单项高度严格锁定 40px (h-10 px-3 py-2)，激活项中性灰底深色字",
+        "表格金额单价严格等宽靠右对齐 (text-right font-mono)"
+      ],
+      "skeleton": "<NavShell activePath=\"/overview\">\n  <PageHeader title=\"工作台总览\" actions={<Button variant=\"default\">部署新实例</Button>} />\n  {/* Zone 1: 核心业务指标网格 (4-col grid, emerald/rose 趋势色彩) */}\n  <OverviewMetricGrid items={/* Slot: [今日调用量, 活跃实例, 本月支出, Token包] */} />\n  {/* Zone 2: 主看板 (2/3 时序图表 + 1/3 配额健康度) */}\n  <div className=\"grid grid-cols-1 lg:grid-cols-3 gap-6\">\n    <div className=\"lg:col-span-2\"><UsageTrendChart data={/* Slot */} /></div>\n    <div className=\"lg:col-span-1\"><QuotaUsageCard percentage={75} /></div>\n  </div>\n  {/* Zone 3: 开放式无边框表格 (等宽金额靠右对齐) */}\n  <DataTableShell>{/* Slot: Recent Instances Table */}</DataTableShell>\n</NavShell>"
+    },
+    {
+      "id": "resource-market",
+      "name": "算力与模型资源市场",
+      "englishName": "Resource Market",
+      "docPath": "06-templates/resource-market/template.md",
+      "tsxPath": "06-templates/resource-market/template.tsx",
+      "previewHtml": "reference/screens/preview.html",
+      "description": "算力与模型检索广场，包含 18 维分类胶囊、36px 齐平工具栏、贴角营销挂标卡片流与无结果空态重置",
+      "scenario": "可用模型、模型广场、算力市场、资源检索、分类发现",
+      "primaryAction": "申请新模型接入",
+      "blocks": [
+        "nav-shell",
+        "page-header",
+        "filter-chip-group",
+        "toolbar-row",
+        "model-card",
+        "floating-action-buttons",
+        "empty-state-card"
+      ],
+      "coreComponents": [
+        "button",
+        "badge",
+        "card",
+        "input",
+        "select"
+      ],
+      "ironLaws": [
+        "即时搜索栏严禁配置 Primary 按钮",
+        "营销挂标绝对贴角定位 (absolute top-0 right-0)",
+        "空状态只提供次要重置操作，不放 Primary"
+      ],
+      "skeleton": "<NavShell activePath=\"/models\">\n  <PageHeader title=\"可用模型\" badgeText=\"86 款可用\" actions={<Button variant=\"default\">申请新模型接入</Button>} />\n  {/* Zone 1: 分类筛选胶囊 (高度 28px 自然平铺) */}\n  <FilterChipGroup items={/* Slot: 18 Categories */} />\n  {/* Zone 2: 工具栏 (高度统一锁定 36px) */}\n  <ToolbarRow searchValue={/* Slot */} sortValue={/* Slot */} />\n  {/* Zone 3: 响应式卡片流 (右上角贴角挂标) */}\n  <div className=\"grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4\">\n    {/* Slot: ModelCard items */}\n  </div>\n</NavShell>"
+    },
+    {
+      "id": "credential-management",
+      "name": "API 密钥与凭据治理",
+      "englishName": "Credential Management",
+      "docPath": "06-templates/credential-management/template.md",
+      "tsxPath": "06-templates/credential-management/template.tsx",
+      "previewHtml": "reference/screens/preview-api-keys.html",
+      "description": "敏感访问密钥治理全生命周期，开放式表格、Secret 单次展示高危告警弹窗与 1.8s 微交互复位",
+      "scenario": "API keys、访问令牌、密钥管理、凭证、Token治理",
+      "primaryAction": "创建新令牌",
+      "blocks": [
+        "nav-shell",
+        "page-header",
+        "data-table-shell",
+        "api-key-dialog-modal",
+        "code-snippet-box"
+      ],
+      "coreComponents": [
+        "button",
+        "input",
+        "dialog",
+        "alert",
+        "checkbox",
+        "table"
+      ],
+      "ironLaws": [
+        "Secret 单次展示高危警示与人类显式 Checkbox 勾选门禁",
+        "微交互状态色 1.5~2s 限时自动复位",
+        "撤销 API Key 必须使用 AlertDialog 二次 Destructive 确认"
+      ],
+      "skeleton": "<NavShell activePath=\"/api-keys\">\n  <PageHeader title=\"API 密钥与凭据管理\" actions={<Button variant=\"default\">创建新令牌</Button>} />\n  {/* Zone 1: 开放式密钥列表 (掩码展示 + 1.8s 复制复位) */}\n  <DataTableShell>{/* Slot: API Keys Table */}</DataTableShell>\n  {/* Zone 2: 多语言调用代码块 */}\n  <CodeSnippetBox />\n  {/* Zone 3: 受控弹窗族 (包含 Destructive 警示与勾选确认) */}\n  <ApiKeyDialogModal isOpen={/* Slot */} />\n</NavShell>"
+    },
+    {
+      "id": "billing-invoices",
+      "name": "财务开票与计费中心",
+      "englishName": "Billing & Invoices",
+      "docPath": "06-templates/billing-invoices/template.md",
+      "tsxPath": "06-templates/billing-invoices/template.tsx",
+      "previewHtml": "workbench/storybook-static/index.html?path=/story/templates-billinginvoices--default",
+      "description": "企业级发票开具与财务结算中心，聚合大字号金额汇总横幅、日期范围联动筛选与开放式流水表格",
+      "scenario": "开票申请、财务中心、发票管理、账单流水、费用结算",
+      "primaryAction": "申请开票",
+      "blocks": [
+        "nav-shell",
+        "page-header",
+        "invoice-summary-banner",
+        "data-table-shell"
+      ],
+      "coreComponents": [
+        "button",
+        "badge",
+        "date-range-picker",
+        "table"
+      ],
+      "ironLaws": [
+        "表格金额列严格使用 text-right font-mono 等宽右对齐",
+        "大额货币清洗 parseCurrencyNumber 防逗号截断崩溃",
+        "可开票额度为 0 时主开票按钮强制禁用"
+      ],
+      "skeleton": "<NavShell activePath=\"/billing\">\n  <PageHeader title=\"发票管理与财务结算\" />\n  {/* Zone 1: 开票申请汇总横幅 (32px 金额 + 唯一 Primary 按钮) */}\n  <InvoiceSummaryBanner amount={12450.0} onPrimaryAction={/* Slot */} />\n  {/* Zone 2: 时间区间筛选与开放式开票流水表格 */}\n  <DataTableShell toolbar={<DateRangePicker />}>{/* Slot: Invoices Table */}</DataTableShell>\n</NavShell>"
+    },
+    {
+      "id": "provisioning-wizard",
+      "name": "算力选配与部署向导",
+      "englishName": "Provisioning Wizard",
+      "docPath": "06-templates/provisioning-wizard/template.md",
+      "tsxPath": "06-templates/provisioning-wizard/template.tsx",
+      "previewHtml": "workbench/storybook-static/index.html?path=/story/templates-provisioningwizard--default",
+      "description": "多步骤线性算力部署向导，集成 Stepper 步骤导航、GPU/CPU 规格卡片单选、文件拖拽上传与向导推进底栏",
+      "scenario": "算力选配、部署向导、容器配置、规格选型、多步向导",
+      "primaryAction": "下一步 / 确认部署",
+      "blocks": [
+        "nav-shell",
+        "page-header",
+        "config-spec-selector"
+      ],
+      "coreComponents": [
+        "stepper",
+        "config-spec-selector",
+        "upload",
+        "card",
+        "button"
+      ],
+      "ironLaws": [
+        "向导推进单步唯一主操作，上一步使用 outline",
+        "时长输入框必须严格在 [1, 8760] 范围内钳制",
+        "规格卡片内子按钮事件必须 stopPropagation 隔离"
+      ],
+      "skeleton": "<NavShell activePath=\"/market\">\n  <PageHeader title=\"创建并部署算力实例向导\" />\n  {/* Zone 1: 4 阶段步骤条向导 */}\n  <Stepper steps={/* Slot: 4 Steps */} currentStep={currentStep} />\n  {/* Zone 2: 动态步骤区 (Step 1: 规格选配 / Step 2: 权重上传 / Step 3: 安全) */}\n  <div className=\"step-content\">{/* Slot: ConfigSpecSelector / Upload */}</div>\n  {/* Zone 3: 底部吸底推进栏 (唯一 Primary 下一步) */}\n  <div className=\"sticky bottom-0\"><Button variant=\"outline\">上一步</Button><Button variant=\"default\">下一步</Button></div>\n</NavShell>"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "name": "MoArk Token Sync",
+  "id": "moark-token-sync-plugin",
+  "api": "1.0.0",
+  "main": "code.js",
+  "capabilities": [],
+  "enableProposedApi": false,
+  "editorType": ["figma"]
+}

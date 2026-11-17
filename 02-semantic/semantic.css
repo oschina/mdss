@@ -1,0 +1,167 @@
+/* ============================================================
+   MoArk Semantic Tokens — 语义层
+   ------------------------------------------------------------
+   描述"值用来做什么",而非"长什么样"。
+   AGENT: 组件里优先用这里的语义 token,而非 01-primitives 的基元。
+
+   本文件有两套并存的语义命名,都是 [confirmed] 真实存在,互不冲突:
+   1) shadcn/ui 标准变量(background/foreground/primary/...),HSL 三元组,
+      2026-11-10 直接抓取自生产环境 CSS,供 Tailwind `hsl(var(--x))` 消费。
+   2) status-* 状态语义(来自 Figma "Status-APP"/"Status-Endpoints" 组件),
+      十六进制,供状态角标类场景使用——这是 rico 方法论里强调的
+      "green/amber/red 只在表达状态时使用" 的真实落地。
+
+   MoArk 已原生支持深浅双主题:默认 :root 为浅色,`.dark` class 覆盖为深色。
+   ============================================================ */
+
+:root {
+  color-scheme: light;
+
+  /* ---------- shadcn/ui 标准变量 [confirmed,来自生产环境] ---------- */
+  --background: 0 0% 100%;
+  --foreground: 222 47% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 222.2 84% 4.9%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222.2 84% 4.9%;
+
+  /* [confirmed,已拍板 2026-11-10] primary = 蓝色,取生产环境实测值。
+     Figma Button 组件里的 slate-900 变体与 Fill Style `ui/color/primary`
+     (#6750a3)都已判定为过时/非最终设计,不要再参考,详见 OPEN-QUESTIONS.md。 */
+  --primary: 221.2 83.2% 53.3%;
+  --primary-hover: 224 76% 48%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 40% 96.1%;
+  --secondary-foreground: 222.2 47.4% 11.2%;
+
+  --muted: 210 40% 96.1%;
+  --muted-foreground: 215.4 16.3% 46.9%;
+  --accent: 210 40% 96.1%;
+  --accent-foreground: 222.2 47.4% 11.2%;
+
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+  --destructive-hover: 0 74% 42%;
+
+  --border: 214 32% 91%;
+  --input: 214 32% 91%;
+  --ring: 221.2 83.2% 53.3%;
+  --form: 213 27% 84%;
+  --radius: 0.5rem;
+
+  --slate-auto-50: 210 40% 98%;
+  --slate-auto-300: 213 27% 84%;
+  --slate-auto-400: 215 20% 65%;
+  --slate-auto-500: 215 16% 47%;
+  --slate-auto-700: 215 25% 27%;
+  --slate-auto-900: 222 47% 11%;
+
+  /* ---------- status-* 状态语义 [confirmed 底色方案来自 Figma Status-APP /
+     Status-Endpoints 组件;running 的具体颜色已拍板改为 green,见下方说明]
+     用于:任务/实例/构建等"运行状态"场景,而非价格角标或营销标签。 ---------- */
+  /* [已拍板 2026-11-10] running = green。Figma 组件当前实测是 teal,
+     团队决定改回 green 更符合预期,这是对 Figma 现状的主动偏离,
+     建议之后请设计师同步更新 Figma 里的 Status 组件,避免两边再次不一致。 */
+  --status-running-fg: var(--green-500);
+  --status-running-bg: var(--green-50);
+
+  --status-pending-fg: var(--amber-500);
+  --status-pending-bg: var(--amber-50);
+
+  --status-processing-fg: var(--sky-500); /* 构建中/更新中/初始化中 */
+  --status-processing-bg: var(--sky-50);
+
+  --status-error-fg: var(--red-500); /* 异常中止/运行错误/更新失败/失败 */
+  --status-error-bg: var(--red-50);
+
+  --status-paused-fg: var(--slate-500);
+  --status-paused-bg: var(--slate-50);
+
+  --status-scaled-to-zero-fg: var(--indigo-500);
+  --status-scaled-to-zero-bg: var(--indigo-50);
+
+  /* ---------- Layout / Elevation / Motion ---------- */
+  --gap-inline: var(--space-2);
+  --gap-stack: var(--space-4);
+  --padding-card: var(--space-4);   /* [confirmed] model-card 组件实测 padding=16 */
+  --padding-page: var(--space-8);   /* ⚠️ [draft] */
+  --radius-control: var(--radius-sm); /* [confirmed] badge/status 实测 cornerRadius=4 */
+  --radius-card: var(--radius-md);    /* [confirmed] 生产环境 --radius */
+
+  --elevation-card: var(--shadow-sm);
+  --elevation-popover: var(--shadow-lg);
+  --elevation-dialog: var(--shadow-lg);
+
+  --motion-hover: var(--duration-fast) var(--ease-smooth);
+  --motion-enter: var(--duration-normal) var(--ease-smooth);
+  --motion-panel: var(--duration-slow) var(--ease-smooth);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: 222.2 84% 4.9%;
+  --foreground: 210 40% 98% / .8;
+  --card: 222.2 84% 4.9%;
+  --card-foreground: 210 40% 98%;
+  --popover: 222.2 84% 4.9%;
+  --popover-foreground: 210 40% 98%;
+
+  --primary: 217.2 91.2% 59.8%;
+  --primary-foreground: 222.2 47.4% 11.2%;
+  --secondary: 217.2 32.6% 17.5%;
+  --secondary-foreground: 210 40% 98%;
+
+  --muted: 217.2 32.6% 17.5%;
+  --muted-foreground: 215 20.2% 65.1%;
+  --accent: 217.2 32.6% 17.5%;
+  --accent-foreground: 210 40% 98%;
+
+  --destructive: 0 62.8% 30.6%;
+  --destructive-foreground: 210 40% 98%;
+
+  --border: 217.2 32.6% 17.5%;
+  --input: 217.2 32.6% 17.5%;
+  --ring: 224.3 76.3% 48%;
+  --form: 217 19% 27%;
+
+  --slate-auto-50: 229 84% 5%;
+  --slate-auto-300: 220 9% 46%;
+  --slate-auto-400: 215 20% 65%;
+  --slate-auto-500: 218 11% 65%;
+  --slate-auto-700: 216 12% 84%;
+  --slate-auto-900: 210 40% 98% / .8;
+
+  /* status-* 的 "Dark" 主题变体 [confirmed,来自 Figma Status-Endpoints 的
+     Theme=Dark 变体]:与 Default 相反,实色底 + 浅色字,而不是简单地把
+     Default 的颜色直接套用深色模式背景——这是组件自己的明确设计,
+     不要自己按常规深色模式规则去反推。 */
+  --status-running-fg: var(--green-50);
+  --status-running-bg: var(--green-500);
+
+  --status-pending-fg: var(--amber-50);
+  --status-pending-bg: var(--amber-500);
+
+  --status-processing-fg: var(--sky-50);
+  --status-processing-bg: var(--sky-500);
+
+  --status-error-fg: var(--red-50);
+  --status-error-bg: var(--red-500);
+
+  --status-paused-fg: var(--slate-50);
+  --status-paused-bg: var(--slate-500);
+
+  --status-scaled-to-zero-fg: var(--indigo-50);
+  --status-scaled-to-zero-bg: var(--indigo-500);
+}
+
+/* ------------------------------------------------------------
+   Badge / 营销角标 — [confirmed 色值 / unconfirmed 语义归属]
+   "可用模型"页面真实可见:HOT(red-600)、推荐(orange-600 字 /
+   orange-100 底 / orange-200 边框)、免费(green-600 文本)。
+   这是"营销角标"场景,与上面的 status-* "运行状态"语义是两套
+   不同的东西——"免费"的 green-600 文本和 status-running 现在都用了
+   green 色系,容易被误认为是同一个 token,但它们的 shade 和用途都不同
+   (免费=green-600 纯文本,running=green-500 文字 + green-50 底的胶囊),
+   不要合并成同一个 token,也不要用 status-* 去套营销角标。
+   ------------------------------------------------------------ */

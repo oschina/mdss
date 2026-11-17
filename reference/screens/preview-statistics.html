@@ -1,0 +1,1336 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>用量统计与分析 — MoArk 控制台 (数据看板与用量图表 1:1 对齐)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            border: 'var(--border)',
+            background: 'var(--background)',
+            foreground: 'var(--foreground)',
+            card: 'var(--card)',
+            'card-foreground': 'var(--card-foreground)',
+            popover: 'var(--popover)',
+            'popover-foreground': 'var(--popover-foreground)',
+            muted: 'var(--muted)',
+            'muted-foreground': 'var(--muted-foreground)',
+            accent: 'var(--accent)',
+            'accent-foreground': 'var(--accent-foreground)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* 严格对齐 MDSS 01-primitives 与 02-semantic CSS 变量映射 */
+    :root {
+      --background: #ffffff;
+      --foreground: #0f172a;
+      --card: #ffffff;
+      --card-foreground: #0f172a;
+      --popover: #ffffff;
+      --popover-foreground: #0f172a;
+      --muted: #f8fafc;
+      --muted-foreground: #64748b;
+      --border: #e2e8f0;
+      --accent: #f1f5f9;
+      --accent-foreground: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    .dark {
+      --background: #020617;
+      --foreground: #f8fafc;
+      --card: #0f172a;
+      --card-foreground: #f8fafc;
+      --popover: #0f172a;
+      --popover-foreground: #f8fafc;
+      --muted: #1e293b;
+      --muted-foreground: #94a3b8;
+      --border: #334155;
+      --accent: #1e293b;
+      --accent-foreground: #f8fafc;
+    }
+    .font-mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+  </style>
+</head>
+<body class="bg-background text-foreground antialiased min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- ========================================== -->
+  <!-- 1. 全局顶部导航条 (严格 60px 高度)           -->
+  <!-- ========================================== -->
+  <header class="h-[60px] border-b border-border bg-card/90 backdrop-blur-md sticky top-0 z-50 px-4 sm:px-6 flex items-center justify-between select-none">
+    <!-- 左侧品牌与组织选择器 -->
+    <div class="flex items-center gap-4">
+      <a href="#" class="flex items-center gap-2.5">
+        <div class="h-8 w-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-base shadow-sm">
+          M
+        </div>
+        <span class="font-bold text-base tracking-tight text-foreground hidden sm:inline-block">模力方舟</span>
+      </a>
+
+      <div class="h-4 w-px bg-border hidden sm:block"></div>
+
+      <!-- 组织选择器 -->
+      <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-muted/70 text-xs font-medium text-foreground hover:bg-muted transition-colors cursor-pointer border border-border/50">
+        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+        <span>开源中国</span>
+        <svg class="w-3.5 h-3.5 text-muted-foreground ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+      </div>
+    </div>
+
+    <!-- 中间主航道入口 (视口绝对居中，遵守 AGENTS.md 规则 58) -->
+    <nav class="hidden md:flex items-center gap-1 absolute left-1/2 -translate-x-1/2">
+      <a href="#" class="px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground rounded-md hover:bg-muted transition-colors">产品</a>
+      <a href="#" class="px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground rounded-md hover:bg-muted transition-colors">模型广场</a>
+      <a href="#" class="px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground rounded-md hover:bg-muted transition-colors">算力市场</a>
+      <a href="#" class="px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground rounded-md hover:bg-muted transition-colors">模型微调</a>
+      <a href="#" class="px-3 py-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 rounded-md transition-colors flex items-center gap-1">
+        控制台
+        <span class="h-1.5 w-1.5 rounded-full bg-blue-600"></span>
+      </a>
+      <a href="#" class="px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground rounded-md hover:bg-muted transition-colors flex items-center gap-1">
+        PocketClaw
+        <span class="px-1 py-0.2 rounded text-[10px] bg-rose-500 text-white font-bold">HOT</span>
+      </a>
+      <a href="#" class="px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground rounded-md hover:bg-muted transition-colors">文档</a>
+    </nav>
+
+    <!-- 右侧操作组 (遵守 AGENTS.md 规则 61: 统一 40x40 正圆形) -->
+    <div class="flex items-center gap-2">
+      <!-- 搜索触发圆钮 -->
+      <button class="w-10 h-10 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors" title="全局搜索 (⌘K)">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+      </button>
+
+      <!-- 深浅模式切换圆钮 -->
+      <button onclick="toggleTheme()" class="w-10 h-10 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors" title="切换深浅主题">
+        <!-- 太阳 (浅色) -->
+        <svg class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 9H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+        <!-- 月亮 (深色) -->
+        <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+      </button>
+
+      <!-- 通知铃铛圆钮 -->
+      <button class="w-10 h-10 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors relative" title="系统通知">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+        <span class="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-card"></span>
+      </button>
+
+      <!-- 用户头像圆钮 -->
+      <button class="w-10 h-10 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white text-xs font-semibold shadow-sm ml-1 ring-1 ring-border" title="个人设置">
+        OSC
+      </button>
+    </div>
+  </header>
+
+  <!-- ========================================== -->
+  <!-- 2. 下层控制台主体 (侧栏 + 内容主区)           -->
+  <!-- ========================================== -->
+  <div class="flex-1 flex overflow-hidden">
+
+    <!-- ========================================== -->
+    <!-- 侧边栏 (严格遵守 AGENTS.md 规则 46 & 49:       -->
+    <!-- 单项锁定 40px 高度 h-10，内边距 px-3 py-2，     -->
+    <!-- 高对比正文黑 text-slate-900，中性灰底激活项)   -->
+    <!-- ========================================== -->
+    <aside class="w-[272px] shrink-0 border-r border-border bg-card hidden lg:flex flex-col py-3.5 px-3 select-none overflow-y-auto">
+      <!-- 组织顶置指示 -->
+      <div class="flex items-center justify-between px-3 py-1 text-xs text-muted-foreground font-medium mb-3">
+        <span class="truncate">开源中国 · 组织后台</span>
+        <span class="text-[10px] bg-muted px-1.5 py-0.5 rounded text-foreground font-mono">PROD</span>
+      </div>
+
+      <!-- 顶置独立工作台单项 (严格锁定 40px / h-10，规则 46) -->
+      <a href="#" class="w-full h-10 px-3 py-2 rounded-md flex items-center gap-3 text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors mb-3 flex-nowrap whitespace-nowrap font-normal">
+        <svg class="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+        <span class="truncate">组织工作台</span>
+      </a>
+
+      <!-- 侧栏分组 1: 资源 -->
+      <div class="space-y-1 mb-4">
+        <div class="flex items-center justify-between px-3 py-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+          <span>资源</span>
+          <button class="h-5 w-5 rounded bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 transition-colors text-xs font-bold shrink-0" title="新建资源">+</button>
+        </div>
+        <a href="#" class="w-full h-10 px-3 py-2 rounded-md flex items-center gap-3 text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex-nowrap whitespace-nowrap font-normal">
+          <svg class="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+          <span class="truncate flex-1 text-left">可用模型</span>
+        </a>
+        <a href="#" class="w-full h-10 px-3 py-2 rounded-md flex items-center gap-3 text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex-nowrap whitespace-nowrap font-normal">
+          <svg class="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span class="truncate flex-1 text-left">Token 资源包</span>
+          <span class="h-5 px-1.5 flex items-center justify-center rounded text-xs bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-mono shrink-0">8</span>
+        </a>
+        <a href="#" class="w-full h-10 px-3 py-2 rounded-md flex items-center gap-3 text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex-nowrap whitespace-nowrap font-normal">
+          <svg class="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/></svg>
+          <span class="truncate flex-1 text-left">算力容器</span>
+          <span class="h-5 px-1.5 flex items-center justify-center rounded text-xs bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-mono shrink-0">8</span>
+        </a>
+      </div>
+
+      <!-- 侧栏分组 2: 治理 -->
+      <div class="space-y-1 mb-4">
+        <div class="px-3 py-1 text-xs font-medium text-slate-500 dark:text-slate-400">治理</div>
+        <a href="#" class="w-full h-10 px-3 py-2 rounded-md flex items-center gap-3 text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex-nowrap whitespace-nowrap font-normal">
+          <svg class="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+          <span class="truncate flex-1 text-left">额度设置与审核</span>
+        </a>
+        <a href="#" class="w-full h-10 px-3 py-2 rounded-md flex items-center gap-3 text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex-nowrap whitespace-nowrap font-normal">
+          <svg class="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          <span class="truncate flex-1 text-left">审计日志</span>
+        </a>
+      </div>
+
+      <!-- 侧栏分组 3: 费用 (当前活跃高亮项: 遵守 AGENTS.md 规则 46, 49, 52) -->
+      <div class="space-y-1 mb-4">
+        <div class="px-3 py-1 text-xs font-medium text-slate-500 dark:text-slate-400">费用</div>
+        <!-- 当前高亮项: 中性灰底 bg-slate-100 + 深色字 text-slate-900 font-semibold，严格 40px -->
+        <a href="#" class="w-full h-10 px-3 py-2 rounded-md flex items-center gap-3 text-sm font-semibold bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white transition-colors flex-nowrap whitespace-nowrap">
+          <svg class="w-4 h-4 shrink-0 text-slate-900 dark:text-slate-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+          <span class="truncate flex-1 text-left">用量统计与分析</span>
+        </a>
+        <a href="#" class="w-full h-10 px-3 py-2 rounded-md flex items-center gap-3 text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex-nowrap whitespace-nowrap font-normal">
+          <svg class="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+          <span class="truncate flex-1 text-left">账户流水与充值</span>
+        </a>
+        <a href="#" class="w-full h-10 px-3 py-2 rounded-md flex items-center gap-3 text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex-nowrap whitespace-nowrap font-normal">
+          <svg class="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/></svg>
+          <span class="truncate flex-1 text-left">发票管理</span>
+        </a>
+      </div>
+
+      <!-- 侧栏分组 4: 团队与安全 -->
+      <div class="space-y-1">
+        <div class="px-3 py-1 text-xs font-medium text-slate-500 dark:text-slate-400">团队与安全</div>
+        <a href="#" class="w-full h-10 px-3 py-2 rounded-md flex items-center gap-3 text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex-nowrap whitespace-nowrap font-normal">
+          <svg class="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+          <span class="truncate flex-1 text-left">API 访问凭证</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- ========================================== -->
+    <!-- 主滚动内容视口                               -->
+    <!-- ========================================== -->
+    <div class="flex-1 flex flex-col overflow-y-auto">
+
+      <!-- ========================================== -->
+      <!-- 3. 通栏页面标头 (横向 100% 贯穿 Main Area)    -->
+      <!-- ========================================== -->
+      <section class="w-full shrink-0 border-b border-border bg-slate-50/90 dark:bg-slate-900/60 py-5 sm:py-6 px-4 sm:px-6 lg:px-8 select-none">
+        <div class="max-w-[1440px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <!-- 左侧：图标 + 标题行 + 说明描述 -->
+          <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-lg bg-gradient-to-tr from-blue-600 via-indigo-600 to-cyan-500 flex items-center justify-center shadow-sm shrink-0">
+              <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+              </svg>
+            </div>
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
+                  用量统计与分析
+                </h1>
+                <span class="px-2 py-0.5 rounded text-xs bg-blue-50 dark:bg-blue-950/60 border border-blue-200/70 dark:border-blue-800/70 text-blue-600 dark:text-blue-400 font-medium">
+                  实时计量中心
+                </span>
+              </div>
+              <p class="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                实时监控组织全域大模型 Token 吞吐、API 调用频次与扣费走势，支持按模型与凭据精细化对账
+              </p>
+            </div>
+          </div>
+
+          <!-- 右侧操作区：唯一 Primary 实心按钮 + 辅助操作 -->
+          <div class="flex items-center gap-3 shrink-0">
+            <!-- 调试切换辅助 -->
+            <button onclick="toggleEmptyState()" class="hidden lg:inline-flex items-center h-8 px-2.5 rounded-md border border-border text-xs text-muted-foreground hover:bg-muted transition-colors">
+              <span id="emptyBtnText">模拟空状态</span>
+            </button>
+
+            <!-- 次级刷新按钮 (outline 变体, 1.8s 自动复位) -->
+            <button id="refreshBtn" onclick="triggerRefresh()" class="h-9 px-3.5 rounded-md border border-input bg-card hover:bg-muted text-foreground text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors">
+              <svg id="refreshIcon" class="w-3.5 h-3.5 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span id="refreshBtnText">刷新数据</span>
+            </button>
+
+            <!-- 页面唯一实心 Primary 按钮 (遵守 AGENTS.md 规则 19，1.8 秒自动优雅复位) -->
+            <button id="exportReportBtn" onclick="triggerExport()" class="h-9 px-4 rounded-md bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-medium flex items-center gap-2 shadow-sm transition-all">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              <span id="exportBtnText">导出用量报表</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- 4. 主内容核心工作区                          -->
+      <!-- ========================================== -->
+      <main class="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+        <!-- ========================================== -->
+        <!-- A. 多维筛选与时间跨度控制栏 (统一 36px / h-9) -->
+        <!-- ========================================== -->
+        <div class="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-lg border border-border bg-card shadow-sm">
+          <!-- 左侧：时间区间快捷切片组 + DateRangePicker -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="text-xs font-medium text-muted-foreground mr-1 flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+              时间跨度:
+            </span>
+
+            <!-- 快捷时间胶囊 (统一 36px 容器内 28px 互斥组) -->
+            <div class="inline-flex items-center rounded-md border border-border bg-muted/40 p-0.5">
+              <button onclick="setTimeRange('today', this)" class="time-range-btn h-7 px-3 text-xs font-medium rounded text-muted-foreground hover:text-foreground transition-all">今日</button>
+              <button onclick="setTimeRange('7d', this)" class="time-range-btn h-7 px-3 text-xs font-semibold rounded bg-card text-foreground shadow-sm transition-all">近 7 天</button>
+              <button onclick="setTimeRange('30d', this)" class="time-range-btn h-7 px-3 text-xs font-medium rounded text-muted-foreground hover:text-foreground transition-all">近 30 天</button>
+              <button onclick="setTimeRange('month', this)" class="time-range-btn h-7 px-3 text-xs font-medium rounded text-muted-foreground hover:text-foreground transition-all">本月</button>
+            </div>
+
+            <!-- 自定义 DateRangePicker 触发器与真实下拉 Popover -->
+            <div class="relative">
+              <button id="dateRangeBtn" onclick="toggleDatePopover()" class="h-9 px-3 rounded-md border border-input bg-card hover:bg-muted text-foreground text-xs font-mono flex items-center gap-2 shadow-sm transition-colors">
+                <svg class="w-3.5 h-3.5 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                <span id="dateRangeDisplay">2026-11-06 ~ 2026-11-12</span>
+              </button>
+
+              <!-- 自定义区间 Popover 卡片 -->
+              <div id="datePopoverCard" class="hidden absolute top-11 left-0 z-30 w-72 p-3.5 rounded-lg border border-border bg-popover shadow-xl text-xs space-y-3">
+                <div class="font-semibold text-foreground pb-2 border-b border-border">自定义统计日期区间</div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="text-muted-foreground block mb-1">起始日期</label>
+                    <input id="popoverStartDate" type="text" value="2026-11-06" class="w-full h-8 px-2 rounded border border-input bg-background text-foreground font-mono text-xs focus:outline-none focus:ring-1 focus:ring-blue-600" />
+                  </div>
+                  <div>
+                    <label class="text-muted-foreground block mb-1">截止日期</label>
+                    <input id="popoverEndDate" type="text" value="2026-11-12" class="w-full h-8 px-2 rounded border border-input bg-background text-foreground font-mono text-xs focus:outline-none focus:ring-1 focus:ring-blue-600" />
+                  </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-1">
+                  <button onclick="toggleDatePopover()" class="h-7 px-2.5 rounded border border-border text-muted-foreground hover:bg-muted text-xs">取消</button>
+                  <button onclick="applyCustomDateRange()" class="h-7 px-3 rounded bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs shadow-sm">应用区间</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右侧：模型筛选下拉 + API 凭据下拉 + 即时搜索 (统一齐平 h-9) -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <!-- 模型筛选 Select -->
+            <select id="modelFilter" onchange="filterData()" class="h-9 px-3 rounded-md border border-input bg-card text-foreground text-xs font-medium shadow-sm focus:outline-none focus:ring-1 focus:ring-blue-600">
+              <option value="all">全部模型 (All Models)</option>
+              <option value="DeepSeek-V3">DeepSeek-V3</option>
+              <option value="Claude 3.5 Sonnet">Claude 3.5 Sonnet</option>
+              <option value="Qwen 2.5 72B">Qwen 2.5 72B</option>
+              <option value="GLM-4-Plus">GLM-4-Plus</option>
+            </select>
+
+            <!-- API 凭据 Select -->
+            <select id="keyFilter" onchange="filterData()" class="h-9 px-3 rounded-md border border-input bg-card text-foreground text-xs font-medium shadow-sm focus:outline-none focus:ring-1 focus:ring-blue-600">
+              <option value="all">全部凭据 (All API Keys)</option>
+              <option value="prod-backend-key">prod-backend-key (公有云)</option>
+              <option value="analytics-worker">analytics-worker (大数据)</option>
+              <option value="dev-debug-key">dev-debug-key (架构调试)</option>
+            </select>
+
+            <!-- 搜索框 (遵守 AGENTS.md 铁律: 严禁配 Primary 按钮) -->
+            <div class="relative">
+              <svg class="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+              <input id="searchInput" type="text" oninput="filterData()" placeholder="搜索模型或调用者..." class="h-9 w-44 pl-8 pr-3 rounded-md border border-input bg-card text-foreground text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-blue-600 shadow-sm" />
+            </div>
+          </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- B. 核心指标看板矩阵 (4 列标准网格，动态跟随) -->
+        <!-- ========================================== -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- 卡片 1: 累计 Token -->
+          <div class="p-5 rounded-lg border border-border bg-card shadow-sm space-y-2 hover:-translate-y-0.5 hover:shadow-md transition-all">
+            <div class="flex items-center justify-between text-xs text-muted-foreground font-medium">
+              <span>累计消耗 Token</span>
+              <svg class="w-4 h-4 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <div id="statTokensValue" class="text-2xl font-bold font-mono text-foreground tracking-tight">186,420,530</div>
+            <div class="flex items-center justify-between text-xs pt-1 border-t border-border/50">
+              <span id="statTokensComp" class="text-muted-foreground">较上周期</span>
+              <span id="statTokensTrend" class="inline-flex items-center gap-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
+                ▲ +18.4%
+              </span>
+            </div>
+          </div>
+
+          <!-- 卡片 2: API 调用量 -->
+          <div class="p-5 rounded-lg border border-border bg-card shadow-sm space-y-2 hover:-translate-y-0.5 hover:shadow-md transition-all">
+            <div class="flex items-center justify-between text-xs text-muted-foreground font-medium">
+              <span>API 调用总次数</span>
+              <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            </div>
+            <div id="statRequestsValue" class="text-2xl font-bold font-mono text-foreground tracking-tight">452,180 次</div>
+            <div class="flex items-center justify-between text-xs pt-1 border-t border-border/50">
+              <span id="statRequestsComp" class="text-muted-foreground">服务可用性 99.85%</span>
+              <span id="statRequestsTrend" class="inline-flex items-center gap-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
+                ▲ +12.6%
+              </span>
+            </div>
+          </div>
+
+          <!-- 卡片 3: 累计扣费 -->
+          <div class="p-5 rounded-lg border border-border bg-card shadow-sm space-y-2 hover:-translate-y-0.5 hover:shadow-md transition-all">
+            <div class="flex items-center justify-between text-xs text-muted-foreground font-medium">
+              <span>累计消费金额</span>
+              <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+            </div>
+            <div id="statCostValue" class="text-2xl font-bold font-mono text-foreground tracking-tight">¥ 1,428.60</div>
+            <div class="flex items-center justify-between text-xs pt-1 border-t border-border/50">
+              <span id="statCostComp" class="text-muted-foreground">日均 ¥204.08</span>
+              <span id="statCostTrend" class="inline-flex items-center gap-0.5 font-semibold text-rose-600 dark:text-rose-400">
+                ▲ +9.2%
+              </span>
+            </div>
+          </div>
+
+          <!-- 卡片 4: 响应时延 -->
+          <div class="p-5 rounded-lg border border-border bg-card shadow-sm space-y-2 hover:-translate-y-0.5 hover:shadow-md transition-all">
+            <div class="flex items-center justify-between text-xs text-muted-foreground font-medium">
+              <span>平均推理响应时延</span>
+              <svg class="w-4 h-4 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <div id="statLatencyValue" class="text-2xl font-bold font-mono text-foreground tracking-tight">485 ms</div>
+            <div class="flex items-center justify-between text-xs pt-1 border-t border-border/50">
+              <span id="statLatencyComp" class="text-muted-foreground">平均吞吐 78.2 tok/s</span>
+              <span id="statLatencyTrend" class="inline-flex items-center gap-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
+                ▼ -14.5%
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- C. 核心用量趋势图表区块 (自适应轻量 SVG)     -->
+        <!-- ========================================== -->
+        <div class="p-6 rounded-lg border border-border bg-card shadow-sm select-none">
+          <!-- 模块顶栏与切换控制器 -->
+          <div class="pb-4 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border/60">
+            <div>
+              <h2 class="text-base font-semibold text-foreground flex items-center gap-2">
+                <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
+                Token 与调用用量趋势
+              </h2>
+              <p id="chartDescription" class="text-xs text-muted-foreground mt-1">
+                统计区间内共消耗 186.4M Tokens（输入 142.1M / 输出 44.3M）
+              </p>
+            </div>
+
+            <!-- 控制切换胶囊组 -->
+            <div class="flex items-center gap-3 shrink-0">
+              <!-- 指标维度切换互斥按钮组 -->
+              <div class="inline-flex items-center rounded-lg border border-border bg-muted/40 p-0.5">
+                <button id="metricTokensBtn" onclick="switchChartMetric('tokens')" class="metric-btn inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md bg-card text-foreground shadow-sm transition-all whitespace-nowrap">
+                  <span class="w-2 h-2 rounded-full bg-[#8b5cf6]"></span>
+                  Token 消耗
+                </button>
+                <button id="metricRequestsBtn" onclick="switchChartMetric('requests')" class="metric-btn inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md text-muted-foreground hover:text-foreground transition-all whitespace-nowrap">
+                  <span class="w-2 h-2 rounded-full bg-[#10b981]"></span>
+                  调用次数
+                </button>
+                <button id="metricCostBtn" onclick="switchChartMetric('cost')" class="metric-btn inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md text-muted-foreground hover:text-foreground transition-all whitespace-nowrap">
+                  <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                  费用金额
+                </button>
+              </div>
+
+              <!-- 粒度切换 (日/小时) -->
+              <div class="inline-flex items-center rounded-lg border border-border bg-muted/40 p-0.5">
+                <button id="granularityDailyBtn" onclick="switchGranularity('daily')" class="granularity-btn px-2 py-1 text-xs font-semibold rounded-md bg-card text-foreground shadow-sm whitespace-nowrap transition-all">按日</button>
+                <button id="granularityHourlyBtn" onclick="switchGranularity('hourly')" class="granularity-btn px-2 py-1 text-xs font-medium rounded-md text-muted-foreground hover:text-foreground whitespace-nowrap transition-all">按小时</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- SVG 响应式图表主体 -->
+          <div class="relative pt-4">
+            <!-- 空数据占位提示 -->
+            <div id="chartEmptyPlaceholder" class="hidden h-56 sm:h-64 flex flex-col items-center justify-center text-muted-foreground">
+              <svg class="w-8 h-8 opacity-40 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+              <p class="text-sm">选定时间区间内暂无数据</p>
+            </div>
+
+            <!-- SVG 画布容器 -->
+            <div id="chartSvgWrapper" class="w-full overflow-hidden">
+              <svg id="trendSvg" viewBox="0 0 840 220" class="w-full h-56 sm:h-64 overflow-visible text-slate-500">
+                <defs>
+                  <!-- Token 输入渐变 (Blue-600) -->
+                  <linearGradient id="promptGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#2563eb" stop-opacity="0.28" />
+                    <stop offset="100%" stop-color="#2563eb" stop-opacity="0.0" />
+                  </linearGradient>
+
+                  <!-- Token 总计渐变 (Purple-500) -->
+                  <linearGradient id="compGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.32" />
+                    <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.0" />
+                  </linearGradient>
+
+                  <!-- 请求数渐变 (Emerald-500) -->
+                  <linearGradient id="reqGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#10b981" stop-opacity="0.30" />
+                    <stop offset="100%" stop-color="#10b981" stop-opacity="0.0" />
+                  </linearGradient>
+
+                  <!-- 费用渐变 (Amber-500) -->
+                  <linearGradient id="costGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.30" />
+                    <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.0" />
+                  </linearGradient>
+                </defs>
+
+                <!-- 网格辅助线与 Y 轴刻度容器 -->
+                <g id="gridGroup"></g>
+
+                <!-- 绘制主线与填充面积容器 -->
+                <g id="pathGroup"></g>
+
+                <!-- X 轴刻度标签容器 -->
+                <g id="xAxisGroup"></g>
+
+                <!-- Hover 指示准星线与动态高亮锚点 -->
+                <g id="hoverIndicatorGroup" class="hidden">
+                  <line id="hoverLine" y1="20" y2="185" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 4" class="opacity-70 dark:opacity-85" />
+                  <circle id="hoverPoint1" r="4.5" fill="#8b5cf6" stroke="#ffffff" stroke-width="2" />
+                  <circle id="hoverPoint2" r="3.5" fill="#2563eb" stroke="#ffffff" stroke-width="2" />
+                </g>
+
+                <!-- 鼠标交互感应透明热区容器 -->
+                <g id="hitboxGroup"></g>
+              </svg>
+            </div>
+
+            <!-- 动态 Tooltip 悬浮详情气泡 (自适应贴边安全定位，严防超窄视口截断) -->
+            <div id="chartTooltip" class="hidden absolute z-20 top-2 pointer-events-none transition-all duration-75 shadow-lg rounded-lg border border-border bg-popover/95 backdrop-blur-sm p-3 text-xs min-w-[210px]">
+              <div class="flex items-center justify-between pb-1.5 mb-2 border-b border-border font-medium text-foreground">
+                <span id="tooltipDate">2026-11-10</span>
+                <span id="tooltipGranularityLabel" class="text-[10px] text-muted-foreground font-mono">按日汇总</span>
+              </div>
+              <div id="tooltipContent" class="space-y-1.5 font-mono"></div>
+            </div>
+          </div>
+
+          <!-- 底部图例与峰值 -->
+          <div id="chartFooterBar" class="flex flex-wrap items-center justify-between gap-4 pt-4 mt-2 border-t border-border/60 text-xs">
+            <div id="legendContainer" class="flex items-center gap-4">
+              <div class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-[#8b5cf6]"></span><span class="text-muted-foreground">总计 Token (Total)</span></div>
+              <div class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-[#2563eb]"></span><span class="text-muted-foreground">输入 Token (Prompt)</span></div>
+            </div>
+            <div class="text-muted-foreground font-mono text-[11px]">
+              区间峰值: <span id="peakValue" class="text-foreground font-semibold">43.7M</span>
+            </div>
+          </div>
+
+          <!-- Top 模型消耗分布进度条 -->
+          <div id="distributionContainer" class="pt-4 mt-4 border-t border-border/60 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-foreground">Top 模型用量占比</span>
+              <span class="text-muted-foreground">按 Token 累计消耗排序</span>
+            </div>
+            <!-- 多段组合比例条 -->
+            <div id="distProgressBar" class="w-full h-2 rounded-full bg-muted overflow-hidden flex">
+              <!-- 动态填充 -->
+            </div>
+            <!-- 模型图例序列 -->
+            <div id="distLegendList" class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+              <!-- 动态填充 -->
+            </div>
+          </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- D. 细分调用计量明细数据表格 (遵守 AGENTS.md 规则 79 开放式形态，严禁外层强加卡片封闭框) -->
+        <!-- ========================================== -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between pb-1">
+            <div>
+              <h3 class="text-base font-semibold text-foreground flex items-center gap-2">
+                <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                调用与计量明细
+              </h3>
+              <p class="text-xs text-muted-foreground mt-0.5">
+                显示选定区间内各模型调用的聚合 Token 吞吐、请求量与计费支出流水
+              </p>
+            </div>
+            <span id="recordCount" class="text-xs font-mono text-muted-foreground">共 5 条记录</span>
+          </div>
+
+          <!-- 空状态容灾卡 (遵守 AGENTS.md 规则 25: 仅使用 Outline 次要重置按钮) -->
+          <div id="emptyContainer" class="hidden p-12 text-center rounded-lg border border-border bg-card/50 space-y-3">
+            <div class="w-12 h-12 rounded-full bg-muted flex items-center justify-center mx-auto text-muted-foreground">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            </div>
+            <h4 class="text-sm font-semibold text-foreground">未检索到任何调用明细</h4>
+            <p class="text-xs text-muted-foreground max-w-sm mx-auto">
+              在选定的时间跨度或筛选条件下，暂无任何模型调用流水。你可以尝试放宽时间范围或重置筛选条件。
+            </p>
+            <button onclick="resetFilters()" class="h-8 px-4 rounded-md border border-input bg-card hover:bg-muted text-foreground text-xs font-medium transition-colors shadow-sm">
+              重置筛选条件
+            </button>
+          </div>
+
+          <!-- 开放式表格容器 (严格遵守规则 79: variant="open", 仅使用 w-full overflow-x-auto, 杜绝外层封闭厚边框与圆角) -->
+          <div id="tableContainer" class="w-full overflow-x-auto">
+            <table class="w-full text-xs caption-bottom">
+              <thead>
+                <tr class="border-b border-border bg-muted/40 text-muted-foreground">
+                  <th class="h-10 px-4 text-left font-medium whitespace-nowrap w-[150px]">时间</th>
+                  <th class="h-10 px-4 text-left font-medium whitespace-nowrap w-[180px]">模型名称</th>
+                  <th class="h-10 px-4 text-left font-medium whitespace-nowrap">API 凭据 / 来源</th>
+                  <th class="h-10 px-4 text-right font-medium whitespace-nowrap">输入 Tokens</th>
+                  <th class="h-10 px-4 text-right font-medium whitespace-nowrap">输出 Tokens</th>
+                  <th class="h-10 px-4 text-right font-medium whitespace-nowrap">总计 Tokens</th>
+                  <th class="h-10 px-4 text-right font-medium whitespace-nowrap">调用频次</th>
+                  <th class="h-10 px-4 text-right font-medium whitespace-nowrap">计费金额</th>
+                  <th class="h-10 px-4 text-center font-medium whitespace-nowrap">状态</th>
+                  <th class="h-10 px-4 text-right font-medium whitespace-nowrap">操作</th>
+                </tr>
+              </thead>
+              <tbody id="tableBody" class="divide-y divide-border">
+                <!-- 由 JS 渲染行 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </main>
+
+      <!-- ========================================== -->
+      <!-- 5. 全局轻量页脚                              -->
+      <!-- ========================================== -->
+      <footer class="mt-auto border-t border-border py-4 px-6 text-center text-xs text-muted-foreground">
+        <span>MoArk AI Platform · 统计与计量中心 © 2026 开源中国 版权所有</span>
+      </footer>
+
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- 6. 右下角常驻悬浮操作组                      -->
+  <!-- ========================================== -->
+  <div class="fixed bottom-6 right-6 flex flex-col gap-2.5 z-40">
+    <button onclick="alert('已连接 MoArk 专家在线客服')" class="w-11 h-11 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-lg flex items-center justify-center transition-all hover:scale-105" title="在线客服">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+    </button>
+    <button onclick="alert('感谢提交改进建议！')" class="w-11 h-11 rounded-full bg-card hover:bg-muted text-foreground border border-border shadow-md flex items-center justify-center transition-all hover:scale-105" title="问题反馈">
+      <svg class="w-5 h-5 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+    </button>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- 7. 交互脚本                                    -->
+  <!-- ========================================== -->
+  <script>
+    // 1. 多时间区间时序与看板配置字典
+    const TIME_DATA_STORE = {
+      today: {
+        dateRange: "2026-11-12 ~ 2026-11-12",
+        stats: {
+          tokens: { val: "24,900,000", comp: "较昨日同时段", trend: "▲ +8.2%", isUp: true },
+          requests: { val: "52,400 次", comp: "服务可用性 99.92%", trend: "▲ +6.5%", isUp: true },
+          cost: { val: "¥ 200.80", comp: "实时计费扣减", trend: "▲ +4.1%", isUp: false },
+          latency: { val: "462 ms", comp: "平均吞吐 81.4 tok/s", trend: "▼ -5.4%", isUp: true }
+        },
+        daily: [
+          { date: "11-12", fullDate: "2026-11-12 (今日)", prompt: 18800000, completion: 6100000, total: 24900000, requests: 52400, cost: 200.80 }
+        ],
+        hourly: [
+          { date: "02:00", fullDate: "今日 00:00~04:00", prompt: 1800000, completion: 520000, total: 2320000, requests: 4600, cost: 18.20 },
+          { date: "06:00", fullDate: "今日 04:00~08:00", prompt: 2200000, completion: 680000, total: 2880000, requests: 5800, cost: 23.50 },
+          { date: "10:00", fullDate: "今日 08:00~12:00", prompt: 4900000, completion: 1580000, total: 6480000, requests: 14200, cost: 52.40 },
+          { date: "14:00", fullDate: "今日 12:00~16:00", prompt: 5400000, completion: 1820000, total: 7220000, requests: 15600, cost: 58.10 },
+          { date: "18:00", fullDate: "今日 16:00~20:00", prompt: 3200000, completion: 1040000, total: 4240000, requests: 8900, cost: 34.60 },
+          { date: "22:00", fullDate: "今日 20:00~24:00", prompt: 1300000, completion: 460000, total: 1760000, requests: 3300, cost: 14.00 }
+        ],
+        distributions: [
+          { name: "DeepSeek-V3", pct: 54.2, tokens: "13.5M", color: "bg-blue-600" },
+          { name: "Claude 3.5 Sonnet", pct: 26.8, tokens: "6.68M", color: "bg-purple-600" },
+          { name: "Qwen 2.5 72B", pct: 12.4, tokens: "3.08M", color: "bg-emerald-600" },
+          { name: "GLM-4-Plus", pct: 6.6, tokens: "1.64M", color: "bg-amber-500" }
+        ]
+      },
+      "7d": {
+        dateRange: "2026-11-06 ~ 2026-11-12",
+        stats: {
+          tokens: { val: "186,420,530", comp: "较上周期", trend: "▲ +18.4%", isUp: true },
+          requests: { val: "452,180 次", comp: "服务可用性 99.85%", trend: "▲ +12.6%", isUp: true },
+          cost: { val: "¥ 1,428.60", comp: "日均 ¥204.08", trend: "▲ +9.2%", isUp: false },
+          latency: { val: "485 ms", comp: "平均吞吐 78.2 tok/s", trend: "▼ -14.5%", isUp: true }
+        },
+        daily: [
+          { date: "11-06", fullDate: "2026-11-06 (周五)", prompt: 14200000, completion: 4100000, total: 18300000, requests: 38200, cost: 142.50 },
+          { date: "11-07", fullDate: "2026-11-07 (周六)", prompt: 12500000, completion: 3800000, total: 16300000, requests: 31000, cost: 124.00 },
+          { date: "11-08", fullDate: "2026-11-08 (周日)", prompt: 16800000, completion: 5200000, total: 22000000, requests: 45600, cost: 188.20 },
+          { date: "11-09", fullDate: "2026-11-09 (周一)", prompt: 24500000, completion: 7800000, total: 32300000, requests: 68900, cost: 268.40 },
+          { date: "11-10", fullDate: "2026-11-10 (周二)", prompt: 28900000, completion: 9100000, total: 38000000, requests: 84200, cost: 315.60 },
+          { date: "11-11", fullDate: "2026-11-11 (周三)", prompt: 26400000, completion: 8200000, total: 34600000, requests: 76500, cost: 289.00 },
+          { date: "11-12", fullDate: "2026-11-12 (今日)", prompt: 18800000, completion: 6100000, total: 24900000, requests: 52400, cost: 200.80 }
+        ],
+        hourly: [
+          { date: "02:00", fullDate: "今日 00:00~04:00", prompt: 1800000, completion: 520000, total: 2320000, requests: 4600, cost: 18.20 },
+          { date: "06:00", fullDate: "今日 04:00~08:00", prompt: 2200000, completion: 680000, total: 2880000, requests: 5800, cost: 23.50 },
+          { date: "10:00", fullDate: "今日 08:00~12:00", prompt: 4900000, completion: 1580000, total: 6480000, requests: 14200, cost: 52.40 },
+          { date: "14:00", fullDate: "今日 12:00~16:00", prompt: 5400000, completion: 1820000, total: 7220000, requests: 15600, cost: 58.10 },
+          { date: "18:00", fullDate: "今日 16:00~20:00", prompt: 3200000, completion: 1040000, total: 4240000, requests: 8900, cost: 34.60 },
+          { date: "22:00", fullDate: "今日 20:00~24:00", prompt: 1300000, completion: 460000, total: 1760000, requests: 3300, cost: 14.00 }
+        ],
+        distributions: [
+          { name: "DeepSeek-V3", pct: 54.2, tokens: "101.0M", color: "bg-blue-600" },
+          { name: "Claude 3.5 Sonnet", pct: 26.8, tokens: "50.0M", color: "bg-purple-600" },
+          { name: "Qwen 2.5 72B", pct: 12.4, tokens: "23.1M", color: "bg-emerald-600" },
+          { name: "GLM-4-Plus", pct: 6.6, tokens: "12.3M", color: "bg-amber-500" }
+        ]
+      },
+      "30d": {
+        dateRange: "2026-10-14 ~ 2026-11-12",
+        stats: {
+          tokens: { val: "786,230,000", comp: "较上月同期", trend: "▲ +24.8%", isUp: true },
+          requests: { val: "1,842,500 次", comp: "服务可用性 99.89%", trend: "▲ +19.1%", isUp: true },
+          cost: { val: "¥ 5,984.50", comp: "日均 ¥199.48", trend: "▲ +15.3%", isUp: false },
+          latency: { val: "498 ms", comp: "平均吞吐 76.5 tok/s", trend: "▼ -8.7%", isUp: true }
+        },
+        daily: [
+          { date: "10-14", fullDate: "2026-10-14", prompt: 18200000, completion: 5300000, total: 23500000, requests: 49000, cost: 185.0 },
+          { date: "10-18", fullDate: "2026-10-18", prompt: 21400000, completion: 6400000, total: 27800000, requests: 58000, cost: 219.0 },
+          { date: "10-22", fullDate: "2026-10-22", prompt: 24800000, completion: 7600000, total: 32400000, requests: 71000, cost: 254.0 },
+          { date: "10-26", fullDate: "2026-10-26", prompt: 23100000, completion: 7100000, total: 30200000, requests: 66000, cost: 238.0 },
+          { date: "10-30", fullDate: "2026-10-30", prompt: 27500000, completion: 8400000, total: 35900000, requests: 82000, cost: 285.0 },
+          { date: "11-03", fullDate: "2026-11-03", prompt: 29800000, completion: 9200000, total: 39000000, requests: 89000, cost: 312.0 },
+          { date: "11-07", fullDate: "2026-11-07", prompt: 12500000, completion: 3800000, total: 16300000, requests: 31000, cost: 124.0 },
+          { date: "11-12", fullDate: "2026-11-12", prompt: 18800000, completion: 6100000, total: 24900000, requests: 52400, cost: 200.8 }
+        ],
+        hourly: [
+          { date: "04:00", fullDate: "凌晨时段均值", prompt: 2800000, completion: 820000, total: 3620000, requests: 7200, cost: 28.5 },
+          { date: "10:00", fullDate: "早高峰均值", prompt: 7100000, completion: 2150000, total: 9250000, requests: 19800, cost: 72.0 },
+          { date: "16:00", fullDate: "午高峰均值", prompt: 8200000, completion: 2560000, total: 10760000, requests: 23400, cost: 84.5 },
+          { date: "22:00", fullDate: "晚间均值", prompt: 4100000, completion: 1280000, total: 5380000, requests: 10200, cost: 41.0 }
+        ],
+        distributions: [
+          { name: "DeepSeek-V3", pct: 56.0, tokens: "440.2M", color: "bg-blue-600" },
+          { name: "Claude 3.5 Sonnet", pct: 25.0, tokens: "196.5M", color: "bg-purple-600" },
+          { name: "Qwen 2.5 72B", pct: 12.0, tokens: "94.3M", color: "bg-emerald-600" },
+          { name: "GLM-4-Plus", pct: 7.0, tokens: "55.2M", color: "bg-amber-500" }
+        ]
+      },
+      month: {
+        dateRange: "2026-11-01 ~ 2026-11-12",
+        stats: {
+          tokens: { val: "312,850,000", comp: "较上月同期", trend: "▲ +16.2%", isUp: true },
+          requests: { val: "760,500 次", comp: "服务可用性 99.87%", trend: "▲ +11.8%", isUp: true },
+          cost: { val: "¥ 2,410.20", comp: "日均 ¥200.85", trend: "▲ +7.8%", isUp: false },
+          latency: { val: "479 ms", comp: "平均吞吐 79.8 tok/s", trend: "▼ -11.2%", isUp: true }
+        },
+        daily: [
+          { date: "11-01", fullDate: "2026-11-01", prompt: 19200000, completion: 5800000, total: 25000000, requests: 54000, cost: 195.0 },
+          { date: "11-03", fullDate: "2026-11-03", prompt: 22400000, completion: 6900000, total: 29300000, requests: 62000, cost: 231.0 },
+          { date: "11-05", fullDate: "2026-11-05", prompt: 25100000, completion: 7800000, total: 32900000, requests: 71000, cost: 258.0 },
+          { date: "11-07", fullDate: "2026-11-07", prompt: 12500000, completion: 3800000, total: 16300000, requests: 31000, cost: 124.0 },
+          { date: "11-09", fullDate: "2026-11-09", prompt: 24500000, completion: 7800000, total: 32300000, requests: 68900, cost: 268.4 },
+          { date: "11-12", fullDate: "2026-11-12", prompt: 18800000, completion: 6100000, total: 24900000, requests: 52400, cost: 200.8 }
+        ],
+        hourly: [
+          { date: "02:00", fullDate: "今日 00:00~04:00", prompt: 1800000, completion: 520000, total: 2320000, requests: 4600, cost: 18.20 },
+          { date: "08:00", fullDate: "今日 04:00~10:00", prompt: 4200000, completion: 1320000, total: 5520000, requests: 12100, cost: 43.80 },
+          { date: "14:00", fullDate: "今日 10:00~16:00", prompt: 6800000, completion: 2240000, total: 9040000, requests: 19400, cost: 71.50 },
+          { date: "20:00", fullDate: "今日 16:00~22:00", prompt: 5100000, completion: 1680000, total: 6780000, requests: 14800, cost: 53.60 }
+        ],
+        distributions: [
+          { name: "DeepSeek-V3", pct: 54.0, tokens: "168.9M", color: "bg-blue-600" },
+          { name: "Claude 3.5 Sonnet", pct: 27.0, tokens: "84.4M", color: "bg-purple-600" },
+          { name: "Qwen 2.5 72B", pct: 12.0, tokens: "37.5M", color: "bg-emerald-600" },
+          { name: "GLM-4-Plus", pct: 7.0, tokens: "22.1M", color: "bg-amber-500" }
+        ]
+      }
+    };
+
+    const TABLE_DATA = [
+      { id: "MET-09121", time: "2026-11-12 16:45", model: "DeepSeek-V3", badgeCls: "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300", key: "prod-backend-key", dept: "(公有云/网关)", prompt: 14200, comp: 2450, total: 16650, req: 182, cost: 0.0832 },
+      { id: "MET-09120", time: "2026-11-12 16:30", model: "Claude 3.5 Sonnet", badgeCls: "bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300", key: "analytics-worker", dept: "(数据平台/分析组)", prompt: 68400, comp: 15200, total: 83600, req: 48, cost: 2.1450 },
+      { id: "MET-09119", time: "2026-11-12 16:15", model: "Qwen 2.5 72B", badgeCls: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300", key: "prod-backend-key", dept: "(社区智能客服)", prompt: 32100, comp: 6800, total: 38900, req: 260, cost: 0.3112 },
+      { id: "MET-09118", time: "2026-11-12 15:50", model: "DeepSeek-V3", badgeCls: "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300", key: "analytics-worker", dept: "(数据平台/爬虫清洗)", prompt: 125000, comp: 8900, total: 133900, req: 312, cost: 0.6695 },
+      { id: "MET-09117", time: "2026-11-12 15:20", model: "GLM-4-Plus", badgeCls: "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300", key: "dev-debug-key", dept: "(OSC/架构部)", prompt: 8400, comp: 1200, total: 9600, req: 15, cost: 0.0480 },
+    ];
+
+    let currentTimeRange = "7d";
+    let currentGranularity = "daily";
+    let currentMetric = "tokens"; // 'tokens' | 'requests' | 'cost'
+    let isEmpty = false;
+
+    // 当前活跃时序点集合
+    function getActiveTrendPoints() {
+      if (isEmpty) return [];
+      const config = TIME_DATA_STORE[currentTimeRange] || TIME_DATA_STORE["7d"];
+      return currentGranularity === "hourly" ? config.hourly : config.daily;
+    }
+
+    // 2. 主题切换
+    function toggleTheme() {
+      const html = document.documentElement;
+      if (html.classList.contains('dark')) {
+        html.classList.remove('dark');
+        html.classList.add('light');
+        localStorage.setItem('theme', 'light');
+      } else {
+        html.classList.remove('light');
+        html.classList.add('dark');
+        localStorage.setItem('theme', 'dark');
+      }
+    }
+
+    if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+
+    // 3. SVG 绘图引擎
+    function renderChart() {
+      const data = getActiveTrendPoints();
+      const svgWrapper = document.getElementById("chartSvgWrapper");
+      const emptyPlaceholder = document.getElementById("chartEmptyPlaceholder");
+      const footerBar = document.getElementById("chartFooterBar");
+
+      if (data.length === 0) {
+        svgWrapper.classList.add("hidden");
+        emptyPlaceholder.classList.remove("hidden");
+        footerBar.classList.add("hidden");
+        return;
+      }
+
+      svgWrapper.classList.remove("hidden");
+      emptyPlaceholder.classList.add("hidden");
+      footerBar.classList.remove("hidden");
+
+      const W = 840, H = 220;
+      const padL = 60, padR = 30, padT = 20, padB = 35;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      // 计算极值
+      let values = [];
+      if (currentMetric === "tokens") values = data.map(d => d.total);
+      else if (currentMetric === "requests") values = data.map(d => d.requests);
+      else values = data.map(d => d.cost);
+
+      const maxDataVal = values.length > 0 ? Math.max(...values) : 0;
+      const fallbackFloor = currentMetric === "cost" ? 1 : 10;
+      const rawMax = maxDataVal > 0 ? maxDataVal : fallbackFloor;
+      const maxVal = Math.ceil(rawMax * 1.15);
+
+      // 安全 X / Y 映射 (防 data.length <= 1 导致的 NaN / 0 除错误)
+      const getX = (idx) => padL + (data.length <= 1 ? plotW / 2 : (idx / (data.length - 1)) * plotW);
+      const getY = (val) => padT + (1 - (val / maxVal)) * plotH;
+
+      // 渲染 Y 轴刻度
+      const yTicks = [maxVal, Math.round(maxVal * 0.75), Math.round(maxVal * 0.5), Math.round(maxVal * 0.25), 0];
+      const gridGroup = document.getElementById("gridGroup");
+      gridGroup.innerHTML = yTicks.map((val, idx) => {
+        const y = getY(val);
+        let label = val >= 1000000000 ? (val / 1000000000).toFixed(1) + "B" : (val >= 1000000 ? (val / 1000000).toFixed(1) + "M" : (val >= 1000 ? (val / 1000).toFixed(0) + "K" : val));
+        if (currentMetric === "cost") label = "¥" + val;
+        return `
+          <g>
+            <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="currentColor" stroke-dasharray="${idx === yTicks.length - 1 ? '' : '3 3'}" class="opacity-15 stroke-border"/>
+            <text x="${padL - 10}" y="${y + 4}" text-anchor="end" class="text-[10px] font-mono fill-muted-foreground">${label}</text>
+          </g>
+        `;
+      }).join("");
+
+      // 渲染 X 轴 (大跨度抽样，防止移动端窄屏字体重叠)
+      const xAxisGroup = document.getElementById("xAxisGroup");
+      const step = Math.ceil(data.length / 8);
+      xAxisGroup.innerHTML = data.map((d, idx) => {
+        const x = getX(idx);
+        const shouldShow = data.length <= 8 || idx === 0 || idx === data.length - 1 || idx % step === 0;
+        if (!shouldShow) return "";
+        return `<text x="${x}" y="${H - 12}" text-anchor="middle" class="text-[10px] font-mono fill-muted-foreground">${d.date}</text>`;
+      }).join("");
+
+      // 路径生成器 (支持单点平滑绘制)
+      const makeLine = (getter) => {
+        if (data.length === 1) {
+          const x = getX(0), y = getY(getter(data[0]));
+          return `M ${(x - 14).toFixed(1)} ${y.toFixed(1)} L ${(x + 14).toFixed(1)} ${y.toFixed(1)}`;
+        }
+        return data.map((d, i) => `${i === 0 ? 'M' : 'L'} ${getX(i).toFixed(1)} ${getY(getter(d)).toFixed(1)}`).join(" ");
+      };
+
+      const makeArea = (getter) => {
+        const bY = padT + plotH;
+        if (data.length === 1) {
+          const x = getX(0), y = getY(getter(data[0]));
+          return `M ${(x - 14).toFixed(1)} ${y.toFixed(1)} L ${(x + 14).toFixed(1)} ${y.toFixed(1)} L ${(x + 14).toFixed(1)} ${bY} L ${(x - 14).toFixed(1)} ${bY} Z`;
+        }
+        const line = makeLine(getter);
+        return `${line} L ${getX(data.length - 1).toFixed(1)} ${bY} L ${getX(0).toFixed(1)} ${bY} Z`;
+      };
+
+      // 渲染数据路径
+      const pathGroup = document.getElementById("pathGroup");
+      if (currentMetric === "tokens") {
+        pathGroup.innerHTML = `
+          <path d="${makeArea(d => d.prompt)}" fill="url(#promptGrad)" />
+          <path d="${makeLine(d => d.prompt)}" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="${makeArea(d => d.total)}" fill="url(#compGrad)" />
+          <path d="${makeLine(d => d.total)}" fill="none" stroke="#8b5cf6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+        `;
+      } else if (currentMetric === "requests") {
+        pathGroup.innerHTML = `
+          <path d="${makeArea(d => d.requests)}" fill="url(#reqGrad)" />
+          <path d="${makeLine(d => d.requests)}" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+        `;
+      } else {
+        pathGroup.innerHTML = `
+          <path d="${makeArea(d => d.cost)}" fill="url(#costGrad)" />
+          <path d="${makeLine(d => d.cost)}" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+        `;
+      }
+
+      // 单点静态圆环
+      if (data.length === 1) {
+        if (currentMetric === "tokens") {
+          pathGroup.innerHTML += `
+            <circle cx="${getX(0)}" cy="${getY(data[0].total)}" r="4.5" fill="#8b5cf6" stroke="#fff" stroke-width="2"/>
+            <circle cx="${getX(0)}" cy="${getY(data[0].prompt)}" r="3.5" fill="#2563eb" stroke="#fff" stroke-width="2"/>
+          `;
+        } else if (currentMetric === "requests") {
+          pathGroup.innerHTML += `<circle cx="${getX(0)}" cy="${getY(data[0].requests)}" r="4.5" fill="#10b981" stroke="#fff" stroke-width="2"/>`;
+        } else {
+          pathGroup.innerHTML += `<circle cx="${getX(0)}" cy="${getY(data[0].cost)}" r="4.5" fill="#f59e0b" stroke="#fff" stroke-width="2"/>`;
+        }
+      }
+
+      // 渲染交互热区
+      const hitboxGroup = document.getElementById("hitboxGroup");
+      const colW = plotW / Math.max(1, data.length);
+      hitboxGroup.innerHTML = data.map((_, idx) => {
+        const x = getX(idx) - colW / 2;
+        return `<rect x="${Math.max(0, x)}" y="${padT}" width="${colW}" height="${plotH + 20}" fill="transparent" class="cursor-pointer" onmouseenter="onHoverPoint(${idx})" onmouseleave="onLeavePoint()"/>`;
+      }).join("");
+
+      // 更新峰值标签
+      document.getElementById("peakValue").textContent = currentMetric === "tokens" ? (maxVal >= 1000000 ? (maxVal / 1000000).toFixed(1) + "M" : maxVal.toLocaleString()) : (currentMetric === "requests" ? maxVal.toLocaleString() : "¥" + maxVal);
+    }
+
+    // 4. Hover 标尺交互 (贴边自适应保护)
+    function onHoverPoint(idx) {
+      const data = getActiveTrendPoints();
+      if (!data || data.length === 0) return;
+      const W = 840, H = 220;
+      const padL = 60, padR = 30, padT = 20, padB = 35;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const d = data[idx];
+
+      let values = [];
+      if (currentMetric === "tokens") values = data.map(item => item.total);
+      else if (currentMetric === "requests") values = data.map(item => item.requests);
+      else values = data.map(item => item.cost);
+      const maxVal = Math.ceil((Math.max(...values, currentMetric === "cost" ? 1 : 10)) * 1.15);
+
+      const getX = (i) => padL + (data.length <= 1 ? plotW / 2 : (i / (data.length - 1)) * plotW);
+      const getY = (val) => padT + (1 - (val / maxVal)) * plotH;
+
+      const hoverGroup = document.getElementById("hoverIndicatorGroup");
+      const hoverLine = document.getElementById("hoverLine");
+      const p1 = document.getElementById("hoverPoint1");
+      const p2 = document.getElementById("hoverPoint2");
+
+      hoverGroup.classList.remove("hidden");
+      hoverLine.setAttribute("x1", getX(idx));
+      hoverLine.setAttribute("x2", getX(idx));
+
+      if (currentMetric === "tokens") {
+        p1.setAttribute("cx", getX(idx));
+        p1.setAttribute("cy", getY(d.total));
+        p1.setAttribute("fill", "#8b5cf6");
+        p1.classList.remove("hidden");
+
+        p2.setAttribute("cx", getX(idx));
+        p2.setAttribute("cy", getY(d.prompt));
+        p2.setAttribute("fill", "#2563eb");
+        p2.classList.remove("hidden");
+      } else if (currentMetric === "requests") {
+        p1.setAttribute("cx", getX(idx));
+        p1.setAttribute("cy", getY(d.requests));
+        p1.setAttribute("fill", "#10b981");
+        p1.classList.remove("hidden");
+        p2.classList.add("hidden");
+      } else {
+        p1.setAttribute("cx", getX(idx));
+        p1.setAttribute("cy", getY(d.cost));
+        p1.setAttribute("fill", "#f59e0b");
+        p1.classList.remove("hidden");
+        p2.classList.add("hidden");
+      }
+
+      // 展现 Tooltip
+      const tooltip = document.getElementById("chartTooltip");
+      const tooltipDate = document.getElementById("tooltipDate");
+      const tooltipGranularityLabel = document.getElementById("tooltipGranularityLabel");
+      const tooltipContent = document.getElementById("tooltipContent");
+
+      tooltipDate.textContent = d.fullDate || d.date;
+      tooltipGranularityLabel.textContent = currentGranularity === "hourly" ? "实时按小时" : "按日汇总";
+
+      if (currentMetric === "tokens") {
+        tooltipContent.innerHTML = `
+          <div class="flex items-center justify-between"><span class="text-muted-foreground flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#8b5cf6]"></span>总计 Tokens:</span><span class="font-semibold">${d.total.toLocaleString()}</span></div>
+          <div class="flex items-center justify-between text-[11px]"><span class="text-muted-foreground flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#2563eb]"></span>输入 (Prompt):</span><span>${d.prompt.toLocaleString()}</span></div>
+          <div class="flex items-center justify-between text-[11px]"><span class="text-muted-foreground flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-purple-300"></span>输出 (Completion):</span><span>${d.completion.toLocaleString()}</span></div>
+          <div class="pt-1.5 mt-1 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground"><span>当日扣费:</span><span>¥ ${d.cost.toFixed(2)}</span></div>
+        `;
+      } else if (currentMetric === "requests") {
+        tooltipContent.innerHTML = `
+          <div class="flex items-center justify-between"><span class="text-muted-foreground flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#10b981]"></span>调用频次:</span><span class="font-semibold">${d.requests.toLocaleString()} 次</span></div>
+          <div class="pt-1.5 mt-1 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground"><span>当日扣费:</span><span>¥ ${d.cost.toFixed(2)}</span></div>
+        `;
+      } else {
+        tooltipContent.innerHTML = `
+          <div class="flex items-center justify-between"><span class="text-muted-foreground flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#f59e0b]"></span>产生费用:</span><span class="font-semibold">¥ ${d.cost.toFixed(2)}</span></div>
+          <div class="pt-1.5 mt-1 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground"><span>当日调用:</span><span>${d.requests.toLocaleString()} 次</span></div>
+        `;
+      }
+
+      // 贴边自适应算法: 彻底杜绝超窄移动端视口截断
+      const percentX = (getX(idx) / W) * 100;
+      if (percentX < 24) {
+        tooltip.style.left = Math.max(2, percentX - 2) + "%";
+        tooltip.style.transform = "none";
+      } else if (percentX > 76) {
+        tooltip.style.left = Math.min(98, percentX + 2) + "%";
+        tooltip.style.transform = "translateX(-100%)";
+      } else {
+        tooltip.style.left = percentX + "%";
+        tooltip.style.transform = "translateX(-50%)";
+      }
+      tooltip.classList.remove("hidden");
+    }
+
+    function onLeavePoint() {
+      document.getElementById("hoverIndicatorGroup").classList.add("hidden");
+      document.getElementById("chartTooltip").classList.add("hidden");
+    }
+
+    // 5. 切换图表维度
+    function switchChartMetric(metric) {
+      currentMetric = metric;
+      const bTokens = document.getElementById("metricTokensBtn");
+      const bReq = document.getElementById("metricRequestsBtn");
+      const bCost = document.getElementById("metricCostBtn");
+      const desc = document.getElementById("chartDescription");
+      const legend = document.getElementById("legendContainer");
+
+      const activeCls = "bg-card text-foreground font-semibold shadow-sm";
+      const inactiveCls = "text-muted-foreground hover:text-foreground";
+
+      [bTokens, bReq, bCost].forEach(b => {
+        b.className = b.className.replace(activeCls, "").trim() + " " + inactiveCls;
+      });
+
+      const config = TIME_DATA_STORE[currentTimeRange] || TIME_DATA_STORE["7d"];
+      if (metric === "tokens") {
+        bTokens.className = bTokens.className.replace(inactiveCls, "").trim() + " " + activeCls;
+        desc.textContent = `统计区间内共消耗 ${config.stats.tokens.val} Tokens`;
+        legend.innerHTML = `
+          <div class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-[#8b5cf6]"></span><span class="text-muted-foreground">总计 Token (Total)</span></div>
+          <div class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-[#2563eb]"></span><span class="text-muted-foreground">输入 Token (Prompt)</span></div>
+        `;
+      } else if (metric === "requests") {
+        bReq.className = bReq.className.replace(inactiveCls, "").trim() + " " + activeCls;
+        desc.textContent = `统计区间内累计发起 ${config.stats.requests.val}，${config.stats.requests.comp}`;
+        legend.innerHTML = `
+          <div class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-[#10b981]"></span><span class="text-muted-foreground">API 请求次数 (Requests)</span></div>
+        `;
+      } else {
+        bCost.className = bCost.className.replace(inactiveCls, "").trim() + " " + activeCls;
+        desc.textContent = `统计区间内产生调用计费支出 ${config.stats.cost.val}（${config.stats.cost.comp}）`;
+        legend.innerHTML = `
+          <div class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-[#f59e0b]"></span><span class="text-muted-foreground">消费总额 (RMB ¥)</span></div>
+        `;
+      }
+      renderChart();
+    }
+
+    // 6. 切换粒度 (按日 / 按小时)
+    function switchGranularity(granularity) {
+      currentGranularity = granularity;
+      const bDaily = document.getElementById("granularityDailyBtn");
+      const bHourly = document.getElementById("granularityHourlyBtn");
+
+      if (granularity === "daily") {
+        bDaily.className = "granularity-btn px-2 py-1 text-xs font-semibold rounded-md bg-card text-foreground shadow-sm whitespace-nowrap transition-all";
+        bHourly.className = "granularity-btn px-2 py-1 text-xs font-medium rounded-md text-muted-foreground hover:text-foreground whitespace-nowrap transition-all";
+      } else {
+        bHourly.className = "granularity-btn px-2 py-1 text-xs font-semibold rounded-md bg-card text-foreground shadow-sm whitespace-nowrap transition-all";
+        bDaily.className = "granularity-btn px-2 py-1 text-xs font-medium rounded-md text-muted-foreground hover:text-foreground whitespace-nowrap transition-all";
+      }
+      renderChart();
+    }
+
+    // 7. 更新看板看板指标卡与模型占比条
+    function updateMetricsAndDistribution() {
+      const config = TIME_DATA_STORE[currentTimeRange] || TIME_DATA_STORE["7d"];
+      const distContainer = document.getElementById("distributionContainer");
+
+      if (isEmpty) {
+        document.getElementById("statTokensValue").textContent = "0";
+        document.getElementById("statTokensComp").textContent = "无数据";
+        document.getElementById("statTokensTrend").textContent = "--";
+
+        document.getElementById("statRequestsValue").textContent = "0 次";
+        document.getElementById("statRequestsComp").textContent = "无数据";
+        document.getElementById("statRequestsTrend").textContent = "--";
+
+        document.getElementById("statCostValue").textContent = "¥ 0.00";
+        document.getElementById("statCostComp").textContent = "无数据";
+        document.getElementById("statCostTrend").textContent = "--";
+
+        document.getElementById("statLatencyValue").textContent = "-- ms";
+        document.getElementById("statLatencyComp").textContent = "无数据";
+        document.getElementById("statLatencyTrend").textContent = "--";
+
+        distContainer.classList.add("hidden");
+        return;
+      }
+
+      distContainer.classList.remove("hidden");
+      document.getElementById("statTokensValue").textContent = config.stats.tokens.val;
+      document.getElementById("statTokensComp").textContent = config.stats.tokens.comp;
+      document.getElementById("statTokensTrend").textContent = config.stats.tokens.trend;
+
+      document.getElementById("statRequestsValue").textContent = config.stats.requests.val;
+      document.getElementById("statRequestsComp").textContent = config.stats.requests.comp;
+      document.getElementById("statRequestsTrend").textContent = config.stats.requests.trend;
+
+      document.getElementById("statCostValue").textContent = config.stats.cost.val;
+      document.getElementById("statCostComp").textContent = config.stats.cost.comp;
+      document.getElementById("statCostTrend").textContent = config.stats.cost.trend;
+
+      document.getElementById("statLatencyValue").textContent = config.stats.latency.val;
+      document.getElementById("statLatencyComp").textContent = config.stats.latency.comp;
+      document.getElementById("statLatencyTrend").textContent = config.stats.latency.trend;
+
+      // 渲染多段比例条
+      const pBar = document.getElementById("distProgressBar");
+      pBar.innerHTML = config.distributions.map(d => `
+        <div class="h-full ${d.color} transition-all" style="width: ${d.pct}%" title="${d.name}: ${d.pct}% (${d.tokens})"></div>
+      `).join("");
+
+      // 渲染模型列表
+      const lList = document.getElementById("distLegendList");
+      lList.innerHTML = config.distributions.map(d => `
+        <div class="flex items-center justify-between text-xs">
+          <div class="flex items-center gap-1.5 truncate">
+            <span class="w-2 h-2 rounded-full shrink-0 ${d.color}"></span>
+            <span class="truncate text-muted-foreground">${d.name}</span>
+          </div>
+          <span class="font-mono text-foreground font-medium shrink-0 ml-1">${d.pct}%</span>
+        </div>
+      `).join("");
+    }
+
+    // 8. 渲染明细表格
+    function renderTable(items) {
+      const tbody = document.getElementById("tableBody");
+      document.getElementById("recordCount").textContent = `共 ${items.length} 条记录`;
+
+      if (items.length === 0) {
+        document.getElementById("emptyContainer").classList.remove("hidden");
+        document.getElementById("tableContainer").classList.add("hidden");
+        return;
+      }
+
+      document.getElementById("emptyContainer").classList.add("hidden");
+      document.getElementById("tableContainer").classList.remove("hidden");
+
+      tbody.innerHTML = items.map(row => `
+        <tr class="hover:bg-muted/30 transition-colors">
+          <td class="h-11 px-4 font-mono text-muted-foreground whitespace-nowrap">${row.time}</td>
+          <td class="h-11 px-4 font-medium text-foreground whitespace-nowrap">
+            <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium ${row.badgeCls}">
+              ${row.model}
+            </span>
+          </td>
+          <td class="h-11 px-4 whitespace-nowrap">
+            <span class="font-mono text-foreground font-medium">${row.key}</span>
+            <span class="text-muted-foreground ml-1.5">${row.dept}</span>
+          </td>
+          <td class="h-11 px-4 text-right font-mono text-muted-foreground whitespace-nowrap">${row.prompt.toLocaleString()}</td>
+          <td class="h-11 px-4 text-right font-mono text-muted-foreground whitespace-nowrap">${row.comp.toLocaleString()}</td>
+          <td class="h-11 px-4 text-right font-mono font-semibold text-foreground whitespace-nowrap">${row.total.toLocaleString()}</td>
+          <td class="h-11 px-4 text-right font-mono text-foreground whitespace-nowrap">${row.req.toLocaleString()} 次</td>
+          <td class="h-11 px-4 text-right font-mono font-semibold text-foreground whitespace-nowrap">¥ ${row.cost.toFixed(4)}</td>
+          <td class="h-11 px-4 text-center whitespace-nowrap">
+            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-green-50 text-green-700 dark:bg-green-950/40 dark:text-green-300">
+              200 OK
+            </span>
+          </td>
+          <td class="h-11 px-4 text-right whitespace-nowrap space-x-2">
+            <button onclick="copyTrace('${row.id}', this)" class="text-blue-600 dark:text-blue-400 hover:underline font-medium text-xs">
+              复制 Trace
+            </button>
+            <a href="#" onclick="alert('查看调用日志: ${row.id}')" class="text-muted-foreground hover:text-foreground hover:underline text-xs">
+              日志明细
+            </a>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    // 9. 过滤数据
+    function filterData() {
+      const modelVal = document.getElementById("modelFilter").value;
+      const keyVal = document.getElementById("keyFilter").value;
+      const searchVal = document.getElementById("searchInput").value.trim().toLowerCase();
+
+      const filtered = TABLE_DATA.filter(item => {
+        if (modelVal !== "all" && item.model !== modelVal) return false;
+        if (keyVal !== "all" && item.key !== keyVal) return false;
+        if (searchVal && !item.model.toLowerCase().includes(searchVal) && !item.key.toLowerCase().includes(searchVal) && !item.dept.toLowerCase().includes(searchVal)) return false;
+        return true;
+      });
+
+      renderTable(filtered);
+    }
+
+    function resetFilters() {
+      document.getElementById("modelFilter").value = "all";
+      document.getElementById("keyFilter").value = "all";
+      document.getElementById("searchInput").value = "";
+      isEmpty = false;
+      document.getElementById("emptyBtnText").textContent = "模拟空状态";
+      currentTimeRange = "7d";
+      document.querySelectorAll(".time-range-btn").forEach(b => {
+        b.className = "time-range-btn h-7 px-3 text-xs font-medium rounded text-muted-foreground hover:text-foreground transition-all";
+        if (b.textContent.trim() === "近 7 天") {
+          b.className = "time-range-btn h-7 px-3 text-xs font-semibold rounded bg-card text-foreground shadow-sm transition-all";
+        }
+      });
+      document.getElementById("dateRangeDisplay").textContent = TIME_DATA_STORE["7d"].dateRange;
+      renderTable(TABLE_DATA);
+      updateMetricsAndDistribution();
+      renderChart();
+    }
+
+    // 10. 调试辅助切换空状态 (图表与明细同步容灾)
+    function toggleEmptyState() {
+      isEmpty = !isEmpty;
+      const btn = document.getElementById("emptyBtnText");
+      if (isEmpty) {
+        btn.textContent = "恢复数据";
+        renderTable([]);
+      } else {
+        btn.textContent = "模拟空状态";
+        renderTable(TABLE_DATA);
+      }
+      updateMetricsAndDistribution();
+      renderChart();
+    }
+
+    // 11. 刷新操作 (遵守 AGENTS.md 1.8 秒自动复位铁律)
+    function triggerRefresh() {
+      const icon = document.getElementById("refreshIcon");
+      const text = document.getElementById("refreshBtnText");
+      icon.classList.add("animate-spin");
+      text.textContent = "同步中...";
+
+      setTimeout(() => {
+        icon.classList.remove("animate-spin");
+        text.textContent = "已同步最新数据";
+        setTimeout(() => {
+          text.textContent = "刷新数据";
+        }, 1800);
+      }, 600);
+    }
+
+    // 12. 报表导出操作 (1.8 秒优雅复位状态)
+    function triggerExport() {
+      const btn = document.getElementById("exportReportBtn");
+      const text = document.getElementById("exportBtnText");
+      const originalText = text.textContent;
+      btn.disabled = true;
+      text.textContent = "正在生成 CSV 报表...";
+
+      setTimeout(() => {
+        text.textContent = "已成功导出并下载!";
+        setTimeout(() => {
+          btn.disabled = false;
+          text.textContent = originalText;
+        }, 1800);
+      }, 1000);
+    }
+
+    // 13. Trace 复制反馈 (遵守 1.8 秒自动复位铁律)
+    function copyTrace(id, btn) {
+      navigator.clipboard?.writeText(id);
+      const originalText = btn.innerHTML;
+      btn.innerHTML = '<span class="text-emerald-600 dark:text-emerald-400 font-medium text-[11px]">已复制!</span>';
+      setTimeout(() => {
+        btn.innerHTML = originalText;
+      }, 1800);
+    }
+
+    // 14. 时间跨度按钮切换 (核心联动：图表、看板、日期标签全量动态刷新)
+    function setTimeRange(range, btn) {
+      currentTimeRange = range;
+      document.querySelectorAll(".time-range-btn").forEach(b => {
+        b.className = "time-range-btn h-7 px-3 text-xs font-medium rounded text-muted-foreground hover:text-foreground transition-all";
+      });
+      btn.className = "time-range-btn h-7 px-3 text-xs font-semibold rounded bg-card text-foreground shadow-sm transition-all";
+      const config = TIME_DATA_STORE[range] || TIME_DATA_STORE["7d"];
+      document.getElementById("dateRangeDisplay").textContent = config.dateRange;
+
+      // 联动更新看板与图表
+      updateMetricsAndDistribution();
+      renderChart();
+    }
+
+    // 15. 自定义日期区间 Popover
+    function toggleDatePopover() {
+      const pop = document.getElementById("datePopoverCard");
+      pop.classList.toggle("hidden");
+    }
+
+    function applyCustomDateRange() {
+      const start = document.getElementById("popoverStartDate").value.trim();
+      const end = document.getElementById("popoverEndDate").value.trim();
+      if (start && end) {
+        document.getElementById("dateRangeDisplay").textContent = `${start} ~ ${end}`;
+        toggleDatePopover();
+        // 标记自定义样式
+        document.querySelectorAll(".time-range-btn").forEach(b => {
+          b.className = "time-range-btn h-7 px-3 text-xs font-medium rounded text-muted-foreground hover:text-foreground transition-all";
+        });
+        updateMetricsAndDistribution();
+        renderChart();
+      }
+    }
+
+    // 初始化渲染
+    window.addEventListener("DOMContentLoaded", () => {
+      updateMetricsAndDistribution();
+      renderChart();
+      renderTable(TABLE_DATA);
+    });
+  </script>
+</body>
+</html>
