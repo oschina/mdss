@@ -18,10 +18,12 @@ const preview: Preview = {
         order: [
           "Docs",
           [
-            "01. Introduction",
-            "02. Design Tokens",
-            "03. 28 Iron Laws",
-            "04. Templates & Scaffolding",
+            "01. 欢迎来到 MDSS (Introduction)",
+            "02. 多角色上手实操秘籍 (Role-Based Playbooks)",
+            "03. 视觉语言与设计基元 (Tokens & Visual System)",
+            "04. 28 条不可妥协铁律 (28 Iron Laws · Dos & Don'ts)",
+            "05. 5 大生产级模板画廊 (Template Gallery & Scaffolding)",
+            "06. 新手常见问题与避坑 (FAQ & Troubleshooting)",
           ],
           "Templates",
           "Blocks",

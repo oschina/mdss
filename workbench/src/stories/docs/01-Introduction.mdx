@@ -1,37 +1,102 @@
 import { Meta } from "@storybook/blocks";
 
-<Meta title="Docs/01. Introduction" />
+<Meta title="Docs/01. 欢迎来到 MDSS (Introduction)" />
 
-# MDSS 设计系统概览 (Overview)
+# 欢迎来到 MDSS：人人都能看懂的智算设计系统
 
-> **MDSS (MoArk Design System for AI Agents & Developers)** 是专为企业级 AI 智算云控制台打造的现代设计系统。
-> 吸收了 Meta **Astryx**（AI-Fluent Design System）、Anthropic（MCP 与 Frontend-Design）及 OpenAI（标记隔离规范）的前沿实践，并在底层保持纯粹的 **React + Tailwind CSS + shadcn/ui** 原生技术栈。
+> **MDSS (MoArk Design System for AI Agents & Teams)** 是模力方舟（MoArk / Gitee AI）为现代企业级云控制台打造的官方设计系统。
+> 它不仅是一份写给前端工程师的代码库，更是一座**连接产品经理 (PM)、UI/UX 设计师、业务运营与 AI Coding Agent 的共同语言桥梁**。
 
----
-
-## 核心设计哲学 (Core Philosophy)
-
-### 1. 简洁至上 (KISS & Zero External Bloat)
-* 避免过度工程化，坚决杜绝为了文档而引入第二套复杂的重型 SSG 框架（如 Docusaurus、VitePress）；
-* Storybook 既是组件/区块的工作台，也是生产级静态交互文档站，单构建流水线输出全部资产；
-* 零新增运行时外部重依赖，构建与工具链纯原生 Node.js 实现。
-
-### 2. AI 是世界上最好的复印机 (Templates First)
-* **积木的陷阱**：让大语言模型（LLM）用 39 个原子组件从零拼装复杂页面，极易导致视觉层级混乱与反模式（“AI Slop”）；
-* **模板的复利**：提供开箱即用、端到端跑通的 **生产级全页面模板（Templates）**。Agent 在经过严密设计的模板上进行业务微调和字段替换，质量与规范一致性提升一个数量级；
-* **Copy-Paste 脚手架优于黑盒 npm 依赖**：页面级模板直接 Scaffolding 注入业务工程，业务方拥有 100% 的排版自主权。
-
-### 3. 三级范例金字塔 (The 3-Tier Pattern Pyramid)
-MDSS 架构划分为清晰的金字塔层级，单向依赖，禁止越级逆向调用：
-
-1. **Top: Templates (页面模板)** — 完整业务切片与场景骨架（工作台总览、资源市场、凭证治理、开票财务、部署向导）；
-2. **Middle: Blocks (业务区块)** — 具备独立业务语义的通用复合区块（导航外壳、数据表格、统计卡片网格、开票横幅、选配卡片等 23 个区块）；
-3. **Bottom: Components (原子组件)** — 严格遵循 Radix Primitives 与 Tailwind Token 的原子基元（Button, Badge, Input, Table 等 39 个组件）。
+无论你是否懂得写代码，只要你在参与 MoArk 控制台的建设与规划，读完这篇文档，你就能在 3 分钟内理解并熟练使用它！
 
 ---
 
-## 团队快速指引
+## 🌟 为什么需要 MDSS？
 
-* **查阅组件与区块**：左侧侧边栏直达 `Components` 与 `Blocks`，支持深浅双主题无缝切换与参数实时把玩（Controls）；
-* **查看完整页面模板**：左侧直达 `Templates`，全屏体验真实生产控制台工作流；
-* **审查与铁律对齐**：必读 `Docs / 03. 28 Iron Laws`，所有设计与代码审查以行号证据链为准。
+在没有统一设计系统之前，我们常常遇到这样的尴尬场景：
+
+* 🤦‍♂️ **产品经理**：“我想做一个新的算力监控页面，用 AI 生成出来的界面长得像十年前的大学毕业设计，按钮五颜六色，排版歪歪扭扭。”
+* 🎨 **设计师**：“我在 Figma 里画了极其考究的 60px 居中顶栏和 40px 侧边栏，但开发做出来高度全变了，每个页面的边距都不一样。”
+* 📢 **运营同学**：“我想给热卖的 GPU 挂一个‘HOT’标签，结果开发直接做成了一个绿色的系统运行状态角标，用户以为机器坏了或者在运行中。”
+* 💻 **前端开发**：“每次新页面都要从最基础的输入框、表格、下拉菜单一点点拼，耗时耗力，而且 AI 助手总喜欢自己瞎编 CSS 样式。”
+
+**MDSS 的诞生，就是为了终结这些混乱。**
+
+---
+
+## 🏠 生活化比喻：MDSS 的“搭积木与建房子”哲学
+
+借鉴 Meta 开源的 **Astryx** 设计系统，MDSS 提出了一个核心理念：
+> **“AI 和人类一样，是世界上最好的复印机 (AI is a world-class copy machine)。”**  
+> 不要让 AI 从零在荒地上拼积木，而要给它一套经过真实业务检验的**“精装样板房”**去复制和定制。
+
+我们将整个设计系统划分为形象的 **三级范例金字塔**：
+
+```text
+        ▲
+       / \
+      /   \     第 1 层：Templates 页面模板 (样板房)
+     /     \    整套完整运行的真实业务页面 (工作台总览、资源广场、开票中心等)
+    /-------\
+   /         \  第 2 层：Blocks 业务区块 (功能房间)
+  /           \ 预装好管线的复合功能区 (如指标网格、搜索工具栏、发票横幅、开放式表格)
+ /-------------\
+/               \ 第 3 层：Components 原子组件 (建材构件)
+/                 \ 基础标准零件 (如统一圆角的按钮、输入框、标签、单选框、弹窗等 39 个组件)
+-------------------
+```
+
+1. **顶级 · Templates (页面模板)**：就像开发商建好的**“精装样板房”**。里面包含了厨房、客厅、卧室的完整动线。当你需要做一个新页面时，直接挑一个最贴近的模板“复制一份”，只需要修改里面的文字和数据；
+2. **中级 · Blocks (业务区块)**：就像**“独立功能房间”**（例如整体卫浴、衣帽间）。当你需要在页面里加一块“用量图表”或“开票汇总”时，直接把现成的 Block 搬过去插进模板里；
+3. **底座 · Components (原子组件)**：就像**“螺丝钉、瓷砖、水龙头”**。必须严格使用标准规格，绝不允许有人私自造一个 13.5 毫米的奇葩螺丝钉。
+
+---
+
+## 👥 我该怎么用？—— 4 类角色的极速上手指南
+
+根据你的岗位，点击直达你的专属实战指南：
+
+<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', margin: '24px 0' }}>
+  <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', padding: '16px', backgroundColor: '#f8fafc' }}>
+    <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', color: '#0f172a' }}>👩‍💼 产品经理 (PM)</h3>
+    <p style={{ margin: '0 0 12px 0', fontSize: '13px', color: '#64748b', lineHeight: '1.5' }}>
+      不需要懂代码！通过 5 大模板快速构思功能，复制现成 Prompt 话术让 AI 3 分钟输出高保真原型。
+    </p>
+    <a href="./?path=/docs/docs-02-多角色上手实操秘籍-role-based-playbooks--docs" style={{ fontSize: '13px', color: '#2563eb', fontWeight: '500' }}>查阅 PM 实战攻略 →</a>
+  </div>
+
+  <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', padding: '16px', backgroundColor: '#f8fafc' }}>
+    <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', color: '#0f172a' }}>🎨 UI/UX 设计师</h3>
+    <p style={{ margin: '0 0 12px 0', fontSize: '13px', color: '#64748b', lineHeight: '1.5' }}>
+      了解 Figma 双知识源、28 条不可妥协铁律背后的设计心理学，确保设计与开发实现 1:1 像素级咬合。
+    </p>
+    <a href="./?path=/docs/docs-02-多角色上手实操秘籍-role-based-playbooks--docs" style={{ fontSize: '13px', color: '#2563eb', fontWeight: '500' }}>查阅设计师配合指南 →</a>
+  </div>
+
+  <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', padding: '16px', backgroundColor: '#f8fafc' }}>
+    <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', color: '#0f172a' }}>📢 运营 / 业务人员</h3>
+    <p style={{ margin: '0 0 12px 0', fontSize: '13px', color: '#64748b', lineHeight: '1.5' }}>
+      掌握营销挂标（HOT/推荐/首选）使用边界、算力价格与时长文案标准，杜绝状态色混淆翻车。
+    </p>
+    <a href="./?path=/docs/docs-02-多角色上手实操秘籍-role-based-playbooks--docs" style={{ fontSize: '13px', color: '#2563eb', fontWeight: '500' }}>查阅运营打标规范 →</a>
+  </div>
+
+  <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', padding: '16px', backgroundColor: '#f8fafc' }}>
+    <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', color: '#0f172a' }}>💻 前端 / 全栈工程师</h3>
+    <p style={{ margin: '0 0 12px 0', fontSize: '13px', color: '#64748b', lineHeight: '1.5' }}>
+      单入口 CLI 工具 `mdss-build.js`、一键 `--scaffold` 脚手架复制、极简 `--skeleton` 骨架提取与 TypeScript 严密类型保障。
+    </p>
+    <a href="./?path=/docs/docs-02-多角色上手实操秘籍-role-based-playbooks--docs" style={{ fontSize: '13px', color: '#2563eb', fontWeight: '500' }}>查阅开发者接入指南 →</a>
+  </div>
+</div>
+
+---
+
+## 🧭 文档快速导览地图 (Sitemap)
+
+* **`01. 欢迎来到 MDSS`**（当前页）：设计系统的全景概览与核心理念；
+* **`02. 多角色上手实操秘籍`**：面向产品经理、设计师、运营、开发者的分步实操手册；
+* **`03. 视觉语言与设计基元`**：通俗解读色彩意图、深浅双主题反转、金额等宽右对齐与空间网格；
+* **`04. 28 条不可妥协铁律`**：图文并茂的“翻车反面 (Don't) vs 满分示范 (Do)”大决战；
+* **`05. 5 大生产级模板画廊`**：全屏查看工作台总览、资源市场、凭证治理、财务开票与部署向导；
+* **`06. 新手常见问题与避坑 (FAQ)`**：小白最常问的 10 个高频问题解惑。

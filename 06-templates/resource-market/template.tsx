@@ -112,8 +112,9 @@ export function ResourceMarket() {
   });
 
   return (
-    <NavShell activePath="/models">
-      <div className="space-y-6 pb-12">
+    <NavShell
+      activePath="/models"
+      header={
         <PageHeader
           title="可用模型"
           badgeText="86 款可用"
@@ -130,7 +131,9 @@ export function ResourceMarket() {
             </Button>
           }
         />
-
+      }
+    >
+      <div className="space-y-6 pb-12">
         {/* 2. 分类筛选胶囊行 */}
         <section aria-label="模型分类过滤">
           <FilterChipGroup

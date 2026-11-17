@@ -74,13 +74,46 @@ export function ProvisioningWizard() {
   };
 
   return (
-    <NavShell activePath="/market">
-      <div className="space-y-6 pb-20 max-w-6xl mx-auto">
+    <NavShell
+      activePath="/market"
+      header={
         <PageHeader
           title="创建并部署算力实例向导"
           description="按照流程逐步选择计算资源、配置权重环境并一键启动您的云端端点。"
         />
-
+      }
+      footer={
+        <div className="w-full max-w-7xl mx-auto py-3.5 px-4 sm:px-6 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+              当前步骤：{currentStep + 1} / {steps.length}
+            </span>
+          </div>
+          <div className="flex items-center gap-3">
+            {currentStep > 0 && (
+              <Button variant="outline" size="sm" onClick={handlePrev}>
+                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                上一步
+              </Button>
+            )}
+            <Button variant="default" size="sm" onClick={handleNext}>
+              {currentStep === steps.length - 1 ? (
+                <>
+                  <CheckCircle2 className="mr-1.5 h-4 w-4" />
+                  确认并即刻启动
+                </>
+              ) : (
+                <>
+                  下一步
+                  <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      }
+    >
+      <div className="space-y-6 pb-6">
         {/* 1. 向导进度条 */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 shadow-sm">
           <Stepper
@@ -191,36 +224,6 @@ export function ProvisioningWizard() {
             </Card>
           </section>
         )}
-
-        {/* 3. 固定底部推进工具栏 */}
-        <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 py-3.5 px-8 flex items-center justify-between shadow-md">
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-slate-500">
-              当前步骤：{currentStep + 1} / {steps.length}
-            </span>
-          </div>
-          <div className="flex items-center gap-3">
-            {currentStep > 0 && (
-              <Button variant="outline" size="sm" onClick={handlePrev}>
-                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-                上一步
-              </Button>
-            )}
-            <Button variant="default" size="sm" onClick={handleNext}>
-              {currentStep === steps.length - 1 ? (
-                <>
-                  <CheckCircle2 className="mr-1.5 h-4 w-4" />
-                  确认并即刻启动
-                </>
-              ) : (
-                <>
-                  下一步
-                  <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
-                </>
-              )}
-            </Button>
-          </div>
-        </div>
       </div>
     </NavShell>
   );

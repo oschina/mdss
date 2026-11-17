@@ -76,3 +76,53 @@ export const DefaultDashboardLayout: Story = {
     </div>
   ),
 };
+
+export const WithHeaderAndFooterSlots: Story = {
+  render: () => (
+    <div className="h-[750px] border rounded-lg overflow-hidden flex flex-col">
+      <NavShell
+        activePath="/models"
+        header={
+          <div className="w-full border-b border-border bg-slate-50/90 dark:bg-slate-900/60 py-5 px-6">
+            <div className="max-w-7xl mx-auto flex items-center justify-between">
+              <div>
+                <h1 className="text-xl font-bold">通栏页面标头 (Full Width PageHeader)</h1>
+                <p className="text-xs text-muted-foreground mt-1">横向 100% 贯穿右侧主视口，浅灰背景与底线紧贴侧栏与右边框</p>
+              </div>
+              <Button size="sm">通栏操作</Button>
+            </div>
+          </div>
+        }
+        footer={
+          <div className="max-w-7xl mx-auto py-3.5 px-6 flex items-center justify-between">
+            <span className="text-xs text-muted-foreground font-medium">底部吸底操作栏 (仅在右侧视口内部吸附，实色防透字)</span>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm">取消</Button>
+              <Button size="sm">提交部署</Button>
+            </div>
+          </div>
+        }
+      >
+        <div className="space-y-6">
+          <p className="text-sm text-muted-foreground">
+            主内容区处于中间独立滚动区域中，无论向上或向下滚动，通栏标头和吸底底栏都不会越界侵入左侧 Sidebar。
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Card key={i}>
+                <CardHeader>
+                  <CardTitle className="text-sm">内容卡片 #{i + 1}</CardTitle>
+                  <CardDescription>用于演示滚动视口中的吸底与防穿透表现</CardDescription>
+                </CardHeader>
+                <CardContent className="text-xs text-muted-foreground">
+                  实色背景 bg-white / bg-slate-900 彻底杜绝了 backdrop-blur 半透明导致的文字穿透重叠。
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      </NavShell>
+    </div>
+  ),
+};
+

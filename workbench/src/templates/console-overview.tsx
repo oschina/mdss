@@ -72,8 +72,9 @@ export function ConsoleOverview({
   ];
 
   return (
-    <NavShell activePath="/overview">
-      <div className="space-y-6 pb-12">
+    <NavShell
+      activePath="/overview"
+      header={
         <PageHeader
           title="工作台总览"
           description={`欢迎回来，${userName}。以下是您当前组织下的核心算力与模型运行状态概览。`}
@@ -90,7 +91,9 @@ export function ConsoleOverview({
             </div>
           }
         />
-
+      }
+    >
+      <div className="space-y-6 pb-12">
         {/* 1. 核心业务指标网格 */}
         <section>
           <OverviewMetricGrid items={DEFAULT_OVERVIEW_METRICS} />

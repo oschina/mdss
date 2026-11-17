@@ -243,11 +243,10 @@ export function ApiKeysDashboardPage() {
   );
 
   return (
-    <NavShell sidebarProps={{ currentPath: "/keys" }}>
-      <div className="flex flex-col min-h-full bg-background">
-        {/* ==================================================================== */}
-        {/* 1. 通栏页面标头 (Page Header) - 100% 撑满 Main Area / 浅灰底 / 唯一实心主按钮 */}
-        {/* ==================================================================== */}
+    <NavShell
+      sidebarProps={{ currentPath: "/keys" }}
+      contentMaxWidth="max-w-[1440px]"
+      header={
         <PageHeader
           title="API 访问凭证"
           customIcon={keyHeaderIcon}
@@ -278,20 +277,18 @@ export function ApiKeysDashboardPage() {
             </div>
           }
         />
-
-        {/* ==================================================================== */}
-        {/* 2. 主内容工作区 (工具筛选行 + 开放式数据表格) */}
-        {/* ==================================================================== */}
-        <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-4">
-          {isEmptyState || filteredKeys.length === 0 && apiKeys.length === 0 ? (
-            <EmptyStateCard
-              title="暂无任何 API 访问凭证"
-              description="当前组织尚未创建任何用于程序调用的访问凭证。创建后可通过 SDK、cURL 或 OpenAI 兼容客户端调用大模型推理与任务微调。"
-              actionLabel="重置空状态视图"
-              onAction={() => setIsEmptyState(false)}
-            />
-          ) : (
-            <div className="space-y-4">
+      }
+    >
+      <div className="space-y-4">
+        {isEmptyState || (filteredKeys.length === 0 && apiKeys.length === 0) ? (
+          <EmptyStateCard
+            title="暂无任何 API 访问凭证"
+            description="当前组织尚未创建任何用于程序调用的访问凭证。创建后可通过 SDK、cURL 或 OpenAI 兼容客户端调用大模型推理与任务微调。"
+            actionLabel="重置空状态视图"
+            onAction={() => setIsEmptyState(false)}
+          />
+        ) : (
+          <div className="space-y-4">
               {/* 工具筛选行 (ToolbarRow: 统一 36px / h-9 齐平，即时搜索无 Primary 按钮) */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3 flex-1">
@@ -509,7 +506,7 @@ export function ApiKeysDashboardPage() {
               </div>
             </div>
           )}
-        </main>
+        </div>
 
         {/* ==================================================================== */}
         {/* 3. 复杂弹窗治理三件套 */}
@@ -543,7 +540,6 @@ export function ApiKeysDashboardPage() {
         {/* 4. 右下角常驻悬浮群 */}
         {/* ==================================================================== */}
         <FloatingActionButtons />
-      </div>
     </NavShell>
   );
 }

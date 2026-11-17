@@ -58,44 +58,44 @@
 
 ```tsx
 import React from "react";
-import { GlobalNav } from "./global-nav";
-import { Sidebar } from "./sidebar";
-import { cn } from "@/lib/utils";
+import { NavShell } from "@/blocks/nav-shell";
+import { PageHeader } from "@/blocks/page-header";
+import { Button } from "@/components/ui/button";
+import { Plus } from "lucide-react";
 
-export interface NavShellProps {
-  currentNavId?: string;
-  onNavigate?: (id: string) => void;
-  headerNode?: React.ReactNode;
-  children: React.ReactNode;
-}
-
-export function NavShell({
-  currentNavId = "available-models",
-  onNavigate,
-  headerNode,
-  children,
-}: NavShellProps) {
+export function ExamplePage() {
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground antialiased transition-colors duration-200">
-      {/* 1. 顶部全局导航 (60px) */}
-      <GlobalNav />
-
-      {/* 2. 主体：左侧边栏 (272px) + 右侧自适应工作区 */}
-      <div className="flex-1 flex overflow-hidden">
-        <Sidebar currentNavId={currentNavId} onNavigate={onNavigate} />
-
-        {/* 3. 右侧主体包装区：通栏 Header + 独立滚动主内容 */}
-        <div className="flex-1 flex flex-col overflow-hidden bg-white dark:bg-slate-900 transition-colors">
-          {/* 通栏页面标头 (如可用模型的 96px 浅灰通栏横梁) */}
-          {headerNode}
-
-          {/* 独立滚动的主工作区 */}
-          <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-            {children}
-          </main>
+    <NavShell
+      activePath="/models"
+      // 1. 通栏标头插槽：横向 100% 贯穿右侧视口，浅灰底色与细线贴紧侧栏与视口右边缘
+      header={
+        <PageHeader
+          title="可用模型"
+          badgeText="86 款可用"
+          description="浏览并接入已支持的高性能大语言模型、视觉及多模态推理端点"
+          action={
+            <Button variant="default" size="sm">
+              <Plus className="mr-1.5 h-4 w-4" />
+              申请新模型
+            </Button>
+          }
+        />
+      }
+      // 2. 底部吸底操作栏插槽 (可选)：仅在右侧视口内部 sticky 吸底，实色防透字，绝不越界覆盖左侧 Sidebar
+      footer={
+        <div className="w-full max-w-7xl mx-auto py-3 px-6 flex items-center justify-between">
+          <span className="text-xs text-muted-foreground">草稿已自动保存</span>
+          <Button size="sm">保存更改</Button>
+        </div>
+      }
+    >
+      {/* 3. 主内容工作区：居中 max-w-7xl，受 p-6 内边距保护 */}
+      <div className="space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* 业务卡片 */}
         </div>
       </div>
-    </div>
+    </NavShell>
   );
 }
 ```

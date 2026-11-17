@@ -63,13 +63,16 @@ export function BillingInvoices() {
   ];
 
   return (
-    <NavShell activePath="/billing">
-      <div className="space-y-6 pb-12">
+    <NavShell
+      activePath="/billing"
+      header={
         <PageHeader
           title="发票管理与财务结算"
           description="查看可开票金额、提交开票申请并下载历史电子发票明细。"
         />
-
+      }
+    >
+      <div className="space-y-6 pb-12">
         {/* 1. 核心业务区块：开票申请汇总横幅 */}
         <InvoiceSummaryBanner
           amount={12450.0}
