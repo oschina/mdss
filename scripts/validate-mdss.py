@@ -180,6 +180,19 @@ if good_tb and 'variant="default"' in good_tb.group(0):
 else:
     log_pass("toolbar-row.md 搜索检索栏未放置 Primary 按钮，符合 AGENTS.md 铁律。")
 
+# 铁律 D: 品牌 Logo 与 MoArk 专属图标资产完整性
+brand_assets = glob.glob(os.path.join(REPO_ROOT, "assets", "brand", "*.svg"))
+icon_assets = glob.glob(os.path.join(REPO_ROOT, "assets", "icons", "*.svg"))
+if len(brand_assets) < 5:
+    log_error(f"assets/brand/ 缺少官方 Logo SVG 资产（当前仅 {len(brand_assets)} 个，应为 5 个）。")
+else:
+    log_pass(f"assets/brand/ 已归档 {len(brand_assets)} 个官方标准 Logo SVG 资产。")
+
+if len(icon_assets) < 40:
+    log_error(f"assets/icons/ 缺少 MoArk 专属业务图标 SVG 资产（当前仅 {len(icon_assets)} 个，应为 40 个）。")
+else:
+    log_pass(f"assets/icons/ 已归档 {len(icon_assets)} 个 MoArk 专属业务图标 SVG 资产。")
+
 print("\n==================================================")
 if errors:
     print(f"❌ 质检未通过！共发现 {len(errors)} 个致命错误，请立即修复。")

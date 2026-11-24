@@ -75,7 +75,7 @@ Agent 执行审查任务时，必须严格执行以下 5 步标准操作程序�
 | **3** | **原生 `<input>` 无装饰/手写** | 缺少一键清空、放大镜图标，高度与工具行控件参差不齐 | 替换为 **[`input`](../03-components/input.md) 规范组件**（内置左侧放大镜、动态清空 `x` 按钮，高度齐平 36px） | [`toolbar-row.md`](../04-blocks/toolbar-row.md) |
 | **4** | **列表即时搜索右侧配 Primary 实心按钮** | 实时防抖/回车已触发检索，实心按钮抢占页面核心视觉焦点 | **强制剔除实心搜索按钮**；仅保留 Input 内部清除图标与防抖回车检索 | [`AGENTS.md`](../AGENTS.md) 规则 5 |
 | **5** | **空状态 (Empty State) 放置 Primary 按钮** | 误导用户，破坏全页核心操作层级，将次要重置提升为主要行为 | 强制改为 **Outline、Secondary 或 Subtle 次要按钮**（如「重置筛选条件」） | [`AGENTS.md`](../AGENTS.md) 规则 6 & [`empty.md`](../03-components/empty.md) |
-| **6** | **裸 `<svg>` 或随意拼接第三方图标** | 图标风格断裂、线条粗细不一、尺寸不齐、颜色未映射语义 | 替换为 **统一规范图标库（Lucide Icons）**，规范尺寸与中性灰语义色彩 | `h-4 w-4 text-slate-400` / `h-4 w-4 shrink-0` |
+| **6** | **裸 `<svg>`、Emoji 替代或随意拼接第三方图标** | 图标风格断裂、线条粗细不一、尺寸不齐、业务图标缺失 | 遵循双轨图标规范：通用 UI 图标用 **`lucide-react`**，业务域图标用 **`@/components/ui/moark-icons`**，统一 `h-4 w-4 shrink-0` | [`icon.md`](../03-components/icon.md) |
 | **7** | **操作微交互反馈无复位机制** | 点击复制/保存后成功绿态永久驻留，被误认为实体常驻运行状态 | **强制添加 1.5~2 秒限时定时器自动复位**为初始状态 | [`AGENTS.md`](../AGENTS.md) 规则 8 |
 | **8** | **侧栏单项采用 32px (`h-8`) 压缩或浅蓝底高亮 (旧规)** | 侧栏比例失调、文字局促，大面积浅蓝底抢夺主工作区重心 | 严格锁定为 **40px (`h-10`)，内边距 `px-3 py-2`，中性灰底深色字高亮 (`bg-slate-100 text-slate-900 font-semibold`)** | [`AGENTS.md`](../AGENTS.md) 规则 13-16 & [`sidebar.md`](../04-blocks/sidebar.md) |
 | **9** | **顶栏高度 56px (`h-14`) 或主导航常规弹性挤压 (旧规)** | 违反 Figma 原稿；大屏下主导航向左偏移，右侧矩形工具破坏呼吸感 | 严格锁定 **60px (`h-[60px]`)，主航道绝对居中 (`absolute left-1/2 -translate-x-1/2`)，右侧工具按钮统一 40×40px 正圆形 (`rounded-full`)** | [`AGENTS.md`](../AGENTS.md) 规则 17-18 & [`global-nav.md`](../04-blocks/global-nav.md) |
@@ -91,6 +91,7 @@ Agent 执行审查任务时，必须严格执行以下 5 步标准操作程序�
 | **19** | **表格金额与数值列左对齐/常规字体** | 千分位与小数点无法纵向对准，字符宽窄不一导致垂直扫视跳动 | 强制 **严格右对齐 + 等宽字体 + 强制单行（`text-right font-mono whitespace-nowrap`）** | [`AGENTS.md`](../AGENTS.md) 规则 25 & 27 |
 | **20** | **主从展开行切断主表列或使用浮层弹窗** | 割裂主资产记录与子流水明细的对照上下文，破坏视口排版 | 强制 **全宽贯通行（`colSpan`）+ 弱对比凹陷底色（`bg-slate-50/80`）** | [`AGENTS.md`](../AGENTS.md) 规则 26 & [`expandable-data-table.md`](../04-blocks/expandable-data-table.md) |
 | **21** | **表格关键数据列与操作列被挤压折行** | 破坏工整度，导致数值、姓名与单位被拆断（如“100/元”断开） | 强制 **单行防折行（`whitespace-nowrap`）**，超宽由外层滚动容器承载 | [`AGENTS.md`](../AGENTS.md) 规则 27 |
+| **22** | **假字母方块（如蓝底 `M`）或纯文本拼装 MoArk 品牌 Logo** | 破坏品牌识别度与生产级信任感，深浅主题切换失真 | 强制替换为官方矢量 **`<BrandLogo />`**（中文默认 `full-cn`，英文用 `full-en`，`theme="auto"` 自动双主题） | [`brand-logo.md`](../03-components/brand-logo.md) |
 
 ---
 
@@ -189,6 +190,10 @@ const handleCopy = (key: string) => {
   - 组件及业务层优先采用语义 Token（如 `--text-muted`、`--border`、`--card-bg`），而非底层基元（如 `--gray-500`），详见 [`02-semantic/semantic.css`](../02-semantic/semantic.css)。
 - [ ] **[色彩语义 - AGENTS.md 规则 3] 状态色纯粹性**：
   - 绿色（成功/运行中）、黄色（警告/等待）、红色（错误/终止）只在表达实体状态时使用，严禁挪作纯视觉装饰。
+- [ ] **[双轨图标规范 - icon.md] 严格使用设计系统图标库**：
+  - 通用 UI 图标一律来自 `lucide-react`，MoArk 专属业务图标一律来自 `@/components/ui/moark-icons`，禁止手写裸 `<svg>`、Emoji 替代或混用其他图标库；Flex 内图标必须携带 `shrink-0`。
+- [ ] **[官方品牌 Logo - brand-logo.md] 接入官方矢量 `<BrandLogo />`**：
+  - 顶栏、页脚、登录页等品牌区域必须使用 `<BrandLogo />`（中文产品默认 `full-cn`，英文产品用 `full-en`，`theme="auto"` 自动双主题），严禁字母方块占位或非等比拉伸。
 - [ ] **[未定值禁猜 - AGENTS.md 规则 28] 规范未定义绝不臆测**：
   - 凡 MDSS 规范未定义或 Figma 无法推导的值，严禁自行填补，必须记录于 [`OPEN-QUESTIONS.md`](../OPEN-QUESTIONS.md) 提请确认。
 

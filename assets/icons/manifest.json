@@ -1,0 +1,322 @@
+[
+  {
+    "slug": "moark",
+    "figmaId": "18401:694",
+    "figmaName": "icon/moark",
+    "width": 24,
+    "height": 24,
+    "file": "assets/icons/moark.svg"
+  },
+  {
+    "slug": "fire",
+    "figmaId": "196:2339",
+    "figmaName": "icon/fire",
+    "width": 24,
+    "height": 24,
+    "file": "assets/icons/fire.svg"
+  },
+  {
+    "slug": "diamond-color",
+    "figmaId": "204:2566",
+    "figmaName": "icon/diamond",
+    "width": 24,
+    "height": 24,
+    "file": "assets/icons/diamond-color.svg"
+  },
+  {
+    "slug": "persona",
+    "figmaId": "18510:707",
+    "figmaName": "persona",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/persona.svg"
+  },
+  {
+    "slug": "safe",
+    "figmaId": "18535:751",
+    "figmaName": "safe",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/safe.svg"
+  },
+  {
+    "slug": "organization-solid",
+    "figmaId": "3246:78348",
+    "figmaName": "orgnization-solid",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/organization-solid.svg"
+  },
+  {
+    "slug": "organization",
+    "figmaId": "3246:78356",
+    "figmaName": "orgnization",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/organization.svg"
+  },
+  {
+    "slug": "organization-gray",
+    "figmaId": "3246:78368",
+    "figmaName": "orgnization-gray",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/organization-gray.svg"
+  },
+  {
+    "slug": "endpoints-solid",
+    "figmaId": "3246:78380",
+    "figmaName": "endpoints-solid",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/endpoints-solid.svg"
+  },
+  {
+    "slug": "endpoints",
+    "figmaId": "3246:78402",
+    "figmaName": "endpoints",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/endpoints.svg"
+  },
+  {
+    "slug": "endpoints-gray",
+    "figmaId": "3246:78425",
+    "figmaName": "endpoints-gray",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/endpoints-gray.svg"
+  },
+  {
+    "slug": "database",
+    "figmaId": "3246:78448",
+    "figmaName": "database",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/database.svg"
+  },
+  {
+    "slug": "database-gray",
+    "figmaId": "3246:78457",
+    "figmaName": "database-gray",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/database-gray.svg"
+  },
+  {
+    "slug": "dataset-solid",
+    "figmaId": "3246:78466",
+    "figmaName": "dataset-solid",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/dataset-solid.svg"
+  },
+  {
+    "slug": "app-solid",
+    "figmaId": "3246:78474",
+    "figmaName": "app-solid",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/app-solid.svg"
+  },
+  {
+    "slug": "app",
+    "figmaId": "3246:78483",
+    "figmaName": "app",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/app.svg"
+  },
+  {
+    "slug": "app-gray",
+    "figmaId": "3246:78489",
+    "figmaName": "app-gray",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/app-gray.svg"
+  },
+  {
+    "slug": "model-solid",
+    "figmaId": "3246:78495",
+    "figmaName": "model-solid",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/model-solid.svg"
+  },
+  {
+    "slug": "cube",
+    "figmaId": "3246:78503",
+    "figmaName": "cube",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/cube.svg"
+  },
+  {
+    "slug": "cube-gray",
+    "figmaId": "3246:78509",
+    "figmaName": "cube-gray",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/cube-gray.svg"
+  },
+  {
+    "slug": "iluvatar",
+    "figmaId": "4037:11133",
+    "figmaName": "iluvatar",
+    "width": 14,
+    "height": 14,
+    "file": "assets/icons/iluvatar.svg"
+  },
+  {
+    "slug": "serverless-gray",
+    "figmaId": "5605:9417",
+    "figmaName": "serverless-gray",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/serverless-gray.svg"
+  },
+  {
+    "slug": "app-engine-gray",
+    "figmaId": "5397:3685",
+    "figmaName": "appengine-gray",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/app-engine-gray.svg"
+  },
+  {
+    "slug": "app-engine-solid",
+    "figmaId": "5397:3684",
+    "figmaName": "appengine_solid",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/app-engine-solid.svg"
+  },
+  {
+    "slug": "computing-network",
+    "figmaId": "6969:9102",
+    "figmaName": "computing network",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/computing-network.svg"
+  },
+  {
+    "slug": "serverless",
+    "figmaId": "6969:9232",
+    "figmaName": "serverless",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/serverless.svg"
+  },
+  {
+    "slug": "wallet",
+    "figmaId": "8022:8930",
+    "figmaName": "wallet",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/wallet.svg"
+  },
+  {
+    "slug": "order",
+    "figmaId": "8023:8938",
+    "figmaName": "order",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/order.svg"
+  },
+  {
+    "slug": "cash",
+    "figmaId": "8786:14810",
+    "figmaName": "cash",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/cash.svg"
+  },
+  {
+    "slug": "invoice",
+    "figmaId": "8023:8951",
+    "figmaName": "invoice",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/invoice.svg"
+  },
+  {
+    "slug": "statistic",
+    "figmaId": "8023:8979",
+    "figmaName": "statistic",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/statistic.svg"
+  },
+  {
+    "slug": "setting",
+    "figmaId": "8025:9005",
+    "figmaName": "setting",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/setting.svg"
+  },
+  {
+    "slug": "compute",
+    "figmaId": "8754:16164",
+    "figmaName": "compute",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/compute.svg"
+  },
+  {
+    "slug": "compute-gray",
+    "figmaId": "18099:15",
+    "figmaName": "compute-gray",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/compute-gray.svg"
+  },
+  {
+    "slug": "finetuning-solid",
+    "figmaId": "11432:26093",
+    "figmaName": "finetuning-solid",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/finetuning-solid.svg"
+  },
+  {
+    "slug": "finetuning-gray",
+    "figmaId": "11432:26112",
+    "figmaName": "finetuning-gray",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/finetuning-gray.svg"
+  },
+  {
+    "slug": "api-flow",
+    "figmaId": "17368:29331",
+    "figmaName": "api-flow",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/api-flow.svg"
+  },
+  {
+    "slug": "api-flow-gray",
+    "figmaId": "18008:71",
+    "figmaName": "api-flow-gray",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/api-flow-gray.svg"
+  },
+  {
+    "slug": "users",
+    "figmaId": "18479:684",
+    "figmaName": "users",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/users.svg"
+  },
+  {
+    "slug": "crosshair",
+    "figmaId": "18509:822",
+    "figmaName": "crosshair",
+    "width": 16,
+    "height": 16,
+    "file": "assets/icons/crosshair.svg"
+  }
+]

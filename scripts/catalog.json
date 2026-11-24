@@ -1507,6 +1507,50 @@
         "附件上传"
       ],
       "description": "文件上传器（虚线拖拽区域 + 上传进度条 + 列表文件项，用于微调数据集与资质凭证）"
+    },
+    {
+      "id": "brand-logo",
+      "name": "BrandLogo 品牌标志",
+      "category": "Brand & Iconography",
+      "path": "03-components/brand-logo.md",
+      "summary": "MoArk 官方品牌 Logo（对齐 Figma 18544:804，5 大标准矢量变体，中文默认 full-cn、英文用 full-en，原生双主题自适应，严禁假字母占位）",
+      "keywords": [
+        "logo",
+        "brand",
+        "品牌",
+        "品牌标志",
+        "标志",
+        "商标",
+        "brand-logo",
+        "moark logo",
+        "模力方舟",
+        "logo-full-cn",
+        "logo-full-en",
+        "logo-icon",
+        "favicon"
+      ],
+      "description": "MoArk 官方品牌 Logo（对齐 Figma 18544:804，5 大标准矢量变体，中文默认 full-cn、英文用 full-en，原生双主题自适应，严禁假字母占位）"
+    },
+    {
+      "id": "icon",
+      "name": "Icon 图标体系",
+      "category": "Brand & Iconography",
+      "path": "03-components/icon.md",
+      "summary": "MoArk 双轨图标体系（对齐 Figma 4:463：884 个 Lucide 通用线性图标 + 40 个 MoArk 专属业务图标，严禁裸 <svg> 与混用第三方图标库）",
+      "keywords": [
+        "icon",
+        "icons",
+        "图标",
+        "图标库",
+        "lucide",
+        "moark-icons",
+        "业务图标",
+        "svg",
+        "矢量图标",
+        "线性图标",
+        "iconography"
+      ],
+      "description": "MoArk 双轨图标体系（对齐 Figma 4:463：884 个 Lucide 通用线性图标 + 40 个 MoArk 专属业务图标，严禁裸 <svg> 与混用第三方图标库）"
     }
   ],
   "templates": [

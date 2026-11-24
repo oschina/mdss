@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { Search, Bell, ChevronDown, ChevronUp, Layers } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { BrandLogo } from "@/components/ui/brand-logo";
 
 export interface GlobalNavProps {
   currentOrg?: string;
   orgType?: string;
   userName?: string;
+  /** 产品语言：默认中文使用 logo-full-cn，英文产品使用 logo-full-en */
+  locale?: "zh" | "en";
   onSearchClick?: () => void;
   onNotificationClick?: () => void;
 }
@@ -14,6 +17,7 @@ export function GlobalNav({
   currentOrg = "计科二班",
   orgType = "教育",
   userName = "张",
+  locale = "zh",
   onSearchClick,
   onNotificationClick,
 }: GlobalNavProps) {
@@ -22,13 +26,14 @@ export function GlobalNav({
 
   return (
     <header className="sticky top-0 z-40 w-full h-[60px] bg-background border-b border-border px-4 lg:px-6 flex items-center justify-between select-none">
-      {/* 左侧贴靠: Logo 与 组织切换器 */}
+      {/* 左侧贴靠: 官方矢量品牌 Logo 与 组织切换器 */}
       <div className="flex items-center gap-3 shrink-0">
-        <a href="#" className="flex items-center gap-2 font-bold text-lg tracking-tight text-foreground hover:opacity-90">
-          <div className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center font-black">
-            M
-          </div>
-          <span>MoArk</span>
+        <a
+          href="#"
+          aria-label={locale === "en" ? "MoArk Home" : "模力方舟首页"}
+          className="inline-flex items-center shrink-0 hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+        >
+          <BrandLogo variant={locale === "en" ? "full-en" : "full-cn"} size="md" />
         </a>
 
         {/* 组织切换器 (带组织类型微标签与箭头) */}

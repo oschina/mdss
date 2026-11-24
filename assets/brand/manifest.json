@@ -1,0 +1,42 @@
+[
+  {
+    "slug": "logo-icon",
+    "figmaId": "18544:811",
+    "figmaName": "logo-icon",
+    "width": 120,
+    "height": 120,
+    "file": "assets/brand/logo-icon.svg"
+  },
+  {
+    "slug": "logo-full-cn",
+    "figmaId": "18544:765",
+    "figmaName": "logo-full-cn",
+    "width": 439.4,
+    "height": 120,
+    "file": "assets/brand/logo-full-cn.svg"
+  },
+  {
+    "slug": "logo-full-cn-white",
+    "figmaId": "18544:774",
+    "figmaName": "logo-full-cn-white",
+    "width": 439.4,
+    "height": 120,
+    "file": "assets/brand/logo-full-cn-white.svg"
+  },
+  {
+    "slug": "logo-full-en",
+    "figmaId": "18544:783",
+    "figmaName": "logo-full-en",
+    "width": 415.9,
+    "height": 120,
+    "file": "assets/brand/logo-full-en.svg"
+  },
+  {
+    "slug": "logo-full-en-white",
+    "figmaId": "18544:793",
+    "figmaName": "logo-full-en-white",
+    "width": 415.9,
+    "height": 120,
+    "file": "assets/brand/logo-full-en-white.svg"
+  }
+]

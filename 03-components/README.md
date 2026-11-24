@@ -14,6 +14,7 @@
 - **Layout**: [card](./card.md), [separator](./separator.md), [accordion](./accordion.md), [scroll-area](./scroll-area.md), [aspect-ratio](./aspect-ratio.md)
 - **Data**: [badge](./badge.md), [table](./table.md), [avatar](./avatar.md), [progress](./progress.md)
 - **Feedback**: [alert](./alert.md), [toast](./toast.md), [skeleton](./skeleton.md), [empty](./empty.md)
+- **Brand & Iconography**: [brand-logo](./brand-logo.md), [icon](./icon.md)
 
 ---
 
@@ -28,7 +29,7 @@
 
 ---
 
-## 全量已入库组件索引 (39 个核心组件)
+## 全量已入库组件索引 (41 个核心组件)
 
 ### 1. Actions (操作类)
 - [button](./button.md) — 按钮组件，含真实变体/色值（primary 明确为蓝色覆盖旧值，单页唯一主按钮铁律）
@@ -82,3 +83,7 @@
 - [toast](./toast.md) — 浮层通知（右下角弹出，3~4 秒自动关闭，借用绿色状态图标限时 1.5~2s 复位）
 - [skeleton](./skeleton.md) — 骨架屏（浅灰 pulse 呼吸动效，尺寸外框 100% 贴合目标组件，防白屏闪烁）
 - [empty](./empty.md) — 空状态（居中微圆图标 + 说明 + 次要 Outline 重置操作，严禁放 Primary 按钮）
+
+### 8. Brand & Iconography (品牌与图标类)
+- [brand-logo](./brand-logo.md) — MoArk 官方品牌 Logo（对齐 Figma `18544:804`，5 大标准矢量变体，中文默认 `full-cn`、英文用 `full-en`，原生双主题自适应，严禁假字母占位）
+- [icon](./icon.md) — MoArk 双轨图标体系（对齐 Figma `4:463`：884 个 Lucide 通用线性图标 + 40 个 MoArk 专属业务图标，严禁裸 `<svg>` 与混用第三方图标库）

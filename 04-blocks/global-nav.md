@@ -58,12 +58,14 @@
 ```tsx
 import React from "react";
 import { Search, Bell, ChevronDown, ChevronUp, Layers } from "lucide-react";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export interface GlobalNavProps {
   currentOrgName?: string;
   orgTypeLabel?: string;
+  locale?: "zh" | "en";
   onSearchClick?: () => void;
   onNotificationClick?: () => void;
 }
@@ -71,17 +73,17 @@ export interface GlobalNavProps {
 export function GlobalNav({
   currentOrgName = "计科二班",
   orgTypeLabel = "教育",
+  locale = "zh",
   onSearchClick,
   onNotificationClick,
 }: GlobalNavProps) {
   return (
     <header className="relative h-[60px] border-b border-border bg-white dark:bg-slate-900 px-4 lg:px-6 flex items-center justify-between shrink-0 sticky top-0 z-40 transition-colors">
-      {/* 1. 左侧：Logo + 组织上下文切换器 (靠左排布) */}
+      {/* 1. 左侧：官方矢量品牌 Logo + 组织上下文切换器 (靠左排布) */}
       <div className="flex items-center gap-4 select-none">
-        <div className="flex items-center gap-2">
-          <span className="text-blue-600 dark:text-blue-500 text-xl font-black tracking-tighter">MoArk</span>
-          <span className="text-xs text-slate-500 font-normal">模力方舟</span>
-        </div>
+        <a href="/" aria-label={locale === "en" ? "MoArk Home" : "模力方舟首页"} className="inline-flex items-center shrink-0 hover:opacity-90 transition-opacity">
+          <BrandLogo variant={locale === "en" ? "full-en" : "full-cn"} size="md" />
+        </a>
 
         {/* 组织切换选择器 (36px 高，带组织类型微标签与细分隔线) */}
         <button

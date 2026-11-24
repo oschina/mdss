@@ -1,11 +1,14 @@
 import { Separator } from "@/components/ui/separator";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { cn } from "@/lib/utils";
 
 export interface GlobalFooterProps {
   className?: string;
+  /** 产品语言：默认中文使用 logo-full-cn，英文产品使用 logo-full-en */
+  locale?: "zh" | "en";
 }
 
-export function GlobalFooter({ className }: GlobalFooterProps) {
+export function GlobalFooter({ className, locale = "zh" }: GlobalFooterProps) {
   return (
     <footer
       className={cn(
@@ -17,12 +20,13 @@ export function GlobalFooter({ className }: GlobalFooterProps) {
         <div className="grid grid-cols-2 md:grid-cols-5 gap-8">
           {/* 品牌列 */}
           <div className="col-span-2 space-y-3">
-            <div className="flex items-center gap-2 font-bold text-lg tracking-tight">
-              <div className="w-7 h-7 rounded-lg bg-primary text-primary-foreground flex items-center justify-center font-black text-sm">
-                M
-              </div>
-              <span>MoArk 模力方舟</span>
-            </div>
+            <a
+              href="#"
+              aria-label={locale === "en" ? "MoArk Home" : "模力方舟首页"}
+              className="inline-flex items-center shrink-0 hover:opacity-90 transition-opacity"
+            >
+              <BrandLogo variant={locale === "en" ? "full-en" : "full-cn"} size="sm" />
+            </a>
             <p className="text-xs text-muted-foreground leading-relaxed max-w-sm">
               企业级大模型连接与治理基座，提供高性能、安全可控的多模型接入、私有化部署与并发监控服务。
             </p>

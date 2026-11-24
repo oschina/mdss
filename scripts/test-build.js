@@ -49,7 +49,7 @@ assert(catalog.figmaSources.productionDesign.fileKey === '6AExmD4DmJ0I8gHjfvQDri
 // 核心资产数量与路径有效性
 assert(catalog.pages.length === 4, `包含 4 大核心切片页面 (实际: ${catalog.pages.length})`);
 assert(catalog.blocks.length === 23, `包含 23 大核心业务区块 (实际: ${catalog.blocks.length})`);
-assert(catalog.components.length === 39, `包含 39 个原子组件 (实际: ${catalog.components.length})`);
+assert(catalog.components.length === 41, `包含 41 个原子组件 (实际: ${catalog.components.length})`);
 assert(catalog.ironLaws.length === 3, `包含 3 条不可妥协的核心铁律 (实际: ${catalog.ironLaws.length})`);
 
 // 字段完备性验证 (兼容 path, filePath, scenario, description 等标准字段)
