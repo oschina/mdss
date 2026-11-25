@@ -1,90 +1,53 @@
-# 视觉语言与设计基元 (Tokens & Visual System)
+# 03. 四层视觉语言与通用样式体系 (Tokens & Visual System)
 
-> 为什么专业的企业级控制台看起来秩序井然，而业余的界面总给人一种“哪里不对劲”的廉价感？
-> 秘密就在于**设计基元 (Tokens)**。它就像一套统一的度量衡与调色板，杜绝了“随手写一个 13.5px 字体”或“随手抓一个亮黄色”的失控现象。
-
-本章节用最通俗直观的视觉语言，带你读懂 MoArk 控制台的底层审美法则。
+> 为什么专业的企业级 B 端软件看起来秩序井然，而随意拼凑的页面总有廉价感？  
+> 秘密在于**样式变量（Tokens）**：它把颜色、字体、间距、圆角变成一套“表达意图而非写死像素”的度量衡，让不同产品换一套档案就能一键换肤。
 
 ---
 
-## 🎨 1. 色彩体系：意图重于数值
+## 🎨 1. 四层样式规矩（换产品极轻、大产品也够用）
 
-在 MDSS 中，你不需要去死记十六进制色值（如 `#2563eb`）。你只需要记住每个颜色的**“业务意图”**：
+每个产品在 `products/<产品ID>/tokens.json` 中按以下 4 层组织样式，再由 `scripts/compile-pack.js` 自动编译生成 `generated/semantic.css`：
 
-<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', margin: '20px 0' }}>
-  <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', overflow: 'hidden' }}>
-    <div style={{ height: '48px', backgroundColor: '#2563eb' }}></div>
-    <div style={{ padding: '12px' }}>
-      <div style={{ fontWeight: '600', fontSize: '14px', color: '#0f172a' }}>MoArk 品牌蓝 (Primary)</div>
-      <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>全页面的视觉焦点。整个页面只允许一个实心主按钮使用该颜色。</div>
-    </div>
-  </div>
+| 层级 | 大白话含义 | 必须填吗？ | 典型变量 |
+|---|---|---|---|
+| **1. 必填招牌层 (`required`)** | 决定产品第一眼品牌气质 | **必须填** | `--background`、`--foreground`、`--primary`、`--primary-foreground`、`--font-sans` |
+| **2. 通用默认层 (`defaults`)** | 跨产品通用的状态红绿灯、圆角、间距 | 可不填（底座自动兜底） | `--status-success-*`、`--status-warning-*`、`--status-info-*`、`--status-danger-*`、`--status-neutral-*`、`--radius` |
+| **3. 可选细分层 (`optional`)** | 卡片底色、柔和表面、弱化文字、代码区 | 可不填（自动回退到招牌层） | `--card`、`--muted`、`--muted-foreground`、`--surface-subtle`、`--surface-code`、`--border` |
+| **4. 产品私房层 (`extensions`)** | 仅该产品独有的特殊语义 | 按需填写 | 如 MoArk 独有的 `--status-scaled-to-zero-*`（缩容至零）与 `promo-*` |
 
-  <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', overflow: 'hidden' }}>
-    <div style={{ height: '48px', backgroundColor: '#10b981' }}></div>
-    <div style={{ padding: '12px' }}>
-      <div style={{ fontWeight: '600', fontSize: '14px', color: '#0f172a' }}>运行绿 (Running / Success)</div>
-      <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>信号灯颜色。只能表达端点在正常运行、调用成功或指标正向增长。</div>
-    </div>
-  </div>
-
-  <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', overflow: 'hidden' }}>
-    <div style={{ height: '48px', backgroundColor: '#f59e0b' }}></div>
-    <div style={{ padding: '12px' }}>
-      <div style={{ fontWeight: '600', fontSize: '14px', color: '#0f172a' }}>警示黄 (Pending / Warning)</div>
-      <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>中间态。表达实例部署中、额度即将耗尽或需要用户注意的过渡态。</div>
-    </div>
-  </div>
-
-  <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', overflow: 'hidden' }}>
-    <div style={{ height: '48px', backgroundColor: '#e11d48' }}></div>
-    <div style={{ padding: '12px' }}>
-      <div style={{ fontWeight: '600', fontSize: '14px', color: '#0f172a' }}>高危红 (Destructive / Error)</div>
-      <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>危险警报。用于删除操作、Secret 单次展示高危告警或端点异常终止。</div>
-    </div>
-  </div>
-</div>
+> **跨产品晋升机制**：当某个私有槽位在 **≥ 2 个不同产品**中反复出现时，运行 `node scripts/evolve-pack.js audit --all` 会自动提示将其提拔进通用底座 `core/defaults/`。
 
 ---
 
-## 🌓 2. 深浅双主题反转魔法 (Dark Mode)
+## 🌓 2. 通用状态语义与深浅双主题原则
 
-许多产品在做深色模式时，只是简单地把白色背景改成黑色，结果文字发灰看不清。MDSS 采用严密计算的**双主题反转机制**：
-
-* **浅色模式 (Light)**：
-  * 背景以纯净的白色（`#ffffff`）和浅灰（`#f8fafc`）为主；
-  * 状态标签采用淡浅底色（如 `emerald-50` 浅绿底 + `emerald-700` 深绿字），视觉温和不抢戏。
-* **深色模式 (Dark)**：
-  * 背景切换为科技感深石板灰（`#0f172a`）；
-  * **状态标签反转为实色高对比度**（如 `emerald-500` 实心绿底 + `emerald-50` 白字）！因为暗色背景下淡色文字极易模糊，实色底能够确保运维人员在弱光机房环境中 0.1 秒内扫出异常节点。
+- **业务意图重于色值**：组件代码里只写 `bg-primary`、`text-foreground`、`bg-surface-subtle`、`bg-status-success-bg text-status-success-fg`，绝不硬写 `bg-blue-600` 或 `text-slate-900`；
+- **状态色严格克制**：绿（成功）、黄（警告/过渡）、红（高危/失败）、蓝（进行中）仅用于表达真实状态，绝不拿来当普通装饰；
+- **深色模式不是简单反白**：深色模式下，页面背景降低对比度减少刺眼感，状态标签按需提高前景与背景对比度，确保弱光环境下依然 0.1 秒可辨。
 
 ---
 
-## 🔢 3. 为什么金额和配额必须“等宽靠右”？
+## 🔢 3. 为什么金融、金额和配额必须“等宽靠右”？
 
-这是非研发人员最容易忽略，但金融与云控制台**最至关重要**的人机工程学细节！
+这是 B 端表格最容易被忽略但极其关键的人机工效学细节：
 
-### 错误示范（普通比例字体 · 居左对齐）
 ```text
-¥ 1,111.11 元   <- "1" 很窄，宽度很短
-¥ 88,888.88 元   <- "8" 很宽，两行数字小数点完全对不齐，比对大小时极其费眼！
-```
+❌ 普通比例字体 · 居左对齐（小数点错位，扫视极费眼）：
+¥ 1,111.11 元
+¥ 88,888.88 元
 
-### 正确示范（MDSS 等宽字体 font-mono · 靠右对齐 text-right）
-```text
+✅ 等宽字体 (font-mono) · 靠右对齐 (text-right)：
   ¥  1,111.11 元
   ¥ 88,888.88 元
 ```
-* **小数点与千分位刀削般齐平**；
-* 靠右对齐让数值的“个十百千万”位数纵向绝对吻合；
-* 运维与财务人员在查账、核验几千行调用流水时，能够实现毫无视觉负担的高速垂直扫视。
+
+小数点与千分位纵向刀削般齐平，财务、运营和运维在核对成百上千行流水时不会看错位数。
 
 ---
 
-## 📐 4. 空间网格与圆角体系
+## 📐 4. 空间网格、字体变量与圆角
 
-MDSS 采用 4px 的基础网格与克制的圆角等级：
-
-* **微圆角 (6px / `rounded-md`)**：控制台几乎所有实体按钮、输入框、下拉框、卡片内部构件的标准圆角，严谨硬朗；
-* **中圆角 (8px / `rounded-lg`)**：独立卡片外框、弹窗面板、表格外框；
-* **正圆 (96px / `rounded-full`)**：仅用于顶栏 40×40px 的快捷圆形工具按钮（帮助、通知、工单）与人员头像。
+- **4px 基准空间网格**：一切间距与高度从标准 4px 步进（`4 / 8 / 12 / 16 / 24 / 32px`）选取，杜绝 `13.5px`、`10px` 这类凭空造出的魔法数字；
+- **字体走 CSS 变量**：全局绑定 `--font-sans` 与 `--font-mono`，不同产品切换字体只需改 `tokens.json`，无需改动 Tailwind 构建配置；
+- **克制的圆角层级**：控件与按钮保持一致微圆角（`rounded-md`），卡片与弹窗用中圆角（`rounded-lg`），正圆（`rounded-full`）仅用于头像、胶囊标签与圆形快捷工具按钮。

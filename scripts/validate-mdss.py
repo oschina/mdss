@@ -241,6 +241,7 @@ required_core_files = [
     "core/skills/onboard-product/SKILL.md",
     "core/skills/plan-page/SKILL.md",
     "core/skills/evolve-pack/SKILL.md",
+    "core/skills/verify-page/SKILL.md",
 ]
 missing_core = [f for f in required_core_files if not os.path.exists(os.path.join(REPO_ROOT, f))]
 if missing_core:
@@ -262,6 +263,19 @@ else:
         log_error(f"产品档案包编译校验失败: {proc.stderr.strip() or proc.stdout.strip()}")
     else:
         log_pass("products/*/ 产品档案包四层样式与 manifest 编译校验 100% 通过。")
+
+sync_docs_script = os.path.join(REPO_ROOT, "scripts", "sync-storybook-docs.js")
+if os.path.exists(sync_docs_script):
+    sync_proc = subprocess.run(
+        ["node", sync_docs_script, "--check"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    if sync_proc.returncode != 0:
+        log_error(f"Storybook Docs 同步校验失败: {sync_proc.stderr.strip() or sync_proc.stdout.strip()}")
+    else:
+        log_pass("Storybook Docs (MDX) 与 docs/*.md 100% 同步一致。")
 
 print("\n==================================================")
 if errors:

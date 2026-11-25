@@ -1,8 +1,7 @@
 # MDSS 生产级页面模板库 (06-templates)
 
-> **核心哲学**：Meta Astryx 强调 **“AI 是世界上最好的复印机 (AI is a world-class copy machine)”**。
-> 与其让 LLM 面对 39 个原子组件“自由拼装”产生结构走样的 AI 劣质代码（AI Slop），不如提供经过真实业务检验的生产级全页面模板（Templates）。
-> 开发者与 AI Coding Agent 可直接通过 `mdss-build.js template <id> --scaffold <dir>` 一键复制脚手架，或通过 `--skeleton` 提取带空间排版注释的纯净骨架。
+> **核心理念**：与其让 LLM 面对 41 个原子组件从零“自由拼装”产生结构走样的界面，不如提供经过真实业务检验的生产级全页面模板（Templates）与纯净空间骨架（`--skeleton`）。
+> 开发者与 AI Coding Agent 可直接通过 `mdss-build.js template <id> --scaffold <dir> --bundle --product <product-id>` 一键连同依赖组件和产品配色打包带走，或通过 `--skeleton` 提取带空间排版注释的纯净骨架。
 
 ---
 
@@ -34,8 +33,8 @@
 # 1. 浏览模板清单
 node MDSS/scripts/mdss-build.js template --list
 
-# 2. 一键脚手架复制模板至业务项目
-node MDSS/scripts/mdss-build.js template console-overview --scaffold src/pages/dashboard
+# 2. 一键脚手架复制模板至业务项目（追加 --bundle 可连同依赖组件与产品配色一起打包带走）
+node MDSS/scripts/mdss-build.js template console-overview --scaffold src/pages/dashboard --bundle --product moark
 
 # 3. 为 AI Agent 生成极简空间骨架 (Prompt 注入模式)
 node MDSS/scripts/mdss-build.js template console-overview --skeleton

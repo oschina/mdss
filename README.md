@@ -1,153 +1,92 @@
-# MDSS — MoArk Design System for Agents
+# MDSS — MoArk Design System and Skills for AI Agents & Teams
 
-MDSS 是 MoArk (模力方舟 / Gitee AI) 面向 **AI Agent** 构建的设计系统。它不仅是给人看的组件规范，更是一套**专门写给 Agent 读的高确定性范例金字塔与契约**：让团队任何人使用任意 AI Agent (Cursor、Claude Code、GitHub Copilot、Windsurf 等)，都能稳定、高保真地产出符合 MoArk 规范的生产级界面。
+> **正式全称**：**MoArk Design System and Skills for AI Agents & Teams**  
+> **核心定位**：面向 **产品经理、UI/UX 设计师、业务运营、前端开发与 AI Coding Agent** 的多产品 B 端页面生成与设计治理体系。
 
----
-
-## 核心设计哲学
-
-### "AI is a copycat, so we gave it good examples to copy."
-现代大语言模型和编程 Agent 并不擅长在缺乏具体参考的情况下凭空“发明”严密的生产级 UI，但它们是极度优秀的**模仿者与适配者**。只要给它们提供具备真实上下文、经过工业级验证的高质量代码范例与不可妥协的铁律，Agent 就能输出惊人一致的高水准代码。
-
-### 三级范例金字塔 (Three-tier Example Pyramid)
-
-MDSS 摒弃了传统的平铺式文档，组织为自顶向下的三级范例金字塔架构：
-
-```
-       ▲
-      / \
-     /   \     Level 1: Templates 页面模板 (06-templates)
-    /     \    5 大生产级全页面模板 (TSX + 双主题 HTML + Storybook 全屏展台 + 空间骨架)
-   /-------\
-  /         \  Level 2: Blocks 业务区块 (04-blocks)
- /           \ 23 大标准化复合区块 (NavShell, Sidebar 40px, GlobalNav 60px, OverviewGrid...)
-/-------------\
-/               \ Level 3: Components 原子组件 (03-components)
-/                 \ 39 个规范化基础组件 (基于 React + Tailwind + shadcn/ui)
--------------------
-```
-
-1. **Templates 页面模板 (06-templates)**：最高复用层级。包含五大核心业务形态（工作台总览、算力与模型市场、API 密钥凭证治理、财务开票中心、算力部署向导），支持一键脚手架复制（`--scaffold`）与 Agent 极简空间骨架提取（`--skeleton`）。
-2. **Blocks 业务区块 (04-blocks)**：中层复合装配单元。抽取反复出现的业务形态（指标网格、开票横幅、规格选配卡片、标头、侧边栏、工具条、模型卡片、开放式表格、安全弹窗等 23 个区块），杜绝 Agent 从零拼接碎片。
-3. **Components 原子组件 (03-components)**：底层基石。涵盖 Combobox、DateRangePicker、Stepper、Upload、Button、Table 等 39 个原子组件，严格对齐 `01-primitives` 与 `02-semantic`，禁止私造魔数与原生裸标签。
+MDSS 现已从单一产品规范库演进为 **「产品无关通用底座 (`core/`) + 可插拔产品档案包 (`products/<id>/`)」** 架构：
+- **通用底座 (`core/`)**：沉淀所有 B 端后台、SaaS 与 AI 工具共通的排版手艺、四层样式契约、5 套常见页面骨架、3 套视觉预设、6 张按需加载做页诀窍卡与 4 套核心工作流技能；
+- **产品档案包 (`products/<id>/`)**：每个产品独立建档（含 MoArk 0 号样板与 `finledger`、`linear-ops` 等非 MoArk 实战样板），支持**只丢一个线上网址或零散资料 5 分钟建档**、**4 级可信度增量补料不丢人工配置**，并在日常使用中**越用越成熟**。
 
 ---
 
-## Templates 模板与 CLI 智能脚手架使用
+## 核心架构与工作闭环
 
-MDSS 内置 Astryx 风格的原生模板 CLI 工具链：
+```text
+1. 建档与补料 (onboard-product.js)  --> 网址实测 / 预设 / Figma / 文档 -> 生成 products/<id>/
+2. 编译与检索 (compile-pack / mdss-build.js) --> 唯一源头编译 CSS + 智能匹配模板或通用骨架
+3. 打包与落地 (mdss-build.js --bundle / scan-repo.js) --> 新项目一键打包带走 / 老项目扫描复用宿主
+4. 自动质检与沉淀 (verify-page.js / evolve-pack.js) --> 红黄牌拦截自修 + 纠错记规矩 + 定期体检
+```
+
+### 资产规模（全量通过 477 项自动化测试与全仓质检）
+- **通用底座 (`core/`)**：3 套标准 Schema、1 套默认兜底基线、3 套 B 端视觉预设、5 套 B 端页面骨架规范、6 张按需做页诀窍卡、4 套核心 Skills；
+- **参考组件与区块 (`03-components` / `04-blocks` / `workbench`)**：**41 个** 100% 语义化原子组件 + **23 个**可配置/可换肤业务区块（含响应式 `NavShell` 与泛型主从表 `GenericExpandableTable`）+ **5 套**单源生产级模板（`06-templates/`）；
+- **产品档案包 (`products/`)**：内置 `moark`（0 号样板）、`finledger`（企业财务对账）、`linear-ops`（研发协同工作台），随时可扩展至任意新产品。
+
+---
+
+## 常用命令行工具箱（零第三方依赖 · 纯原生 Node.js）
 
 ```bash
-# 1. 浏览 5 大可用生产模板
-node scripts/mdss-build.js template --list
+# 1. 查看所有已建档产品 / 为新产品建档（支持单网址实测或预设起步）
+node scripts/mdss-build.js --list-products
+node scripts/onboard-product.js --id acme --name "Acme 后台" --url "https://example.com"
 
-# 2. 输出专供 Agent 填充的极简空间骨架 (带空间排版注释与 3 条铁律)
-node scripts/mdss-build.js template console-overview --skeleton
+# 2. 补交新资料或改版（4 级可信度合并，绝不偷偷覆盖人工拍板项）
+node scripts/onboard-product.js --id acme --update --primary "#059669"
 
-# 3. 一键将模板源码与依赖落地到业务项目
-node scripts/mdss-build.js template provisioning-wizard --scaffold src/pages/wizard
+# 3. 检索匹配模板或通用 B 端动态骨架（紧凑模式推荐喂给 AI）
+node scripts/mdss-build.js "财务对账审批列表页" --product finledger --dense
+
+# 4. 模板 + 递归依赖组件 + 产品配色一键打包带走
+node scripts/mdss-build.js template billing-invoices --scaffold ../my-app/src/demo --bundle --product finledger
+
+# 5. 页面级自动质检（拦截多主按钮、AI 廉价渐变、Emoji 图标、假文案、幽灵变量）
+node scripts/verify-page.js src/pages/MyPage.tsx --product finledger
+
+# 6. 纠错变规矩 / 收藏好积木 / 全库体检
+node scripts/evolve-pack.js add-rule --product finledger --title "规则名" --rule "具体规矩" --reason "原因"
+node scripts/evolve-pack.js audit --all
+
+# 7. 存量老项目扫描（识别 React/Vue/AntD/Element 与既有组件，生成 .design-pack/）
+node scripts/scan-repo.js --repo ../existing-app --emit-pack
+
+# 8. 给任意工程一键挂载现代 AI 规则文件（AGENTS.md / .cursor/rules/mdss.mdc / SKILL.md）
+node scripts/init-agent.js --agent modern --product moark --target ../your-app
 ```
 
 ---
 
-## Docs 可视化交互文档中心 (Storybook 8)
+## 标准 MCP Server 一键接入
 
-MDSS 采用轻量极简的“双轨文档”策略，零新增外部复杂框架：
-* **机器轨 (Agent)**：直接读取仓库内纯净 Markdown 体系（`01-primitives` ~ `06-templates` 及 `AGENTS.md`）；
-* **人类轨 (Developers & Designers)**：基于 `workbench` 内置的 Storybook Docs Hub：
+在 Cursor / Claude Code / Antigravity / Windsurf 的 MCP 配置中加入：
+
+```json
+{
+  "mcpServers": {
+    "mdss-design-engine": {
+      "command": "node",
+      "args": ["/你的本机路径/MDSS/scripts/mcp-server.js"]
+    }
+  }
+}
+```
+
+即刻为 AI 提供 `mdss_list_products`、`mdss_plan_page`、`mdss_verify_page`、`mdss_evolve_rule`、`mdss_scan_repo` 5 个内置工具。
+
+---
+
+## 文档中心与 Storybook 可视化工作台
+
+- **通用多角色文档中心**：详见 [docs/README.md](./docs/README.md)（11 篇面向产品经理、设计师、运营与开发的纯通用通俗指南）；
+- **MoArk 0 号产品专属文档**：详见 [products/moark/docs/moark-playbook.md](./products/moark/docs/moark-playbook.md) 与 [products/moark/docs/templates-gallery.md](./products/moark/docs/templates-gallery.md)；
+- **Storybook 交互式文档与组件展台**（与 `docs/` 单源自动同步）：
   ```bash
-  cd workbench
-  npm run storybook # 本地交互式文档预览 (带 Tokens 色卡、28 条铁律违规对比、Controls)
-  npm run build-storybook # 一键静态编译为独立文档站点 (storybook-static)
+  node scripts/sync-storybook-docs.js   # 同步通用文档至 Storybook
+  cd workbench && npm run storybook      # 本地交互式预览
   ```
-
----
-
-## 30 秒多 Agent 快速接入指引
-
-MDSS 提供原生 CLI 工具，支持 30 秒无痛挂载到任意工程，并覆盖主流 AI 编程助手：
-
-### 1. 一键全量接入 (Cursor + Claude Code + Copilot + Windsurf)
-在 MDSS 根目录下执行：
-```bash
-node scripts/init-agent.js --agent all
-```
-
-### 2. 挂载到外部任意前端工程
-在任何现有前端工程中引入 MDSS 规范：
-```bash
-node /path/to/MDSS/scripts/init-agent.js --target /path/to/your-project --agent all
-```
-
-### 3. 支持的 Agent 配置文件
-| Agent | 配置文件路径 | 命令参数 |
-|---|---|---|
-| **Cursor** | `.cursorrules` | `--agent cursor` |
-| **Claude Code** | `CLAUDE.md` | `--agent claude` |
-| **GitHub Copilot** | `.github/copilot-instructions.md` | `--agent copilot` |
-| **Windsurf** | `.windsurfrules` | `--agent windsurf` |
-| **全量配置** | 上述全部标准文件 | `--agent all` (默认) |
-
-### 4. 标记隔离技术 (Marker Isolation)
-工具采用双重标记机制：
-```markdown
-<!-- MDSS-RULES-START -->
-... MDSS 核心规则与构建工具指引 ...
-<!-- MDSS-RULES-END -->
-```
-- **绝不覆盖私有规则**：只替换标记区间内的内容，标记之外的人类私有提示词与定制配置完全保留；
-- **严格幂等 (Idempotent)**：多次重复执行不改变文件内容，不堆叠多余空行；
-- **零外部依赖**：纯原生 Node.js 实现，无需安装额外 npm 包。
-
----
-
-## 单入口智能推荐构建工具 (`mdss-build.js`)
-
-灵感源自 Meta Astryx 构建理念，MDSS 提供了单入口自然语言需求分析与资产推荐工具：
-
-```bash
-# 1. 标准模式：输出完整分析报表、范例路径、First Action 与 Figma 溯源
-node scripts/mdss-build.js "构建模型检索广场并展示推荐挂标与价格"
-
-# 2. 紧凑模式（推荐注入 Agent 上下文，严格约束 <= 35 行）
-node scripts/mdss-build.js "开发带有展开流水的 Serverless Token 表格" --dense
-
-# 3. 结构化 JSON 模式（供工具链与自动化流程解析）
-node scripts/mdss-build.js "API 密钥生成与撤销弹窗" --json
-```
-
-- **确定性算法**：零外部网络依赖、基于加权词干与 N-gram 重合度算法，瞬时完成资产映射；
-- **全量测试验收**：通过 160 项强类型断言测试，保证任意核心切片、复合区块与原子概念的泛化命中率 100%。
-
----
-
-## Figma 官方双知识源
-
-| 知识源 | 角色与职责 | FileKey 与链接 |
-|---|---|---|
-| **基准设计系统 (Design System)** | 原始基元 (Primitives)、标准色阶、21 类 Typography、双主题语义色、核心原子组件与运行状态角标 | [`lSA7p2jnDxwymLKJC2AKX4`](https://www.figma.com/design/lSA7p2jnDxwymLKJC2AKX4/MoArk-Design-System) |
-| **生产业务原稿 (Production Design)** | 控制台四大核心切片（模型广场、Token 表格、监控图表、API 密钥）、20 大复合区块架构与生产级交互拓扑 | [`6AExmD4DmJ0I8gHjfvQDri`](https://www.figma.com/design/6AExmD4DmJ0I8gHjfvQDri/MoArk) |
-
----
-
-## 给 Agent 的规范读取顺序
-
-在没有使用 `mdss-build.js` 单入口时，Agent 构建或修改任何 MoArk 页面前，按以下顺序读取：
-
-1. **`AGENTS.md`** — 永远生效的铁律准则，每次必读。
-2. **`01-primitives/primitives.css`** — 所有基元值（颜色/字体/间距/圆角/阴影/动效）。**只从这里取值，绝不造新值。**
-3. **`02-semantic/semantic.css`** — 语义 token。组件中优先使用语义 token（如 `--text-muted`）而非基元（如 `--gray-500`）。
-4. **`03-components/`** — 调用的原子组件规范（何时用、变体、好坏例子、全状态）。
-5. **`04-blocks/`** — 可复用的页面区块。能用 block 就绝不从零拼。
-6. **`05-skills/`** — 完成特定任务时（如审查页面）读取对应 skill（如 `review-screen.md`）。
-
-遇到规范里没定义的值，**不要自行填补**——在 `OPEN-QUESTIONS.md` 记下并向人确认。
-
----
-
-## 给团队成员与接手维护者的说明
-
-- 本仓库是工具无关的纯文件库，把它作为上下文/工作目录挂给你的 Agent 即可。
-- 项目演进路线详见 **`ROADMAP.md`**。
-- **换设备 / 新会话 / 接手请先读 `HANDOFF.md`** —— 完整的交接上下文，不依赖本地记忆即可无缝恢复。
-- Agent 做错了什么、你想要什么、为什么 —— 总结为“一句话 + 理由”，沉淀为 `AGENTS.md` 的新规则，设计系统借此持续正向生长。
+- **全仓一键回归验收**：
+  ```bash
+  python3 scripts/validate-mdss.py
+  node scripts/test-build.js && node scripts/test-init-agent.js && node scripts/test-phase1.js && node scripts/test-phase2.js && node scripts/test-phase3.js
+  ```

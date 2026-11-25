@@ -1,0 +1,259 @@
+#!/usr/bin/env node
+
+/**
+ * MDSS MCP Server — 零依赖标准 Model Context Protocol (stdio JSON-RPC 2.0)
+ * ============================================================
+ * 纯原生 Node.js（零第三方依赖），供 Cursor / Claude Code / Antigravity / Windsurf 等
+ * 支持 MCP 的客户端直接挂载使用。
+ *
+ * 暴露 5 个核心工具：
+ *   1. mdss_list_products : 列出全部已建档产品及状态
+ *   2. mdss_plan_page     : 按产品档案与需求输出推荐骨架/模板、做页诀窍卡与铁律
+ *   3. mdss_verify_page   : 对指定页面文件执行 P0/P1 自动质检并返回行号与修复建议
+ *   4. mdss_evolve_rule   : 沉淀验收纠错为产品专属规矩（带查重与冲突预警）
+ *   5. mdss_scan_repo     : 扫描存量前端仓库技术栈、UI 库与既有组件
+ */
+
+const path = require('path');
+const readline = require('readline');
+const { execFileSync } = require('child_process');
+
+const { listProducts } = require('./compile-pack.js');
+const { verifyTarget } = require('./verify-page.js');
+const { addRule } = require('./evolve-pack.js');
+const { scanRepository } = require('./scan-repo.js');
+
+const REPO_ROOT = path.resolve(__dirname, '..');
+
+const TOOLS = [
+  {
+    name: 'mdss_list_products',
+    description: '列出 MDSS 仓库中所有已建档的产品档案包 ID 与概况。',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'mdss_plan_page',
+    description: '根据产品档案 ID 与中文/英文页面需求，返回匹配的页面模板或通用 B 端动态骨架、按需做页诀窍卡与核心铁律。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: '页面需求描述，例如“财务对账审批列表页”' },
+        product: { type: 'string', description: '产品档案 ID，例如 moark / finledger / linear-ops', default: 'moark' },
+      },
+      required: ['query'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'mdss_verify_page',
+    description: '对指定业务页面文件或目录执行 P0/P1 自动质检（防 AI 廉价感、多 Primary 按钮、幽灵变量、硬编码色阶）。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        targetPath: { type: 'string', description: '待检查的 TSX/JSX/HTML 文件或目录路径' },
+        product: { type: 'string', description: '用于校验变量合法性的产品档案 ID', default: 'moark' },
+      },
+      required: ['targetPath'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'mdss_evolve_rule',
+    description: '将页面验收中总结的产品专属规矩沉淀进 products/<product>/rules.md（自动查重与同主题冲突预警）。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        product: { type: 'string', description: '产品档案 ID' },
+        title: { type: 'string', description: '规矩简短标题' },
+        rule: { type: 'string', description: '一句话具体规矩' },
+        reason: { type: 'string', description: '为什么要遵守这条规矩' },
+        force: { type: 'boolean', description: '遇到同主题预警时是否强制写入', default: false },
+      },
+      required: ['product', 'title', 'rule'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'mdss_scan_repo',
+    description: '扫描存量前端代码库（React/Vue/AntD/Element 等），识别框架、既有 UI 库、CSS 变量与已有组件清单。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        repoPath: { type: 'string', description: '目标存量前端项目目录路径' },
+        emitPack: { type: 'boolean', description: '是否在目标仓库生成 .design-pack/ 复用档案', default: false },
+      },
+      required: ['repoPath'],
+      additionalProperties: false,
+    },
+  },
+];
+
+function handleToolCall(name, args = {}) {
+  if (name === 'mdss_list_products') {
+    const products = listProducts();
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({ count: products.length, products }, null, 2),
+        },
+      ],
+    };
+  }
+
+  if (name === 'mdss_plan_page') {
+    const query = String(args.query || '').trim();
+    if (!query) throw new Error('参数 query 不能为空');
+    const product = String(args.product || 'moark').trim();
+    const out = execFileSync(
+      process.execPath,
+      [path.join(__dirname, 'mdss-build.js'), query, '--product', product, '--dense'],
+      { cwd: REPO_ROOT, encoding: 'utf8' }
+    );
+    return {
+      content: [{ type: 'text', text: out.trim() }],
+    };
+  }
+
+  if (name === 'mdss_verify_page') {
+    const targetPath = String(args.targetPath || '').trim();
+    if (!targetPath) throw new Error('参数 targetPath 不能为空');
+    const product = String(args.product || 'moark').trim();
+    const report = verifyTarget(targetPath, { productId: product });
+    return {
+      content: [{ type: 'text', text: JSON.stringify(report, null, 2) }],
+    };
+  }
+
+  if (name === 'mdss_evolve_rule') {
+    const res = addRule({
+      productId: args.product,
+      title: args.title,
+      rule: args.rule,
+      reason: args.reason,
+      force: Boolean(args.force),
+    });
+    return {
+      content: [{ type: 'text', text: JSON.stringify(res, null, 2) }],
+    };
+  }
+
+  if (name === 'mdss_scan_repo') {
+    const repoPath = String(args.repoPath || '').trim();
+    if (!repoPath) throw new Error('参数 repoPath 不能为空');
+    const res = scanRepository(repoPath, { emitPack: Boolean(args.emitPack) });
+    return {
+      content: [{ type: 'text', text: JSON.stringify(res, null, 2) }],
+    };
+  }
+
+  throw new Error(`未知 MCP 工具: ${name}`);
+}
+
+function handleJsonRpcRequest(req) {
+  if (!req || req.jsonrpc !== '2.0' || !req.method) {
+    return {
+      jsonrpc: '2.0',
+      id: req?.id ?? null,
+      error: { code: -32600, message: 'Invalid JSON-RPC 2.0 Request' },
+    };
+  }
+
+  // 通知类消息无需返回响应
+  if (req.id === undefined || req.method === 'notifications/initialized') {
+    return null;
+  }
+
+  try {
+    if (req.method === 'initialize') {
+      return {
+        jsonrpc: '2.0',
+        id: req.id,
+        result: {
+          protocolVersion: '2024-11-05',
+          capabilities: { tools: {} },
+          serverInfo: {
+            name: 'mdss-design-engine',
+            version: '2.0.0',
+          },
+        },
+      };
+    }
+
+    if (req.method === 'ping') {
+      return { jsonrpc: '2.0', id: req.id, result: {} };
+    }
+
+    if (req.method === 'tools/list') {
+      return {
+        jsonrpc: '2.0',
+        id: req.id,
+        result: { tools: TOOLS },
+      };
+    }
+
+    if (req.method === 'tools/call') {
+      const { name, arguments: toolArgs } = req.params || {};
+      try {
+        const toolResult = handleToolCall(name, toolArgs);
+        return { jsonrpc: '2.0', id: req.id, result: toolResult };
+      } catch (toolErr) {
+        return {
+          jsonrpc: '2.0',
+          id: req.id,
+          result: {
+            content: [{ type: 'text', text: `Error: ${toolErr.message}` }],
+            isError: true,
+          },
+        };
+      }
+    }
+
+    return {
+      jsonrpc: '2.0',
+      id: req.id,
+      error: { code: -32601, message: `Method not found: ${req.method}` },
+    };
+  } catch (err) {
+    return {
+      jsonrpc: '2.0',
+      id: req.id,
+      error: { code: -32603, message: err.message },
+    };
+  }
+}
+
+if (require.main === module) {
+  const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+  rl.on('line', (line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    let parsed;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      process.stdout.write(
+        JSON.stringify({
+          jsonrpc: '2.0',
+          id: null,
+          error: { code: -32700, message: 'Parse error' },
+        }) + '\n'
+      );
+      return;
+    }
+    const response = handleJsonRpcRequest(parsed);
+    if (response) {
+      process.stdout.write(JSON.stringify(response) + '\n');
+    }
+  });
+}
+
+module.exports = {
+  TOOLS,
+  handleToolCall,
+  handleJsonRpcRequest,
+};
