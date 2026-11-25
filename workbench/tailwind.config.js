@@ -6,6 +6,8 @@ export default {
     "./stories/**/*.{ts,tsx}",
     "../03-components/**/*.md",
     "../04-blocks/**/*.md",
+    "../06-templates/**/*.tsx",
+    "../reference/screens/**/*.tsx",
   ],
   theme: {
     extend: {
@@ -45,7 +47,46 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        surface: {
+          subtle: "hsl(var(--surface-subtle))",
+          code: "hsl(var(--surface-code))",
+          "code-foreground": "hsl(var(--surface-code-foreground))",
+          "code-border": "hsl(var(--surface-code-border))",
+        },
+        promo: {
+          fg: "var(--promo-fg)",
+          bg: "var(--promo-bg)",
+          border: "var(--promo-border)",
+          "hot-fg": "var(--promo-hot-fg)",
+          "hot-bg": "var(--promo-hot-bg)",
+          "free-fg": "var(--promo-free-fg)",
+        },
         status: {
+          success: {
+            fg: "var(--status-success-fg)",
+            bg: "var(--status-success-bg)",
+            border: "var(--status-success-border)",
+          },
+          warning: {
+            fg: "var(--status-warning-fg)",
+            bg: "var(--status-warning-bg)",
+            border: "var(--status-warning-border)",
+          },
+          info: {
+            fg: "var(--status-info-fg)",
+            bg: "var(--status-info-bg)",
+            border: "var(--status-info-border)",
+          },
+          danger: {
+            fg: "var(--status-danger-fg)",
+            bg: "var(--status-danger-bg)",
+            border: "var(--status-danger-border)",
+          },
+          neutral: {
+            fg: "var(--status-neutral-fg)",
+            bg: "var(--status-neutral-bg)",
+            border: "var(--status-neutral-border)",
+          },
           running: {
             fg: "var(--status-running-fg)",
             bg: "var(--status-running-bg)",
@@ -78,16 +119,8 @@ export default {
         sm: "calc(var(--radius) - 4px)",
       },
       fontFamily: {
-        sans: [
-          "-apple-system",
-          "BlinkMacSystemFont",
-          "PingFang SC",
-          "Hiragino Sans GB",
-          "Microsoft YaHei",
-          "Inter",
-          "sans-serif",
-        ],
-        mono: ["SFMono-Regular", "Menlo", "Monaco", "Consolas", "monospace"],
+        sans: ["var(--font-sans)"],
+        mono: ["var(--font-mono)"],
       },
     },
   },

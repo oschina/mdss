@@ -11,24 +11,42 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 export type ViewMode = "grid" | "list";
 
+export interface ToolbarSortOption {
+  value: string;
+  label: string;
+}
+
 export interface ToolbarRowProps {
   searchValue?: string;
   onSearchChange?: (val: string) => void;
+  searchPlaceholder?: string;
   sortValue?: string;
   onSortChange?: (val: string) => void;
+  sortOptions?: ToolbarSortOption[];
   viewMode?: ViewMode;
   onViewModeChange?: (mode: ViewMode) => void;
   totalCount?: number;
+  countUnit?: string;
 }
+
+const DEFAULT_SORT_OPTIONS: ToolbarSortOption[] = [
+  { value: "popular", label: "最受欢迎" },
+  { value: "newest", label: "最新上线" },
+  { value: "price-asc", label: "价格由低到高" },
+  { value: "price-desc", label: "价格由高到低" },
+];
 
 export function ToolbarRow({
   searchValue = "",
   onSearchChange,
+  searchPlaceholder = "搜索模型名称、作者或技术标签...",
   sortValue = "popular",
   onSortChange,
+  sortOptions = DEFAULT_SORT_OPTIONS,
   viewMode = "grid",
   onViewModeChange,
   totalCount,
+  countUnit = "个模型",
 }: ToolbarRowProps) {
   return (
     <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 select-none">
@@ -38,7 +56,7 @@ export function ToolbarRow({
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
           <Input
             type="text"
-            placeholder="搜索模型名称、作者或技术标签..."
+            placeholder={searchPlaceholder}
             value={searchValue}
             onChange={(e) => onSearchChange?.(e.target.value)}
             className="pl-9 h-9 text-xs"
@@ -46,7 +64,7 @@ export function ToolbarRow({
         </div>
         {typeof totalCount === "number" && (
           <span className="text-xs text-muted-foreground whitespace-nowrap shrink-0">
-            共 <strong className="text-foreground font-mono">{totalCount}</strong> 个模型
+            共 <strong className="text-foreground font-mono">{totalCount}</strong> {countUnit}
           </span>
         )}
       </div>
@@ -59,10 +77,11 @@ export function ToolbarRow({
               <SelectValue placeholder="排序方式" />
             </SelectTrigger>
             <SelectContent align="end">
-              <SelectItem value="popular">最受欢迎</SelectItem>
-              <SelectItem value="newest">最新上线</SelectItem>
-              <SelectItem value="price-asc">价格由低到高</SelectItem>
-              <SelectItem value="price-desc">价格由高到低</SelectItem>
+              {sortOptions.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>

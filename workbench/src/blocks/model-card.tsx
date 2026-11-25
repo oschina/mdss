@@ -1,3 +1,4 @@
+import * as React from "react";
 import { useState } from "react";
 import { Sparkles, Copy, Check, ExternalLink } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -9,7 +10,8 @@ export interface ModelCardData {
   id: string;
   name: string;
   provider: string;
-  category: string;
+  category?: string;
+  logoSvg?: React.ReactNode;
   inputPrice: string;
   outputPrice: string;
   description: string;
@@ -34,11 +36,11 @@ export function ModelCard({ model, onDeploy }: ModelCardProps) {
   };
 
   return (
-    <Card className="relative p-4 overflow-hidden hover:border-slate-400 dark:hover:border-slate-600 hover:shadow-sm transition-all group flex flex-col justify-between select-none">
+    <Card className="relative p-4 overflow-hidden hover:border-foreground/30 hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 group flex flex-col justify-between select-none">
       {/* 绝对贴角推荐挂标 (严格遵循 AGENTS.md 规范) */}
       {model.isRecommended && (
         <div className="absolute top-0 right-0">
-          <div className="bg-amber-500 text-white text-[10px] font-semibold px-2 py-0.5 rounded-bl shadow-2xs">
+          <div className="bg-promo-bg text-promo-fg border-b border-l border-promo-border text-xs font-semibold px-2 py-0.5 rounded-bl-md">
             推荐
           </div>
         </div>
@@ -47,8 +49,8 @@ export function ModelCard({ model, onDeploy }: ModelCardProps) {
       <div>
         {/* 核心信息流: 左图右两行 (名称+紧随复制 / 价格行) */}
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-primary flex items-center justify-center shrink-0 border border-blue-200/50">
-            <Sparkles className="w-5 h-5" />
+          <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20 overflow-hidden p-1">
+            {model.logoSvg || <Sparkles className="w-5 h-5" />}
           </div>
 
           <div className="flex-1 min-w-0 pr-6">
@@ -57,12 +59,13 @@ export function ModelCard({ model, onDeploy }: ModelCardProps) {
                 {model.name}
               </h4>
               <button
+                type="button"
                 onClick={handleCopy}
                 className="text-muted-foreground hover:text-foreground shrink-0 p-0.5 transition-colors"
                 title="复制模型标识"
               >
                 {copied ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <Check className="w-3.5 h-3.5 text-status-success-fg" />
                 ) : (
                   <Copy className="w-3.5 h-3.5" />
                 )}
@@ -73,11 +76,11 @@ export function ModelCard({ model, onDeploy }: ModelCardProps) {
               <span>{model.provider}</span>
               <span>•</span>
               {model.isFree ? (
-                <span className="text-emerald-600 dark:text-emerald-400 font-medium font-mono">
+                <span className="text-promo-free-fg font-medium font-mono">
                   免费
                 </span>
               ) : (
-                <span className="text-slate-900 dark:text-slate-100 font-medium font-mono text-[11px]">
+                <span className="text-foreground font-medium font-mono text-xs">
                   输入 {model.inputPrice} / 输出 {model.outputPrice}
                 </span>
               )}

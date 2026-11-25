@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { ResourceMarket } from "@/templates/resource-market";
+import { ResourceMarket } from "@templates/resource-market/template";
 
 const meta: Meta<typeof ResourceMarket> = {
   title: "Templates/ResourceMarket",

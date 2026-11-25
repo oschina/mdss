@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { ConsoleOverview } from "@/templates/console-overview";
+import { ConsoleOverview } from "@templates/console-overview/template";
 
 const meta: Meta<typeof ConsoleOverview> = {
   title: "Templates/ConsoleOverview",

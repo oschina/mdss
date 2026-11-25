@@ -73,7 +73,7 @@ export function ConsoleOverview({
 
   return (
     <NavShell
-      activePath="/overview"
+      activePath="/dashboard"
       header={
         <PageHeader
           title="工作台总览"

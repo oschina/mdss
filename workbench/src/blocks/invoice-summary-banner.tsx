@@ -100,7 +100,7 @@ export function InvoiceSummaryBannerSkeleton({ className }: { className?: string
   return (
     <div
       className={cn(
-        "h-[70px] w-full rounded-lg border border-border bg-slate-50 dark:bg-slate-900/50 px-6 flex items-center justify-between shadow-sm",
+        "h-[70px] w-full rounded-lg border border-border bg-surface-subtle px-6 flex items-center justify-between shadow-sm",
         className
       )}
     >
@@ -122,7 +122,7 @@ export function InvoiceSummaryBannerSkeleton({ className }: { className?: string
 /**
  * 待开票汇总通栏横梁区块 (Invoice Summary Banner)
  * 基于生产设计稿 Node 1:44758 / 1:44368
- * 严格 70px 高度、浅灰底边线横梁 (bg-slate-50)、等宽大数字展示「待开票金额：X 元」、承载单页唯一 Primary 按钮「申请开票」
+ * 严格 70px 高度、柔和浅底边线横梁 (bg-surface-subtle)、等宽大数字展示「待开票金额：X 元」、承载单页唯一 Primary 按钮「申请开票」
  */
 export function InvoiceSummaryBanner({
   amount = 0,
@@ -158,19 +158,19 @@ export function InvoiceSummaryBanner({
   return (
     <div
       className={cn(
-        "min-h-[70px] h-auto sm:h-[70px] w-full rounded-lg border border-slate-200/90 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 px-5 sm:px-6 py-3 sm:py-0",
+        "min-h-[70px] h-auto sm:h-[70px] w-full rounded-lg border border-border bg-surface-subtle px-5 sm:px-6 py-3 sm:py-0",
         "flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm select-none transition-colors",
         className
       )}
     >
       {/* 左侧：发票图符 + 待开票金额 + 笔数徽标 */}
       <div className="flex items-center gap-3.5 sm:gap-4 flex-wrap sm:flex-nowrap">
-        <div className="w-10 h-10 rounded-lg bg-blue-100/70 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-200/60 dark:border-blue-900/40">
+        <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20">
           <Receipt className="w-5 h-5" />
         </div>
 
         <div className="flex items-baseline gap-2 flex-wrap sm:flex-nowrap">
-          <span className="text-sm font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap">
+          <span className="text-sm font-medium text-muted-foreground whitespace-nowrap">
             {hasSelection ? "已选开票金额：" : "待开票金额："}
           </span>
 

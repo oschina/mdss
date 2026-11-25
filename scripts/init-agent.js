@@ -85,13 +85,13 @@ ${buildCommand.replace('"<需求描述>"', '"<需求描述>" --dense')}
 1. **取值规范（严禁私造数字）**：
    - 一切值必须从 \`01-primitives/primitives.css\` 取基元值，或从 \`02-semantic/semantic.css\` 取语义 Token；
    - 严禁臆造如 \`13.5px\` 字号或 \`10px\` 间距等不在规范内的魔数；
-   - 组件内优先使用语义 Token（如 \`--text-muted\`）而非原始色（如 \`--gray-500\`）。
+   - 组件内优先使用语义 Token（如 \`--muted-foreground\`、\`--background\`、\`--card\`）而非原始色（如 \`--slate-500\`）。
 2. **全页唯一 Primary 主按钮**：
    - 整个页面视口中只允许存在一个实心主按钮（Primary）；
    - 列表即时搜索栏、空状态（Empty）等严禁配置 Primary 按钮，次要操作统一使用 outline 或 subtle 变体。
 3. **控制台侧边栏严格 40px 高度**：
    - 侧边栏导航单项高度严格锁定为 40px (\`h-10\`)，内边距 \`px-3 py-2\`；
-   - 默认文字采用正文黑（\`text-slate-900 dark:text-slate-100\`），激活项采用中性灰底（\`bg-slate-100 text-slate-900 font-semibold dark:bg-slate-800 dark:text-white\`）；
+   - 默认文字采用高对比正文色（\`text-foreground\`），激活项采用中性浅底（\`bg-muted text-foreground font-semibold\`）；
    - 菜单项强制单行防折行（\`flex-nowrap whitespace-nowrap\`，图标与微标 \`shrink-0\`）。
 4. **全局顶栏 60px 且居中正圆按钮**：
    - 顶栏高度严格 60px；

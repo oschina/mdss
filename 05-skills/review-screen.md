@@ -106,10 +106,10 @@ Agent 执行审查任务时，必须严格执行以下 5 步标准操作程序�
 </div>
 
 // ✅ 强制替换方案：引入规范 Block 体系
-import { PageHeader } from "@/components/blocks/page-header";
-import { DataTableShell } from "@/components/blocks/data-table-shell";
+import { PageHeader } from "@/blocks/page-header";
+import { DataTableShell } from "@/blocks/data-table-shell";
 
-<div className="w-full min-h-screen bg-slate-50/50">
+<div className="w-full min-h-screen bg-background">
   <PageHeader title="API 密钥管理" description="管理您的 API 访问凭据与调用权限" />
   <main className="max-w-7xl mx-auto px-6 py-6">
     <DataTableShell>...</DataTableShell>
@@ -187,7 +187,7 @@ const handleCopy = (key: string) => {
   - 一切尺寸、颜色、间距、圆角与阴影必须映射至 [`01-primitives/primitives.css`](../01-primitives/primitives.css)。
   - 严禁出现 `13.5px` 字号、`10px` 间距、`#334155` 等硬编码原始数值。
 - [ ] **[语义优先 - AGENTS.md 规则 2] 严格使用语义 Token**：
-  - 组件及业务层优先采用语义 Token（如 `--text-muted`、`--border`、`--card-bg`），而非底层基元（如 `--gray-500`），详见 [`02-semantic/semantic.css`](../02-semantic/semantic.css)。
+  - 组件及业务层优先采用语义 Token（如 `--muted-foreground`、`--border`、`--card`），而非底层基元（如 `--slate-500`），详见 [`02-semantic/semantic.css`](../02-semantic/semantic.css)。
 - [ ] **[色彩语义 - AGENTS.md 规则 3] 状态色纯粹性**：
   - 绿色（成功/运行中）、黄色（警告/等待）、红色（错误/终止）只在表达实体状态时使用，严禁挪作纯视觉装饰。
 - [ ] **[双轨图标规范 - icon.md] 严格使用设计系统图标库**：
@@ -264,7 +264,7 @@ const handleCopy = (key: string) => {
 - [ ] **[反馈限时复位 - AGENTS.md 规则 8] 临时微交互反馈 1.5~2 秒自动复位**：
   - 复制成功、一键保存等轻量级成功提示，如果借用绿色图标/文字，必须在 1.5~2 秒后自动恢复为默认状态，严禁永久残留。
 - [ ] **[双主题渲染] 完整支持 Light / Dark 双主题**：
-  - 检查背景色（`--bg`）、容器背景（`--card-bg`）、边框（`--border`）是否均使用语义变量。深色模式下角标需柔化对比度，正文文本使用 `text-slate-100`，副文本使用 `text-slate-400`。
+  - 检查背景色（`--background`）、容器背景（`--card`）、边框（`--border`）是否均使用语义变量。深色模式下角标需柔化对比度，正文文本使用 `text-foreground`，副文本使用 `text-muted-foreground`。
 
 ---
 
@@ -289,7 +289,7 @@ Agent 执行审查任务后，必须严格按照以下标准化 Markdown 模板�
 
 | 审查维度 | 检查项与 AGENTS 规则编号 | 代码定位 (精准行号) | 实际应用代码 / Token 凭据 | 判定状态 | 违规等级 | 整改建议摘要 |
 |---|---|---|---|:---:|:---:|---|
-| **维度 1: Token 取值** | 规则 1: 严禁硬编码原始魔法值 | `src/views/xxx.tsx:L34` | `className="p-[10px] text-[13.5px]"` | `FAIL` | P0 | 替换为规范 Token `p-2.5 text-sm` |
+| **维度 1: Token 取值** | 规则 1: 严禁硬编码原始魔法值 | `src/views/xxx.tsx:L34` | `className="p-[10px] text-[13.5px]"` | `FAIL` | P0 | 替换为规范 Token `p-3 text-sm` |
 | **维度 1: 色彩语义** | 规则 3: 状态色纯粹性 | `src/views/xxx.tsx:L56` | `className="text-emerald-500"` (装饰用) | `FAIL` | P1 | 移除状态色，改用中性文字颜色 |
 | **维度 2: 按钮层级** | 规则 4: 全页唯一 Primary 按钮 | `src/views/xxx.tsx:L82` | `<Button variant="default">` (全页第 2 个) | `FAIL` | P0 | 降级为 `<Button variant="outline">` |
 | **维度 2: 检索克制** | 规则 5: 即时搜索禁配 Primary 按钮 | `src/views/xxx.tsx:L105` | 搜索框右侧 `<Button variant="default">搜索</Button>` | `FAIL` | P0 | 剔除实心搜索按钮，改用 Input 内置防抖回车 |

@@ -30,13 +30,13 @@ export function AppCard({
   return (
     <Card
       className={cn(
-        "relative p-5 flex flex-col justify-between hover:border-slate-400 dark:hover:border-slate-600 hover:shadow-sm transition-all select-none group",
+        "relative p-5 flex flex-col justify-between hover:border-foreground/30 hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 select-none group",
         className
       )}
     >
       <div>
         <div className="flex items-start justify-between gap-3 mb-3">
-          <div className="w-10 h-10 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-200/50 shrink-0">
+          <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center border border-primary/20 shrink-0">
             <Sparkles className="w-5 h-5" />
           </div>
           {isPopular && (
@@ -58,7 +58,7 @@ export function AppCard({
 
       <div className="mt-5 pt-3 border-t border-border flex items-center justify-between text-xs">
         <div className="flex items-center gap-1.5 text-muted-foreground">
-          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+          <Star className="w-3.5 h-3.5 fill-status-warning-fg text-status-warning-fg" />
           <span className="font-mono">{stars}</span>
           <span className="mx-1">•</span>
           <Badge variant="secondary" size="sm">

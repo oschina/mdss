@@ -1,10 +1,10 @@
-import React, { useState } from "react";
-import { Sparkles, Layers, AlertCircle, Plus } from "lucide-react";
+import { useState } from "react";
+import { Layers, AlertCircle, Plus } from "lucide-react";
 import { NavShell } from "@/blocks/nav-shell";
 import { PageHeader } from "@/blocks/page-header";
 import { FilterChipGroup, FilterChipItem } from "@/blocks/filter-chip-group";
 import { ToolbarRow, ViewMode } from "@/blocks/toolbar-row";
-import { ModelCard, ModelCardItem } from "@/blocks/model-card";
+import { ModelCard, ModelCardData } from "@/blocks/model-card";
 import { FloatingActionButtons } from "@/blocks/floating-action-buttons";
 import { Button } from "@/components/ui/button";
 
@@ -29,7 +29,7 @@ const CATEGORIES: FilterChipItem[] = [
   { id: "global", label: "海外模型", count: 15 },
 ];
 
-const MOCK_MODELS: ModelCardItem[] = [
+const MOCK_MODELS: ModelCardData[] = [
   {
     id: "neohorse-jev-4b",
     name: "NeoHorse-Jev-4B",
@@ -114,7 +114,7 @@ const MOCK_MODELS: ModelCardItem[] = [
 ];
 
 export function AvailableModelsPage() {
-  const [currentNav, setCurrentNav] = useState("available-models");
+  const [currentNav, setCurrentNav] = useState("/models");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [searchValue, setSearchValue] = useState("");
   const [sortValue, setSortValue] = useState("latest");
@@ -132,8 +132,8 @@ export function AvailableModelsPage() {
 
   return (
     <NavShell
-      currentNavId={currentNav}
-      onNavigate={setCurrentNav}
+      activePath={currentNav}
+      sidebarProps={{ onNavigate: setCurrentNav }}
       headerNode={
         /* 1. 通栏页面标头 (100% 满宽，浅灰背景 + 底边细线) */
         <PageHeader
@@ -141,9 +141,16 @@ export function AvailableModelsPage() {
           badgeText="86 款可用"
           description="浏览并接入已支持的高性能大语言模型、视觉及多模态推理端点"
           icon={<Layers className="h-5 w-5" />}
-          actionText="申请新模型接入"
-          actionIcon={<Plus className="h-4 w-4" />}
-          onActionClick={() => alert("打开申请新模型接入对话框")}
+          action={
+            <Button
+              variant="default"
+              size="sm"
+              onClick={() => alert("打开申请新模型接入对话框")}
+            >
+              <Plus className="mr-1.5 h-4 w-4" />
+              申请新模型接入
+            </Button>
+          }
         />
       }
     >
@@ -183,7 +190,7 @@ export function AvailableModelsPage() {
                 <ModelCard
                   key={model.id}
                   model={model}
-                  onSelect={(id) => console.log("选中模型:", id)}
+                  onDeploy={(selected) => console.log("选中模型:", selected.id)}
                 />
               ))}
             </div>
@@ -215,7 +222,6 @@ export function AvailableModelsPage() {
 
       {/* 悬浮辅助操作组 */}
       <FloatingActionButtons
-        onCustomerServiceClick={() => alert("打开在线客服")}
         onFeedbackClick={() => alert("打开反馈建议")}
       />
     </NavShell>

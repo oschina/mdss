@@ -11,6 +11,124 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ExternalLink, ChevronDown, ChevronRight, ArrowUpRight } from "lucide-react";
 
+import { cn } from "@/lib/utils";
+
+/**
+ * 跨产品通用主从折叠数据表格列定义
+ */
+export interface ExpandableColumn<T> {
+  key: string;
+  header: React.ReactNode;
+  align?: "left" | "right" | "center";
+  mono?: boolean;
+  headerClassName?: string;
+  cellClassName?: string;
+  render: (item: T, helpers: { isExpanded: boolean; toggleExpand: () => void }) => React.ReactNode;
+}
+
+export interface GenericExpandableTableProps<T extends { id: string }> {
+  data: T[];
+  columns: ExpandableColumn<T>[];
+  renderDetail: (item: T) => React.ReactNode;
+  defaultExpandedId?: string | null;
+  emptyText?: string;
+  className?: string;
+}
+
+/**
+ * 跨产品通用主从折叠表格 (Master-Detail Generic Block)
+ * 自动落实开放式无外框表格、关键列防折行、金额等宽右对齐与全宽微凹陷展开区规范
+ */
+export function GenericExpandableTable<T extends { id: string }>({
+  data,
+  columns,
+  renderDetail,
+  defaultExpandedId,
+  emptyText = "暂无数据记录",
+  className,
+}: GenericExpandableTableProps<T>) {
+  const [expandedId, setExpandedId] = React.useState<string | null>(
+    defaultExpandedId !== undefined ? defaultExpandedId : data[0]?.id || null
+  );
+
+  const toggleExpand = (id: string) => {
+    setExpandedId((prev) => (prev === id ? null : id));
+  };
+
+  return (
+    <div className={cn("w-full overflow-x-auto", className)}>
+      <Table variant="open">
+        <TableHeader>
+          <TableRow className="bg-muted/50 border-b border-border whitespace-nowrap">
+            {columns.map((col) => (
+              <TableHead
+                key={col.key}
+                className={cn(
+                  "whitespace-nowrap",
+                  col.align === "right" && "text-right",
+                  col.align === "center" && "text-center",
+                  col.mono && "font-mono",
+                  col.headerClassName
+                )}
+              >
+                {col.header}
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {data.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={columns.length} className="py-10 text-center text-sm text-muted-foreground">
+                {emptyText}
+              </TableCell>
+            </TableRow>
+          ) : (
+            data.map((item) => {
+              const isExpanded = expandedId === item.id;
+              return (
+                <React.Fragment key={item.id}>
+                  <TableRow
+                    data-expanded={isExpanded}
+                    className={isExpanded ? "bg-muted/30" : undefined}
+                  >
+                    {columns.map((col) => (
+                      <TableCell
+                        key={col.key}
+                        className={cn(
+                          "whitespace-nowrap",
+                          col.align === "right" && "text-right",
+                          col.align === "center" && "text-center",
+                          col.mono && "font-mono",
+                          col.cellClassName
+                        )}
+                      >
+                        {col.render(item, {
+                          isExpanded,
+                          toggleExpand: () => toggleExpand(item.id),
+                        })}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                  {isExpanded && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={columns.length} className="p-0 border-b border-border">
+                        <div className="bg-surface-subtle p-5 border-y border-border/80">
+                          {renderDetail(item)}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </React.Fragment>
+              );
+            })
+          )}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
 export interface LogItem {
   id: string;
   caller: string;
@@ -103,17 +221,17 @@ export function ExpandableDataTable({
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
                     {item.status === "active" && (
-                      <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 dark:bg-green-950/40 dark:text-green-400 whitespace-nowrap">
+                      <Badge variant="success" className="border border-status-success-border whitespace-nowrap">
                         生效中
                       </Badge>
                     )}
                     {item.status === "depleted" && (
-                      <Badge variant="outline" className="bg-red-50 text-red-600 border-red-200 dark:bg-red-950/40 dark:text-red-400 whitespace-nowrap">
+                      <Badge variant="danger" className="border border-status-danger-border whitespace-nowrap">
                         已用完
                       </Badge>
                     )}
                     {item.status === "expired" && (
-                      <Badge variant="secondary" className="bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 whitespace-nowrap">
+                      <Badge variant="neutral" className="whitespace-nowrap">
                         已到期
                       </Badge>
                     )}
@@ -121,7 +239,7 @@ export function ExpandableDataTable({
                   <TableCell className="text-right font-mono font-medium whitespace-nowrap">
                     {item.total}
                   </TableCell>
-                  <TableCell className="text-right font-mono font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                  <TableCell className="text-right font-mono font-medium text-foreground whitespace-nowrap">
                     {item.balance}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
@@ -176,7 +294,7 @@ export function ExpandableDataTable({
                 {isExpanded && (
                   <TableRow className="hover:bg-transparent">
                     <TableCell colSpan={8} className="p-0 border-b border-border">
-                      <div className="bg-slate-50/70 dark:bg-slate-900/60 p-5 space-y-3.5 border-y border-border/80">
+                      <div className="bg-surface-subtle p-5 space-y-3.5 border-y border-border/80">
                         {/* 子面板头部 */}
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
@@ -232,10 +350,10 @@ export function ExpandableDataTable({
                                     <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">{log.api}</td>
                                     <td className="px-3 py-2 text-center whitespace-nowrap">
                                       <span
-                                        className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-mono font-medium whitespace-nowrap ${
+                                        className={`inline-block px-1.5 py-0.5 rounded text-xs font-mono font-medium whitespace-nowrap ${
                                           log.statusCode === 200
-                                            ? "bg-green-50 text-green-700 dark:bg-green-950/50 dark:text-green-400"
-                                            : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                                            ? "bg-status-success-bg text-status-success-fg"
+                                            : "bg-status-neutral-bg text-status-neutral-fg"
                                         }`}
                                       >
                                         {log.statusCode}

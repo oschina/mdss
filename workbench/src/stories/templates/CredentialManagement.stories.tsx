@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { CredentialManagement } from "@/templates/credential-management";
+import { CredentialManagement } from "@templates/credential-management/template";
 
 const meta: Meta<typeof CredentialManagement> = {
   title: "Templates/CredentialManagement",

@@ -30,10 +30,10 @@ node /path/to/MDSS/scripts/init-agent.js --agent all
 > 你现在是熟读 MoArk 官方设计系统 (MDSS: https://github.com/poorfish/MDSS) 的资深前端架构师。
 > 请严格遵守 MDSS 的工业级设计铁律来为我编写界面：
 > 1. 单页唯一 Primary 按钮：整个页面只允许存在唯一一个蓝色实心主操作按钮，即时搜索栏和空状态 (Empty) 严禁使用 Primary；
-> 2. 侧边栏高度锁定：控制台侧栏单项高度严格锁定 40px (h-10 px-3 py-2)，选中项采用中性浅灰底深色字 (bg-slate-100 text-slate-900)；
+> 2. 侧边栏高度锁定：控制台侧栏单项高度严格锁定 40px (h-10 px-3 py-2)，选中项采用中性浅底加粗字 (bg-muted text-foreground font-semibold)；
 > 3. 金额等宽靠右：表格和卡片中的所有金额、单价与配额，必须使用等宽字体且严格靠右对齐 (text-right font-mono)，单行防折行；
-> 4. 营销挂标贴角定位：HOT、推荐等营销标签必须绝对贴在卡片右上角 (absolute top-0 right-0)，严禁与系统运行状态小圆点混淆；
-> 5. 顶栏规范：顶栏高度 60px 垂直居中，右上角快捷工具 (帮助/通知) 采用 40×40px 正圆微按钮。
+> 4. 营销挂标贴角定位：HOT、推荐等营销标签必须绝对贴在卡片右上角 (absolute top-0 right-0)，使用营销专属语义色 (promo-*)，严禁与系统运行状态灯混淆；
+> 5. 顶栏规范：顶栏高度 60px 垂直居中，右上角快捷工具 (帮助/通知) 采用 40×40px 正圆微按钮，窄屏自动收起侧栏为抽屉菜单。
 > 
 > 收到请回复“MDSS 规范已就绪”，并等待我的具体页面需求。
 > ```
@@ -110,11 +110,14 @@ node /path/to/MDSS/scripts/init-agent.js --agent all
 2. **生产业务原稿 (`6AExmD4DmJ0I8gHjfvQDri`)** —— **真实交付现场**：
    * 包含真实的控制台生产页面：工作台总览、可用模型广场、Token 资源包明细、API 密钥管理等。
 
-### 设计师必须知晓的“三大黄金尺寸”
-在 Figma 中画图时，只要守住这三个数值，前端实现绝对 100% 还原：
+### 设计师必须知晓的“三大黄金尺寸”与语义配色表
+在 Figma 中画图时，只要守住这三个数值与两套语义色槽位，前端实现不仅能 100% 还原，未来还能一键给不同产品换肤：
 * **顶栏高度**：严格锁定 **60px**（垂直居中对齐）；右侧的帮助、工单等快捷按钮必须是 **40×40px 的正圆**（`radius=96` 或 `rounded-full`），绝对不要画带边框的矩形；
-* **侧边栏条目**：单个菜单条目高度严格锁定 **40px** (`h-10`)，内边距 `px-3 py-2`；当前选中态使用中性浅灰底（`#f1f5f9`）配深色加粗字，**千万不要整行刷成刺眼的亮蓝色**；
-* **按钮圆角**：MoArk 控制台标准按钮物理圆角为严格的 **6.0px** (`rounded-md`)。
+* **侧边栏条目**：单个菜单条目高度严格锁定 **40px** (`h-10`)，内边距 `px-3 py-2`；当前选中态使用中性浅底（语义变量 `--muted`）配高对比正文加粗字（`--foreground`），**千万不要整行刷成刺眼的亮蓝色**；
+* **按钮圆角**：控制台标准按钮物理圆角为严格的 **6.0px** (`rounded-md`)；
+* **两套独立色彩语义**（详见 `02-semantic/semantic.css`）：
+  * **通用状态语义**：`status-success`（成功）、`status-warning`（警告）、`status-info`（进行中/提示）、`status-danger`（错误/高危）、`status-neutral`（中性/停用），所有产品共用同一套语义名称；
+  * **营销导流语义**：`promo-*`（推荐、HOT、免费），与状态语义物理隔离，换品牌色时互不干扰。
 
 ---
 
@@ -160,3 +163,16 @@ node /path/to/MDSS/scripts/init-agent.js --target ./ --agent all
    cd workbench && npm run storybook
    ```
    在本地即可全屏查看所有组件、区块、实时调整 Props，并一键复制代码。
+
+### 阶段 0 新增：可配置壳层、通用主从表格与一键体检
+- **复用壳层换皮不改源码**：`NavShell`（已自带窄屏抽屉菜单）、`GlobalNav`（支持自定义 `logo` / `navItems`）、`Sidebar`（支持自定义 `workspaceTitle` / `primaryEntry` / `groups`）、`GlobalFooter`（支持自定义 `logo` / `columns` / `copyright`）和 `CodeSnippetBox`（支持自定义 `tabs`）均已支持通过 Props 完整配置，不传参则默认保持 MoArk 行为。
+- **任意业务都能用的主从展开表格**：新增泛型组件 `GenericExpandableTable<T>`（位于 `workbench/src/blocks/expandable-data-table.tsx`），只需传入 `data`、`columns` 与 `renderDetail`，即可自动获得开放式边框、关键列防折行、金额等宽右对齐与全宽微凹陷展开面板。
+- **提交前必跑的三道一键校验**：
+  ```bash
+  # 1. 全量 TypeScript 编译检查（已同时覆盖组件、06-templates 与 reference/screens）
+  cd workbench && npx tsc --noEmit
+  # 2. 全仓文档链接、幽灵 Token 与铁律自动体检
+  python3 scripts/validate-mdss.py
+  # 3. CLI 检索与 Agent 注入脚本自动化回归测试
+  node scripts/test-build.js && node scripts/test-init-agent.js
+  ```

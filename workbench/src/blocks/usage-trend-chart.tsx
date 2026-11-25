@@ -284,7 +284,7 @@ export function UsageTrendChart({
             <div className="w-full overflow-hidden">
               <svg
                 viewBox={`0 0 ${viewBoxWidth} ${viewBoxHeight}`}
-                className="w-full h-56 sm:h-64 overflow-visible text-slate-500"
+                className="w-full h-56 sm:h-64 overflow-visible text-muted-foreground"
               >
                 <defs>
                   {/* Token 输入渐变 (Blue-600) */}
@@ -627,7 +627,7 @@ export function UsageTrendChart({
                         </div>
                         <div className="flex items-center justify-between text-[11px]">
                           <span className="flex items-center gap-1.5 text-muted-foreground">
-                            <span className="w-2 h-2 rounded-full bg-indigo-300 dark:bg-indigo-600" />
+                            <span className="w-2 h-2 rounded-full bg-status-info-fg/60" />
                             输出 (Completion):
                           </span>
                           <span className="text-foreground">

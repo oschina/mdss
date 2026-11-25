@@ -265,7 +265,7 @@ const Upload = React.forwardRef<HTMLDivElement, UploadProps>(
                   {/* 状态图标与移除操作 */}
                   <div className="flex items-center gap-2 shrink-0">
                     {file.status === "success" && (
-                      <span className="inline-flex items-center text-xs font-medium text-emerald-600 gap-1">
+                      <span className="inline-flex items-center text-xs font-medium text-status-success-fg gap-1">
                         <CheckCircle2 className="h-4 w-4" />
                         <span className="hidden sm:inline">已上传</span>
                       </span>

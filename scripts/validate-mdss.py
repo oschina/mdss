@@ -37,9 +37,15 @@ print("🚀 开始运行 MDSS 规范与代码全量自动化检验...")
 print(f"📁 仓库根目录: {REPO_ROOT}")
 print("==================================================\n")
 
-# 1. 检验所有内部 Markdown 链接有效性
+# 1. 检验所有内部 Markdown 链接有效性（排除依赖与构建产物目录）
 print("--- [1/5] 验证内部 Markdown 链接有效性 ---")
-md_files = glob.glob(os.path.join(REPO_ROOT, "**", "*.md"), recursive=True)
+EXCLUDED_DIRS = {"node_modules", ".git", "storybook-static", "dist", ".next"}
+md_files = []
+for root, dirs, files in os.walk(REPO_ROOT):
+    dirs[:] = [d for d in dirs if d not in EXCLUDED_DIRS]
+    for fname in files:
+        if fname.endswith(".md"):
+            md_files.append(os.path.join(root, fname))
 broken_links_count = 0
 
 for md_path in md_files:
@@ -72,21 +78,28 @@ for css_file in [PRIMITIVES_CSS, SEMANTIC_CSS]:
 
 log_pass(f"从 primitives.css 与 semantic.css 共加载 {len(tokens_pool)} 个正式设计系统 Token。")
 
-# 检查所有组件和区块引用的 token 是否全部已注册
-comp_and_block_files = glob.glob(os.path.join(COMPONENTS_DIR, "*.md")) + glob.glob(os.path.join(BLOCKS_DIR, "*.md"))
+# 检查所有组件、区块、规则与技能文档引用的 token 是否全部已注册（拦截幽灵 Token）
+comp_and_block_files = (
+    glob.glob(os.path.join(COMPONENTS_DIR, "*.md"))
+    + glob.glob(os.path.join(BLOCKS_DIR, "*.md"))
+    + glob.glob(os.path.join(REPO_ROOT, "05-skills", "*.md"))
+    + [AGENTS_MD]
+)
 unknown_tokens_count = 0
 for fpath in comp_and_block_files:
-    if fpath.endswith("README.md"):
+    if not os.path.exists(fpath) or fpath.endswith("README.md"):
         continue
     with open(fpath, "r", encoding="utf-8") as f:
         c_tokens = re.findall(r"`(--[a-zA-Z0-9_-]+)`", f.read())
     for tok in c_tokens:
+        if tok in ("--dense", "--skeleton", "--scaffold", "--list", "--target", "--agent", "--dry-run", "--product"):
+            continue
         if tok not in tokens_pool:
-            log_error(f"{os.path.relpath(fpath, REPO_ROOT)} 引用了未定义的 Token: `{tok}`")
+            log_error(f"{os.path.relpath(fpath, REPO_ROOT)} 引用了未定义的幽灵 Token: `{tok}`")
             unknown_tokens_count += 1
 
 if unknown_tokens_count == 0:
-    log_pass("全部组件与业务区块中引用的 CSS Token 100% 在设计系统 Token 池中已注册！")
+    log_pass("全部组件、区块、规则与技能文档引用的 CSS Token 100% 在设计系统 Token 池中已注册！")
 
 # 3. 验证 03-components/ 组件层结构规范性
 print("\n--- [3/5] 验证 03-components/ 组件层结构 ---")
@@ -102,6 +115,7 @@ comp_required_sections = [
     ("状态", r"状态"),
 ]
 
+comp_missing_count = 0
 for cpath in sorted(comp_files):
     name = os.path.basename(cpath)
     with open(cpath, "r", encoding="utf-8") as f:
@@ -114,8 +128,10 @@ for cpath in sorted(comp_files):
     
     if missing_secs:
         log_error(f"组件 {name} 缺失必需章节: {', '.join(missing_secs)}")
+        comp_missing_count += 1
 
-log_pass(f"全部 {len(comp_files)} 个组件文档 100% 具备完整 6 大规范章节！")
+if comp_missing_count == 0:
+    log_pass(f"全部 {len(comp_files)} 个组件文档 100% 具备完整 6 大规范章节！")
 
 # 4. 验证 04-blocks/ 区块层结构规范性
 print("\n--- [4/5] 验证 04-blocks/ 区块层结构 ---")
@@ -130,6 +146,7 @@ block_required_sections = [
     ("TSX示例", r"## 代码示例 \(TSX\)"),
 ]
 
+block_missing_count = 0
 for bpath in sorted(block_files):
     name = os.path.basename(bpath)
     with open(bpath, "r", encoding="utf-8") as f:
@@ -142,20 +159,22 @@ for bpath in sorted(block_files):
     
     if missing_secs:
         log_error(f"区块 {name} 缺失必需章节: {', '.join(missing_secs)}")
+        block_missing_count += 1
 
-log_pass(f"全部 {len(block_files)} 个业务区块 100% 具备完整 5 大结构章节与 TSX 代码！")
+if block_missing_count == 0:
+    log_pass(f"全部 {len(block_files)} 个业务区块 100% 具备完整 5 大结构章节与 TSX 代码！")
 
 # 5. 验证 AGENTS.md 铁律遵守情况
 print("\n--- [5/5] 验证 AGENTS.md 铁律遵守情况 ---")
 
-# 铁律 A: 控制台侧边栏导航单项高度严格锁定为 32px (h-8)
+# 铁律 A: 控制台侧边栏导航单项高度严格锁定为 40px (h-10)
 sidebar_path = os.path.join(BLOCKS_DIR, "sidebar.md")
 with open(sidebar_path, "r", encoding="utf-8") as f:
     sb_content = f.read()
-if "严格 40px" in sb_content or "h-10 px-3 py-2" in sb_content:
-    log_error("sidebar.md 违反 AGENTS.md 铁律：仍保留了 40px (h-10) 导航单项高度！")
+if "40px" in sb_content and "h-10" in sb_content:
+    log_pass("sidebar.md 严格遵守现行侧边栏 40px (h-10) 导航单项高度铁律。")
 else:
-    log_pass("sidebar.md 严格遵守侧边栏 32px (h-8) 导航单项高度铁律。")
+    log_error("sidebar.md 违反 AGENTS.md 铁律：缺失 40px (h-10) 导航单项高度规范！")
 
 # 铁律 B: 空状态 (Empty) 严禁放 Primary 按钮
 empty_comp = os.path.join(COMPONENTS_DIR, "empty.md")

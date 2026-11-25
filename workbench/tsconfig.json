@@ -17,8 +17,12 @@
     "noFallthroughCasesInSwitch": true,
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@templates/*": ["../06-templates/*"],
+      "react": ["./node_modules/@types/react"],
+      "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime"],
+      "lucide-react": ["./node_modules/lucide-react"]
     }
   },
-  "include": ["src", ".storybook"]
+  "include": ["src", ".storybook", "../06-templates/**/*.tsx", "../reference/screens/**/*.tsx"]
 }

@@ -46,13 +46,13 @@ export function StatsMetricCard({
                 "inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded font-medium",
                 trend.direction === "up" &&
                   (trend.isPositiveGood !== false
-                    ? "text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40"
-                    : "text-rose-600 bg-rose-50 dark:bg-rose-950/40"),
+                    ? "text-status-success-fg bg-status-success-bg"
+                    : "text-status-danger-fg bg-status-danger-bg"),
                 trend.direction === "down" &&
                   (trend.isPositiveGood !== false
-                    ? "text-rose-600 bg-rose-50 dark:bg-rose-950/40"
-                    : "text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40"),
-                trend.direction === "neutral" && "text-slate-500 bg-slate-100 dark:bg-slate-800"
+                    ? "text-status-danger-fg bg-status-danger-bg"
+                    : "text-status-success-fg bg-status-success-bg"),
+                trend.direction === "neutral" && "text-status-neutral-fg bg-status-neutral-bg"
               )}
             >
               {trend.direction === "up" && <TrendingUp className="w-3 h-3" />}

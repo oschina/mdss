@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { BillingInvoices } from "@/templates/billing-invoices";
+import { BillingInvoices } from "@templates/billing-invoices/template";
 
 const meta: Meta<typeof BillingInvoices> = {
   title: "Templates/BillingInvoices",

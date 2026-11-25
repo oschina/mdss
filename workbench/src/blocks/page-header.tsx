@@ -30,7 +30,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        "w-full shrink-0 border-b border-border bg-slate-50/90 dark:bg-slate-900/60 py-5 sm:py-6 px-4 sm:px-6 lg:px-8 transition-colors select-none",
+        "w-full shrink-0 border-b border-border bg-surface-subtle py-5 sm:py-6 px-4 sm:px-6 lg:px-8 transition-colors select-none",
         className
       )}
     >
@@ -43,7 +43,7 @@ export function PageHeader({
                 {title}
               </h1>
               {badgeText && (
-                <span className="px-2 py-0.5 rounded text-xs bg-blue-50 dark:bg-blue-950/60 border border-blue-200/70 dark:border-blue-800/70 text-blue-600 dark:text-blue-400 font-medium">
+                <span className="px-2 py-0.5 rounded text-xs bg-primary/10 border border-primary/25 text-primary font-medium">
                   {badgeText}
                 </span>
               )}

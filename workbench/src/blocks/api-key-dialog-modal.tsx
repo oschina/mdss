@@ -216,7 +216,7 @@ export function ApiKeyCreateDialog({
       <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 flex items-center justify-center text-primary">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/25 flex items-center justify-center text-primary">
               <Key className="w-4 h-4" />
             </div>
             <div>
@@ -289,7 +289,7 @@ export function ApiKeyCreateDialog({
                   className={cn(
                     "flex items-center gap-2 border rounded-md px-3 py-2 cursor-pointer transition-colors text-xs font-normal",
                     expiresIn === item.value
-                      ? "border-primary bg-blue-50/50 dark:bg-blue-950/20 text-foreground"
+                      ? "border-primary bg-primary/5 text-foreground"
                       : "border-border hover:bg-muted/40 text-muted-foreground"
                   )}
                 >
@@ -313,7 +313,7 @@ export function ApiKeyCreateDialog({
                 className={cn(
                   "flex items-start gap-3 border rounded-md p-3 cursor-pointer transition-colors text-xs",
                   permissionMode === "inference"
-                    ? "border-primary bg-blue-50/40 dark:bg-blue-950/20"
+                    ? "border-primary bg-primary/5"
                     : "border-border hover:bg-muted/30"
                 )}
               >
@@ -321,11 +321,11 @@ export function ApiKeyCreateDialog({
                 <div className="space-y-0.5">
                   <div className="font-medium text-foreground flex items-center gap-2">
                     仅推理调用 (Inference Only)
-                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium">
+                    <span className="px-1.5 py-0.5 rounded text-xs bg-status-success-bg text-status-success-fg font-medium">
                       推荐
                     </span>
                   </div>
-                  <p className="text-muted-foreground text-[11px]">
+                  <p className="text-muted-foreground text-xs">
                     仅允许调用已购买的 Token 资源包与大模型推理端点，无法访问管理和账单接口
                   </p>
                 </div>
@@ -336,14 +336,14 @@ export function ApiKeyCreateDialog({
                 className={cn(
                   "flex items-start gap-3 border rounded-md p-3 cursor-pointer transition-colors text-xs",
                   permissionMode === "readonly"
-                    ? "border-primary bg-blue-50/40 dark:bg-blue-950/20"
+                    ? "border-primary bg-primary/5"
                     : "border-border hover:bg-muted/30"
                 )}
               >
                 <RadioGroupItem value="readonly" id="mode-readonly" className="mt-0.5" />
                 <div className="space-y-0.5">
                   <div className="font-medium text-foreground">只读监控与审计 (Read Only)</div>
-                  <p className="text-muted-foreground text-[11px]">
+                  <p className="text-muted-foreground text-xs">
                     仅允许读取组织用量报表、调用日志与审计数据，无法发起大模型推理或更改配置
                   </p>
                 </div>
@@ -354,14 +354,14 @@ export function ApiKeyCreateDialog({
                 className={cn(
                   "flex items-start gap-3 border rounded-md p-3 cursor-pointer transition-colors text-xs",
                   permissionMode === "full"
-                    ? "border-primary bg-blue-50/40 dark:bg-blue-950/20"
+                    ? "border-primary bg-primary/5"
                     : "border-border hover:bg-muted/30"
                 )}
               >
                 <RadioGroupItem value="full" id="mode-full" className="mt-0.5" />
                 <div className="space-y-0.5">
                   <div className="font-medium text-foreground">组织完全控制 (Full Access)</div>
-                  <p className="text-muted-foreground text-[11px]">
+                  <p className="text-muted-foreground text-xs">
                     拥有组织下所有资源、模型训练、算力调度与子令牌创建的管理权限（谨慎分配）
                   </p>
                 </div>
@@ -372,14 +372,14 @@ export function ApiKeyCreateDialog({
                 className={cn(
                   "flex items-start gap-3 border rounded-md p-3 cursor-pointer transition-colors text-xs",
                   permissionMode === "custom"
-                    ? "border-primary bg-blue-50/40 dark:bg-blue-950/20"
+                    ? "border-primary bg-primary/5"
                     : "border-border hover:bg-muted/30"
                 )}
               >
                 <RadioGroupItem value="custom" id="mode-custom" className="mt-0.5" />
                 <div className="space-y-0.5">
                   <div className="font-medium text-foreground">自定义权限范围 (Custom Scopes)</div>
-                  <p className="text-muted-foreground text-[11px]">
+                  <p className="text-muted-foreground text-xs">
                     精细化按 API 模块勾选授予特定权限点
                   </p>
                 </div>
@@ -388,9 +388,9 @@ export function ApiKeyCreateDialog({
 
             {/* 当选择自定义权限时展开多选 Checkbox 组 */}
             {permissionMode === "custom" && (
-              <div className="mt-2.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-3 space-y-2.5 transition-all">
+              <div className="mt-2.5 rounded-md border border-border bg-surface-subtle p-3 space-y-2.5 transition-all">
                 <div className="flex items-center justify-between text-xs font-medium">
-                  <span className="text-slate-700 dark:text-slate-300">
+                  <span className="text-foreground">
                     选择具体权限条目 ({customPermissions.length} / {AVAILABLE_PERMISSIONS.length})
                   </span>
                   {customPermError && (
@@ -406,8 +406,8 @@ export function ApiKeyCreateDialog({
                         className={cn(
                           "flex items-start gap-2 p-2 rounded border bg-background text-xs cursor-pointer transition-colors",
                           isChecked
-                            ? "border-blue-400/80 bg-blue-50/30 dark:bg-blue-950/30"
-                            : "border-border hover:border-slate-300 dark:hover:border-slate-700"
+                            ? "border-primary bg-primary/5"
+                            : "border-border hover:border-foreground/30"
                         )}
                       >
                         <Checkbox
@@ -546,7 +546,7 @@ export function ApiKeySecretDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+            <div className="w-8 h-8 rounded-lg bg-status-success-bg border border-status-success-border flex items-center justify-center text-status-success-fg">
               <Check className="w-4 h-4 stroke-[2.5]" />
             </div>
             <div>
@@ -561,13 +561,13 @@ export function ApiKeySecretDialog({
         </DialogHeader>
 
         <div className="space-y-4 py-2 text-sm">
-          {/* 安全警示 Alert (amber 警示) */}
-          <Alert variant="warning" className="border-amber-200/90 bg-amber-50/70 dark:bg-amber-950/30">
-            <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-            <AlertTitle className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+          {/* 安全警示 Alert */}
+          <Alert variant="warning">
+            <AlertTriangle className="h-4 w-4 text-status-warning-fg" />
+            <AlertTitle className="text-xs font-semibold text-status-warning-fg">
               安全警示：Secret 私钥仅展示一次！
             </AlertTitle>
-            <AlertDescription className="text-xs text-amber-800/90 dark:text-amber-300/80 leading-relaxed mt-1">
+            <AlertDescription className="text-xs text-status-warning-fg/90 leading-relaxed mt-1">
               出于严格的数据安全与合规保护，该完整 API 密钥在关闭本窗口后将<strong>永远无法再次查看</strong>。请立即复制并妥善存放至您应用的环境变量或密钥托管中心。
             </AlertDescription>
           </Alert>
@@ -578,13 +578,13 @@ export function ApiKeySecretDialog({
               <Label className="text-xs font-medium text-foreground">
                 API Secret Key
               </Label>
-              <span className="text-[11px] text-muted-foreground font-mono">
+              <span className="text-xs text-muted-foreground font-mono">
                 Bearer Token
               </span>
             </div>
 
-            <div className="relative flex items-center rounded-md border border-slate-700 bg-slate-900 p-2.5 dark:bg-slate-950 shadow-inner">
-              <code className="flex-1 font-mono text-xs text-slate-100 select-all break-all pr-2 tracking-tight">
+            <div className="relative flex items-center rounded-md border border-surface-code-border bg-surface-code p-2.5 shadow-inner">
+              <code className="flex-1 font-mono text-xs text-surface-code-foreground select-all break-all pr-2 tracking-tight">
                 {secretKey}
               </code>
               <Button
@@ -595,8 +595,8 @@ export function ApiKeySecretDialog({
                 className={cn(
                   "shrink-0 h-8 px-3 text-xs gap-1.5 font-medium transition-colors select-none",
                   copied
-                    ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                    : "bg-slate-800 text-slate-200 hover:bg-slate-700 hover:text-white"
+                    ? "bg-status-success-fg text-primary-foreground hover:opacity-90"
+                    : "bg-surface-code-border text-surface-code-foreground hover:opacity-90"
                 )}
               >
                 {copied ? (
@@ -615,8 +615,8 @@ export function ApiKeySecretDialog({
           </div>
 
           {/* 快速调用示例微提示 */}
-          <div className="rounded bg-muted/50 p-2.5 text-[11px] text-muted-foreground flex items-start gap-2">
-            <Info className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+          <div className="rounded bg-muted/50 p-2.5 text-xs text-muted-foreground flex items-start gap-2">
+            <Info className="w-3.5 h-3.5 text-muted-foreground shrink-0 mt-0.5" />
             <span>
               使用示例：在 HTTP 请求头中添加{" "}
               <code className="font-mono text-foreground font-semibold">
@@ -690,7 +690,7 @@ export function ApiKeyRevokeDialog({
       <AlertDialogContent className="sm:max-w-md">
         <AlertDialogHeader>
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-full bg-red-100 dark:bg-red-950/50 flex items-center justify-center text-destructive shrink-0">
+            <div className="w-9 h-9 rounded-full bg-status-danger-bg flex items-center justify-center text-destructive shrink-0">
               <ShieldAlert className="w-5 h-5" />
             </div>
             <div>

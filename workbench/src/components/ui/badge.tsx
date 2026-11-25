@@ -9,13 +9,25 @@ const badgeVariants = cva(
       variant: {
         // 通用展示标签
         default:
-          "border-transparent bg-slate-900 text-white shadow hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900",
+          "border-transparent bg-foreground text-background shadow hover:bg-foreground/90",
         secondary:
-          "border-transparent bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200",
+          "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
         outline:
-          "border border-slate-200 bg-background text-slate-700 dark:border-slate-800 dark:text-slate-300",
+          "border border-border bg-background text-foreground",
         destructive:
           "border-transparent bg-destructive text-destructive-foreground shadow hover:bg-destructive/80",
+
+        // 跨产品通用状态语义角标
+        success:
+          "border-transparent bg-status-success-bg text-status-success-fg font-medium",
+        warning:
+          "border-transparent bg-status-warning-bg text-status-warning-fg font-medium",
+        info:
+          "border-transparent bg-status-info-bg text-status-info-fg font-medium",
+        danger:
+          "border-transparent bg-status-danger-bg text-status-danger-fg font-medium",
+        neutral:
+          "border-transparent bg-status-neutral-bg text-status-neutral-fg font-medium",
 
         // 运行状态语义角标 (按 Figma 与 MDSS 规范, 浅色浅底深字, 深色深底浅字)
         running:
@@ -31,17 +43,17 @@ const badgeVariants = cva(
         scaled:
           "border-transparent bg-[var(--status-scaled-to-zero-bg)] text-[var(--status-scaled-to-zero-fg)] font-medium",
 
-        // 营销角标 (AGENTS.md 规则: 推荐=橙, HOT=红, 免费=纯绿)
+        // 营销角标 (与运行状态严格隔离)
         recommended:
-          "border-transparent bg-amber-500 text-white font-medium shadow-sm",
+          "border border-promo-border bg-promo-bg text-promo-fg font-medium shadow-sm",
         hot:
-          "border-transparent bg-rose-500 text-white font-medium shadow-sm",
+          "border-transparent bg-promo-hot-bg text-promo-hot-fg font-medium shadow-sm",
         free:
-          "border-transparent bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium",
+          "border-transparent bg-status-success-bg text-promo-free-fg font-medium",
       },
       size: {
         default: "text-xs px-2 py-0.5",
-        sm: "text-[11px] px-1.5 py-0.2",
+        sm: "text-xs px-1.5 py-0.5",
         lg: "text-sm px-2.5 py-1",
       },
     },

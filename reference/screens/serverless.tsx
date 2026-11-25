@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { NavShell } from "@/blocks/nav-shell";
 import { PageHeader } from "@/blocks/page-header";
 import { FloatingActionButtons } from "@/blocks/floating-action-buttons";
@@ -7,7 +7,8 @@ import {
   ExpandableDataTable,
   PackageItem,
 } from "@/blocks/expandable-data-table";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Gift, RefreshCw } from "lucide-react";
 
 /**
@@ -98,7 +99,7 @@ const MOCK_PACKAGES: PackageItem[] = [
 ];
 
 export function ServerlessDashboardPage() {
-  const [packages, setPackages] = useState<PackageItem[]>(MOCK_PACKAGES);
+  const [packages] = useState<PackageItem[]>(MOCK_PACKAGES);
   const [isEmptyState, setIsEmptyState] = useState(false);
 
   // 彩色风车图标 (48x48px 渐变矢量)
@@ -140,17 +141,16 @@ export function ServerlessDashboardPage() {
               </Button>
 
               {/* 真实生产页面右侧操作：购买 Token 资源包 (次级 Outline 样式，礼盒图标) */}
-              <Button
-                variant="outline"
-                size="default"
-                asChild
-                className="border-input bg-background hover:bg-accent text-foreground shadow-sm h-9 px-4 gap-2 font-medium"
+              <a
+                href="/serverless-api/order?namespace=oschina"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "default" }),
+                  "border-input bg-background hover:bg-accent text-foreground shadow-sm h-9 px-4 gap-2 font-medium"
+                )}
               >
-                <a href="/serverless-api/order?namespace=oschina">
-                  <Gift className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                  购买 Token 资源包
-                </a>
-              </Button>
+                <Gift className="h-4 w-4 text-primary" />
+                购买 Token 资源包
+              </a>
             </div>
           }
         />

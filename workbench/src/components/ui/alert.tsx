@@ -9,11 +9,11 @@ const alertVariants = cva(
       variant: {
         default: "bg-background text-foreground border-border",
         destructive:
-          "border-destructive/50 text-destructive dark:border-destructive [&>svg]:text-destructive bg-red-50/50 dark:bg-red-950/20",
+          "border-status-danger-border text-status-danger-fg [&>svg]:text-status-danger-fg bg-status-danger-bg",
         info:
-          "border-blue-200 bg-blue-50/50 text-slate-900 dark:border-blue-900 dark:bg-blue-950/20 dark:text-slate-100 [&>svg]:text-primary",
+          "border-status-info-border bg-status-info-bg text-foreground [&>svg]:text-primary",
         warning:
-          "border-amber-200 bg-amber-50/50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-200 [&>svg]:text-amber-500",
+          "border-status-warning-border bg-status-warning-bg text-status-warning-fg [&>svg]:text-status-warning-fg",
       },
     },
     defaultVariants: {

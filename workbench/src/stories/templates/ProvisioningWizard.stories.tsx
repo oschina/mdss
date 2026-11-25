@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { ProvisioningWizard } from "@/templates/provisioning-wizard";
+import { ProvisioningWizard } from "@templates/provisioning-wizard/template";
 
 const meta: Meta<typeof ProvisioningWizard> = {
   title: "Templates/ProvisioningWizard",

@@ -1,4 +1,6 @@
-import React from "react";
+import * as React from "react";
+import { useState } from "react";
+import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { GlobalNav, GlobalNavProps } from "./global-nav";
 import { Sidebar, SidebarProps } from "./sidebar";
@@ -7,7 +9,7 @@ export interface NavShellProps {
   children?: React.ReactNode;
   /**
    * 通栏页面标头插槽
-   * 横向 100% 贯穿右侧主视口，浅灰底色与底边细线贴合两侧边框
+   * 横向 100% 贯穿右侧主视口，柔和浅底色与底边细线贴合两侧边框
    */
   header?: React.ReactNode;
   /** 兼容别名 */
@@ -19,6 +21,8 @@ export interface NavShellProps {
   footer?: React.ReactNode;
   navProps?: GlobalNavProps;
   sidebarProps?: SidebarProps;
+  /** 是否隐藏侧边栏（适用于纯顶栏型页面） */
+  hideSidebar?: boolean;
   activePath?: string;
   /** 核心工作区最大宽度约束，默认 max-w-7xl */
   contentMaxWidth?: string;
@@ -35,26 +39,64 @@ export function NavShell({
   footer,
   navProps,
   sidebarProps,
+  hideSidebar = false,
   activePath,
   contentMaxWidth = "max-w-7xl",
   contentClassName,
   noPadding = false,
 }: NavShellProps) {
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
   const effectiveSidebarProps: SidebarProps = {
     ...sidebarProps,
     currentPath: activePath || sidebarProps?.currentPath,
+    onNavigate: (path) => {
+      sidebarProps?.onNavigate?.(path);
+      setMobileSidebarOpen(false);
+    },
   };
 
   const effectiveHeader = header || headerNode;
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground antialiased">
-      {/* 顶栏主航道 (严格 60px 吸顶) */}
-      <GlobalNav {...navProps} />
+      {/* 顶栏主航道 (严格 60px 吸顶，窄屏自动提供侧栏抽屉开关) */}
+      <GlobalNav
+        {...navProps}
+        onMobileMenuClick={
+          hideSidebar ? undefined : navProps?.onMobileMenuClick ?? (() => setMobileSidebarOpen(true))
+        }
+      />
 
-      {/* 下层主体: 侧栏 (严格 272px) + 右侧主视口 */}
-      <div className="flex-1 flex overflow-hidden">
-        <Sidebar {...effectiveSidebarProps} />
+      {/* 下层主体: 桌面端固定侧栏 (272px) + 窄屏响应式抽屉 + 右侧主视口 */}
+      <div className="flex-1 flex overflow-hidden relative">
+        {!hideSidebar && (
+          <div className="hidden lg:block shrink-0">
+            <Sidebar {...effectiveSidebarProps} />
+          </div>
+        )}
+
+        {/* 移动端 / 窄屏侧边栏抽屉 */}
+        {!hideSidebar && mobileSidebarOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden flex">
+            <div
+              className="fixed inset-0 bg-foreground/40 backdrop-blur-[1px]"
+              onClick={() => setMobileSidebarOpen(false)}
+              aria-hidden="true"
+            />
+            <div className="relative z-10 flex h-full max-w-[85vw] shadow-xl">
+              <Sidebar {...effectiveSidebarProps} />
+              <button
+                type="button"
+                onClick={() => setMobileSidebarOpen(false)}
+                className="absolute top-3 right-3 h-8 w-8 rounded-md bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center"
+                aria-label="关闭导航菜单"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* 右侧主视口: 纵向独立滚动容器，横向 100% 占满剩余宽度 */}
         <div className="flex-1 flex flex-col overflow-y-auto min-w-0 bg-background relative">
@@ -66,7 +108,7 @@ export function NavShell({
           )}
 
           {/* 2. 主内容核心工作区 (居中 max-w-7xl 并受内边距保护) */}
-          <main className={cn("flex-1 w-full", noPadding ? "" : "p-6", contentClassName)}>
+          <main className={cn("flex-1 w-full", noPadding ? "" : "p-4 sm:p-6", contentClassName)}>
             <div className={cn("mx-auto space-y-6", contentMaxWidth)}>
               {children}
             </div>
@@ -74,7 +116,7 @@ export function NavShell({
 
           {/* 3. 底部吸底操作栏插槽 (仅位于右侧视口内部，sticky bottom-0，实色防文字穿透) */}
           {footer && (
-            <div className="sticky bottom-0 z-30 shrink-0 w-full border-t border-border bg-white dark:bg-slate-900 shadow-md">
+            <div className="sticky bottom-0 z-30 shrink-0 w-full border-t border-border bg-background shadow-md">
               {footer}
             </div>
           )}
@@ -83,4 +125,3 @@ export function NavShell({
     </div>
   );
 }
-

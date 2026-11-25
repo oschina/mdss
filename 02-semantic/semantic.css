@@ -49,6 +49,15 @@
   --form: 213 27% 84%;
   --radius: 0.5rem;
 
+  /* ---------- 通用表面与字体语义槽位 (跨产品换肤核心) ---------- */
+  --surface-subtle: 210 40% 98%;          /* 页头通栏 / 展开明细微凹陷底色 */
+  --surface-code: 222.2 84% 4.9%;         /* 代码展示块背景 */
+  --surface-code-foreground: 210 40% 98%; /* 代码展示块正文 */
+  --surface-code-border: 217.2 32.6% 17.5%;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "SFMono-Regular", Menlo, Monaco, Consolas, ui-monospace, monospace;
+
   --slate-auto-50: 210 40% 98%;
   --slate-auto-300: 213 27% 84%;
   --slate-auto-400: 215 20% 65%;
@@ -56,27 +65,52 @@
   --slate-auto-700: 215 25% 27%;
   --slate-auto-900: 222 47% 11%;
 
-  /* ---------- status-* 状态语义 [confirmed 底色方案来自 Figma Status-APP /
-     Status-Endpoints 组件;running 的具体颜色已拍板改为 green,见下方说明]
-     用于:任务/实例/构建等"运行状态"场景,而非价格角标或营销标签。 ---------- */
-  /* [已拍板 2026-11-10] running = green。Figma 组件当前实测是 teal,
-     团队决定改回 green 更符合预期,这是对 Figma 现状的主动偏离,
-     建议之后请设计师同步更新 Figma 里的 Status 组件,避免两边再次不一致。 */
+  /* ---------- 跨产品通用状态语义 (success / warning / info / danger / neutral) ---------- */
+  --status-success-fg: var(--green-600);
+  --status-success-bg: var(--green-50);
+  --status-success-border: var(--green-100);
+
+  --status-warning-fg: var(--amber-600);
+  --status-warning-bg: var(--amber-50);
+  --status-warning-border: var(--amber-100);
+
+  --status-info-fg: var(--sky-500);
+  --status-info-bg: var(--sky-50);
+  --status-info-border: var(--blue-200);
+
+  --status-danger-fg: var(--red-600);
+  --status-danger-bg: var(--red-50);
+  --status-danger-border: var(--red-200);
+
+  --status-neutral-fg: var(--slate-600);
+  --status-neutral-bg: var(--slate-100);
+  --status-neutral-border: var(--slate-200);
+
+  /* ---------- 营销导流语义 (与系统运行状态严格隔离) ---------- */
+  --promo-fg: var(--orange-600);
+  --promo-bg: var(--orange-50);
+  --promo-border: var(--orange-200);
+  --promo-hot-fg: var(--white);
+  --promo-hot-bg: var(--red-600);
+  --promo-free-fg: var(--green-600);
+
+  /* ---------- MoArk 领域运行状态别名 (指向通用语义或产品私有色) ---------- */
   --status-running-fg: var(--green-500);
-  --status-running-bg: var(--green-50);
+  --status-running-bg: var(--status-success-bg);
 
   --status-pending-fg: var(--amber-500);
-  --status-pending-bg: var(--amber-50);
+  --status-pending-bg: var(--status-warning-bg);
 
-  --status-processing-fg: var(--sky-500); /* 构建中/更新中/初始化中 */
-  --status-processing-bg: var(--sky-50);
+  --status-processing-fg: var(--status-info-fg); /* 构建中/更新中/初始化中 */
+  --status-processing-bg: var(--status-info-bg);
 
   --status-error-fg: var(--red-500); /* 异常中止/运行错误/更新失败/失败 */
-  --status-error-bg: var(--red-50);
+  --status-error-bg: var(--status-danger-bg);
 
   --status-paused-fg: var(--slate-500);
   --status-paused-bg: var(--slate-50);
 
+  /* MoArk 私有状态槽位 (C-extension): 缩容至零 */
   --status-scaled-to-zero-fg: var(--indigo-500);
   --status-scaled-to-zero-bg: var(--indigo-50);
 
@@ -125,6 +159,11 @@
   --ring: 224.3 76.3% 48%;
   --form: 217 19% 27%;
 
+  --surface-subtle: 222.2 47% 9%;
+  --surface-code: 222.2 84% 4.9%;
+  --surface-code-foreground: 210 40% 98%;
+  --surface-code-border: 217.2 32.6% 17.5%;
+
   --slate-auto-50: 229 84% 5%;
   --slate-auto-300: 220 9% 46%;
   --slate-auto-400: 215 20% 65%;
@@ -132,10 +171,36 @@
   --slate-auto-700: 216 12% 84%;
   --slate-auto-900: 210 40% 98% / .8;
 
+  /* 通用状态语义暗色变体 */
+  --status-success-fg: var(--green-100);
+  --status-success-bg: var(--green-950);
+  --status-success-border: var(--green-600);
+
+  --status-warning-fg: var(--amber-100);
+  --status-warning-bg: var(--slate-800);
+  --status-warning-border: var(--amber-600);
+
+  --status-info-fg: var(--sky-50);
+  --status-info-bg: var(--blue-950);
+  --status-info-border: var(--blue-800);
+
+  --status-danger-fg: var(--red-100);
+  --status-danger-bg: var(--red-950);
+  --status-danger-border: var(--red-600);
+
+  --status-neutral-fg: var(--slate-300);
+  --status-neutral-bg: var(--slate-800);
+  --status-neutral-border: var(--slate-700);
+
+  --promo-fg: var(--orange-200);
+  --promo-bg: var(--slate-800);
+  --promo-border: var(--orange-600);
+  --promo-hot-fg: var(--white);
+  --promo-hot-bg: var(--red-600);
+  --promo-free-fg: var(--green-500);
+
   /* status-* 的 "Dark" 主题变体 [confirmed,来自 Figma Status-Endpoints 的
-     Theme=Dark 变体]:与 Default 相反,实色底 + 浅色字,而不是简单地把
-     Default 的颜色直接套用深色模式背景——这是组件自己的明确设计,
-     不要自己按常规深色模式规则去反推。 */
+     Theme=Dark 变体]:与 Default 相反,实色底 + 浅色字 */
   --status-running-fg: var(--green-50);
   --status-running-bg: var(--green-500);
 

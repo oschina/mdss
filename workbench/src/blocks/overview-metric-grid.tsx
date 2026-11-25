@@ -58,7 +58,7 @@ export const DEFAULT_OVERVIEW_METRICS: OverviewMetricItem[] = [
     count: 12,
     unit: "个",
     icon: <Box className="w-6 h-6" />,
-    iconBgColor: "bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400 border-blue-200/60 dark:border-blue-900/40",
+    iconBgColor: "bg-primary/10 text-primary border-primary/20",
     description: "已部署与微调的专属模型资产",
     subText: "2 个推理端点运行中",
     addTooltip: "快速创建/接入模型",
@@ -71,7 +71,7 @@ export const DEFAULT_OVERVIEW_METRICS: OverviewMetricItem[] = [
     count: 36,
     unit: "个",
     icon: <Database className="w-6 h-6" />,
-    iconBgColor: "bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400 border-indigo-200/60 dark:border-indigo-900/40",
+    iconBgColor: "bg-status-info-bg text-status-info-fg border-status-info-border",
     description: "私有训练集与评估测试集",
     subText: "总存储占用 1.8 TB",
     addTooltip: "上传/导入数据集",
@@ -84,7 +84,7 @@ export const DEFAULT_OVERVIEW_METRICS: OverviewMetricItem[] = [
     count: 8,
     unit: "个",
     icon: <AppWindow className="w-6 h-6" />,
-    iconBgColor: "bg-violet-50 text-violet-600 dark:bg-violet-950/50 dark:text-violet-400 border-violet-200/60 dark:border-violet-900/40",
+    iconBgColor: "bg-status-success-bg text-status-success-fg border-status-success-border",
     description: "基于 Agent 与 RAG 的 AI 智能体应用",
     subText: "近 7 天调用 84.5K 次",
     addTooltip: "新建 AI Agent 应用",
@@ -97,7 +97,7 @@ export const DEFAULT_OVERVIEW_METRICS: OverviewMetricItem[] = [
     count: 3,
     unit: "个",
     icon: <Building2 className="w-6 h-6" />,
-    iconBgColor: "bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400 border-amber-200/60 dark:border-amber-900/40",
+    iconBgColor: "bg-status-warning-bg text-status-warning-fg border-status-warning-border",
     description: "多租户与协同开发企业空间",
     subText: "含 28 位研发协作成员",
     addTooltip: "创建企业组织空间",
@@ -155,7 +155,7 @@ export function OverviewMetricCard({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors"
+                  className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors"
                   onClick={(e) => {
                     e.stopPropagation();
                     onAddClick?.(item, e);
@@ -195,8 +195,8 @@ export function OverviewMetricCard({
                 className={cn(
                   "ml-auto inline-flex items-center gap-0.5 text-xs font-medium px-1.5 py-0.5 rounded",
                   isUp
-                    ? "text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40"
-                    : "text-rose-600 bg-rose-50 dark:bg-rose-950/40"
+                    ? "text-status-success-fg bg-status-success-bg"
+                    : "text-status-danger-fg bg-status-danger-bg"
                 )}
               >
                 {isUp ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}

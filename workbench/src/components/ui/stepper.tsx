@@ -86,7 +86,7 @@ const Stepper = React.forwardRef<HTMLDivElement, StepperProps>(
                   className={cn(
                     "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-all duration-200",
                     status === "completed" &&
-                      "bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-600/20 group-hover:bg-emerald-700",
+                      "bg-status-success-fg text-primary-foreground shadow-sm ring-2 ring-status-success-border group-hover:opacity-90",
                     status === "active" &&
                       "bg-primary text-primary-foreground shadow-sm ring-4 ring-primary/20",
                     status === "pending" &&
@@ -138,7 +138,7 @@ const Stepper = React.forwardRef<HTMLDivElement, StepperProps>(
                     orientation === "horizontal"
                       ? "mx-4 h-[2px] flex-1 min-w-[24px]"
                       : "ml-4 my-1 w-[2px] h-6",
-                    idx < activeIndex ? "bg-emerald-600" : "bg-border"
+                    idx < activeIndex ? "bg-status-success-fg" : "bg-border"
                   )}
                   aria-hidden="true"
                 />
