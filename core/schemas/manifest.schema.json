@@ -63,6 +63,30 @@
       "default": ["light"],
       "description": "支持的主题模式"
     },
+    "layout": {
+      "type": "object",
+      "description": "产品壳层骨架与视觉密度特征（决定第一眼布局与节奏）",
+      "properties": {
+        "archetype": {
+          "type": "string",
+          "enum": ["top-and-side", "sidebar-only-compact", "top-only"],
+          "description": "壳层范式：top-and-side(顶栏+侧栏) | sidebar-only-compact(无顶栏纯左侧窄边栏) | top-only(纯顶栏)"
+        },
+        "density": {
+          "type": "string",
+          "enum": ["comfortable", "compact"],
+          "description": "视觉密度：comfortable(标准 36~40px) | compact(紧凑 28~30px)"
+        },
+        "sidebarWidth": {
+          "type": "string",
+          "description": "侧边栏默认宽度（如 196px / 224px）"
+        },
+        "hasCommandSearch": {
+          "type": "boolean",
+          "description": "侧边栏顶部是否内嵌 ⌘K 快捷搜索触发条"
+        }
+      }
+    },
     "updatedAt": {
       "type": "string",
       "description": "最近更新日期（YYYY-MM-DD）"
@@ -113,11 +137,16 @@
     },
     "files": {
       "type": "object",
-      "description": "档案包内核心文件相对路径",
+      "description": "档案包内核心文件与三层资产相对路径",
       "properties": {
         "tokens": { "type": "string", "default": "tokens.json" },
         "domain": { "type": "string", "default": "domain.md" },
-        "rules": { "type": "string", "default": "rules.md" }
+        "rules": { "type": "string", "default": "rules.md" },
+        "components": { "type": "string", "default": "components/README.md" },
+        "blocks": { "type": "string", "default": "blocks/README.md" },
+        "templates": { "type": "string", "default": "templates/README.md" },
+        "siteMap": { "type": "string", "default": "source/site-map.json" },
+        "storybook": { "type": "string", "default": ".storybook" }
       }
     },
     "changelog": {

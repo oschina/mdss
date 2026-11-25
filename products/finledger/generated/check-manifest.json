@@ -10,8 +10,11 @@
     "--accent-foreground",
     "--background",
     "--border",
+    "--border-hairline",
+    "--button-height",
     "--card",
     "--card-foreground",
+    "--control-height",
     "--destructive",
     "--destructive-foreground",
     "--destructive-hover",
@@ -20,6 +23,7 @@
     "--elevation-popover",
     "--font-mono",
     "--font-sans",
+    "--font-weight-emphasis",
     "--foreground",
     "--form",
     "--gap-inline",
@@ -43,6 +47,9 @@
     "--ring",
     "--secondary",
     "--secondary-foreground",
+    "--sidebar-active",
+    "--sidebar-bg",
+    "--sidebar-width",
     "--status-danger-bg",
     "--status-danger-border",
     "--status-danger-fg",
@@ -61,11 +68,12 @@
     "--surface-code",
     "--surface-code-border",
     "--surface-code-foreground",
+    "--surface-panel",
     "--surface-subtle"
   ],
   "trustSummary": {
     "human": 0,
-    "official": 49,
+    "official": 57,
     "measured": 0,
     "inferred": 7
   }

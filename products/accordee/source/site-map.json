@@ -1,0 +1,2599 @@
+{
+  "crawledAt": "2026-11-25",
+  "entryUrl": "https://demo.accordee.app/home",
+  "layout": {
+    "archetype": "sidebar-only-compact",
+    "density": "compact",
+    "sidebarWidth": "196px",
+    "hasCommandSearch": true
+  },
+  "pageCount": 20,
+  "pages": [
+    {
+      "route": "/home",
+      "cluster": "/home",
+      "title": "Dashboard · Accordee",
+      "pageType": "dashboard",
+      "sidebarWidth": "196px",
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": false,
+        "hasCommandSearch": true,
+        "hasTable": true,
+        "hasTabs": true,
+        "hasForm": true,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/",
+          "label": "Agents ⌘ Y"
+        },
+        {
+          "href": "/home",
+          "label": "Dashboard"
+        },
+        {
+          "href": "/inbox",
+          "label": "Inbox 34"
+        },
+        {
+          "href": "/messages",
+          "label": "Messages 17"
+        },
+        {
+          "href": "/emails",
+          "label": "Emails 6"
+        },
+        {
+          "href": "/meetings",
+          "label": "Meetings"
+        },
+        {
+          "href": "/tasks",
+          "label": "Tasks 15"
+        },
+        {
+          "href": "/notes",
+          "label": "Notes"
+        },
+        {
+          "href": "/whiteboards",
+          "label": "Whiteboards"
+        },
+        {
+          "href": "/leads",
+          "label": "Leads 8"
+        },
+        {
+          "href": "/customers",
+          "label": "Customers"
+        },
+        {
+          "href": "/contracts",
+          "label": "Contracts"
+        },
+        {
+          "href": "/network",
+          "label": "Network"
+        },
+        {
+          "href": "/documents",
+          "label": "Documents"
+        },
+        {
+          "href": "/workflows",
+          "label": "Workflows"
+        },
+        {
+          "href": "/invoices",
+          "label": "Invoices 17"
+        },
+        {
+          "href": "/balances",
+          "label": "Balances"
+        },
+        {
+          "href": "/transactions",
+          "label": "Transactions"
+        },
+        {
+          "href": "/apps",
+          "label": "App Library"
+        },
+        {
+          "href": "/settings/general",
+          "label": "Settings"
+        }
+      ],
+      "discoveredPaths": [
+        "/",
+        "/home",
+        "/inbox",
+        "/messages",
+        "/emails",
+        "/meetings",
+        "/tasks",
+        "/notes",
+        "/whiteboards",
+        "/leads",
+        "/customers",
+        "/contracts",
+        "/network",
+        "/documents",
+        "/workflows",
+        "/invoices",
+        "/balances",
+        "/transactions",
+        "/apps",
+        "/settings/general",
+        "/contracts/CT-1021",
+        "/contracts/CT-1029",
+        "/contracts/CT-1031",
+        "/contracts/CT-1052",
+        "/contracts/CT-1054",
+        "/contracts/CT-1063",
+        "/contracts/CT-1012",
+        "/contracts/CT-1037",
+        "/contracts/CT-1025",
+        "/contracts/CT-1038",
+        "/contracts/CT-1045",
+        "/contracts/CT-1050",
+        "/leads/LD-1003",
+        "/leads/LD-1009",
+        "/leads/LD-1015",
+        "/leads/LD-1021"
+      ]
+    },
+    {
+      "route": "/",
+      "cluster": "/",
+      "title": "Ask Rune · Accordee",
+      "pageType": "dashboard",
+      "sidebarWidth": "196px",
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": false,
+        "hasCommandSearch": true,
+        "hasTable": false,
+        "hasTabs": true,
+        "hasForm": true,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/",
+          "label": "Agents ⌘ Y"
+        },
+        {
+          "href": "/home",
+          "label": "Dashboard"
+        },
+        {
+          "href": "/inbox",
+          "label": "Inbox 34"
+        },
+        {
+          "href": "/messages",
+          "label": "Messages 17"
+        },
+        {
+          "href": "/emails",
+          "label": "Emails 6"
+        },
+        {
+          "href": "/meetings",
+          "label": "Meetings"
+        },
+        {
+          "href": "/tasks",
+          "label": "Tasks 15"
+        },
+        {
+          "href": "/notes",
+          "label": "Notes"
+        },
+        {
+          "href": "/whiteboards",
+          "label": "Whiteboards"
+        },
+        {
+          "href": "/leads",
+          "label": "Leads 8"
+        },
+        {
+          "href": "/customers",
+          "label": "Customers"
+        },
+        {
+          "href": "/contracts",
+          "label": "Contracts"
+        },
+        {
+          "href": "/network",
+          "label": "Network"
+        },
+        {
+          "href": "/documents",
+          "label": "Documents"
+        },
+        {
+          "href": "/workflows",
+          "label": "Workflows"
+        },
+        {
+          "href": "/invoices",
+          "label": "Invoices 17"
+        },
+        {
+          "href": "/balances",
+          "label": "Balances"
+        },
+        {
+          "href": "/transactions",
+          "label": "Transactions"
+        },
+        {
+          "href": "/apps",
+          "label": "App Library"
+        },
+        {
+          "href": "/settings/general",
+          "label": "Settings"
+        }
+      ],
+      "discoveredPaths": [
+        "/",
+        "/home",
+        "/inbox",
+        "/messages",
+        "/emails",
+        "/meetings",
+        "/tasks",
+        "/notes",
+        "/whiteboards",
+        "/leads",
+        "/customers",
+        "/contracts",
+        "/network",
+        "/documents",
+        "/workflows",
+        "/invoices",
+        "/balances",
+        "/transactions",
+        "/apps",
+        "/settings/general",
+        "/memory"
+      ]
+    },
+    {
+      "route": "/inbox",
+      "cluster": "/inbox",
+      "title": "Inbox · Accordee",
+      "pageType": "workspace",
+      "sidebarWidth": "196px",
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": false,
+        "hasCommandSearch": true,
+        "hasTable": false,
+        "hasTabs": true,
+        "hasForm": true,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/",
+          "label": "Agents ⌘ Y"
+        },
+        {
+          "href": "/home",
+          "label": "Dashboard"
+        },
+        {
+          "href": "/inbox",
+          "label": "Inbox 34"
+        },
+        {
+          "href": "/messages",
+          "label": "Messages 17"
+        },
+        {
+          "href": "/emails",
+          "label": "Emails 6"
+        },
+        {
+          "href": "/meetings",
+          "label": "Meetings"
+        },
+        {
+          "href": "/tasks",
+          "label": "Tasks 15"
+        },
+        {
+          "href": "/notes",
+          "label": "Notes"
+        },
+        {
+          "href": "/whiteboards",
+          "label": "Whiteboards"
+        },
+        {
+          "href": "/leads",
+          "label": "Leads 8"
+        },
+        {
+          "href": "/customers",
+          "label": "Customers"
+        },
+        {
+          "href": "/contracts",
+          "label": "Contracts"
+        },
+        {
+          "href": "/network",
+          "label": "Network"
+        },
+        {
+          "href": "/documents",
+          "label": "Documents"
+        },
+        {
+          "href": "/workflows",
+          "label": "Workflows"
+        },
+        {
+          "href": "/invoices",
+          "label": "Invoices 17"
+        },
+        {
+          "href": "/balances",
+          "label": "Balances"
+        },
+        {
+          "href": "/transactions",
+          "label": "Transactions"
+        },
+        {
+          "href": "/apps",
+          "label": "App Library"
+        },
+        {
+          "href": "/settings/general",
+          "label": "Settings"
+        }
+      ],
+      "discoveredPaths": [
+        "/",
+        "/home",
+        "/inbox",
+        "/messages",
+        "/emails",
+        "/meetings",
+        "/tasks",
+        "/notes",
+        "/whiteboards",
+        "/leads",
+        "/customers",
+        "/contracts",
+        "/network",
+        "/documents",
+        "/workflows",
+        "/invoices",
+        "/balances",
+        "/transactions",
+        "/apps",
+        "/settings/general",
+        "/customers/27",
+        "/customers/11",
+        "/customers/19",
+        "/customers/23",
+        "/customers/33",
+        "/contracts/CT-1032",
+        "/leads/LD-1021",
+        "/leads/LD-1015",
+        "/leads/LD-1009",
+        "/leads/LD-1003",
+        "/customers/1",
+        "/customers/49",
+        "/customers/30",
+        "/customers/38",
+        "/customers/21",
+        "/contracts/CT-1019",
+        "/contracts/CT-1055",
+        "/customers/2",
+        "/customers/37",
+        "/customers/40",
+        "/customers/15",
+        "/customers/4",
+        "/customers/32",
+        "/customers/9",
+        "/customers/16",
+        "/customers/20",
+        "/customers/10",
+        "/customers/3",
+        "/customers/6",
+        "/customers/45",
+        "/customers/22",
+        "/customers/28",
+        "/customers/41",
+        "/customers/12",
+        "/customers/34",
+        "/customers/43",
+        "/customers/7",
+        "/customers/35",
+        "/customers/17",
+        "/customers/25",
+        "/customers/42",
+        "/leads/LD-1006",
+        "/customers/24",
+        "/customers/46",
+        "/customers/48",
+        "/customers/44",
+        "/customers/14",
+        "/customers/18",
+        "/customers/29"
+      ]
+    },
+    {
+      "route": "/messages",
+      "cluster": "/messages",
+      "title": "Messages · Accordee",
+      "pageType": "workspace",
+      "sidebarWidth": "196px",
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": false,
+        "hasCommandSearch": true,
+        "hasTable": false,
+        "hasTabs": true,
+        "hasForm": true,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/",
+          "label": "Agents ⌘ Y"
+        },
+        {
+          "href": "/home",
+          "label": "Dashboard"
+        },
+        {
+          "href": "/inbox",
+          "label": "Inbox 34"
+        },
+        {
+          "href": "/messages",
+          "label": "Messages 17"
+        },
+        {
+          "href": "/emails",
+          "label": "Emails 6"
+        },
+        {
+          "href": "/meetings",
+          "label": "Meetings"
+        },
+        {
+          "href": "/tasks",
+          "label": "Tasks 15"
+        },
+        {
+          "href": "/notes",
+          "label": "Notes"
+        },
+        {
+          "href": "/whiteboards",
+          "label": "Whiteboards"
+        },
+        {
+          "href": "/leads",
+          "label": "Leads 8"
+        },
+        {
+          "href": "/customers",
+          "label": "Customers"
+        },
+        {
+          "href": "/contracts",
+          "label": "Contracts"
+        },
+        {
+          "href": "/network",
+          "label": "Network"
+        },
+        {
+          "href": "/documents",
+          "label": "Documents"
+        },
+        {
+          "href": "/workflows",
+          "label": "Workflows"
+        },
+        {
+          "href": "/invoices",
+          "label": "Invoices 17"
+        },
+        {
+          "href": "/balances",
+          "label": "Balances"
+        },
+        {
+          "href": "/transactions",
+          "label": "Transactions"
+        },
+        {
+          "href": "/apps",
+          "label": "App Library"
+        },
+        {
+          "href": "/settings/general",
+          "label": "Settings"
+        }
+      ],
+      "discoveredPaths": [
+        "/",
+        "/home",
+        "/inbox",
+        "/messages",
+        "/emails",
+        "/meetings",
+        "/tasks",
+        "/notes",
+        "/whiteboards",
+        "/leads",
+        "/customers",
+        "/contracts",
+        "/network",
+        "/documents",
+        "/workflows",
+        "/invoices",
+        "/balances",
+        "/transactions",
+        "/apps",
+        "/settings/general",
+        "/customers/1",
+        "/contracts/CT-1002"
+      ]
+    },
+    {
+      "route": "/emails",
+      "cluster": "/emails",
+      "title": "Emails · Accordee",
+      "pageType": "workspace",
+      "sidebarWidth": "196px",
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": false,
+        "hasCommandSearch": true,
+        "hasTable": false,
+        "hasTabs": true,
+        "hasForm": true,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/",
+          "label": "Agents ⌘ Y"
+        },
+        {
+          "href": "/home",
+          "label": "Dashboard"
+        },
+        {
+          "href": "/inbox",
+          "label": "Inbox 34"
+        },
+        {
+          "href": "/messages",
+          "label": "Messages 17"
+        },
+        {
+          "href": "/emails",
+          "label": "Emails 6"
+        },
+        {
+          "href": "/meetings",
+          "label": "Meetings"
+        },
+        {
+          "href": "/tasks",
+          "label": "Tasks 15"
+        },
+        {
+          "href": "/notes",
+          "label": "Notes"
+        },
+        {
+          "href": "/whiteboards",
+          "label": "Whiteboards"
+        },
+        {
+          "href": "/leads",
+          "label": "Leads 8"
+        },
+        {
+          "href": "/customers",
+          "label": "Customers"
+        },
+        {
+          "href": "/contracts",
+          "label": "Contracts"
+        },
+        {
+          "href": "/network",
+          "label": "Network"
+        },
+        {
+          "href": "/documents",
+          "label": "Documents"
+        },
+        {
+          "href": "/workflows",
+          "label": "Workflows"
+        },
+        {
+          "href": "/invoices",
+          "label": "Invoices 17"
+        },
+        {
+          "href": "/balances",
+          "label": "Balances"
+        },
+        {
+          "href": "/transactions",
+          "label": "Transactions"
+        },
+        {
+          "href": "/apps",
+          "label": "App Library"
+        },
+        {
+          "href": "/settings/general",
+          "label": "Settings"
+        }
+      ],
+      "discoveredPaths": [
+        "/",
+        "/home",
+        "/inbox",
+        "/messages",
+        "/emails",
+        "/meetings",
+        "/tasks",
+        "/notes",
+        "/whiteboards",
+        "/leads",
+        "/customers",
+        "/contracts",
+        "/network",
+        "/documents",
+        "/workflows",
+        "/invoices",
+        "/balances",
+        "/transactions",
+        "/apps",
+        "/settings/general",
+        "/settings/email",
+        "/leads/LD-1024",
+        "/customers/10"
+      ]
+    },
+    {
+      "route": "/meetings",
+      "cluster": "/meetings",
+      "title": "Meetings · Accordee",
+      "pageType": "workspace",
+      "sidebarWidth": "196px",
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": false,
+        "hasCommandSearch": true,
+        "hasTable": false,
+        "hasTabs": true,
+        "hasForm": true,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/",
+          "label": "Agents ⌘ Y"
+        },
+        {
+          "href": "/home",
+          "label": "Dashboard"
+        },
+        {
+          "href": "/inbox",
+          "label": "Inbox 34"
+        },
+        {
+          "href": "/messages",
+          "label": "Messages 17"
+        },
+        {
+          "href": "/emails",
+          "label": "Emails 6"
+        },
+        {
+          "href": "/meetings",
+          "label": "Meetings"
+        },
+        {
+          "href": "/tasks",
+          "label": "Tasks 15"
+        },
+        {
+          "href": "/notes",
+          "label": "Notes"
+        },
+        {
+          "href": "/whiteboards",
+          "label": "Whiteboards"
+        },
+        {
+          "href": "/leads",
+          "label": "Leads 8"
+        },
+        {
+          "href": "/customers",
+          "label": "Customers"
+        },
+        {
+          "href": "/contracts",
+          "label": "Contracts"
+        },
+        {
+          "href": "/network",
+          "label": "Network"
+        },
+        {
+          "href": "/documents",
+          "label": "Documents"
+        },
+        {
+          "href": "/workflows",
+          "label": "Workflows"
+        },
+        {
+          "href": "/invoices",
+          "label": "Invoices 17"
+        },
+        {
+          "href": "/balances",
+          "label": "Balances"
+        },
+        {
+          "href": "/transactions",
+          "label": "Transactions"
+        },
+        {
+          "href": "/apps",
+          "label": "App Library"
+        },
+        {
+          "href": "/settings/general",
+          "label": "Settings"
+        }
+      ],
+      "discoveredPaths": [
+        "/",
+        "/home",
+        "/inbox",
+        "/messages",
+        "/emails",
+        "/meetings",
+        "/tasks",
+        "/notes",
+        "/whiteboards",
+        "/leads",
+        "/customers",
+        "/contracts",
+        "/network",
+        "/documents",
+        "/workflows",
+        "/invoices",
+        "/balances",
+        "/transactions",
+        "/apps",
+        "/settings/general"
+      ]
+    },
+    {
+      "route": "/tasks",
+      "cluster": "/tasks",
+      "title": "Tasks · Accordee",
+      "pageType": "list",
+      "sidebarWidth": "196px",
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": false,
+        "hasCommandSearch": true,
+        "hasTable": false,
+        "hasTabs": true,
+        "hasForm": true,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/",
+          "label": "Agents ⌘ Y"
+        },
+        {
+          "href": "/home",
+          "label": "Dashboard"
+        },
+        {
+          "href": "/inbox",
+          "label": "Inbox 34"
+        },
+        {
+          "href": "/messages",
+          "label": "Messages 17"
+        },
+        {
+          "href": "/emails",
+          "label": "Emails 6"
+        },
+        {
+          "href": "/meetings",
+          "label": "Meetings"
+        },
+        {
+          "href": "/tasks",
+          "label": "Tasks 15"
+        },
+        {
+          "href": "/notes",
+          "label": "Notes"
+        },
+        {
+          "href": "/whiteboards",
+          "label": "Whiteboards"
+        },
+        {
+          "href": "/leads",
+          "label": "Leads 8"
+        },
+        {
+          "href": "/customers",
+          "label": "Customers"
+        },
+        {
+          "href": "/contracts",
+          "label": "Contracts"
+        },
+        {
+          "href": "/network",
+          "label": "Network"
+        },
+        {
+          "href": "/documents",
+          "label": "Documents"
+        },
+        {
+          "href": "/workflows",
+          "label": "Workflows"
+        },
+        {
+          "href": "/invoices",
+          "label": "Invoices 17"
+        },
+        {
+          "href": "/balances",
+          "label": "Balances"
+        },
+        {
+          "href": "/transactions",
+          "label": "Transactions"
+        },
+        {
+          "href": "/apps",
+          "label": "App Library"
+        },
+        {
+          "href": "/settings/general",
+          "label": "Settings"
+        }
+      ],
+      "discoveredPaths": [
+        "/",
+        "/home",
+        "/inbox",
+        "/messages",
+        "/emails",
+        "/meetings",
+        "/tasks",
+        "/notes",
+        "/whiteboards",
+        "/leads",
+        "/customers",
+        "/contracts",
+        "/network",
+        "/documents",
+        "/workflows",
+        "/invoices",
+        "/balances",
+        "/transactions",
+        "/apps",
+        "/settings/general",
+        "/contracts/CT-1019",
+        "/contracts/CT-1055",
+        "/contracts/CT-1032",
+        "/contracts/CT-1051",
+        "/contracts/CT-1016",
+        "/contracts/CT-1037",
+        "/contracts/CT-1058",
+        "/contracts/CT-1029",
+        "/contracts/CT-1035",
+        "/contracts/CT-1012",
+        "/contracts/CT-1021",
+        "/contracts/CT-1024",
+        "/contracts/CT-1060",
+        "/contracts/CT-1031",
+        "/customers/0",
+        "/customers/8",
+        "/customers/16",
+        "/customers/24",
+        "/customers/32",
+        "/customers/40",
+        "/customers/48",
+        "/contracts/CT-1052",
+        "/contracts/CT-1054",
+        "/contracts/CT-1063"
+      ]
+    },
+    {
+      "route": "/notes",
+      "cluster": "/notes",
+      "title": "Notes · Accordee",
+      "pageType": "list",
+      "sidebarWidth": "196px",
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": false,
+        "hasCommandSearch": true,
+        "hasTable": true,
+        "hasTabs": true,
+        "hasForm": true,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/",
+          "label": "Agents ⌘ Y"
+        },
+        {
+          "href": "/home",
+          "label": "Dashboard"
+        },
+        {
+          "href": "/inbox",
+          "label": "Inbox 34"
+        },
+        {
+          "href": "/messages",
+          "label": "Messages 17"
+        },
+        {
+          "href": "/emails",
+          "label": "Emails 6"
+        },
+        {
+          "href": "/meetings",
+          "label": "Meetings"
+        },
+        {
+          "href": "/tasks",
+          "label": "Tasks 15"
+        },
+        {
+          "href": "/notes",
+          "label": "Notes"
+        },
+        {
+          "href": "/whiteboards",
+          "label": "Whiteboards"
+        },
+        {
+          "href": "/leads",
+          "label": "Leads 8"
+        },
+        {
+          "href": "/customers",
+          "label": "Customers"
+        },
+        {
+          "href": "/contracts",
+          "label": "Contracts"
+        },
+        {
+          "href": "/network",
+          "label": "Network"
+        },
+        {
+          "href": "/documents",
+          "label": "Documents"
+        },
+        {
+          "href": "/workflows",
+          "label": "Workflows"
+        },
+        {
+          "href": "/invoices",
+          "label": "Invoices 17"
+        },
+        {
+          "href": "/balances",
+          "label": "Balances"
+        },
+        {
+          "href": "/transactions",
+          "label": "Transactions"
+        },
+        {
+          "href": "/apps",
+          "label": "App Library"
+        },
+        {
+          "href": "/settings/general",
+          "label": "Settings"
+        }
+      ],
+      "discoveredPaths": [
+        "/",
+        "/home",
+        "/inbox",
+        "/messages",
+        "/emails",
+        "/meetings",
+        "/tasks",
+        "/notes",
+        "/whiteboards",
+        "/leads",
+        "/customers",
+        "/contracts",
+        "/network",
+        "/documents",
+        "/workflows",
+        "/invoices",
+        "/balances",
+        "/transactions",
+        "/apps",
+        "/settings/general"
+      ]
+    },
+    {
+      "route": "/whiteboards",
+      "cluster": "/whiteboards",
+      "title": "Whiteboards · Accordee",
+      "pageType": "workspace",
+      "sidebarWidth": "196px",
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": false,
+        "hasCommandSearch": true,
+        "hasTable": false,
+        "hasTabs": true,
+        "hasForm": true,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/",
+          "label": "Agents ⌘ Y"
+        },
+        {
+          "href": "/home",
+          "label": "Dashboard"
+        },
+        {
+          "href": "/inbox",
+          "label": "Inbox 34"
+        },
+        {
+          "href": "/messages",
+          "label": "Messages 17"
+        },
+        {
+          "href": "/emails",
+          "label": "Emails 6"
+        },
+        {
+          "href": "/meetings",
+          "label": "Meetings"
+        },
+        {
+          "href": "/tasks",
+          "label": "Tasks 15"
+        },
+        {
+          "href": "/notes",
+          "label": "Notes"
+        },
+        {
+          "href": "/whiteboards",
+          "label": "Whiteboards"
+        },
+        {
+          "href": "/leads",
+          "label": "Leads 8"
+        },
+        {
+          "href": "/customers",
+          "label": "Customers"
+        },
+        {
+          "href": "/contracts",
+          "label": "Contracts"
+        },
+        {
+          "href": "/network",
+          "label": "Network"
+        },
+        {
+          "href": "/documents",
+          "label": "Documents"
+        },
+        {
+          "href": "/workflows",
+          "label": "Workflows"
+        },
+        {
+          "href": "/invoices",
+          "label": "Invoices 17"
+        },
+        {
+          "href": "/balances",
+          "label": "Balances"
+        },
+        {
+          "href": "/transactions",
+          "label": "Transactions"
+        },
+        {
+          "href": "/apps",
+          "label": "App Library"
+        },
+        {
+          "href": "/settings/general",
+          "label": "Settings"
+        }
+      ],
+      "discoveredPaths": [
+        "/",
+        "/home",
+        "/inbox",
+        "/messages",
+        "/emails",
+        "/meetings",
+        "/tasks",
+        "/notes",
+        "/whiteboards",
+        "/leads",
+        "/customers",
+        "/contracts",
+        "/network",
+        "/documents",
+        "/workflows",
+        "/invoices",
+        "/balances",
+        "/transactions",
+        "/apps",
+        "/settings/general",
+        "/whiteboards/WB-1006",
+        "/whiteboards/WB-1001",
+        "/whiteboards/WB-1004",
+        "/whiteboards/WB-1008",
+        "/whiteboards/WB-1007",
+        "/whiteboards/WB-1005",
+        "/whiteboards/WB-1009",
+        "/whiteboards/WB-1002",
+        "/whiteboards/WB-1010",
+        "/whiteboards/WB-1011",
+        "/whiteboards/WB-1012",
+        "/whiteboards/WB-1013",
+        "/whiteboards/WB-1014",
+        "/whiteboards/WB-1003",
+        "/whiteboards/WB-1015",
+        "/whiteboards/WB-1016"
+      ]
+    },
+    {
+      "route": "/leads",
+      "cluster": "/leads",
+      "title": "Leads · Accordee",
+      "pageType": "list",
+      "sidebarWidth": "196px",
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": false,
+        "hasCommandSearch": true,
+        "hasTable": true,
+        "hasTabs": true,
+        "hasForm": true,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/",
+          "label": "Agents ⌘ Y"
+        },
+        {
+          "href": "/home",
+          "label": "Dashboard"
+        },
+        {
+          "href": "/inbox",
+          "label": "Inbox 34"
+        },
+        {
+          "href": "/messages",
+          "label": "Messages 17"
+        },
+        {
+          "href": "/emails",
+          "label": "Emails 6"
+        },
+        {
+          "href": "/meetings",
+          "label": "Meetings"
+        },
+        {
+          "href": "/tasks",
+          "label": "Tasks 15"
+        },
+        {
+          "href": "/notes",
+          "label": "Notes"
+        },
+        {
+          "href": "/whiteboards",
+          "label": "Whiteboards"
+        },
+        {
+          "href": "/leads",
+          "label": "Leads 8"
+        },
+        {
+          "href": "/customers",
+          "label": "Customers"
+        },
+        {
+          "href": "/contracts",
+          "label": "Contracts"
+        },
+        {
+          "href": "/network",
+          "label": "Network"
+        },
+        {
+          "href": "/documents",
+          "label": "Documents"
+        },
+        {
+          "href": "/workflows",
+          "label": "Workflows"
+        },
+        {
+          "href": "/invoices",
+          "label": "Invoices 17"
+        },
+        {
+          "href": "/balances",
+          "label": "Balances"
+        },
+        {
+          "href": "/transactions",
+          "label": "Transactions"
+        },
+        {
+          "href": "/apps",
+          "label": "App Library"
+        },
+        {
+          "href": "/settings/general",
+          "label": "Settings"
+        }
+      ],
+      "discoveredPaths": [
+        "/",
+        "/home",
+        "/inbox",
+        "/messages",
+        "/emails",
+        "/meetings",
+        "/tasks",
+        "/notes",
+        "/whiteboards",
+        "/leads",
+        "/customers",
+        "/contracts",
+        "/network",
+        "/documents",
+        "/workflows",
+        "/invoices",
+        "/balances",
+        "/transactions",
+        "/apps",
+        "/settings/general"
+      ]
+    },
+    {
+      "route": "/customers",
+      "cluster": "/customers",
+      "title": "Customers · Accordee",
+      "pageType": "list",
+      "sidebarWidth": "196px",
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": false,
+        "hasCommandSearch": true,
+        "hasTable": true,
+        "hasTabs": true,
+        "hasForm": true,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/",
+          "label": "Agents ⌘ Y"
+        },
+        {
+          "href": "/home",
+          "label": "Dashboard"
+        },
+        {
+          "href": "/inbox",
+          "label": "Inbox 34"
+        },
+        {
+          "href": "/messages",
+          "label": "Messages 17"
+        },
+        {
+          "href": "/emails",
+          "label": "Emails 6"
+        },
+        {
+          "href": "/meetings",
+          "label": "Meetings"
+        },
+        {
+          "href": "/tasks",
+          "label": "Tasks 15"
+        },
+        {
+          "href": "/notes",
+          "label": "Notes"
+        },
+        {
+          "href": "/whiteboards",
+          "label": "Whiteboards"
+        },
+        {
+          "href": "/leads",
+          "label": "Leads 8"
+        },
+        {
+          "href": "/customers",
+          "label": "Customers"
+        },
+        {
+          "href": "/contracts",
+          "label": "Contracts"
+        },
+        {
+          "href": "/network",
+          "label": "Network"
+        },
+        {
+          "href": "/documents",
+          "label": "Documents"
+        },
+        {
+          "href": "/workflows",
+          "label": "Workflows"
+        },
+        {
+          "href": "/invoices",
+          "label": "Invoices 17"
+        },
+        {
+          "href": "/balances",
+          "label": "Balances"
+        },
+        {
+          "href": "/transactions",
+          "label": "Transactions"
+        },
+        {
+          "href": "/apps",
+          "label": "App Library"
+        },
+        {
+          "href": "/settings/general",
+          "label": "Settings"
+        }
+      ],
+      "discoveredPaths": [
+        "/",
+        "/home",
+        "/inbox",
+        "/messages",
+        "/emails",
+        "/meetings",
+        "/tasks",
+        "/notes",
+        "/whiteboards",
+        "/leads",
+        "/customers",
+        "/contracts",
+        "/network",
+        "/documents",
+        "/workflows",
+        "/invoices",
+        "/balances",
+        "/transactions",
+        "/apps",
+        "/settings/general"
+      ]
+    },
+    {
+      "route": "/contracts",
+      "cluster": "/contracts",
+      "title": "Contracts · Accordee",
+      "pageType": "list",
+      "sidebarWidth": "196px",
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": false,
+        "hasCommandSearch": true,
+        "hasTable": true,
+        "hasTabs": true,
+        "hasForm": true,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/",
+          "label": "Agents ⌘ Y"
+        },
+        {
+          "href": "/home",
+          "label": "Dashboard"
+        },
+        {
+          "href": "/inbox",
+          "label": "Inbox 34"
+        },
+        {
+          "href": "/messages",
+          "label": "Messages 17"
+        },
+        {
+          "href": "/emails",
+          "label": "Emails 6"
+        },
+        {
+          "href": "/meetings",
+          "label": "Meetings"
+        },
+        {
+          "href": "/tasks",
+          "label": "Tasks 15"
+        },
+        {
+          "href": "/notes",
+          "label": "Notes"
+        },
+        {
+          "href": "/whiteboards",
+          "label": "Whiteboards"
+        },
+        {
+          "href": "/leads",
+          "label": "Leads 8"
+        },
+        {
+          "href": "/customers",
+          "label": "Customers"
+        },
+        {
+          "href": "/contracts",
+          "label": "Contracts"
+        },
+        {
+          "href": "/network",
+          "label": "Network"
+        },
+        {
+          "href": "/documents",
+          "label": "Documents"
+        },
+        {
+          "href": "/workflows",
+          "label": "Workflows"
+        },
+        {
+          "href": "/invoices",
+          "label": "Invoices 17"
+        },
+        {
+          "href": "/balances",
+          "label": "Balances"
+        },
+        {
+          "href": "/transactions",
+          "label": "Transactions"
+        },
+        {
+          "href": "/apps",
+          "label": "App Library"
+        },
+        {
+          "href": "/settings/general",
+          "label": "Settings"
+        }
+      ],
+      "discoveredPaths": [
+        "/",
+        "/home",
+        "/inbox",
+        "/messages",
+        "/emails",
+        "/meetings",
+        "/tasks",
+        "/notes",
+        "/whiteboards",
+        "/leads",
+        "/customers",
+        "/contracts",
+        "/network",
+        "/documents",
+        "/workflows",
+        "/invoices",
+        "/balances",
+        "/transactions",
+        "/apps",
+        "/settings/general"
+      ]
+    },
+    {
+      "route": "/network",
+      "cluster": "/network",
+      "title": "Network · Accordee",
+      "pageType": "list",
+      "sidebarWidth": "196px",
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": false,
+        "hasCommandSearch": true,
+        "hasTable": true,
+        "hasTabs": true,
+        "hasForm": true,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/",
+          "label": "Agents ⌘ Y"
+        },
+        {
+          "href": "/home",
+          "label": "Dashboard"
+        },
+        {
+          "href": "/inbox",
+          "label": "Inbox 34"
+        },
+        {
+          "href": "/messages",
+          "label": "Messages 17"
+        },
+        {
+          "href": "/emails",
+          "label": "Emails 6"
+        },
+        {
+          "href": "/meetings",
+          "label": "Meetings"
+        },
+        {
+          "href": "/tasks",
+          "label": "Tasks 15"
+        },
+        {
+          "href": "/notes",
+          "label": "Notes"
+        },
+        {
+          "href": "/whiteboards",
+          "label": "Whiteboards"
+        },
+        {
+          "href": "/leads",
+          "label": "Leads 8"
+        },
+        {
+          "href": "/customers",
+          "label": "Customers"
+        },
+        {
+          "href": "/contracts",
+          "label": "Contracts"
+        },
+        {
+          "href": "/network",
+          "label": "Network"
+        },
+        {
+          "href": "/documents",
+          "label": "Documents"
+        },
+        {
+          "href": "/workflows",
+          "label": "Workflows"
+        },
+        {
+          "href": "/invoices",
+          "label": "Invoices 17"
+        },
+        {
+          "href": "/balances",
+          "label": "Balances"
+        },
+        {
+          "href": "/transactions",
+          "label": "Transactions"
+        },
+        {
+          "href": "/apps",
+          "label": "App Library"
+        },
+        {
+          "href": "/settings/general",
+          "label": "Settings"
+        }
+      ],
+      "discoveredPaths": [
+        "/",
+        "/home",
+        "/inbox",
+        "/messages",
+        "/emails",
+        "/meetings",
+        "/tasks",
+        "/notes",
+        "/whiteboards",
+        "/leads",
+        "/customers",
+        "/contracts",
+        "/network",
+        "/documents",
+        "/workflows",
+        "/invoices",
+        "/balances",
+        "/transactions",
+        "/apps",
+        "/settings/general"
+      ]
+    },
+    {
+      "route": "/documents",
+      "cluster": "/documents",
+      "title": "Documents · Accordee",
+      "pageType": "list",
+      "sidebarWidth": "196px",
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": false,
+        "hasCommandSearch": true,
+        "hasTable": true,
+        "hasTabs": true,
+        "hasForm": true,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/",
+          "label": "Agents ⌘ Y"
+        },
+        {
+          "href": "/home",
+          "label": "Dashboard"
+        },
+        {
+          "href": "/inbox",
+          "label": "Inbox 34"
+        },
+        {
+          "href": "/messages",
+          "label": "Messages 17"
+        },
+        {
+          "href": "/emails",
+          "label": "Emails 6"
+        },
+        {
+          "href": "/meetings",
+          "label": "Meetings"
+        },
+        {
+          "href": "/tasks",
+          "label": "Tasks 15"
+        },
+        {
+          "href": "/notes",
+          "label": "Notes"
+        },
+        {
+          "href": "/whiteboards",
+          "label": "Whiteboards"
+        },
+        {
+          "href": "/leads",
+          "label": "Leads 8"
+        },
+        {
+          "href": "/customers",
+          "label": "Customers"
+        },
+        {
+          "href": "/contracts",
+          "label": "Contracts"
+        },
+        {
+          "href": "/network",
+          "label": "Network"
+        },
+        {
+          "href": "/documents",
+          "label": "Documents"
+        },
+        {
+          "href": "/workflows",
+          "label": "Workflows"
+        },
+        {
+          "href": "/invoices",
+          "label": "Invoices 17"
+        },
+        {
+          "href": "/balances",
+          "label": "Balances"
+        },
+        {
+          "href": "/transactions",
+          "label": "Transactions"
+        },
+        {
+          "href": "/apps",
+          "label": "App Library"
+        },
+        {
+          "href": "/settings/general",
+          "label": "Settings"
+        }
+      ],
+      "discoveredPaths": [
+        "/",
+        "/home",
+        "/inbox",
+        "/messages",
+        "/emails",
+        "/meetings",
+        "/tasks",
+        "/notes",
+        "/whiteboards",
+        "/leads",
+        "/customers",
+        "/contracts",
+        "/network",
+        "/documents",
+        "/workflows",
+        "/invoices",
+        "/balances",
+        "/transactions",
+        "/apps",
+        "/settings/general"
+      ]
+    },
+    {
+      "route": "/workflows",
+      "cluster": "/workflows",
+      "title": "Workflows · Accordee",
+      "pageType": "list",
+      "sidebarWidth": "196px",
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": false,
+        "hasCommandSearch": true,
+        "hasTable": true,
+        "hasTabs": true,
+        "hasForm": true,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/",
+          "label": "Agents ⌘ Y"
+        },
+        {
+          "href": "/home",
+          "label": "Dashboard"
+        },
+        {
+          "href": "/inbox",
+          "label": "Inbox 34"
+        },
+        {
+          "href": "/messages",
+          "label": "Messages 17"
+        },
+        {
+          "href": "/emails",
+          "label": "Emails 6"
+        },
+        {
+          "href": "/meetings",
+          "label": "Meetings"
+        },
+        {
+          "href": "/tasks",
+          "label": "Tasks 15"
+        },
+        {
+          "href": "/notes",
+          "label": "Notes"
+        },
+        {
+          "href": "/whiteboards",
+          "label": "Whiteboards"
+        },
+        {
+          "href": "/leads",
+          "label": "Leads 8"
+        },
+        {
+          "href": "/customers",
+          "label": "Customers"
+        },
+        {
+          "href": "/contracts",
+          "label": "Contracts"
+        },
+        {
+          "href": "/network",
+          "label": "Network"
+        },
+        {
+          "href": "/documents",
+          "label": "Documents"
+        },
+        {
+          "href": "/workflows",
+          "label": "Workflows"
+        },
+        {
+          "href": "/invoices",
+          "label": "Invoices 17"
+        },
+        {
+          "href": "/balances",
+          "label": "Balances"
+        },
+        {
+          "href": "/transactions",
+          "label": "Transactions"
+        },
+        {
+          "href": "/apps",
+          "label": "App Library"
+        },
+        {
+          "href": "/settings/general",
+          "label": "Settings"
+        }
+      ],
+      "discoveredPaths": [
+        "/",
+        "/home",
+        "/inbox",
+        "/messages",
+        "/emails",
+        "/meetings",
+        "/tasks",
+        "/notes",
+        "/whiteboards",
+        "/leads",
+        "/customers",
+        "/contracts",
+        "/network",
+        "/documents",
+        "/workflows",
+        "/invoices",
+        "/balances",
+        "/transactions",
+        "/apps",
+        "/settings/general"
+      ]
+    },
+    {
+      "route": "/invoices",
+      "cluster": "/invoices",
+      "title": "Invoices · Accordee",
+      "pageType": "list",
+      "sidebarWidth": "196px",
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": false,
+        "hasCommandSearch": true,
+        "hasTable": true,
+        "hasTabs": true,
+        "hasForm": true,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/",
+          "label": "Agents ⌘ Y"
+        },
+        {
+          "href": "/home",
+          "label": "Dashboard"
+        },
+        {
+          "href": "/inbox",
+          "label": "Inbox 34"
+        },
+        {
+          "href": "/messages",
+          "label": "Messages 17"
+        },
+        {
+          "href": "/emails",
+          "label": "Emails 6"
+        },
+        {
+          "href": "/meetings",
+          "label": "Meetings"
+        },
+        {
+          "href": "/tasks",
+          "label": "Tasks 15"
+        },
+        {
+          "href": "/notes",
+          "label": "Notes"
+        },
+        {
+          "href": "/whiteboards",
+          "label": "Whiteboards"
+        },
+        {
+          "href": "/leads",
+          "label": "Leads 8"
+        },
+        {
+          "href": "/customers",
+          "label": "Customers"
+        },
+        {
+          "href": "/contracts",
+          "label": "Contracts"
+        },
+        {
+          "href": "/network",
+          "label": "Network"
+        },
+        {
+          "href": "/documents",
+          "label": "Documents"
+        },
+        {
+          "href": "/workflows",
+          "label": "Workflows"
+        },
+        {
+          "href": "/invoices",
+          "label": "Invoices 17"
+        },
+        {
+          "href": "/balances",
+          "label": "Balances"
+        },
+        {
+          "href": "/transactions",
+          "label": "Transactions"
+        },
+        {
+          "href": "/apps",
+          "label": "App Library"
+        },
+        {
+          "href": "/settings/general",
+          "label": "Settings"
+        }
+      ],
+      "discoveredPaths": [
+        "/",
+        "/home",
+        "/inbox",
+        "/messages",
+        "/emails",
+        "/meetings",
+        "/tasks",
+        "/notes",
+        "/whiteboards",
+        "/leads",
+        "/customers",
+        "/contracts",
+        "/network",
+        "/documents",
+        "/workflows",
+        "/invoices",
+        "/balances",
+        "/transactions",
+        "/apps",
+        "/settings/general"
+      ]
+    },
+    {
+      "route": "/balances",
+      "cluster": "/balances",
+      "title": "Balances · Accordee",
+      "pageType": "list",
+      "sidebarWidth": "196px",
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": false,
+        "hasCommandSearch": true,
+        "hasTable": true,
+        "hasTabs": true,
+        "hasForm": true,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/",
+          "label": "Agents ⌘ Y"
+        },
+        {
+          "href": "/home",
+          "label": "Dashboard"
+        },
+        {
+          "href": "/inbox",
+          "label": "Inbox 34"
+        },
+        {
+          "href": "/messages",
+          "label": "Messages 17"
+        },
+        {
+          "href": "/emails",
+          "label": "Emails 6"
+        },
+        {
+          "href": "/meetings",
+          "label": "Meetings"
+        },
+        {
+          "href": "/tasks",
+          "label": "Tasks 15"
+        },
+        {
+          "href": "/notes",
+          "label": "Notes"
+        },
+        {
+          "href": "/whiteboards",
+          "label": "Whiteboards"
+        },
+        {
+          "href": "/leads",
+          "label": "Leads 8"
+        },
+        {
+          "href": "/customers",
+          "label": "Customers"
+        },
+        {
+          "href": "/contracts",
+          "label": "Contracts"
+        },
+        {
+          "href": "/network",
+          "label": "Network"
+        },
+        {
+          "href": "/documents",
+          "label": "Documents"
+        },
+        {
+          "href": "/workflows",
+          "label": "Workflows"
+        },
+        {
+          "href": "/invoices",
+          "label": "Invoices 17"
+        },
+        {
+          "href": "/balances",
+          "label": "Balances"
+        },
+        {
+          "href": "/transactions",
+          "label": "Transactions"
+        },
+        {
+          "href": "/apps",
+          "label": "App Library"
+        },
+        {
+          "href": "/settings/general",
+          "label": "Settings"
+        }
+      ],
+      "discoveredPaths": [
+        "/",
+        "/home",
+        "/inbox",
+        "/messages",
+        "/emails",
+        "/meetings",
+        "/tasks",
+        "/notes",
+        "/whiteboards",
+        "/leads",
+        "/customers",
+        "/contracts",
+        "/network",
+        "/documents",
+        "/workflows",
+        "/invoices",
+        "/balances",
+        "/transactions",
+        "/apps",
+        "/settings/general"
+      ]
+    },
+    {
+      "route": "/transactions",
+      "cluster": "/transactions",
+      "title": "Transactions · Accordee",
+      "pageType": "list",
+      "sidebarWidth": "196px",
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": false,
+        "hasCommandSearch": true,
+        "hasTable": true,
+        "hasTabs": true,
+        "hasForm": true,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/",
+          "label": "Agents ⌘ Y"
+        },
+        {
+          "href": "/home",
+          "label": "Dashboard"
+        },
+        {
+          "href": "/inbox",
+          "label": "Inbox 34"
+        },
+        {
+          "href": "/messages",
+          "label": "Messages 17"
+        },
+        {
+          "href": "/emails",
+          "label": "Emails 6"
+        },
+        {
+          "href": "/meetings",
+          "label": "Meetings"
+        },
+        {
+          "href": "/tasks",
+          "label": "Tasks 15"
+        },
+        {
+          "href": "/notes",
+          "label": "Notes"
+        },
+        {
+          "href": "/whiteboards",
+          "label": "Whiteboards"
+        },
+        {
+          "href": "/leads",
+          "label": "Leads 8"
+        },
+        {
+          "href": "/customers",
+          "label": "Customers"
+        },
+        {
+          "href": "/contracts",
+          "label": "Contracts"
+        },
+        {
+          "href": "/network",
+          "label": "Network"
+        },
+        {
+          "href": "/documents",
+          "label": "Documents"
+        },
+        {
+          "href": "/workflows",
+          "label": "Workflows"
+        },
+        {
+          "href": "/invoices",
+          "label": "Invoices 17"
+        },
+        {
+          "href": "/balances",
+          "label": "Balances"
+        },
+        {
+          "href": "/transactions",
+          "label": "Transactions"
+        },
+        {
+          "href": "/apps",
+          "label": "App Library"
+        },
+        {
+          "href": "/settings/general",
+          "label": "Settings"
+        }
+      ],
+      "discoveredPaths": [
+        "/",
+        "/home",
+        "/inbox",
+        "/messages",
+        "/emails",
+        "/meetings",
+        "/tasks",
+        "/notes",
+        "/whiteboards",
+        "/leads",
+        "/customers",
+        "/contracts",
+        "/network",
+        "/documents",
+        "/workflows",
+        "/invoices",
+        "/balances",
+        "/transactions",
+        "/apps",
+        "/settings/general"
+      ]
+    },
+    {
+      "route": "/apps",
+      "cluster": "/apps",
+      "title": "App Library · Accordee",
+      "pageType": "workspace",
+      "sidebarWidth": "196px",
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": false,
+        "hasCommandSearch": true,
+        "hasTable": false,
+        "hasTabs": true,
+        "hasForm": true,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/",
+          "label": "Agents ⌘ Y"
+        },
+        {
+          "href": "/home",
+          "label": "Dashboard"
+        },
+        {
+          "href": "/inbox",
+          "label": "Inbox 34"
+        },
+        {
+          "href": "/messages",
+          "label": "Messages 17"
+        },
+        {
+          "href": "/emails",
+          "label": "Emails 6"
+        },
+        {
+          "href": "/meetings",
+          "label": "Meetings"
+        },
+        {
+          "href": "/tasks",
+          "label": "Tasks 15"
+        },
+        {
+          "href": "/notes",
+          "label": "Notes"
+        },
+        {
+          "href": "/whiteboards",
+          "label": "Whiteboards"
+        },
+        {
+          "href": "/leads",
+          "label": "Leads 8"
+        },
+        {
+          "href": "/customers",
+          "label": "Customers"
+        },
+        {
+          "href": "/contracts",
+          "label": "Contracts"
+        },
+        {
+          "href": "/network",
+          "label": "Network"
+        },
+        {
+          "href": "/documents",
+          "label": "Documents"
+        },
+        {
+          "href": "/workflows",
+          "label": "Workflows"
+        },
+        {
+          "href": "/invoices",
+          "label": "Invoices 17"
+        },
+        {
+          "href": "/balances",
+          "label": "Balances"
+        },
+        {
+          "href": "/transactions",
+          "label": "Transactions"
+        },
+        {
+          "href": "/apps",
+          "label": "App Library"
+        },
+        {
+          "href": "/settings/general",
+          "label": "Settings"
+        }
+      ],
+      "discoveredPaths": [
+        "/",
+        "/home",
+        "/inbox",
+        "/messages",
+        "/emails",
+        "/meetings",
+        "/tasks",
+        "/notes",
+        "/whiteboards",
+        "/leads",
+        "/customers",
+        "/contracts",
+        "/network",
+        "/documents",
+        "/workflows",
+        "/invoices",
+        "/balances",
+        "/transactions",
+        "/apps",
+        "/settings/general"
+      ]
+    },
+    {
+      "route": "/settings/general",
+      "cluster": "/settings/general",
+      "title": "General · Settings · Accordee",
+      "pageType": "settings",
+      "sidebarWidth": "264px",
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": false,
+        "hasCommandSearch": false,
+        "hasTable": false,
+        "hasTabs": true,
+        "hasForm": true,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/home",
+          "label": "Back to app"
+        },
+        {
+          "href": "/settings/profile",
+          "label": "Profile"
+        },
+        {
+          "href": "/settings/preferences",
+          "label": "Preferences"
+        },
+        {
+          "href": "/settings/notifications",
+          "label": "Notifications"
+        },
+        {
+          "href": "/settings/general",
+          "label": "General"
+        },
+        {
+          "href": "/settings/people",
+          "label": "People"
+        },
+        {
+          "href": "/settings/plans",
+          "label": "Plans"
+        },
+        {
+          "href": "/settings/billing",
+          "label": "Billing"
+        },
+        {
+          "href": "/settings/ai-usage",
+          "label": "AI Usage"
+        },
+        {
+          "href": "/settings/security",
+          "label": "Security &amp; Permissions"
+        },
+        {
+          "href": "/settings/audit-log",
+          "label": "Audit Log"
+        },
+        {
+          "href": "/settings/trash",
+          "label": "Trash"
+        },
+        {
+          "href": "/settings/sidebar",
+          "label": "Sidebar"
+        },
+        {
+          "href": "/settings/custom-fields",
+          "label": "Custom Fields"
+        },
+        {
+          "href": "/settings/tags",
+          "label": "Tags"
+        },
+        {
+          "href": "/settings/pipeline",
+          "label": "Pipeline"
+        },
+        {
+          "href": "/settings/contract-stages",
+          "label": "Contract Stages"
+        },
+        {
+          "href": "/workflows",
+          "label": "Workflows"
+        },
+        {
+          "href": "/settings/ai-agents",
+          "label": "AI Agents"
+        },
+        {
+          "href": "/apps",
+          "label": "App Library"
+        },
+        {
+          "href": "/settings/imports",
+          "label": "Imports / Exports"
+        },
+        {
+          "href": "/settings/api",
+          "label": "API"
+        },
+        {
+          "href": "/settings/email",
+          "label": "Email"
+        }
+      ],
+      "discoveredPaths": [
+        "/home",
+        "/settings/profile",
+        "/settings/preferences",
+        "/settings/notifications",
+        "/settings/general",
+        "/settings/people",
+        "/settings/plans",
+        "/settings/billing",
+        "/settings/ai-usage",
+        "/settings/security",
+        "/settings/audit-log",
+        "/settings/trash",
+        "/settings/sidebar",
+        "/settings/custom-fields",
+        "/settings/tags",
+        "/settings/pipeline",
+        "/settings/contract-stages",
+        "/workflows",
+        "/settings/ai-agents",
+        "/apps",
+        "/settings/imports",
+        "/settings/api",
+        "/settings/email"
+      ]
+    }
+  ]
+}

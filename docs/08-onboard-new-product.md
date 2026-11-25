@@ -18,12 +18,18 @@
 
 ## 二、3 种最常见的建档方式（直接抄命令）
 
-### 方式 1：只有一个线上网址（程序实测，不靠 AI 瞎猜）
+### 方式 1：只有一个线上网址（同源整站扫描 + 三层资产建档）
 ```bash
 node scripts/onboard-product.js --id acme-console --name "Acme 控制台" --url "https://example.com"
 ```
-- 工具会自动读取网页真实的 CSS、统计颜色频次，提取背景色、文字色、品牌主色、字体和 Logo 候选，并把实测依据透明记录在 `products/acme-console/source/evidence.md`。
+- 工具不仅抓入口页，还会**自动发现并扫描同源站内所有代表页面**（默认 `--crawl` 开启，对 `/contracts/CT-1021` 这类动态详情页自动聚类抽样，支持 `--max-pages 20` 调节上限），把整站路由与组件特征落盘为 `source/site-map.json` 与 `source/evidence.md`。
+- 同步提取**壳层骨架（有无顶栏、侧栏宽度、`⌘K` 搜索）**、**亮/暗全套表面灰阶与细线边框**、**控件高度与字重上限**，并自动在 `products/<id>/` 下建齐 **`components/`、`blocks/`、`templates/` 三层档案**与专属 **`.storybook/` 展台配置**。
 - 如果遇到登录墙或防爬限制，**绝不会硬绕或报错中断**，而是自动回退到预设兜底，并在 `OPEN-QUESTIONS.md` 里告诉你哪一项需要人工补一下。
+
+建档完成后，可以直接启动该产品完全独立的 Storybook 展台（绝不与其他产品串味）：
+```bash
+node scripts/storybook-product.js dev acme-console -p 6007
+```
 
 ### 方式 2：从零起步（挑一套 B 端视觉预设 + 给品牌主色）
 先看一眼内置的 3 套专业 B 端预设：

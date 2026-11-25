@@ -24,5 +24,10 @@
       "lucide-react": ["./node_modules/lucide-react"]
     }
   },
-  "include": ["src", ".storybook", "../06-templates/**/*.tsx", "../reference/screens/**/*.tsx"]
+  "include": [
+    "src",
+    "../06-templates/**/*.tsx",
+    "../reference/screens/**/*.tsx",
+    "../products/*/{components,blocks,templates,pages,stories,.storybook}/**/*.{ts,tsx}"
+  ]
 }

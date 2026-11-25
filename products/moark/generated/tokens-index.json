@@ -3,7 +3,7 @@
   "productId": "moark",
   "productName": "MoArk 模力方舟",
   "hasDarkTheme": true,
-  "tokenCount": 80,
+  "tokenCount": 88,
   "tokens": {
     "--card": {
       "layer": "optional",
@@ -76,6 +76,12 @@
       "light": "214 32% 91%",
       "dark": "217.2 32.6% 17.5%"
     },
+    "--border-hairline": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "214 32% 91%",
+      "dark": "217.2 32.6% 17.5%"
+    },
     "--input": {
       "layer": "optional",
       "trustLevel": "official",
@@ -93,6 +99,24 @@
       "trustLevel": "official",
       "light": "213 27% 84%",
       "dark": "217 19% 27%"
+    },
+    "--sidebar-bg": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "210 40% 98%",
+      "dark": "222.2 47% 7%"
+    },
+    "--sidebar-active": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "210 40% 94%",
+      "dark": "217.2 32.6% 15%"
+    },
+    "--surface-panel": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "210 40% 96.1%",
+      "dark": "217.2 32.6% 12%"
     },
     "--surface-subtle": {
       "layer": "optional",
@@ -294,6 +318,26 @@
       "layer": "defaults-base",
       "trustLevel": "official",
       "light": "var(--duration-slow) var(--ease-smooth)"
+    },
+    "--control-height": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "36px"
+    },
+    "--button-height": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "36px"
+    },
+    "--sidebar-width": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "224px"
+    },
+    "--font-weight-emphasis": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "600"
     },
     "--background": {
       "layer": "required",

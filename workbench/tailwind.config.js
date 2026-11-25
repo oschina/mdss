@@ -3,11 +3,11 @@ export default {
   darkMode: ["class"],
   content: [
     "./src/**/*.{ts,tsx,html}",
-    "./stories/**/*.{ts,tsx}",
     "../03-components/**/*.md",
     "../04-blocks/**/*.md",
     "../06-templates/**/*.tsx",
     "../reference/screens/**/*.tsx",
+    "../products/*/{components,blocks,templates,pages,stories,.storybook}/**/*.{ts,tsx}",
   ],
   theme: {
     extend: {
@@ -49,9 +49,14 @@ export default {
         },
         surface: {
           subtle: "hsl(var(--surface-subtle))",
+          panel: "hsl(var(--surface-panel))",
           code: "hsl(var(--surface-code))",
           "code-foreground": "hsl(var(--surface-code-foreground))",
           "code-border": "hsl(var(--surface-code-border))",
+        },
+        sidebar: {
+          bg: "hsl(var(--sidebar-bg))",
+          active: "hsl(var(--sidebar-active))",
         },
         promo: {
           fg: "var(--promo-fg)",

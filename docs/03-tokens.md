@@ -12,8 +12,8 @@
 | 层级 | 大白话含义 | 必须填吗？ | 典型变量 |
 |---|---|---|---|
 | **1. 必填招牌层 (`required`)** | 决定产品第一眼品牌气质 | **必须填** | `--background`、`--foreground`、`--primary`、`--primary-foreground`、`--font-sans` |
-| **2. 通用默认层 (`defaults`)** | 跨产品通用的状态红绿灯、圆角、间距 | 可不填（底座自动兜底） | `--status-success-*`、`--status-warning-*`、`--status-info-*`、`--status-danger-*`、`--status-neutral-*`、`--radius` |
-| **3. 可选细分层 (`optional`)** | 卡片底色、柔和表面、弱化文字、代码区 | 可不填（自动回退到招牌层） | `--card`、`--muted`、`--muted-foreground`、`--surface-subtle`、`--surface-code`、`--border` |
+| **2. 通用默认层 (`defaults`)** | 跨产品通用的状态红绿灯、圆角、间距与视觉密度标尺 | 可不填（底座自动兜底） | `--status-success-*`、`--radius`、`--control-height`、`--button-height`、`--sidebar-width`、`--font-weight-emphasis` |
+| **3. 可选细分层 (`optional`)** | 卡片底色、侧边栏灰阶、柔和表面、弱化文字、细线边框 | 可不填（自动回退到招牌层） | `--card`、`--sidebar-bg`、`--sidebar-active`、`--surface-panel`、`--surface-subtle`、`--border`、`--border-hairline` |
 | **4. 产品私房层 (`extensions`)** | 仅该产品独有的特殊语义 | 按需填写 | 如 MoArk 独有的 `--status-scaled-to-zero-*`（缩容至零）与 `promo-*` |
 
 > **跨产品晋升机制**：当某个私有槽位在 **≥ 2 个不同产品**中反复出现时，运行 `node scripts/evolve-pack.js audit --all` 会自动提示将其提拔进通用底座 `core/defaults/`。

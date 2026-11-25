@@ -264,18 +264,18 @@ else:
     else:
         log_pass("products/*/ 产品档案包四层样式与 manifest 编译校验 100% 通过。")
 
-sync_docs_script = os.path.join(REPO_ROOT, "scripts", "sync-storybook-docs.js")
-if os.path.exists(sync_docs_script):
+docs_site_script = os.path.join(REPO_ROOT, "scripts", "build-docs-site.js")
+if os.path.exists(docs_site_script):
     sync_proc = subprocess.run(
-        ["node", sync_docs_script, "--check"],
+        ["node", docs_site_script, "--check"],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
     )
     if sync_proc.returncode != 0:
-        log_error(f"Storybook Docs 同步校验失败: {sync_proc.stderr.strip() or sync_proc.stdout.strip()}")
+        log_error(f"静态文档页 docs/index.html 同步校验失败: {sync_proc.stderr.strip() or sync_proc.stdout.strip()}")
     else:
-        log_pass("Storybook Docs (MDX) 与 docs/*.md 100% 同步一致。")
+        log_pass("静态网页文档站 docs/index.html 与 docs/*.md 100% 同步一致。")
 
 print("\n==================================================")
 if errors:
