@@ -1,0 +1,62 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "finledger",
+  "name": "金账通",
+  "summary": "面向中大型企业财务团队的对账结算、费用报销与多级审批台账系统。",
+  "category": "b2b-console",
+  "status": "draft",
+  "defaultLocale": "zh-CN",
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "updatedAt": "2026-11-25",
+  "sources": [
+    {
+      "type": "preset",
+      "trustLevel": "inferred",
+      "label": "通用预设：极简企业中性风 (enterprise-neutral)",
+      "capturedAt": "2026-11-25"
+    },
+    {
+      "type": "human",
+      "trustLevel": "human",
+      "label": "人工显式指定样式配置",
+      "capturedAt": "2026-11-25"
+    }
+  ],
+  "provenance": {
+    "required.light.--background": "inferred",
+    "required.light.--foreground": "inferred",
+    "required.light.--primary": "human",
+    "required.light.--primary-foreground": "human",
+    "required.fonts.--font-sans": "inferred"
+  },
+  "files": {
+    "tokens": "tokens.json",
+    "domain": "domain.md",
+    "rules": "rules.md"
+  },
+  "changelog": [
+    {
+      "date": "2026-11-25",
+      "summary": "初次建档（基线预设：enterprise-neutral）",
+      "author": "onboard-product"
+    },
+    {
+      "date": "2026-11-25",
+      "summary": "沉淀业务术语：对账批次号",
+      "author": "evolve-pack"
+    },
+    {
+      "date": "2026-11-25",
+      "summary": "沉淀业务术语：审批流转状态",
+      "author": "evolve-pack"
+    },
+    {
+      "date": "2026-11-25",
+      "summary": "沉淀专属规矩：财务冲销红字规范",
+      "author": "evolve-pack"
+    }
+  ]
+}

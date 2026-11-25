@@ -1,0 +1,36 @@
+{
+  "id": "enterprise-neutral",
+  "name": "极简企业中性风",
+  "description": "清爽克制的亮色 B 端企业管理后台预设，适合财务、审批、CRM、HRM、供应链等注重清晰度与信任感的产品。",
+  "recommendedFor": ["财务台账", "企业审批", "CRM / ERP", "政务/合规后台"],
+  "required": {
+    "light": {
+      "--background": "0 0% 100%",
+      "--foreground": "222 47% 11%",
+      "--primary": "221 83% 53%",
+      "--primary-foreground": "0 0% 100%"
+    },
+    "dark": {
+      "--background": "222 47% 7%",
+      "--foreground": "210 40% 96%",
+      "--primary": "217 91% 60%",
+      "--primary-foreground": "222 47% 11%"
+    },
+    "fonts": {
+      "--font-sans": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Inter\", sans-serif",
+      "--font-mono": "\"SFMono-Regular\", Menlo, Monaco, Consolas, ui-monospace, monospace"
+    }
+  },
+  "defaults": {
+    "light": {
+      "--radius": "0.5rem"
+    }
+  },
+  "optional": {
+    "light": {
+      "--surface-subtle": "210 40% 98%",
+      "--muted": "210 40% 96%",
+      "--border": "214 32% 91%"
+    }
+  }
+}

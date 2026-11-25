@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "linear-ops",
+  "name": "星轨研发协同",
+  "summary": "面向研发与产品团队的迭代排期、工单看板与发布追踪工作台。",
+  "category": "dev-platform",
+  "status": "draft",
+  "defaultLocale": "zh-CN",
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "updatedAt": "2026-11-25",
+  "sources": [
+    {
+      "type": "preset",
+      "trustLevel": "inferred",
+      "label": "通用预设：暗黑科技工作台风 (dark-tech)",
+      "capturedAt": "2026-11-25"
+    }
+  ],
+  "provenance": {
+    "required.light.--background": "inferred",
+    "required.light.--foreground": "inferred",
+    "required.light.--primary": "inferred",
+    "required.light.--primary-foreground": "inferred",
+    "required.fonts.--font-sans": "inferred"
+  },
+  "files": {
+    "tokens": "tokens.json",
+    "domain": "domain.md",
+    "rules": "rules.md"
+  },
+  "changelog": [
+    {
+      "date": "2026-11-25",
+      "summary": "初次建档（基线预设：dark-tech）",
+      "author": "onboard-product"
+    },
+    {
+      "date": "2026-11-25",
+      "summary": "沉淀业务术语：工单编号",
+      "author": "evolve-pack"
+    },
+    {
+      "date": "2026-11-25",
+      "summary": "沉淀业务术语：工单状态流",
+      "author": "evolve-pack"
+    },
+    {
+      "date": "2026-11-25",
+      "summary": "沉淀专属规矩：高频操作配快捷键提示",
+      "author": "evolve-pack"
+    }
+  ]
+}

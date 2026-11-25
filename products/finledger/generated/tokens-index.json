@@ -1,0 +1,328 @@
+{
+  "schemaVersion": "1.0.0",
+  "productId": "finledger",
+  "productName": "金账通",
+  "hasDarkTheme": true,
+  "tokenCount": 56,
+  "tokens": {
+    "--card": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "var(--background)",
+      "dark": "var(--background)"
+    },
+    "--card-foreground": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "var(--foreground)",
+      "dark": "var(--foreground)"
+    },
+    "--popover": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "var(--background)",
+      "dark": "var(--background)"
+    },
+    "--popover-foreground": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "var(--foreground)",
+      "dark": "var(--foreground)"
+    },
+    "--primary-hover": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "var(--primary)"
+    },
+    "--secondary": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "210 40% 96.1%",
+      "dark": "217.2 32.6% 17.5%"
+    },
+    "--secondary-foreground": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "var(--foreground)",
+      "dark": "210 40% 98%"
+    },
+    "--muted": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "210 40% 96%",
+      "dark": "217.2 32.6% 17.5%"
+    },
+    "--muted-foreground": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "215.4 16.3% 46.9%",
+      "dark": "215 20.2% 65.1%"
+    },
+    "--accent": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "210 40% 96.1%",
+      "dark": "217.2 32.6% 17.5%"
+    },
+    "--accent-foreground": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "var(--foreground)",
+      "dark": "210 40% 98%"
+    },
+    "--border": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "214 32% 91%",
+      "dark": "217.2 32.6% 17.5%"
+    },
+    "--input": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "214 32% 91%",
+      "dark": "217.2 32.6% 17.5%"
+    },
+    "--ring": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "var(--primary)",
+      "dark": "var(--primary)"
+    },
+    "--form": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "213 27% 84%",
+      "dark": "217 19% 27%"
+    },
+    "--surface-subtle": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "210 40% 98%",
+      "dark": "222.2 47% 9%"
+    },
+    "--surface-code": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "222.2 84% 4.9%",
+      "dark": "222.2 84% 4.9%"
+    },
+    "--surface-code-foreground": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "210 40% 98%",
+      "dark": "210 40% 98%"
+    },
+    "--surface-code-border": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "217.2 32.6% 17.5%",
+      "dark": "217.2 32.6% 17.5%"
+    },
+    "--destructive": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "0 72% 51%",
+      "dark": "0 62.8% 30.6%"
+    },
+    "--destructive-foreground": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "0 0% 100%",
+      "dark": "210 40% 98%"
+    },
+    "--destructive-hover": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "0 74% 42%"
+    },
+    "--radius": {
+      "layer": "defaults",
+      "trustLevel": "inferred",
+      "light": "0.5rem"
+    },
+    "--status-success-fg": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--green-600)",
+      "dark": "var(--green-100)"
+    },
+    "--status-success-bg": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--green-50)",
+      "dark": "var(--green-950)"
+    },
+    "--status-success-border": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--green-100)",
+      "dark": "var(--green-600)"
+    },
+    "--status-warning-fg": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--amber-600)",
+      "dark": "var(--amber-100)"
+    },
+    "--status-warning-bg": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--amber-50)",
+      "dark": "var(--slate-800)"
+    },
+    "--status-warning-border": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--amber-100)",
+      "dark": "var(--amber-600)"
+    },
+    "--status-info-fg": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--sky-500)",
+      "dark": "var(--sky-50)"
+    },
+    "--status-info-bg": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--sky-50)",
+      "dark": "var(--blue-950)"
+    },
+    "--status-info-border": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--blue-200)",
+      "dark": "var(--blue-800)"
+    },
+    "--status-danger-fg": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--red-600)",
+      "dark": "var(--red-100)"
+    },
+    "--status-danger-bg": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--red-50)",
+      "dark": "var(--red-950)"
+    },
+    "--status-danger-border": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--red-200)",
+      "dark": "var(--red-600)"
+    },
+    "--status-neutral-fg": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--slate-600)",
+      "dark": "var(--slate-300)"
+    },
+    "--status-neutral-bg": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--slate-100)",
+      "dark": "var(--slate-800)"
+    },
+    "--status-neutral-border": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--slate-200)",
+      "dark": "var(--slate-700)"
+    },
+    "--font-mono": {
+      "layer": "required",
+      "trustLevel": "inferred",
+      "light": "\"SFMono-Regular\", Menlo, Monaco, Consolas, ui-monospace, monospace"
+    },
+    "--gap-inline": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--space-2)"
+    },
+    "--gap-stack": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--space-4)"
+    },
+    "--padding-card": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--space-4)"
+    },
+    "--padding-page": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--space-8)"
+    },
+    "--radius-control": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--radius-sm)"
+    },
+    "--radius-card": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--radius-md)"
+    },
+    "--elevation-card": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--shadow-sm)"
+    },
+    "--elevation-popover": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--shadow-lg)"
+    },
+    "--elevation-dialog": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--shadow-lg)"
+    },
+    "--motion-hover": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--duration-fast) var(--ease-smooth)"
+    },
+    "--motion-enter": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--duration-normal) var(--ease-smooth)"
+    },
+    "--motion-panel": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "var(--duration-slow) var(--ease-smooth)"
+    },
+    "--background": {
+      "layer": "required",
+      "trustLevel": "inferred",
+      "light": "0 0% 100%",
+      "dark": "222 47% 7%"
+    },
+    "--foreground": {
+      "layer": "required",
+      "trustLevel": "inferred",
+      "light": "222 47% 11%",
+      "dark": "210 40% 96%"
+    },
+    "--primary": {
+      "layer": "required",
+      "trustLevel": "inferred",
+      "light": "161 94% 30%",
+      "dark": "217 91% 60%"
+    },
+    "--primary-foreground": {
+      "layer": "required",
+      "trustLevel": "inferred",
+      "light": "0 0% 100%",
+      "dark": "222 47% 11%"
+    },
+    "--font-sans": {
+      "layer": "required",
+      "trustLevel": "inferred",
+      "light": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Microsoft YaHei\", \"Inter\", sans-serif"
+    }
+  }
+}

@@ -229,6 +229,18 @@ required_core_files = [
     "core/craft/async-states.md",
     "core/craft/anti-ai-slop.md",
     "core/craft/accessibility-basics.md",
+    "core/presets/enterprise-neutral.json",
+    "core/presets/high-density-pro.json",
+    "core/presets/dark-tech.json",
+    "core/archetypes/README.md",
+    "core/archetypes/console-overview.md",
+    "core/archetypes/list-detail.md",
+    "core/archetypes/multi-step-form.md",
+    "core/archetypes/workspace-split.md",
+    "core/archetypes/ai-chat-workbench.md",
+    "core/skills/onboard-product/SKILL.md",
+    "core/skills/plan-page/SKILL.md",
+    "core/skills/evolve-pack/SKILL.md",
 ]
 missing_core = [f for f in required_core_files if not os.path.exists(os.path.join(REPO_ROOT, f))]
 if missing_core:

@@ -448,6 +448,134 @@ function handleTemplateCommand(args) {
     return;
   }
 
+/**
+ * 递归解析 TSX/TS 文件的本地 @/ 与相对依赖，以及外部 npm 包依赖（用于 --scaffold --bundle 一键打包带走）
+ */
+function resolveLocalImportPath(fromFile, spec, workbenchSrcDir) {
+  let candidateBase = null;
+  if (spec.startsWith('@/')) {
+    candidateBase = path.join(workbenchSrcDir, spec.slice(2));
+  } else if (spec.startsWith('./') || spec.startsWith('../')) {
+    candidateBase = path.resolve(path.dirname(fromFile), spec);
+  } else {
+    return null;
+  }
+
+  const candidates = [
+    candidateBase,
+    `${candidateBase}.tsx`,
+    `${candidateBase}.ts`,
+    path.join(candidateBase, 'index.tsx'),
+    path.join(candidateBase, 'index.ts'),
+  ];
+  for (const c of candidates) {
+    if (fs.existsSync(c) && fs.statSync(c).isFile()) {
+      return c;
+    }
+  }
+  return null;
+}
+
+function collectBundleDependencies(entryFile, workbenchSrcDir) {
+  const visited = new Set();
+  const localFiles = [];
+  const externalPackages = new Set();
+  const queue = [entryFile];
+  const importRe = /(?:import|export)\s+(?:[\s\S]*?from\s+)?["']([^"']+)["']/g;
+
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    if (visited.has(cur)) continue;
+    visited.add(cur);
+
+    const content = fs.readFileSync(cur, 'utf8');
+    let m;
+    while ((m = importRe.exec(content)) !== null) {
+      const spec = m[1];
+      if (spec.startsWith('@/') || spec.startsWith('./') || spec.startsWith('../')) {
+        const resolved = resolveLocalImportPath(cur, spec, workbenchSrcDir);
+        if (resolved && !visited.has(resolved)) {
+          localFiles.push(resolved);
+          queue.push(resolved);
+        }
+      } else if (!spec.startsWith('node:')) {
+        // 提取 npm 包名（兼容 @scope/pkg）
+        const pkgName = spec.startsWith('@')
+          ? spec.split('/').slice(0, 2).join('/')
+          : spec.split('/')[0];
+        if (pkgName && pkgName !== 'react' && pkgName !== 'react-dom') {
+          externalPackages.add(pkgName);
+        }
+      }
+    }
+  }
+
+  return {
+    localFiles,
+    externalPackages: Array.from(externalPackages).sort(),
+  };
+}
+
+function bundleTemplateScaffold({ template, srcFile, absTargetDir, productId = 'moark' }) {
+  const repoRoot = path.resolve(__dirname, '..');
+  const workbenchSrcDir = path.join(repoRoot, 'workbench', 'src');
+  const { localFiles, externalPackages } = collectBundleDependencies(srcFile, workbenchSrcDir);
+
+  fs.mkdirSync(absTargetDir, { recursive: true });
+  const targetEntry = path.join(absTargetDir, `${template.id}.tsx`);
+  fs.copyFileSync(srcFile, targetEntry);
+
+  const copiedFiles = [`${template.id}.tsx`];
+  for (const absDep of localFiles) {
+    const relFromSrc = path.relative(workbenchSrcDir, absDep);
+    if (relFromSrc.startsWith('..')) continue;
+    const dest = path.join(absTargetDir, relFromSrc);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.copyFileSync(absDep, dest);
+    copiedFiles.push(relFromSrc.replace(/\\/g, '/'));
+  }
+
+  // 同步打包基元 CSS 与当前产品档案编译出的语义 CSS
+  const stylesDir = path.join(absTargetDir, 'styles');
+  fs.mkdirSync(stylesDir, { recursive: true });
+  const primitivesSrc = path.join(repoRoot, '01-primitives', 'primitives.css');
+  const packSemanticSrc = path.join(repoRoot, 'products', productId, 'generated', 'semantic.css');
+  const fallbackSemanticSrc = path.join(repoRoot, '02-semantic', 'semantic.css');
+  const semanticSrc = fs.existsSync(packSemanticSrc) ? packSemanticSrc : fallbackSemanticSrc;
+
+  if (fs.existsSync(primitivesSrc)) {
+    fs.copyFileSync(primitivesSrc, path.join(stylesDir, 'primitives.css'));
+    copiedFiles.push('styles/primitives.css');
+  }
+  if (fs.existsSync(semanticSrc)) {
+    fs.copyFileSync(semanticSrc, path.join(stylesDir, 'semantic.css'));
+    copiedFiles.push('styles/semantic.css');
+  }
+  fs.writeFileSync(
+    path.join(stylesDir, 'mdss-theme.css'),
+    `@import "./primitives.css";\n@import "./semantic.css";\n`,
+    'utf8'
+  );
+  copiedFiles.push('styles/mdss-theme.css');
+
+  const manifest = {
+    templateId: template.id,
+    productId,
+    generatedAt: new Date().toISOString().slice(0, 10),
+    entryFile: `${template.id}.tsx`,
+    filesCount: copiedFiles.length,
+    files: copiedFiles.sort(),
+    npmDependencies: externalPackages,
+  };
+  fs.writeFileSync(
+    path.join(absTargetDir, 'bundle-manifest.json'),
+    JSON.stringify(manifest, null, 2) + '\n',
+    'utf8'
+  );
+
+  return manifest;
+}
+
   const scaffoldIdx = args.indexOf('--scaffold');
   if (scaffoldIdx !== -1) {
     const targetDir = args[scaffoldIdx + 1];
@@ -463,6 +591,23 @@ function handleTemplateCommand(args) {
     }
 
     const absTargetDir = path.resolve(process.cwd(), targetDir);
+    const isBundle = args.includes('--bundle');
+    const productIdx = args.indexOf('--product');
+    const productId = productIdx !== -1 && args[productIdx + 1] ? args[productIdx + 1] : 'moark';
+
+    if (isBundle) {
+      const bundle = bundleTemplateScaffold({ template, srcFile, absTargetDir, productId });
+      console.log(`\n🎉 模板 + 全量依赖一键打包带走成功！`);
+      console.log(`- 模板: ${template.name} (${template.id}) | 绑定产品档案: ${bundle.productId}`);
+      console.log(`- 输出目录: ${absTargetDir}`);
+      console.log(`- 共打包文件: ${bundle.filesCount} 个（含页面、递归依赖 Blocks/UI 组件与产品语义 CSS）`);
+      console.log(`- 依赖清单: ${path.join(absTargetDir, 'bundle-manifest.json')}`);
+      if (bundle.npmDependencies.length > 0) {
+        console.log(`- 如目标工程未安装依赖，请执行:\n  npm install ${bundle.npmDependencies.join(' ')}`);
+      }
+      return;
+    }
+
     fs.mkdirSync(absTargetDir, { recursive: true });
     const targetFile = path.join(absTargetDir, `${template.id}.tsx`);
     fs.copyFileSync(srcFile, targetFile);
@@ -471,7 +616,7 @@ function handleTemplateCommand(args) {
     console.log(`- 模板: ${template.name} (${template.id})`);
     console.log(`- 目标源码: ${targetFile}`);
     console.log(`- 包含依赖区块: ${template.blocks.join(', ')}`);
-    console.log(`- 首动建议: 推荐以生成的文件为基准，根据具体业务 API 替换 Mock 数据流，严格维持唯一 Primary 原则与 40px 侧栏锁定。`);
+    console.log(`- 提示: 如需连同依赖组件与产品配色一起打包带走，请追加 --bundle --product <id>`);
     return;
   }
 
