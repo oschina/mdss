@@ -13,7 +13,9 @@
 const fs = require('fs');
 const path = require('path');
 
-// 1. 加载 catalog.json 元数据
+// 1. 加载 catalog.json 元数据与产品档案工具
+const REPO_ROOT = path.resolve(__dirname, '..');
+const PRODUCTS_DIR = path.join(REPO_ROOT, 'products');
 const CATALOG_PATH = path.join(__dirname, 'catalog.json');
 let catalog;
 try {
@@ -24,6 +26,91 @@ try {
   console.error(err.message);
   process.exit(1);
 }
+
+function listAvailableProducts() {
+  if (!fs.existsSync(PRODUCTS_DIR)) return [];
+  return fs
+    .readdirSync(PRODUCTS_DIR, { withFileTypes: true })
+    .filter(e => e.isDirectory() && !e.name.startsWith('.'))
+    .map(e => e.name)
+    .filter(id => fs.existsSync(path.join(PRODUCTS_DIR, id, 'manifest.json')))
+    .sort();
+}
+
+function loadProductPack(productId) {
+  const id = (productId || 'moark').trim().toLowerCase();
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) {
+    console.error(`❌ 非法产品 ID: "${id}"（仅允许小写字母、数字和连字符 kebab-case）`);
+    process.exit(1);
+  }
+  const packDir = path.join(PRODUCTS_DIR, id);
+  const manifestPath = path.join(packDir, 'manifest.json');
+  if (!fs.existsSync(manifestPath)) {
+    const available = listAvailableProducts();
+    console.error(`❌ 未找到产品档案包: "${id}"`);
+    console.error(`可用产品档案: ${available.length > 0 ? available.join(', ') : '(无)'}`);
+    process.exit(1);
+  }
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  return {
+    id: manifest.id,
+    name: manifest.name,
+    englishName: manifest.englishName || manifest.name,
+    category: manifest.category,
+    status: manifest.status,
+    packDir: `products/${manifest.id}`,
+    manifestPath: `products/${manifest.id}/manifest.json`,
+    tokensPath: `products/${manifest.id}/${(manifest.files && manifest.files.tokens) || 'tokens.json'}`,
+    compiledCssPath: `products/${manifest.id}/generated/semantic.css`,
+    domainPath: `products/${manifest.id}/${(manifest.files && manifest.files.domain) || 'domain.md'}`,
+    rulesPath: `products/${manifest.id}/${(manifest.files && manifest.files.rules) || 'rules.md'}`,
+    sources: manifest.sources || []
+  };
+}
+
+// 通用底座高频 B 端页面骨架池（未命中特定产品现成页面时，老实承认并动态组装）
+const GENERIC_SKELETONS = [
+  {
+    id: 'workspace-split',
+    name: '多栏协作工作台骨架',
+    englishName: 'Collaborative Split Workspace',
+    keywords: ['文档', '编辑器', '协作', '知识库', '笔记', '画布', '白板', '工作台', 'doc', 'editor', 'workspace', 'notion', 'wiki', 'collab', 'markdown'],
+    regions: ['左侧目录/文档树（可折叠）', '顶部标题与协作者状态栏', '中间主内容编辑画布', '右侧评论/属性/历史抽屉'],
+    craftCards: ['core/craft/b2b-density.md', 'core/craft/async-states.md', 'core/craft/anti-ai-slop.md'],
+    recommendedBlocks: ['nav-shell', 'page-header', 'toolbar-row', 'empty-state-card'],
+    recommendedComponents: ['button', 'input', 'tabs', 'scroll-area', 'avatar', 'tooltip', 'dropdown-menu']
+  },
+  {
+    id: 'ai-chat-workbench',
+    name: 'AI 对话与流式工作台骨架',
+    englishName: 'AI Chat & Stream Workbench',
+    keywords: ['对话', '聊天', '助手', '智能体', 'agent', 'chat', 'copilot', 'prompt', '问答', '流式', 'bot'],
+    regions: ['左侧会话历史列表', '顶部模型/参数切换栏', '中间流式对话消息区（含代码块与引用）', '底部多行输入与附件发送栏'],
+    craftCards: ['core/craft/b2b-density.md', 'core/craft/async-states.md', 'core/craft/anti-ai-slop.md'],
+    recommendedBlocks: ['nav-shell', 'code-snippet-box', 'empty-state-card'],
+    recommendedComponents: ['button', 'input', 'scroll-area', 'badge', 'tooltip', 'skeleton', 'select']
+  },
+  {
+    id: 'multi-step-form',
+    name: '多步配置与向导表单骨架',
+    englishName: 'Multi-Step Configuration Wizard',
+    keywords: ['审批', '申请', '入驻', '表单', '配置', '设置', '向导', '步骤', '流程', 'wizard', 'form', 'onboarding', 'settings', 'workflow'],
+    regions: ['顶部通栏标题与步骤条（Stepper）', '单列受限宽度（<=640px）分组表单区', '右侧/底部实时摘要与校验提示', '吸底操作栏（上一步 / 唯一 Primary 提交）'],
+    craftCards: ['core/craft/forms-and-validation.md', 'core/craft/b2b-density.md', 'core/craft/anti-ai-slop.md'],
+    recommendedBlocks: ['nav-shell', 'page-header', 'empty-state-card'],
+    recommendedComponents: ['stepper', 'input', 'select', 'checkbox', 'radio-group', 'button', 'alert']
+  },
+  {
+    id: 'list-detail',
+    name: '数据列表与主从详情骨架',
+    englishName: 'B2B List & Master-Detail',
+    keywords: ['列表', '台账', '工单', '客户', 'crm', 'erp', '商品', '任务', '项目管理', '看板', '权限', '日志', 'list', 'crud', 'ticket', 'admin'],
+    regions: ['左侧导航 + 顶部通栏页头（含唯一新建 Primary 按钮）', '36px 齐平筛选工具栏', '开放式主数据表格（含主从展开或右侧详情抽屉）', '加载骨架屏 / 空状态 / 分页条'],
+    craftCards: ['core/craft/data-tables.md', 'core/craft/b2b-density.md', 'core/craft/async-states.md', 'core/craft/anti-ai-slop.md'],
+    recommendedBlocks: ['nav-shell', 'page-header', 'toolbar-row', 'data-table-shell', 'empty-state-card'],
+    recommendedComponents: ['table', 'button', 'input', 'select', 'badge', 'pagination', 'skeleton']
+  }
+];
 
 // 2. 文本分词与词干化规范化工具
 function normalizeText(text) {
@@ -68,6 +155,10 @@ function stemWord(word) {
   return STEM_MAP[w] || w;
 }
 
+function isPureAsciiWord(str) {
+  return /^[a-z0-9\s]+$/.test(str);
+}
+
 function extractTokens(text) {
   if (!text) return [];
   const norm = normalizeText(text);
@@ -75,21 +166,26 @@ function extractTokens(text) {
   const stems = new Set();
 
   for (const t of rawTokens) {
-    stems.add(t);
-    stems.add(stemWord(t));
-  }
-
-  // 针对紧凑中文字符串提取 2-gram
-  const rawCompact = (text || '').toLowerCase().replace(/\s+/g, '');
-  for (let i = 0; i < rawCompact.length - 1; i++) {
-    const bigram = rawCompact.slice(i, i + 2);
-    stems.add(bigram);
+    // 拆分中英混排词（如 "Token明细表格" -> "token", "明细表格"）
+    const segments = t.match(/[a-z0-9]+|[\u4e00-\u9fff]+/g) || [t];
+    for (const seg of segments) {
+      if (seg.length >= 2) {
+        stems.add(seg);
+        stems.add(stemWord(seg));
+      }
+      // 仅对连续中文字符串提取 2-gram，绝不切碎英文单词
+      if (/^[\u4e00-\u9fff]+$/.test(seg) && seg.length >= 2) {
+        for (let i = 0; i < seg.length - 1; i++) {
+          stems.add(seg.slice(i, i + 2));
+        }
+      }
+    }
   }
 
   return Array.from(stems);
 }
 
-// 计算文本重合度与包含打分 (支持正向、逆向与 Token 重合)
+// 计算文本重合度与包含打分 (支持正向、逆向与 Token 重合，杜绝英文碎片误撞)
 function matchTermScore(query, target) {
   if (!query || !target) return 0;
   const normQ = normalizeText(query);
@@ -101,28 +197,48 @@ function matchTermScore(query, target) {
     return 60 + normT.length * 4;
   }
 
-  // 2. 紧凑无空格包含
+  // 2. 紧凑包含（纯英文目标走整词边界匹配，避免 "saas" 误撞 "as" 或短词子串误撞）
   const compactQ = normQ.replace(/\s+/g, '');
   const compactT = normT.replace(/\s+/g, '');
-  if (compactQ.includes(compactT)) {
-    return 30 + compactT.length * 4;
-  }
-  if (compactT.includes(compactQ) && compactQ.length >= 2) {
-    return 25 + compactQ.length * 3;
+  if (isPureAsciiWord(normT)) {
+    const escapedT = normT.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const wordBoundaryRegex = new RegExp(`(^|[^a-z0-9])${escapedT}($|[^a-z0-9])`);
+    if (wordBoundaryRegex.test(normQ)) {
+      return 30 + compactT.length * 4;
+    }
+    if (isPureAsciiWord(normQ) && compactQ.length >= 3) {
+      const escapedQ = normQ.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const revRegex = new RegExp(`(^|[^a-z0-9])${escapedQ}($|[^a-z0-9])`);
+      if (revRegex.test(normT)) {
+        return 25 + compactQ.length * 3;
+      }
+    }
+  } else {
+    if (compactQ.includes(compactT)) {
+      return 30 + compactT.length * 4;
+    }
+    if (compactT.includes(compactQ) && compactQ.length >= 2 && !(isPureAsciiWord(compactQ) && compactQ.length < 3)) {
+      return 25 + compactQ.length * 3;
+    }
   }
 
-  // 3. Token 词干交集
+  // 3. Token 词干交集（要求覆盖率 >= 0.5，防止长词因 1~2 个中文 2-gram 碎片误撞）
   const qTokens = extractTokens(query);
   const tTokens = extractTokens(target);
+  const tSet = new Set(tTokens);
   let shared = 0;
   for (const qt of qTokens) {
-    if (qt.length >= 2 && tTokens.includes(qt)) {
+    if (qt.length >= 2 && tSet.has(qt)) {
       shared++;
     }
   }
 
   if (shared > 0) {
-    return shared * 16;
+    const coverage = tSet.size > 0 ? shared / tSet.size : 0;
+    if (coverage >= 0.5) {
+      return Math.round(shared * 14 * coverage);
+    }
+    return 0;
   }
 
   return 0;
@@ -160,7 +276,7 @@ const SYNONYMS = [
   {
     terms: [
       '用量图表', '指标监控', '统计分析', '监控看板', '时序图表', 'token用量',
-      '调用趋势', '统计日志', '费用中心', '看板', '仪表盘', '图表看板', '监控',
+      '调用趋势', '统计日志', '费用中心', '仪表盘', '图表看板', '监控',
       '指标', '趋势图', '折线图', '图表', '用量', '日期区间', 'daterangepicker',
       'date range', 'statistics', 'statistic', 'analytics', 'analytic',
       'metrics', 'metric', 'chart', 'charts', 'trend', 'trends', 'dashboard', 'dashboards', 'usage'
@@ -174,7 +290,7 @@ const SYNONYMS = [
     terms: [
       '访问令牌', 'api密钥', '访问凭证', '安全弹窗', '令牌管理', '创建密钥',
       '密钥', '凭据', '凭证', '令牌', 'secret警告', '权限配置', '撤销确认', '敏感信息',
-      '密钥管理', '安全提示', '安全', 'api-keys', 'api keys', 'api key', 'api-key',
+      '密钥管理', '安全提示', 'api-keys', 'api keys', 'api key', 'api-key',
       'api-token', 'access-token', 'access token', 'credentials', 'credential',
       'dialog', 'secret', 'permission', 'modal', 'apikey', 'apikeys'
     ],
@@ -184,7 +300,7 @@ const SYNONYMS = [
   },
 
   // 核心区块专项映射
-  { terms: ['组织成员', '成员列表', '用户列表', '人员名单', '账号列表', '团队成员', '成员', '用户', '人员', 'members', 'member', 'users', 'user', 'team'], page: 'serverless', blocks: ['data-table-shell', 'toolbar-row'], components: ['table', 'avatar', 'badge', 'button', 'pagination', 'input'] },
+  { terms: ['组织成员', '成员列表', '用户列表', '人员名单', '账号列表', '团队成员'], page: 'serverless', blocks: ['data-table-shell', 'toolbar-row'], components: ['table', 'avatar', 'badge', 'button', 'pagination', 'input'] },
   { terms: ['筛选胶囊', '分类筛选', '标签组', '胶囊', 'chips', 'filter chips', 'filter-chip', 'tags', 'filter'], blocks: ['filter-chip-group'], components: ['button', 'badge'] },
   { terms: ['工具条', '工具栏', '搜索框', '排序', '视图切换', 'toolbar', 'search-bar', 'search'], blocks: ['toolbar-row'], components: ['input', 'select', 'toggle-group'] },
   { terms: ['指标卡', '指标概览', 'kpi', '指标', 'metric card', 'metric', 'kpi card'], blocks: ['stats-metric-card'], components: ['card', 'badge', 'skeleton'] },
@@ -216,7 +332,9 @@ function parseArgs(argv) {
   const flags = {
     dense: false,
     json: false,
-    help: false
+    help: false,
+    listProducts: false,
+    product: 'moark'
   };
   const words = [];
 
@@ -228,6 +346,22 @@ function parseArgs(argv) {
       flags.json = true;
     } else if (arg === '--help' || arg === '-h') {
       flags.help = true;
+    } else if (arg === '--list-products') {
+      flags.listProducts = true;
+    } else if (arg === '--product' || arg === '-p') {
+      const next = argv[i + 1];
+      if (!next || next.startsWith('-')) {
+        console.error('❌ 参数 --product 缺少产品 ID（例如: --product moark）');
+        process.exit(1);
+      }
+      flags.product = argv[++i];
+    } else if (arg.startsWith('--product=')) {
+      const val = arg.split('=')[1];
+      if (!val) {
+        console.error('❌ 参数 --product 缺少产品 ID（例如: --product moark）');
+        process.exit(1);
+      }
+      flags.product = val;
     } else {
       words.push(arg);
     }
@@ -249,9 +383,11 @@ function printHelp() {
   node scripts/mdss-build.js template [子命令/参数]
 
 选项:
-  -d, --dense    输出极致紧凑文本 (严格控制在 35 行以内，专为 Agent Prompt 节省 Token)
-  --json         以纯 JSON 格式输出匹配与推荐结果
-  -h, --help     显示本帮助信息并退出
+  -p, --product <id>  指定目标产品档案包（默认: moark）
+  --list-products     列出 products/ 下所有可用的产品档案包
+  -d, --dense         输出极致紧凑文本 (严格控制在 35 行以内，专为 Agent Prompt 节省 Token)
+  --json              以纯 JSON 格式输出匹配与推荐结果
+  -h, --help          显示本帮助信息并退出
 
 Template 模板子命令:
   template --list                              列出所有 5 大生产级全页面模板
@@ -259,8 +395,10 @@ Template 模板子命令:
   template <id> --scaffold <target-dir>        一键脚手架复制模板源码至业务工程
 
 示例:
-  node scripts/mdss-build.js "工作台总览与监控"
+  node scripts/mdss-build.js "工作台总览与监控" --product moark
   node scripts/mdss-build.js "访问凭证与安全弹窗" --dense
+  node scripts/mdss-build.js "SaaS 协作文档编辑器"
+  node scripts/mdss-build.js --list-products
   node scripts/mdss-build.js template --list
   node scripts/mdss-build.js template console-overview --skeleton
   node scripts/mdss-build.js template provisioning-wizard --scaffold src/pages/wizard
@@ -347,8 +485,67 @@ function handleTemplateCommand(args) {
 }
 
 // 5. 确定性匹配与打分算法
-function analyzeQuery(query) {
+const PAGE_MATCH_THRESHOLD = 35;
+
+const GENERIC_IRON_LAWS = [
+  {
+    title: '单页唯一 Primary 主按钮',
+    summary: '整个页面视口中只允许存在一个实心主按钮（Primary），搜索栏与空状态严禁放置 Primary。',
+    reason: '所有按钮都高亮等于没有重点，破坏用户的第一眼操作路径。'
+  },
+  {
+    title: '金融与数值列等宽右对齐',
+    summary: '表格中的金额、配额、计数等数值列必须使用等宽字体靠右对齐（text-right font-mono），单行防折行。',
+    reason: '保证千分位与小数点纵向严格对齐，方便 B 端用户快速扫视比对。'
+  },
+  {
+    title: '严禁硬写色值与 AI 廉价感',
+    summary: '一律使用当前产品档案编译出的语义 Token，禁止硬写十六进制/Tailwind 原始色阶、紫蓝渐变与 Emoji 图标。',
+    reason: '保证换产品档案即可一键换肤，维持专业企业级软件视觉质感。'
+  }
+];
+
+function pickGenericSkeletonWithScore(cleanQuery) {
+  let best = null;
+  let bestScore = -1;
+
+  for (const sk of GENERIC_SKELETONS) {
+    let score = 0;
+    for (const kw of sk.keywords) {
+      const s = matchTermScore(cleanQuery, kw);
+      if (s > 0) score += s;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = sk;
+    }
+  }
+
+  // 若所有骨架关键词均未命中，兜底 B 端最通用的数据列表与主从详情骨架
+  return {
+    skeleton: bestScore > 0 ? best : GENERIC_SKELETONS[GENERIC_SKELETONS.length - 1],
+    score: Math.max(0, bestScore)
+  };
+}
+
+function selectCraftCards(matchMode, matchedPage, dynamicSkeleton) {
+  if (matchMode === 'dynamic-skeleton' && dynamicSkeleton) {
+    return dynamicSkeleton.craftCards;
+  }
+  const cards = ['core/craft/b2b-density.md', 'core/craft/anti-ai-slop.md'];
+  if (matchedPage && (matchedPage.id === 'serverless' || matchedPage.id === 'api-keys')) {
+    cards.push('core/craft/data-tables.md');
+  }
+  if (matchedPage && matchedPage.id === 'api-keys') {
+    cards.push('core/craft/forms-and-validation.md');
+  }
+  cards.push('core/craft/async-states.md');
+  return cards;
+}
+
+function analyzeQuery(query, productPack) {
   const cleanQuery = (query || '').trim();
+  const product = productPack || loadProductPack('moark');
 
   // (1) 收集触发的同义词概念
   const matchedPages = new Map();
@@ -380,58 +577,68 @@ function analyzeQuery(query) {
     }
   }
 
-  // (2) 对 4 大核心页面打分
-  const pageScores = catalog.pages.map(page => {
-    let score = matchedPages.get(page.id) || 0;
+  // (2) 对核心页面切片打分（非 MoArk 产品暂不强套 MoArk 业务切片）
+  const isMoArkCatalog = product.id === 'moark';
+  const pageScores = isMoArkCatalog
+    ? catalog.pages.map(page => {
+        let score = matchedPages.get(page.id) || 0;
 
-    // 关键词加权匹配
-    for (const kw of page.keywords) {
-      const s = matchTermScore(cleanQuery, kw);
-      if (s > 0) {
-        score += s;
-      }
-    }
+        // 关键词加权匹配
+        for (const kw of page.keywords) {
+          const s = matchTermScore(cleanQuery, kw);
+          if (s > 0) {
+            score += s;
+          }
+        }
 
-    // 页面名称与英文名称直接匹配
-    const nameScore = matchTermScore(cleanQuery, page.name);
-    const engNameScore = matchTermScore(cleanQuery, page.englishName);
-    score += Math.max(nameScore, engNameScore) * 1.5;
+        // 页面名称与英文名称直接匹配
+        const nameScore = matchTermScore(cleanQuery, page.name);
+        const engNameScore = matchTermScore(cleanQuery, page.englishName);
+        score += Math.max(nameScore, engNameScore) * 1.5;
 
-    // 包含的 blocks 命中累加
-    for (const b of page.blocks) {
-      if (matchedBlocks.has(b)) {
-        score += 8;
-      }
-    }
+        // 包含的 blocks 命中累加
+        for (const b of page.blocks) {
+          if (matchedBlocks.has(b)) {
+            score += 8;
+          }
+        }
 
-    return {
-      page,
-      score: Math.round(score)
-    };
-  });
+        return {
+          page,
+          score: Math.round(score)
+        };
+      })
+    : [];
 
   pageScores.sort((a, b) => b.score - a.score);
   const bestPageEntry = pageScores[0];
   const secondPageEntry = pageScores[1];
-  const hasStrongMatch = bestPageEntry && bestPageEntry.score > 0;
-  const matchedPage = hasStrongMatch ? bestPageEntry.page : catalog.pages[0];
+  const skeletonPick = pickGenericSkeletonWithScore(cleanQuery);
+  const skeletonOutranksWeakPage =
+    Boolean(bestPageEntry) && bestPageEntry.score < 80 && skeletonPick.score > bestPageEntry.score;
+  const hasStrongMatch = Boolean(
+    bestPageEntry && bestPageEntry.score >= PAGE_MATCH_THRESHOLD && !skeletonOutranksWeakPage
+  );
 
-  let confidence = 50;
+  const matchMode = hasStrongMatch ? 'template' : 'dynamic-skeleton';
+  const matchedPage = hasStrongMatch ? bestPageEntry.page : null;
+  const dynamicSkeleton = hasStrongMatch ? null : skeletonPick.skeleton;
+
+  let confidence = 0;
   if (hasStrongMatch) {
     const runnerScore = secondPageEntry ? secondPageEntry.score : 0;
     const margin = bestPageEntry.score - runnerScore;
     if (margin > 40 || bestPageEntry.score >= 80) {
       confidence = Math.min(98, 88 + Math.round((margin / (bestPageEntry.score + 20)) * 10));
     } else {
-      confidence = Math.min(85, Math.max(70, Math.round((bestPageEntry.score / (bestPageEntry.score + 30)) * 100)));
+      confidence = Math.min(85, Math.max(60, Math.round((bestPageEntry.score / (bestPageEntry.score + 30)) * 100)));
     }
   }
 
-  // (3) 对 23 大区块打分与推荐
+  // (3) 对区块打分与推荐
   const blockScores = catalog.blocks.map(block => {
     let score = matchedBlocks.get(block.id) || 0;
 
-    // 关键词匹配
     for (const kw of block.keywords) {
       const s = matchTermScore(cleanQuery, kw);
       if (s > 0) {
@@ -439,15 +646,15 @@ function analyzeQuery(query) {
       }
     }
 
-    // 名称匹配
     const nameScore = matchTermScore(cleanQuery, block.name);
     if (nameScore > 0) {
       score += nameScore;
     }
 
-    // 最佳匹配页面归属加成
-    if (matchedPage.blocks.includes(block.id)) {
+    if (matchedPage && matchedPage.blocks.includes(block.id)) {
       score += 25;
+    } else if (dynamicSkeleton && dynamicSkeleton.recommendedBlocks.includes(block.id)) {
+      score += 20;
     }
 
     return {
@@ -458,14 +665,10 @@ function analyzeQuery(query) {
 
   blockScores.sort((a, b) => b.score - a.score);
 
-  // 推荐区块组装逻辑：
-  // 1. 优先加入用户查询显式高分命中的区块 (Explicit Target Blocks)
-  // 2. 融入支撑页面结构的顶级外壳与标头 (Scaffold Blocks: nav-shell, page-header)
-  // 3. 补充其余高分相关区块，并保障空状态容灾卡
   const recommendedBlocks = [];
   const addedBlockIds = new Set();
 
-  // (a) 显式高分命中的业务区块 (得分高于基础页面归属分 25)
+  // (a) 显式高分命中的业务区块
   for (const item of blockScores) {
     if (item.score > 30) {
       recommendedBlocks.push(item.block);
@@ -502,16 +705,14 @@ function analyzeQuery(query) {
     addedBlockIds.add('empty-state-card');
   }
 
-  // (4) 智能补齐原子组件清单 (基于意图精准度与区块引用频率综合加权)
+  // (4) 智能补齐原子组件清单
   const compScores = catalog.components.map(comp => {
     let score = 0;
 
-    // a. 用户自然语言/同义词直接命中 (意图最高优先级)
     if (matchedComponents.has(comp.id)) {
       score += matchedComponents.get(comp.id) * 3;
     }
 
-    // b. 组件关键词与名称匹配
     for (const kw of comp.keywords) {
       const s = matchTermScore(cleanQuery, kw);
       if (s > 0) {
@@ -523,7 +724,10 @@ function analyzeQuery(query) {
       score += nameScore * 2;
     }
 
-    // c. 推荐区块层级继承权重：区块越核心、排名越高，其依赖组件得分越高
+    if (dynamicSkeleton && dynamicSkeleton.recommendedComponents.includes(comp.id)) {
+      score += 35;
+    }
+
     recommendedBlocks.forEach((block, idx) => {
       if (block.components.includes(comp.id)) {
         const blockImportance = (recommendedBlocks.length - idx) * 12;
@@ -537,29 +741,47 @@ function analyzeQuery(query) {
     };
   });
 
-  // 按相关性打分从高到低严格排序
   compScores.sort((a, b) => b.score - a.score);
 
-  // 截取得分 > 0 且最相关的 6~8 个核心原子组件
   const recommendedComponents = compScores
     .filter(item => item.score > 0)
     .slice(0, 8)
     .map(item => item.component);
 
-  // 兜底保障至少有基础动作组件
   if (recommendedComponents.length === 0) {
-    recommendedComponents.push(catalog.components[0]); // button
+    recommendedComponents.push(catalog.components[0]);
   }
+
+  const craftCards = selectCraftCards(matchMode, matchedPage, dynamicSkeleton);
+  const firstAction = matchedPage
+    ? matchedPage.firstActionAdvice
+    : `未在产品档案「${product.name}」中找到高匹配的现成页面切片。请先按 core/schemas/blueprint.schema.json 输出页面小蓝图，确认后再基于「${dynamicSkeleton.name}」与 ${product.packDir}/ 档案动态组装页面。`;
+
+  const ironLaws = isMoArkCatalog ? catalog.ironLaws : GENERIC_IRON_LAWS;
+  const figmaSources = isMoArkCatalog ? catalog.figmaSources : null;
 
   return {
     query: cleanQuery,
+    product: {
+      id: product.id,
+      name: product.name,
+      packDir: product.packDir,
+      compiledCssPath: product.compiledCssPath,
+      domainPath: product.domainPath,
+      rulesPath: product.rulesPath,
+      sources: product.sources
+    },
+    matchMode,
+    matched: hasStrongMatch,
     confidence: `${confidence}%`,
     page: matchedPage,
+    dynamicSkeleton,
+    craftCards,
     blocks: recommendedBlocks,
     components: recommendedComponents,
-    firstAction: matchedPage.firstActionAdvice,
-    ironLaws: catalog.ironLaws,
-    figmaSources: catalog.figmaSources
+    firstAction,
+    ironLaws,
+    figmaSources
   };
 }
 
@@ -580,21 +802,52 @@ function formatStandard(res) {
     return `**[铁律 ${idx + 1} · ${law.title}]**: ${law.summary}  \n*理由*: ${law.reason}`;
   }).join('\n\n');
 
+  const craftLines = res.craftCards.map(c => `- \`${c}\``).join('\n');
+
+  const matchHeader = res.page
+    ? `🎯 匹配切片: ${res.page.name} (${res.page.englishName}) | 推荐置信度: ${res.confidence}`
+    : `🧭 匹配模式: 未命中现成切片（置信度 ${res.confidence}），已切换为「通用底座动态骨架组合」\n📐 推荐骨架: ${res.dynamicSkeleton.name} (${res.dynamicSkeleton.englishName})`;
+
+  const scaffoldSection = res.page
+    ? `- 脚手架源码: \`${res.page.tsxPath}\`
+- 结构规范解构: \`${res.page.docPath}\`
+- 本地交互原型: \`${res.page.previewHtml}\``
+    : `- 页面蓝图标准: \`core/schemas/blueprint.schema.json\`
+- 推荐区域布局: ${res.dynamicSkeleton.regions.join(' → ')}
+- 产品档案目录: \`${res.product.packDir}/\`（样式: \`${res.product.compiledCssPath}\`）`;
+
+  const sourceSection = res.figmaSources
+    ? `${subDivider}
+🎨 [Figma 双知识源溯源 (Figma References)]
+${subDivider}
+- 设计系统基元原稿: ${res.figmaSources.designSystem.title} (Key: \`${res.figmaSources.designSystem.fileKey}\`)
+  URL: ${res.figmaSources.designSystem.url}
+- 生产级业务原稿: ${res.figmaSources.productionDesign.title} (Key: \`${res.figmaSources.productionDesign.fileKey}\`)
+  URL: ${res.figmaSources.productionDesign.url}`
+    : `${subDivider}
+🎨 [产品档案资料溯源 (Product Sources)]
+${subDivider}
+${(res.product.sources || []).map(s => `- [${s.trustLevel}] ${s.label}${s.url ? ` (${s.url})` : ''}`).join('\n') || '- 详见 ' + res.product.packDir + '/manifest.json'}`;
+
   return `
 ${divider}
 💎 MDSS 架构推荐构建建议书 (Meta Astryx Protocol)
 ${divider}
+🏷️ 产品档案: ${res.product.name} (\`${res.product.id}\`) | 规则: \`${res.product.rulesPath}\`
 🔍 需求输入: "${res.query}"
-🎯 匹配切片: ${res.page.name} (${res.page.englishName}) | 推荐置信度: ${res.confidence}
+${matchHeader}
 
 ${subDivider}
 🚀 [第 1 步首动建议 (First Action)]
 ${subDivider}
 👉 ${res.firstAction}
 
-- 脚手架源码: \`${res.page.tsxPath}\`
-- 结构规范解构: \`${res.page.docPath}\`
-- 本地交互原型: \`${res.page.previewHtml}\`
+${scaffoldSection}
+
+${subDivider}
+📚 [按需加载通用做页诀窍 (Core Craft Cards)]
+${subDivider}
+${craftLines}
 
 ${subDivider}
 📦 [推荐复用区块层级 (Recommended Blocks · Top ${res.blocks.length})]
@@ -611,13 +864,7 @@ ${subDivider}
 ${subDivider}
 ${ironLawLines}
 
-${subDivider}
-🎨 [Figma 双知识源溯源 (Figma References)]
-${subDivider}
-- 设计系统基元原稿: ${res.figmaSources.designSystem.title} (Key: \`${res.figmaSources.designSystem.fileKey}\`)
-  URL: ${res.figmaSources.designSystem.url}
-- 生产级业务原稿: ${res.figmaSources.productionDesign.title} (Key: \`${res.figmaSources.productionDesign.fileKey}\`)
-  URL: ${res.figmaSources.productionDesign.url}
+${sourceSection}
 ${divider}
 `;
 }
@@ -626,8 +873,15 @@ ${divider}
 function formatDense(res) {
   const lines = [];
 
-  lines.push(`[MDSS Build] Query: "${res.query}" | Match: ${res.page.id} (${res.page.name}) ${res.confidence}`);
-  lines.push(`Scaffold: ${res.page.tsxPath} | Preview: ${res.page.previewHtml}`);
+  if (res.page) {
+    lines.push(`[MDSS Build] Product: ${res.product.id} | Query: "${res.query}" | Match: ${res.page.id} (${res.page.name}) ${res.confidence}`);
+    lines.push(`Scaffold: ${res.page.tsxPath} | Preview: ${res.page.previewHtml}`);
+  } else {
+    lines.push(`[MDSS Build] Product: ${res.product.id} | Query: "${res.query}" | Mode: dynamic-skeleton (${res.dynamicSkeleton.id}) ${res.confidence}`);
+    lines.push(`Blueprint: core/schemas/blueprint.schema.json | Regions: ${res.dynamicSkeleton.regions.join(' / ')}`);
+  }
+  lines.push(`Pack: ${res.product.packDir}/ (CSS: ${res.product.compiledCssPath} | Rules: ${res.product.rulesPath})`);
+  lines.push(`Craft Cards: ${res.craftCards.join(', ')}`);
   lines.push(`First Action: ${res.firstAction}`);
   lines.push(`Recommended Blocks (${res.blocks.length}):`);
   for (const b of res.blocks) {
@@ -635,14 +889,21 @@ function formatDense(res) {
   }
   lines.push(`Core Components: ${res.components.map(c => c.id).join(', ')}`);
   lines.push(`3 Iron Laws:`);
-  lines.push(`  1. [唯一Primary] 单页唯一 Primary 按钮，即时搜索栏与 Empty 严禁配置 Primary。`);
-  lines.push(`  2. [等宽右对齐] 表格金额/配额必须等宽且靠右对齐 (text-right font-mono)，单行防折行。`);
-  lines.push(`  3. [侧栏锁定] 侧栏单项高度严格锁定 40px (h-10)，激活态采用中性灰底深色字。`);
-  lines.push(`Figma Sources:`);
-  lines.push(`  - DS: ${res.figmaSources.designSystem.fileKey} | Prod: ${res.figmaSources.productionDesign.fileKey}`);
+  if (res.figmaSources) {
+    lines.push(`  1. [唯一Primary] 单页唯一 Primary 按钮，即时搜索栏与 Empty 严禁配置 Primary。`);
+    lines.push(`  2. [等宽右对齐] 表格金额/配额必须等宽且靠右对齐 (text-right font-mono)，单行防折行。`);
+    lines.push(`  3. [侧栏锁定] 侧栏单项高度严格锁定 40px (h-10)，激活态采用中性灰底深色字。`);
+    lines.push(`Figma Sources:`);
+    lines.push(`  - DS: ${res.figmaSources.designSystem.fileKey} | Prod: ${res.figmaSources.productionDesign.fileKey}`);
+  } else {
+    res.ironLaws.slice(0, 3).forEach((law, idx) => {
+      lines.push(`  ${idx + 1}. [${law.title}] ${law.summary}`);
+    });
+    const firstSrc = (res.product.sources || [])[0];
+    lines.push(`Product Sources: ${firstSrc ? `[${firstSrc.trustLevel}] ${firstSrc.label}` : `${res.product.packDir}/manifest.json`}`);
+  }
 
-  const output = lines.join('\n');
-  return output;
+  return lines.join('\n');
 }
 
 // 7. 主执行流程
@@ -660,15 +921,28 @@ function main() {
     process.exit(0);
   }
 
+  if (flags.listProducts) {
+    const products = listAvailableProducts();
+    console.log(`\n📦 可用产品档案包 (${products.length}):`);
+    for (const pid of products) {
+      const p = loadProductPack(pid);
+      console.log(`  - ${p.id} (${p.name}) [${p.status}] -> ${p.packDir}/`);
+    }
+    console.log('');
+    process.exit(0);
+  }
+
+  const productPack = loadProductPack(flags.product);
+
   if (!query) {
     console.log(`⚠️  请提供自然语言需求描述。例如:`);
-    console.log(`   node scripts/mdss-build.js "模型广场"`);
+    console.log(`   node scripts/mdss-build.js "模型广场" --product ${productPack.id}`);
     console.log(`   node scripts/mdss-build.js "访问凭证与安全弹窗" --dense\n`);
     printHelp();
     process.exit(0);
   }
 
-  const result = analyzeQuery(query);
+  const result = analyzeQuery(query, productPack);
 
   if (flags.json) {
     console.log(JSON.stringify(result, null, 2));
@@ -677,7 +951,6 @@ function main() {
 
   if (flags.dense) {
     const denseOutput = formatDense(result);
-    // 强制验证行数约束：必须 <= 35 行
     const lineCount = denseOutput.split('\n').length;
     if (lineCount > 35) {
       console.warn(`[WARN] Dense output exceeded 35 lines (${lineCount} lines).`);

@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mdss.local/core/schemas/tokens.schema.json",
+  "title": "MDSS Four-Layer Design Tokens",
+  "description": "四层配色与样式唯一源头：1) required 必填招牌层；2) defaults 通用默认覆盖层；3) optional 可选细分层（省略时自动回退）；4) extensions 产品私房层。",
+  "type": "object",
+  "required": ["schemaVersion", "productId", "required"],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "productId": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "required": {
+      "type": "object",
+      "description": "第一层：必填招牌层（决定产品第一眼气质，无默认值，每个产品必须自己定）",
+      "required": ["light", "fonts"],
+      "properties": {
+        "light": {
+          "type": "object",
+          "required": [
+            "--background",
+            "--foreground",
+            "--primary",
+            "--primary-foreground"
+          ],
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        },
+        "dark": {
+          "type": "object",
+          "description": "暗色招牌覆盖（可选；不提供暗色主题时可省略）",
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        },
+        "fonts": {
+          "type": "object",
+          "required": ["--font-sans"],
+          "properties": {
+            "--font-sans": { "type": "string", "minLength": 1 },
+            "--font-mono": { "type": "string", "minLength": 1 }
+          },
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "defaults": {
+      "type": "object",
+      "description": "第二层：通用默认覆盖层（成功/警告/报错/间距/圆角/阴影/动效，不写则自动采用 core/defaults/tokens-defaults.json）",
+      "properties": {
+        "light": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "dark": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "layout": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "optional": {
+      "type": "object",
+      "description": "第三层：可选细分层（次要文字、柔和底色、分割线、代码区等，缺省时由编译器自动指向默认或招牌层）",
+      "properties": {
+        "light": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "dark": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "extensions": {
+      "type": "object",
+      "description": "第四层：产品私房层（仅该产品独有的语义槽位，例如 MoArk 的 --status-scaled-to-zero-* 或 --promo-*）",
+      "properties": {
+        "light": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "dark": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "description": "Token 级别的可信度标注（human / official / measured / inferred）",
+      "additionalProperties": {
+        "type": "string",
+        "enum": ["human", "official", "measured", "inferred"]
+      }
+    }
+  }
+}

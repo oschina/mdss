@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mdss.local/core/schemas/blueprint.schema.json",
+  "title": "MDSS Page Blueprint",
+  "description": "画页面前先对齐的页面小蓝图：明确产品档案、布局骨架、真实业务字段、唯一主按钮与 4 态（正常/加载/空/报错）及窄屏策略。",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "productId",
+    "pageTitle",
+    "goal",
+    "matchMode",
+    "skeleton",
+    "primaryAction",
+    "states",
+    "responsive"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "productId": {
+      "type": "string",
+      "description": "所选产品档案 ID"
+    },
+    "pageTitle": {
+      "type": "string",
+      "minLength": 1,
+      "description": "页面标题"
+    },
+    "goal": {
+      "type": "string",
+      "minLength": 1,
+      "description": "用户在这个页面要完成的核心任务"
+    },
+    "matchMode": {
+      "type": "string",
+      "enum": ["template", "dynamic-skeleton"],
+      "description": "template=命中现成页面模板；dynamic-skeleton=无现成页面，用通用底座骨架动态组装"
+    },
+    "skeleton": {
+      "type": "object",
+      "required": ["layout", "regions"],
+      "properties": {
+        "layout": {
+          "type": "string",
+          "enum": [
+            "console-shell",
+            "list-detail",
+            "multi-step-form",
+            "workspace-split",
+            "ai-chat-workbench"
+          ],
+          "description": "B 端高频页面骨架类型"
+        },
+        "regions": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1,
+          "description": "页面主要功能区域（如：左侧导航、顶部筛选栏、数据列表、右侧详情抽屉）"
+        }
+      }
+    },
+    "domainFields": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "真实业务字段清单（严禁编造假指标）"
+    },
+    "primaryAction": {
+      "type": "object",
+      "required": ["label", "placement"],
+      "description": "全页唯一的核心 Primary 主按钮",
+      "properties": {
+        "label": { "type": "string", "minLength": 1 },
+        "placement": { "type": "string", "minLength": 1 }
+      }
+    },
+    "states": {
+      "type": "object",
+      "required": ["normal", "loading", "empty", "error"],
+      "properties": {
+        "normal": { "type": "string", "minLength": 1 },
+        "loading": { "type": "string", "minLength": 1 },
+        "empty": { "type": "string", "minLength": 1 },
+        "error": { "type": "string", "minLength": 1 }
+      }
+    },
+    "responsive": {
+      "type": "object",
+      "required": ["desktop", "narrow"],
+      "properties": {
+        "desktop": { "type": "string" },
+        "narrow": { "type": "string" }
+      }
+    },
+    "craftCards": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "按需加载的 core/craft/*.md 诀窍卡片列表"
+    }
+  }
+}

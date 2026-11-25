@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mdss.local/core/schemas/manifest.schema.json",
+  "title": "MDSS Product Pack Manifest",
+  "description": "产品档案身份证标准格式：记录产品基本信息、资料来源、可信度分级与更新记录。",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "category",
+    "status",
+    "updatedAt",
+    "sources",
+    "provenance"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0",
+      "description": "档案格式版本号"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "description": "产品唯一英文标识（kebab-case，如 moark、acme-crm）"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "产品中文或主显示名称"
+    },
+    "englishName": {
+      "type": "string",
+      "description": "产品英文名称（可选）"
+    },
+    "summary": {
+      "type": "string",
+      "description": "一句话说清产品是做什么的"
+    },
+    "category": {
+      "type": "string",
+      "enum": ["b2b-console", "saas", "ai-tool", "dev-platform", "data-platform", "other"],
+      "description": "产品所属大类"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "verified", "production"],
+      "description": "档案成熟度状态"
+    },
+    "defaultLocale": {
+      "type": "string",
+      "default": "zh-CN",
+      "description": "默认界面语言"
+    },
+    "themes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["light", "dark"]
+      },
+      "minItems": 1,
+      "default": ["light"],
+      "description": "支持的主题模式"
+    },
+    "updatedAt": {
+      "type": "string",
+      "description": "最近更新日期（YYYY-MM-DD）"
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "description": "建档与更新所依据的资料来源清单",
+      "items": {
+        "type": "object",
+        "required": ["type", "trustLevel", "label"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["human", "figma", "repo", "url", "doc", "screenshot"]
+          },
+          "trustLevel": {
+            "type": "string",
+            "enum": ["human", "official", "measured", "inferred"],
+            "description": "4 级可信度：human(人工拍板) > official(官方一手) > measured(网页实测) > inferred(AI临时推断)"
+          },
+          "label": { "type": "string" },
+          "url": { "type": "string" },
+          "fileKey": { "type": "string" },
+          "path": { "type": "string" },
+          "capturedAt": { "type": "string" }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "description": "核心字段的来源可信度追踪，用于增量更新时防止覆盖人工拍板",
+      "additionalProperties": {
+        "type": "string",
+        "enum": ["human", "official", "measured", "inferred"]
+      }
+    },
+    "assets": {
+      "type": "object",
+      "description": "产品专属视觉资产指针（Logo、业务图标、专属区块）",
+      "properties": {
+        "brandLogoDir": { "type": "string" },
+        "brandLogoComponent": { "type": "string" },
+        "iconsDir": { "type": "string" },
+        "iconsComponent": { "type": "string" },
+        "blocksIndex": { "type": "string" }
+      }
+    },
+    "files": {
+      "type": "object",
+      "description": "档案包内核心文件相对路径",
+      "properties": {
+        "tokens": { "type": "string", "default": "tokens.json" },
+        "domain": { "type": "string", "default": "domain.md" },
+        "rules": { "type": "string", "default": "rules.md" }
+      }
+    },
+    "changelog": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["date", "summary"],
+        "properties": {
+          "date": { "type": "string" },
+          "summary": { "type": "string" },
+          "author": { "type": "string" }
+        }
+      }
+    }
+  }
+}

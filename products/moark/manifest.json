@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "moark",
+  "name": "MoArk 模力方舟",
+  "englishName": "MoArk AI Console",
+  "summary": "面向 AI 开发者与企业的模型推理、Serverless API、Token 资源包与算力控制台平台。",
+  "category": "ai-tool",
+  "status": "production",
+  "defaultLocale": "zh-CN",
+  "themes": ["light", "dark"],
+  "updatedAt": "2026-11-25",
+  "sources": [
+    {
+      "type": "figma",
+      "trustLevel": "official",
+      "label": "MoArk Design System (基准设计系统)",
+      "url": "https://www.figma.com/design/lSA7p2jnDxwymLKJC2AKX4/MoArk-Design-System",
+      "fileKey": "lSA7p2jnDxwymLKJC2AKX4",
+      "capturedAt": "2026-11-10"
+    },
+    {
+      "type": "figma",
+      "trustLevel": "official",
+      "label": "MoArk Production Design (生产业务原稿)",
+      "url": "https://www.figma.com/design/6AExmD4DmJ0I8gHjfvQDri/MoArk",
+      "fileKey": "6AExmD4DmJ0I8gHjfvQDri",
+      "capturedAt": "2026-11-10"
+    },
+    {
+      "type": "url",
+      "trustLevel": "measured",
+      "label": "MoArk 生产环境控制台 (moark.com)",
+      "url": "https://moark.com",
+      "capturedAt": "2026-11-10"
+    },
+    {
+      "type": "human",
+      "trustLevel": "human",
+      "label": "设计评审拍板记录（品牌主色蓝、运行状态绿、40px 侧栏、60px 居中顶栏）",
+      "capturedAt": "2026-11-10"
+    }
+  ],
+  "provenance": {
+    "required.light.--primary": "human",
+    "required.light.--background": "measured",
+    "required.light.--foreground": "measured",
+    "required.fonts.--font-sans": "official",
+    "extensions.light.--status-scaled-to-zero-fg": "official",
+    "extensions.light.--promo-fg": "measured"
+  },
+  "assets": {
+    "brandLogoDir": "assets/brand",
+    "brandLogoComponent": "workbench/src/components/ui/brand-logo.tsx",
+    "iconsDir": "assets/icons",
+    "iconsComponent": "workbench/src/components/ui/moark-icons.tsx",
+    "blocksIndex": "products/moark/blocks/README.md"
+  },
+  "files": {
+    "tokens": "tokens.json",
+    "domain": "domain.md",
+    "rules": "rules.md"
+  },
+  "changelog": [
+    {
+      "date": "2026-11-25",
+      "summary": "阶段 1 正式建档：从单体 MDSS 拆分为 0 号样板产品档案包，接入四层 Token 编译体系。",
+      "author": "MDSS Evolution"
+    }
+  ]
+}

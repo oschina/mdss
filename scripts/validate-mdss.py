@@ -10,6 +10,7 @@ import os
 import re
 import sys
 import glob
+import subprocess
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COMPONENTS_DIR = os.path.join(REPO_ROOT, "03-components")
@@ -38,7 +39,7 @@ print(f"📁 仓库根目录: {REPO_ROOT}")
 print("==================================================\n")
 
 # 1. 检验所有内部 Markdown 链接有效性（排除依赖与构建产物目录）
-print("--- [1/5] 验证内部 Markdown 链接有效性 ---")
+print("--- [1/6] 验证内部 Markdown 链接有效性 ---")
 EXCLUDED_DIRS = {"node_modules", ".git", "storybook-static", "dist", ".next"}
 md_files = []
 for root, dirs, files in os.walk(REPO_ROOT):
@@ -68,7 +69,7 @@ if broken_links_count == 0:
     log_pass(f"扫描全库 {len(md_files)} 个 Markdown 文件，所有内部相对引用 100% 存在且有效！")
 
 # 2. 验证 Primitives 与 Semantic CSS Token 定义池与引用合法性
-print("\n--- [2/5] 验证 CSS Token 池基准与引用合法性 ---")
+print("\n--- [2/6] 验证 CSS Token 池基准与引用合法性 ---")
 tokens_pool = set()
 for css_file in [PRIMITIVES_CSS, SEMANTIC_CSS]:
     if os.path.exists(css_file):
@@ -78,11 +79,13 @@ for css_file in [PRIMITIVES_CSS, SEMANTIC_CSS]:
 
 log_pass(f"从 primitives.css 与 semantic.css 共加载 {len(tokens_pool)} 个正式设计系统 Token。")
 
-# 检查所有组件、区块、规则与技能文档引用的 token 是否全部已注册（拦截幽灵 Token）
+# 检查所有组件、区块、规则、技能与通用底座诀窍卡引用的 token 是否全部已注册（拦截幽灵 Token）
 comp_and_block_files = (
     glob.glob(os.path.join(COMPONENTS_DIR, "*.md"))
     + glob.glob(os.path.join(BLOCKS_DIR, "*.md"))
     + glob.glob(os.path.join(REPO_ROOT, "05-skills", "*.md"))
+    + glob.glob(os.path.join(REPO_ROOT, "core", "craft", "*.md"))
+    + glob.glob(os.path.join(REPO_ROOT, "products", "*", "rules.md"))
     + [AGENTS_MD]
 )
 unknown_tokens_count = 0
@@ -102,7 +105,7 @@ if unknown_tokens_count == 0:
     log_pass("全部组件、区块、规则与技能文档引用的 CSS Token 100% 在设计系统 Token 池中已注册！")
 
 # 3. 验证 03-components/ 组件层结构规范性
-print("\n--- [3/5] 验证 03-components/ 组件层结构 ---")
+print("\n--- [3/6] 验证 03-components/ 组件层结构 ---")
 comp_files = [f for f in glob.glob(os.path.join(COMPONENTS_DIR, "*.md")) if not f.endswith("README.md")]
 print(f"发现组件文档: {len(comp_files)} 个")
 
@@ -134,7 +137,7 @@ if comp_missing_count == 0:
     log_pass(f"全部 {len(comp_files)} 个组件文档 100% 具备完整 6 大规范章节！")
 
 # 4. 验证 04-blocks/ 区块层结构规范性
-print("\n--- [4/5] 验证 04-blocks/ 区块层结构 ---")
+print("\n--- [4/6] 验证 04-blocks/ 区块层结构 ---")
 block_files = [f for f in glob.glob(os.path.join(BLOCKS_DIR, "*.md")) if not f.endswith("README.md")]
 print(f"发现业务区块文档: {len(block_files)} 个")
 
@@ -165,7 +168,7 @@ if block_missing_count == 0:
     log_pass(f"全部 {len(block_files)} 个业务区块 100% 具备完整 5 大结构章节与 TSX 代码！")
 
 # 5. 验证 AGENTS.md 铁律遵守情况
-print("\n--- [5/5] 验证 AGENTS.md 铁律遵守情况 ---")
+print("\n--- [5/6] 验证 AGENTS.md 铁律遵守情况 ---")
 
 # 铁律 A: 控制台侧边栏导航单项高度严格锁定为 40px (h-10)
 sidebar_path = os.path.join(BLOCKS_DIR, "sidebar.md")
@@ -211,6 +214,42 @@ if len(icon_assets) < 40:
     log_error(f"assets/icons/ 缺少 MoArk 专属业务图标 SVG 资产（当前仅 {len(icon_assets)} 个，应为 40 个）。")
 else:
     log_pass(f"assets/icons/ 已归档 {len(icon_assets)} 个 MoArk 专属业务图标 SVG 资产。")
+
+# 6. 验证通用底座 (core/) 与产品档案包 (products/*/) 完整性与编译校验
+print("\n--- [6/6] 验证通用底座 (core/) 与产品档案包 (products/*/) ---")
+required_core_files = [
+    "core/schemas/manifest.schema.json",
+    "core/schemas/tokens.schema.json",
+    "core/schemas/blueprint.schema.json",
+    "core/defaults/tokens-defaults.json",
+    "core/craft/README.md",
+    "core/craft/b2b-density.md",
+    "core/craft/data-tables.md",
+    "core/craft/forms-and-validation.md",
+    "core/craft/async-states.md",
+    "core/craft/anti-ai-slop.md",
+    "core/craft/accessibility-basics.md",
+]
+missing_core = [f for f in required_core_files if not os.path.exists(os.path.join(REPO_ROOT, f))]
+if missing_core:
+    log_error(f"core/ 通用底座缺失关键文件: {', '.join(missing_core)}")
+else:
+    log_pass(f"core/ 通用底座完整（{len(required_core_files)} 个标准 Schema / 默认基线 / 做页诀窍卡全部就位）。")
+
+compile_script = os.path.join(REPO_ROOT, "scripts", "compile-pack.js")
+if not os.path.exists(compile_script):
+    log_error("缺少唯一源头编译器: scripts/compile-pack.js")
+else:
+    proc = subprocess.run(
+        ["node", compile_script, "--all", "--check"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        log_error(f"产品档案包编译校验失败: {proc.stderr.strip() or proc.stdout.strip()}")
+    else:
+        log_pass("products/*/ 产品档案包四层样式与 manifest 编译校验 100% 通过。")
 
 print("\n==================================================")
 if errors:
