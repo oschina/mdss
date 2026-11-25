@@ -118,6 +118,15 @@ async function runTests() {
     assert(pulseManifest.provenance['required.light.--primary'] === 'measured', '实测主色可信度标记为 measured');
     assert(pulseTokens.required.fonts['--font-sans'].includes('IBM Plex Sans'), '自动提取外链 CSS 字体栈');
     assert(evidenceMd.includes('inline-header-svg') && evidenceMd.includes('#059669'), '生成 source/evidence.md 实测证据');
+    assert(fs.existsSync(path.join(tmpProductsDir, 'pulse-bi', 'components', 'primitives.tsx')), '自动生成 Components 层可运行 TSX');
+    assert(fs.existsSync(path.join(tmpProductsDir, 'pulse-bi', 'blocks', 'app-shell.tsx')), '自动生成 Blocks 层壳层 TSX');
+    assert(fs.existsSync(path.join(tmpProductsDir, 'pulse-bi', 'templates', 'starter-workspace.tsx')), '自动生成 Templates 层模板 TSX');
+    assert(
+      fs.existsSync(path.join(tmpProductsDir, 'pulse-bi', 'stories', 'templates', 'RecordsLedger.stories.tsx')) &&
+      fs.existsSync(path.join(tmpProductsDir, 'pulse-bi', 'stories', 'components', 'Button.stories.tsx')) &&
+      fs.existsSync(path.join(tmpProductsDir, 'pulse-bi', '.storybook', 'main.ts')),
+      '自动生成专属 .storybook 配置与全量三层 Stories'
+    );
     assert(fs.existsSync(path.join(tmpProductsDir, 'pulse-bi', 'generated', 'semantic.css')), '自动编译生成 semantic.css');
 
     const blockedPack = await onboardProduct({

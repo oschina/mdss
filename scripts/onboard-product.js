@@ -16,10 +16,12 @@
 const fs = require('fs');
 const path = require('path');
 const { compileProductPack } = require('./compile-pack.js');
+const { scaffoldProductLayers } = require('./scaffold-product-layers.js');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const PRODUCTS_DIR = path.join(REPO_ROOT, 'products');
 const PRESETS_DIR = path.join(REPO_ROOT, 'core', 'presets');
+const STANDARD_CATALOG_PATH = path.join(REPO_ROOT, 'core', 'catalog', 'standard-catalog.json');
 
 const TRUST_RANK = {
   inferred: 1,
@@ -213,19 +215,86 @@ function inspectPageStructure(html, pageUrl) {
     hasKbd: /⌘|kbdBg|<kbd\b/i.test(html),
   };
 
-  // 提取导航文字标签（取前 20 条短文本）
+  // 通用无损提取树状分组侧栏导航（同时识别折叠分组头 button[aria-expanded] 与链接项，绝不拍扁丢分组）
   const navItems = [];
+  const navGroups = [];
   const navBlock = html.match(/<aside[\s\S]*?<\/aside>/i)?.[0] || html.match(/<nav[\s\S]*?<\/nav>/i)?.[0] || '';
   if (navBlock) {
-    for (const m of navBlock.matchAll(/<a[^>]+href=["'](\/[^"'#?]*)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
-      const href = m[1];
-      const text = m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-      if (text && text.length <= 40 && !navItems.some((n) => n.href === href)) {
-        navItems.push({ href, label: text });
+    let currentGroup = { title: null, collapsible: false, items: [] };
+    navGroups.push(currentGroup);
+
+    const tokenRe = /<button\b([^>]*)>([\s\S]*?)<\/button>|<a\b([^>]*href=["'](\/[^"'#?]*)["'][^>]*)>([\s\S]*?)<\/a>/gi;
+    let tm;
+    while ((tm = tokenRe.exec(navBlock)) !== null) {
+      if (tm[1] !== undefined) {
+        const btnAttrs = tm[1];
+        const btnInner = tm[2];
+        const isCollapsibleHead =
+          /aria-expanded=["'](?:true|false)["']/i.test(btnAttrs) ||
+          /data-state=["'](?:open|closed)["']/i.test(btnAttrs);
+        const btnText = btnInner
+          .replace(/<svg[\s\S]*?<\/svg>/gi, '')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (
+          isCollapsibleHead &&
+          btnText &&
+          btnText.length <= 24 &&
+          !/search|toggle|collapse|locally|workspace/i.test(btnText)
+        ) {
+          currentGroup = { title: btnText, collapsible: true, items: [] };
+          navGroups.push(currentGroup);
+        }
+        continue;
       }
-      if (navItems.length >= 24) break;
+
+      const href = tm[4];
+      const innerHtml = tm[5];
+      const iconMatch = innerHtml.match(/class=["'][^"']*\blucide\s+lucide-([a-z0-9-]+)\b/i);
+      const iconName = iconMatch ? iconMatch[1] : null;
+
+      const parts = innerHtml
+        .replace(/<svg[\s\S]*?<\/svg>/gi, '|')
+        .replace(/<[^>]+>/g, '|')
+        .split('|')
+        .map((s) => s.replace(/\s+/g, ' ').trim())
+        .filter(Boolean);
+
+      let label = '';
+      let badge = null;
+      const kbdTokens = [];
+      for (const part of parts) {
+        if (/^[⌘⌃⌥⇧]$/.test(part) || (/^[A-Z]$/.test(part) && kbdTokens.length > 0)) {
+          kbdTokens.push(part);
+        } else if (/^\d+\+?$/.test(part)) {
+          badge = part;
+        } else if (!label && part.length <= 40) {
+          label = part;
+        }
+      }
+      if (label && !navItems.some((n) => n.href === href)) {
+        const entry = {
+          href,
+          label,
+          ...(iconName ? { icon: iconName } : {}),
+          ...(badge ? { badge } : {}),
+          ...(kbdTokens.length > 0 ? { kbd: kbdTokens.join(' ') } : {}),
+        };
+        navItems.push(entry);
+        currentGroup.items.push(entry);
+      }
+      if (navItems.length >= 30) break;
     }
   }
+  const cleanNavGroups = navGroups.filter((g) => g.items.length > 0);
+
+  // 提取整站真实使用的 Lucide 图标名清单（通用）
+  const iconSet = new Set();
+  for (const im of html.matchAll(/\blucide\s+lucide-([a-z0-9-]+)\b/gi)) {
+    iconSet.add(im[1]);
+  }
+  const detectedIcons = Array.from(iconSet).slice(0, 48);
 
   // 提取同源子路由链接
   const sameOriginPaths = [];
@@ -264,6 +333,8 @@ function inspectPageStructure(html, pageUrl) {
     sidebarWidth,
     features,
     navItems,
+    navGroups: cleanNavGroups,
+    detectedIcons,
     discoveredPaths: sameOriginPaths,
   };
 }
@@ -277,6 +348,321 @@ function pickProductNameFromTitle(rawTitle, fallbackId) {
     .filter(Boolean);
   const meaningful = parts.find((p) => !genericWords.has(p.toLowerCase()));
   return meaningful || parts[0] || fallbackId;
+}
+
+/**
+ * 提取壳层几何特征：识别是否为「浅灰大底框包裹悬浮圆角白画布 (inset-framed)」以及真实 margin / radius / 侧栏分割线
+ */
+function extractShellGeometry(html, combinedCss) {
+  const defaultModernLayout =
+    /dataset\.layout\s*=\s*["']modern["']/.test(html) ||
+    /data-layout=["']modern["']/.test(html);
+
+  const mainRules = [];
+  const mainRe = /([^}{]*(?:\.app-main|\[data-slot=["']?sidebar-inset["']?\]|\bmain\b)[^}{]*)\{([^}]+)\}/gi;
+  let mm;
+  while ((mm = mainRe.exec(combinedCss)) !== null) {
+    const sel = mm[1].trim();
+    const body = mm[2];
+    if (sel.includes('data-layout=modern') && !defaultModernLayout) continue;
+    mainRules.push({ sel, body, priority: sel.includes('data-layout=modern') ? 2 : 1 });
+  }
+  mainRules.sort((a, b) => b.priority - a.priority);
+
+  let mainMargin = null;
+  let mainRadius = null;
+  let hasMainBorder = false;
+  for (const r of mainRules) {
+    if (!mainMargin) {
+      const m = r.body.match(/(?:^|;)\s*margin\s*:\s*([^;]+)/i);
+      if (m && m[1].trim() !== '0' && m[1].trim() !== '0px') mainMargin = m[1].trim();
+    }
+    if (!mainRadius) {
+      const rad = r.body.match(/(?:^|;)\s*border-radius\s*:\s*([^;]+)/i);
+      if (rad && rad[1].trim() !== '0' && rad[1].trim() !== '0px') mainRadius = rad[1].trim();
+    }
+    if (!hasMainBorder && /(?:^|;)\s*border(?:-width)?\s*:/i.test(r.body)) {
+      hasMainBorder = true;
+    }
+  }
+
+  let sidebarDivider = true;
+  const sideNoBorderRe = /[^}{]*(?:\.app-sidebar|aside)[^}{]*\{[^}]*border-right(?:-width)?\s*:\s*0\b[^}]*\}/i;
+  if (sideNoBorderRe.test(combinedCss)) {
+    sidebarDivider = false;
+  }
+
+  const isInsetFramed = Boolean(mainMargin && mainRadius);
+  return {
+    shellSurface: isInsetFramed ? 'inset-framed' : 'flush',
+    mainMargin: mainMargin || '0px',
+    mainRadius: mainRadius || '0px',
+    hasMainBorder,
+    sidebarDivider: isInsetFramed ? sidebarDivider : true,
+  };
+}
+
+/**
+ * 通用组件级样式探针：根据 HTML 元素挂载的 class 列表，反查外链 CSS 中实际生效的 border-radius / box-shadow / min-height
+ */
+function resolveElementStylesFromClasses(classStr, combinedCss) {
+  const tokens = String(classStr || '').split(/\s+/).filter(Boolean);
+  let borderRadius = null;
+  let boxShadow = null;
+  let darkBoxShadow = null;
+  let focusBoxShadow = null;
+  let darkFocusBoxShadow = null;
+  let minHeight = null;
+
+  const twRadiusMap = {
+    'rounded-xs': '0.125rem',
+    'rounded-sm': '0.25rem',
+    'rounded-md': '0.375rem',
+    'rounded-lg': '0.5rem',
+    'rounded-xl': '0.75rem',
+    'rounded-2xl': '1rem',
+    'rounded-3xl': '1.5rem',
+    'rounded-full': '9999px',
+  };
+
+  for (const cls of tokens) {
+    const arbRad = cls.match(/^rounded-\[([^\]]+)\]$/);
+    if (arbRad) {
+      borderRadius = arbRad[1];
+    } else if (!borderRadius && twRadiusMap[cls]) {
+      borderRadius = twRadiusMap[cls];
+    }
+
+    const arbMinH = cls.match(/^min-h-\[(\d+(?:px|rem))\]$/);
+    if (arbMinH) {
+      minHeight = arbMinH[1];
+    }
+
+    // 对所有普通类名反查 CSS 规则中的真实 box-shadow / border-radius（不针对任何特定网站名）
+    if (/^[a-zA-Z0-9_-]+$/.test(cls) && combinedCss) {
+      const escaped = cls.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (!boxShadow) {
+        const lightRe = new RegExp(`(?:^|[},\\s])\\.${escaped}\\s*\\{([^}]+)\\}`, 'g');
+        let lm;
+        while ((lm = lightRe.exec(combinedCss)) !== null) {
+          const prefix = combinedCss.slice(Math.max(0, lm.index - 12), lm.index);
+          if (/\.dark\s*$/.test(prefix)) continue;
+          const sh = lm[1].match(/(?:^|;)\s*box-shadow\s*:\s*([^;]+)/i);
+          if (sh && !sh[1].includes('var(--tw-')) {
+            boxShadow = sh[1].trim();
+            break;
+          }
+          const twSh = lm[1].match(/--tw-shadow\s*:\s*([^;]+)/i);
+          if (twSh) {
+            boxShadow = twSh[1].replace(/var\(--tw-shadow-color,([^)]+)\)/g, '$1').trim();
+            break;
+          }
+        }
+      }
+      if (!darkBoxShadow) {
+        const darkRe = new RegExp(`\\.dark\\s+\\.${escaped}\\s*\\{([^}]+)\\}`, 'i');
+        const dm = combinedCss.match(darkRe);
+        if (dm) {
+          const dsh = dm[1].match(/(?:^|;)\s*box-shadow\s*:\s*([^;]+)/i);
+          if (dsh && !dsh[1].includes('var(--tw-')) {
+            darkBoxShadow = dsh[1].trim();
+          }
+        }
+      }
+      // 通用成对聚焦态探测：若元素带 xxx-idle，自动探测同前缀 xxx-focus 与 .dark .xxx-focus
+      if (!focusBoxShadow && /-idle$/i.test(cls)) {
+        const focusCls = cls.replace(/-idle$/i, '-focus').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const fRe = new RegExp(`(?:^|[},\\s])\\.${focusCls}\\s*\\{([^}]+)\\}`, 'g');
+        let fm;
+        while ((fm = fRe.exec(combinedCss)) !== null) {
+          const prefix = combinedCss.slice(Math.max(0, fm.index - 12), fm.index);
+          if (/\.dark\s*$/.test(prefix)) continue;
+          const fsh = fm[1].match(/(?:^|;)\s*box-shadow\s*:\s*([^;]+)/i);
+          if (fsh && !fsh[1].includes('var(--tw-')) {
+            focusBoxShadow = fsh[1].trim();
+            break;
+          }
+        }
+        const dfRe = new RegExp(`\\.dark\\s+\\.${focusCls}\\s*\\{([^}]+)\\}`, 'i');
+        const dfm = combinedCss.match(dfRe);
+        if (dfm) {
+          const dfsh = dfm[1].match(/(?:^|;)\s*box-shadow\s*:\s*([^;]+)/i);
+          if (dfsh && !dfsh[1].includes('var(--tw-')) {
+            darkFocusBoxShadow = dfsh[1].trim();
+          }
+        }
+      }
+    }
+  }
+
+  return { borderRadius, boxShadow, darkBoxShadow, focusBoxShadow, darkFocusBoxShadow, minHeight, classes: tokens.slice(0, 24) };
+}
+
+/**
+ * 整站组件级探针：在所有扫描到的页面 HTML 中定位典型组件容器并实测其圆角、阴影与最小高度
+ */
+function probeComponentSpecs(pageHtmlList = [], combinedCss = '') {
+  const specs = {};
+
+  for (const page of pageHtmlList) {
+    const html = page.html || '';
+
+    // 1) 复合输入 / AI Composer 容器探针（跨全站合并最优候选：同时补齐 borderRadius / boxShadow / minHeight）
+    if (/<textarea\b/i.test(html)) {
+      let classAttr = null;
+      const explicitMatch = html.match(/<div[^>]+data-chat-composer[^>]+class=["']([^"']+)["']|<div[^>]+class=["']([^"']+)["'][^>]+data-chat-composer/i);
+      if (explicitMatch) {
+        classAttr = explicitMatch[1] || explicitMatch[2];
+      } else {
+        const taIdx = html.search(/<textarea\b/i);
+        const before = html.slice(Math.max(0, taIdx - 1200), taIdx);
+        const divs = [...before.matchAll(/<div[^>]+class=["']([^"']*rounded-[^"']*)["']/gi)];
+        if (divs.length > 0) {
+          classAttr = divs[divs.length - 1][1];
+        }
+      }
+      if (classAttr) {
+        const resolved = resolveElementStylesFromClasses(classAttr, combinedCss);
+        if (resolved.borderRadius || resolved.boxShadow || resolved.minHeight) {
+          const prev = specs.chatComposer || {};
+          specs.chatComposer = {
+            sourceRoute: resolved.borderRadius && resolved.minHeight ? page.route : (prev.sourceRoute || page.route),
+            borderRadius: resolved.borderRadius || prev.borderRadius || null,
+            boxShadow: resolved.boxShadow || prev.boxShadow || null,
+            darkBoxShadow: resolved.darkBoxShadow || prev.darkBoxShadow || null,
+            focusBoxShadow: resolved.focusBoxShadow || prev.focusBoxShadow || null,
+            darkFocusBoxShadow: resolved.darkFocusBoxShadow || prev.darkFocusBoxShadow || null,
+            minHeight: resolved.minHeight || prev.minHeight || null,
+            classes: resolved.borderRadius ? resolved.classes : (prev.classes || resolved.classes),
+          };
+        }
+      }
+    }
+
+    // 2) Card 容器探针
+    if (!specs.card) {
+      const cardMatch = html.match(/<div[^>]+class=["']([^"']*(?:bg-card|cardBg)[^"']*rounded-[^"']*)["']/i);
+      if (cardMatch) {
+        const resolved = resolveElementStylesFromClasses(cardMatch[1], combinedCss);
+        if (resolved.borderRadius || resolved.boxShadow) {
+          specs.card = { sourceRoute: page.route, ...resolved };
+        }
+      }
+    }
+  }
+
+  // 3) 全局高阶阴影探针（如 drawer-shadow / modal-shadow / shadow-lg）
+  const highShadowMatch = combinedCss.match(/\.(?:drawer|modal|dialog)-shadow\s*\{[^}]*box-shadow\s*:\s*([^;}{]+)/i);
+  if (highShadowMatch && !highShadowMatch[1].includes('var(--tw-')) {
+    specs.highElevation = { boxShadow: highShadowMatch[1].trim() };
+  }
+
+  return specs;
+}
+
+/**
+ * 通用无损 DOM 语义骨架提取：剥离脚本/样式与长 SVG 路径，保留层级、交互语义属性与短文本，供 AI 开放式发现站点特有组件
+ */
+function extractDomSkeleton(html, maxChars = 6000) {
+  const body = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] || html;
+  const cleaned = body
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<svg\b([^>]*)>[\s\S]*?<\/svg>/gi, (_, attrs) => {
+      const cls = attrs.match(/class=["']([^"']+)["']/i)?.[1] || '';
+      const icon = cls.match(/\blucide\s+lucide-([a-z0-9-]+)\b/i)?.[1];
+      return icon ? `<icon name="${icon}" />` : '<icon />';
+    })
+    .replace(/<([a-z0-9-]+)\b([^>]*)>/gi, (_, tag, attrs) => {
+      const keep = [];
+      for (const attr of ['role', 'aria-expanded', 'aria-haspopup', 'aria-label', 'data-slot', 'data-state', 'data-chat-composer', 'type', 'href', 'placeholder']) {
+        const m = attrs.match(new RegExp(`\\b${attr}=["']([^"']{1,60})["']`, 'i'));
+        if (m) keep.push(`${attr}="${m[1]}"`);
+      }
+      return keep.length > 0 ? `<${tag} ${keep.join(' ')}>` : `<${tag}>`;
+    })
+    .replace(/\s+/g, ' ')
+    .replace(/>\s+</g, '>\n<')
+    .trim();
+  return cleaned.length > maxChars ? cleaned.slice(0, maxChars) + '\n<!-- truncated -->' : cleaned;
+}
+
+/**
+ * 对照 core/catalog/standard-catalog.json 对整站所有页面做逐项覆盖率盘点 (extracted vs synthesized)
+ */
+function auditAgainstStandardCatalog(pageHtmlList = [], sitePages = [], combinedCss = '') {
+  if (!fs.existsSync(STANDARD_CATALOG_PATH)) return null;
+  const catalog = JSON.parse(fs.readFileSync(STANDARD_CATALOG_PATH, 'utf8'));
+
+  const matchItem = (patterns) => {
+    const matchedRoutes = [];
+    for (const p of pageHtmlList) {
+      const hit = patterns.some((pat) => {
+        try {
+          return new RegExp(pat, 'i').test(p.html);
+        } catch {
+          return false;
+        }
+      });
+      if (hit) matchedRoutes.push(p.route);
+    }
+    if (matchedRoutes.length === 0 && combinedCss) {
+      const cssHit = patterns.some((pat) => {
+        try {
+          return new RegExp(pat, 'i').test(combinedCss);
+        } catch {
+          return false;
+        }
+      });
+      if (cssHit) matchedRoutes.push('(global-css)');
+    }
+    return {
+      status: matchedRoutes.length > 0 ? 'extracted' : 'synthesized',
+      matchedRoutes: matchedRoutes.slice(0, 5),
+    };
+  };
+
+  const components = catalog.components.map((c) => ({
+    id: c.id,
+    name: c.name,
+    group: c.group,
+    ...matchItem(c.patterns || []),
+  }));
+  const blocks = catalog.blocks.map((b) => ({
+    id: b.id,
+    name: b.name,
+    ...matchItem(b.patterns || []),
+  }));
+  const templates = catalog.templates.map((t) => {
+    const routes = sitePages
+      .filter((p) => (t.routeTypes || []).includes(p.pageType))
+      .map((p) => p.cluster || p.route);
+    return {
+      id: t.id,
+      name: t.name,
+      status: routes.length > 0 ? 'extracted' : 'synthesized',
+      matchedRoutes: [...new Set(routes)].slice(0, 6),
+    };
+  });
+
+  const summarize = (arr) => ({
+    total: arr.length,
+    extracted: arr.filter((x) => x.status === 'extracted').length,
+    synthesized: arr.filter((x) => x.status === 'synthesized').length,
+  });
+
+  return {
+    auditedAt: todayStr(),
+    summary: {
+      components: summarize(components),
+      blocks: summarize(blocks),
+      templates: summarize(templates),
+    },
+    components,
+    blocks,
+    templates,
+  };
 }
 
 /**
@@ -390,23 +776,39 @@ function analyzeHtmlAndCss(html, cssChunks = [], sourceUrl = '') {
     ? resolveFirstHex(['--border', '--ac-border'], darkVars, rootVars, true)
     : null;
 
-  // 5) 圆角、字体、控件密度与字重实测
-  const radiusVal = resolveCssVarValue('--radius', rootVars) || resolveCssVarValue('--radius-md', rootVars);
-  const controlHeightVal =
-    resolveCssVarValue('--spacing-control', rootVars) ||
-    resolveCssVarValue('--control-height', rootVars) ||
-    (combinedCss.match(/--spacing-control\s*:\s*([\d.]+(?:px|rem))/) || [])[1] ||
-    null;
-  const buttonHeightVal =
-    resolveCssVarValue('--spacing-button', rootVars) ||
-    resolveCssVarValue('--button-height', rootVars) ||
-    (combinedCss.match(/--spacing-button\s*:\s*([\d.]+(?:px|rem))/) || [])[1] ||
-    null;
-  const emphasisWeightVal =
-    resolveCssVarValue('--font-weight-semibold', rootVars) ||
-    resolveCssVarValue('--font-weight-bold', rootVars) ||
-    (combinedCss.match(/--font-weight-semibold\s*:\s*(\d{3})/) || [])[1] ||
-    null;
+  // 5) 通用 8 大 Foundations 令牌提取（Typography / Spacing / Shape / Elevation / Motion / Icons）
+  const extractCssVar = (names, valueRe = null) => {
+    for (const n of names) {
+      let v = resolveCssVarValue(n, rootVars);
+      if (!v) {
+        const m = combinedCss.match(new RegExp(`${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*:\\s*([^;}{]+)`));
+        if (m) v = m[1].trim();
+      }
+      if (v && !v.includes('var(') && (!valueRe || valueRe.test(v))) return v;
+    }
+    return null;
+  };
+
+  const radiusVal = extractCssVar(['--radius', '--radius-md'], /^\.?[\d.]+(?:rem|px)$/);
+  const radiusChipVal = extractCssVar(['--radius-chip', '--radius-xs', '--radius-sm'], /^\.?[\d.]+(?:rem|px)$/);
+  const radiusPanelVal = extractCssVar(['--radius-panel', '--radius-xl', '--radius-lg'], /^\.?[\d.]+(?:rem|px)$/);
+  const radiusPopoverVal = extractCssVar(['--radius-popover', '--radius-lg'], /^\.?[\d.]+(?:rem|px)$/);
+  const hairlineVal = extractCssVar(['--spacing-hairline', '--border-width-hairline'], /^\.?[\d.]+(?:px|rem)$/);
+  const controlHeightVal = extractCssVar(['--spacing-control', '--control-height', '--size-element-sm'], /^\.?[\d.]+(?:px|rem)$/);
+  const buttonHeightVal = extractCssVar(['--spacing-button', '--button-height', '--size-element-md'], /^\.?[\d.]+(?:px|rem)$/);
+  const toolbarHeightVal = extractCssVar(['--spacing-toolbar', '--toolbar-height', '--appshell-header-height'], /^\.?[\d.]+(?:px|rem)$/);
+  const emphasisWeightVal = extractCssVar(['--font-weight-semibold', '--font-weight-bold', '--font-weight-emphasis'], /^\d{3}$/);
+  const mediumWeightVal = extractCssVar(['--font-weight-medium'], /^\d{3}$/);
+  const textMicroVal = extractCssVar(['--text-micro', '--text-tiny'], /^\.?[\d.]+(?:px|rem)$/);
+  const textCaptionVal = extractCssVar(['--text-caption', '--text-xs'], /^\.?[\d.]+(?:px|rem)$/);
+  const textLabelVal = extractCssVar(['--text-label', '--text-sm'], /^\.?[\d.]+(?:px|rem)$/);
+  const textBodyVal = extractCssVar(['--text-body', '--text-base'], /^\.?[\d.]+(?:px|rem)$/);
+  const textTitleVal = extractCssVar(['--text-title'], /^\.?[\d.]+(?:px|rem)$/);
+  const textHeadingVal = extractCssVar(['--text-heading', '--text-heading-sm'], /^\.?[\d.]+(?:px|rem)$/);
+  const textDisplayVal = extractCssVar(['--text-display', '--text-metric'], /^\.?[\d.]+(?:px|rem)$/);
+  const shadowLowVal = extractCssVar(['--shadow-low', '--shadow-xs', '--shadow-sm']);
+  const durationPanelVal = extractCssVar(['--motion-panel', '--duration-panel', '--duration-slow'], /^\.?[\d.]+m?s$/);
+  const easeSmoothVal = extractCssVar(['--ease-smooth']);
 
   let primaryFont = resolveCssVarValue('--font-sans', rootVars);
   if (primaryFont && primaryFont.includes('var(')) {
@@ -423,6 +825,8 @@ function analyzeHtmlAndCss(html, cssChunks = [], sourceUrl = '') {
       }
     }
   }
+  const serifFont = extractCssVar(['--font-serif-family', '--font-serif']);
+  const iconLibrary = /\blucide\b/i.test(html) ? 'lucide' : /heroicon/i.test(html) ? 'heroicons' : 'custom-svg';
 
   // 6) 页面壳层结构与密度判定
   const entryPage = inspectPageStructure(html, sourceUrl || 'https://example.com/');
@@ -437,11 +841,17 @@ function analyzeHtmlAndCss(html, cssChunks = [], sourceUrl = '') {
     archetype = 'top-only';
   }
 
+  const shellGeom = extractShellGeometry(html, combinedCss);
+
   const layout = {
     archetype,
     density: isCompact ? 'compact' : 'comfortable',
     sidebarWidth: entryPage.sidebarWidth || (archetype === 'sidebar-only-compact' ? '196px' : '224px'),
     hasCommandSearch: entryPage.features.hasCommandSearch,
+    shellSurface: shellGeom.shellSurface,
+    mainMargin: shellGeom.mainMargin,
+    mainRadius: shellGeom.mainRadius,
+    sidebarDivider: shellGeom.sidebarDivider,
   };
 
   // 7) Logo 候选提取
@@ -480,11 +890,29 @@ function analyzeHtmlAndCss(html, cssChunks = [], sourceUrl = '') {
       darkPanelBgHex,
       darkMutedFgHex,
       darkBorderHex,
-      radius: radiusVal && /^\.?[\d.]+(?:rem|px)$/.test(radiusVal) ? radiusVal : null,
+      radius: radiusVal,
+      radiusChip: radiusChipVal,
+      radiusPanel: radiusPanelVal,
+      radiusPopover: radiusPopoverVal,
+      hairlineWidth: hairlineVal,
       controlHeight: controlHeightVal,
       buttonHeight: buttonHeightVal,
+      toolbarHeight: toolbarHeightVal,
       emphasisWeight: emphasisWeightVal,
+      mediumWeight: mediumWeightVal,
+      textMicro: textMicroVal,
+      textCaption: textCaptionVal,
+      textLabel: textLabelVal,
+      textBody: textBodyVal,
+      textTitle: textTitleVal,
+      textHeading: textHeadingVal,
+      textDisplay: textDisplayVal,
+      shadowLow: shadowLowVal,
+      durationPanel: durationPanelVal,
+      easeSmooth: easeSmoothVal,
       fontSans: primaryFont,
+      fontSerif: serifFont,
+      iconLibrary,
     },
     logos,
   };
@@ -493,33 +921,37 @@ function analyzeHtmlAndCss(html, cssChunks = [], sourceUrl = '') {
 /**
  * 通过原生 fetch 实测拉取目标站点（支持同源整站扫描 + 动态路由聚类，遇反爬优雅降级）
  */
-async function extractFromUrl(targetUrl, optionsOrTimeout = 8000) {
+async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
   const opts =
     typeof optionsOrTimeout === 'number'
       ? { timeoutMs: optionsOrTimeout, crawl: true, maxPages: 20 }
-      : { timeoutMs: 8000, crawl: true, maxPages: 20, ...optionsOrTimeout };
+      : { timeoutMs: 15000, crawl: true, maxPages: 20, ...optionsOrTimeout };
 
-  const fetchText = async (u, ms = opts.timeoutMs) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), ms);
-    try {
-      const res = await fetch(u, {
-        signal: controller.signal,
-        headers: {
-          'User-Agent': 'MDSS-Product-Onboarder/3.0 (Site Design Inspector)',
-          Accept: 'text/html,application/xhtml+xml,*/*;q=0.8',
-        },
-      });
-      if (!res.ok) return { ok: false, status: res.status };
-      return { ok: true, text: await res.text() };
-    } catch (err) {
-      return { ok: false, error: err.name === 'AbortError' ? '请求超时' : err.message };
-    } finally {
-      clearTimeout(timer);
+  const fetchText = async (u, ms = opts.timeoutMs, retries = 0) => {
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), ms);
+      try {
+        const res = await fetch(u, {
+          signal: controller.signal,
+          headers: {
+            'User-Agent': 'MDSS-Product-Onboarder/3.0 (Site Design Inspector)',
+            Accept: 'text/html,application/xhtml+xml,*/*;q=0.8',
+          },
+        });
+        if (!res.ok) return { ok: false, status: res.status };
+        return { ok: true, text: await res.text() };
+      } catch (err) {
+        if (attempt < retries) continue;
+        return { ok: false, error: err.name === 'AbortError' ? '请求超时' : err.message };
+      } finally {
+        clearTimeout(timer);
+      }
     }
+    return { ok: false, error: '请求失败' };
   };
 
-  const entryRes = await fetchText(targetUrl, opts.timeoutMs);
+  const entryRes = await fetchText(targetUrl, opts.timeoutMs, 1);
   if (!entryRes.ok) {
     return {
       ok: false,
@@ -574,6 +1006,7 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 8000) {
       }
 
       const scannedPages = [analysis.entryPage];
+      const scannedHtmls = [{ route: analysis.entryPage.route, html }];
       const concurrency = 4;
       for (let i = 0; i < queue.length; i += concurrency) {
         const batch = queue.slice(i, i + concurrency);
@@ -582,15 +1015,43 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 8000) {
             const pageUrl = new URL(routePath, origin).toString();
             const r = await fetchText(pageUrl, Math.min(opts.timeoutMs, 6000));
             if (!r.ok) return null;
-            return inspectPageStructure(r.text, pageUrl);
+            return { info: inspectPageStructure(r.text, pageUrl), html: r.text };
           })
         );
-        for (const pageInfo of results) {
-          if (pageInfo) scannedPages.push(pageInfo);
+        for (const item of results) {
+          if (item) {
+            scannedPages.push(item.info);
+            scannedHtmls.push({ route: item.info.route, html: item.html });
+          }
         }
       }
       analysis.sitePages = scannedPages;
+      const fullCss = cssChunks.join('\n');
+      analysis.catalogAudit = auditAgainstStandardCatalog(
+        scannedHtmls,
+        scannedPages,
+        fullCss
+      );
+      analysis.componentSpecs = probeComponentSpecs(scannedHtmls, fullCss);
+      analysis.domSkeletons = scannedHtmls.slice(0, 8).map((p) => ({
+        route: p.route,
+        skeleton: extractDomSkeleton(p.html),
+      }));
     }
+  }
+  if (!analysis.catalogAudit) {
+    const fullCss = cssChunks.join('\n');
+    const singlePage = [{ route: analysis.entryPage ? analysis.entryPage.route : '/', html }];
+    analysis.catalogAudit = auditAgainstStandardCatalog(
+      singlePage,
+      analysis.sitePages || [],
+      fullCss
+    );
+    analysis.componentSpecs = probeComponentSpecs(singlePage, fullCss);
+    analysis.domSkeletons = singlePage.map((p) => ({
+      route: p.route,
+      skeleton: extractDomSkeleton(p.html),
+    }));
   }
 
   return { ok: true, analysis };
@@ -738,6 +1199,7 @@ function renderEvidenceMarkdown(analysis, fallbackReason = null) {
   if (analysis.layout) {
     lines.push(
       `- **壳层范式 (archetype)**：\`${analysis.layout.archetype}\``,
+      `- **画布贴合方式 (shellSurface)**：\`${analysis.layout.shellSurface || 'flush'}\`（margin: \`${analysis.layout.mainMargin || '0px'}\`, radius: \`${analysis.layout.mainRadius || '0px'}\`, 侧栏右分割线: \`${analysis.layout.sidebarDivider ? '有' : '无'}\`）`,
       `- **视觉密度 (density)**：\`${analysis.layout.density}\``,
       `- **侧边栏宽度**：\`${analysis.layout.sidebarWidth}\``,
       `- **内嵌 ⌘K 搜索**：\`${analysis.layout.hasCommandSearch ? '是' : '否'}\``,
@@ -865,6 +1327,10 @@ const config: StorybookConfig = {
   },
   async viteFinal(config) {
     config.root = WORKBENCH_ROOT;
+    config.esbuild = {
+      ...config.esbuild,
+      jsx: "automatic",
+    };
     if (config.resolve) {
       config.resolve.alias = {
         ...config.resolve.alias,
@@ -909,7 +1375,7 @@ const preview: Preview = {
     layout: "centered",
     options: {
       storySort: {
-        order: ["Templates", "Blocks", "Components"],
+        order: ["Foundations", "Templates", "Blocks", "Components"],
       },
     },
   },
@@ -1126,6 +1592,32 @@ async function onboardProduct(options = {}) {
           'utf8'
         );
       }
+      if (a.catalogAudit) {
+        fs.writeFileSync(
+          path.join(sourceDir, 'catalog-audit.json'),
+          JSON.stringify(a.catalogAudit, null, 2) + '\n',
+          'utf8'
+        );
+      }
+      if (a.componentSpecs && Object.keys(a.componentSpecs).length > 0) {
+        fs.writeFileSync(
+          path.join(sourceDir, 'component-specs.json'),
+          JSON.stringify(
+            { probedAt: todayStr(), specs: a.componentSpecs },
+            null,
+            2
+          ) + '\n',
+          'utf8'
+        );
+      }
+      if (a.domSkeletons && a.domSkeletons.length > 0) {
+        const skelDir = path.join(sourceDir, 'dom-skeletons');
+        fs.mkdirSync(skelDir, { recursive: true });
+        for (const sk of a.domSkeletons) {
+          const slug = sk.route === '/' ? 'index' : sk.route.replace(/^\/+/, '').replace(/[^a-zA-Z0-9_-]+/g, '_');
+          fs.writeFileSync(path.join(skelDir, `${slug}.txt`), sk.skeleton + '\n', 'utf8');
+        }
+      }
 
       if (a.layout) {
         manifest.layout = a.layout;
@@ -1205,20 +1697,51 @@ async function onboardProduct(options = {}) {
       if (a.measured.radius) {
         urlUpdates['defaults.light.--radius'] = a.measured.radius;
       }
-      if (a.measured.controlHeight) {
-        urlUpdates['defaults.layout.--control-height'] = a.measured.controlHeight;
+      if (a.measured.radiusChip) urlUpdates['defaults.layout.--radius-chip'] = a.measured.radiusChip;
+      if (a.measured.radiusPanel) urlUpdates['defaults.layout.--radius-panel'] = a.measured.radiusPanel;
+      if (a.measured.radiusPopover) urlUpdates['defaults.layout.--radius-popover'] = a.measured.radiusPopover;
+      if (a.measured.hairlineWidth) urlUpdates['defaults.layout.--border-width-hairline'] = a.measured.hairlineWidth;
+      if (a.measured.controlHeight) urlUpdates['defaults.layout.--control-height'] = a.measured.controlHeight;
+      if (a.measured.buttonHeight) urlUpdates['defaults.layout.--button-height'] = a.measured.buttonHeight;
+      if (a.measured.toolbarHeight) urlUpdates['defaults.layout.--toolbar-height'] = a.measured.toolbarHeight;
+      if (a.layout && a.layout.sidebarWidth) urlUpdates['defaults.layout.--sidebar-width'] = a.layout.sidebarWidth;
+      if (a.layout && a.layout.mainMargin) urlUpdates['defaults.layout.--shell-main-margin'] = a.layout.mainMargin;
+      if (a.measured.emphasisWeight) urlUpdates['defaults.layout.--font-weight-emphasis'] = a.measured.emphasisWeight;
+      if (a.measured.mediumWeight) urlUpdates['defaults.layout.--font-weight-medium'] = a.measured.mediumWeight;
+      if (a.measured.textMicro) urlUpdates['defaults.layout.--text-micro'] = a.measured.textMicro;
+      if (a.measured.textCaption) urlUpdates['defaults.layout.--text-caption'] = a.measured.textCaption;
+      if (a.measured.textLabel) urlUpdates['defaults.layout.--text-label'] = a.measured.textLabel;
+      if (a.measured.textBody) urlUpdates['defaults.layout.--text-body'] = a.measured.textBody;
+      if (a.measured.textTitle) urlUpdates['defaults.layout.--text-title'] = a.measured.textTitle;
+      if (a.measured.textHeading) urlUpdates['defaults.layout.--text-heading'] = a.measured.textHeading;
+      if (a.measured.textDisplay) urlUpdates['defaults.layout.--text-display'] = a.measured.textDisplay;
+      if (a.measured.shadowLow) urlUpdates['defaults.layout.--shadow-low'] = a.measured.shadowLow;
+      if (a.measured.durationPanel) urlUpdates['defaults.layout.--duration-panel'] = a.measured.durationPanel;
+      if (a.measured.easeSmooth) urlUpdates['defaults.layout.--ease-smooth'] = a.measured.easeSmooth;
+      if (a.measured.fontSans) urlUpdates['required.fonts.--font-sans'] = a.measured.fontSans;
+      if (a.measured.fontSerif) urlUpdates['required.fonts.--font-serif'] = a.measured.fontSerif;
+
+      // 组件级实测样式探针结果自动写入 Foundations 对应槽位
+      if (a.componentSpecs && a.componentSpecs.chatComposer) {
+        const cc = a.componentSpecs.chatComposer;
+        if (cc.borderRadius) urlUpdates['defaults.layout.--radius-composer'] = cc.borderRadius;
+        if (cc.boxShadow) {
+          urlUpdates['defaults.layout.--shadow-composer'] = cc.boxShadow;
+          urlUpdates['defaults.layout.--shadow-med'] = cc.boxShadow;
+        }
+        if (cc.darkBoxShadow) {
+          urlUpdates['defaults.dark.--shadow-composer'] = cc.darkBoxShadow;
+        }
+        if (cc.focusBoxShadow) {
+          urlUpdates['defaults.layout.--shadow-composer-focus'] = cc.focusBoxShadow;
+        }
+        if (cc.darkFocusBoxShadow) {
+          urlUpdates['defaults.dark.--shadow-composer-focus'] = cc.darkFocusBoxShadow;
+        }
+        if (cc.minHeight) urlUpdates['defaults.layout.--composer-min-height'] = cc.minHeight;
       }
-      if (a.measured.buttonHeight) {
-        urlUpdates['defaults.layout.--button-height'] = a.measured.buttonHeight;
-      }
-      if (a.layout && a.layout.sidebarWidth) {
-        urlUpdates['defaults.layout.--sidebar-width'] = a.layout.sidebarWidth;
-      }
-      if (a.measured.emphasisWeight) {
-        urlUpdates['defaults.layout.--font-weight-emphasis'] = a.measured.emphasisWeight;
-      }
-      if (a.measured.fontSans) {
-        urlUpdates['required.fonts.--font-sans'] = a.measured.fontSans;
+      if (a.componentSpecs && a.componentSpecs.highElevation && a.componentSpecs.highElevation.boxShadow) {
+        urlUpdates['defaults.layout.--shadow-high'] = a.componentSpecs.highElevation.boxShadow;
       }
 
       manifest.sources.push({
@@ -1378,6 +1901,12 @@ async function onboardProduct(options = {}) {
   }
 
   ensureProductStorybook(packDir, id);
+  const effectiveAudit =
+    (latestUrlAnalysis && latestUrlAnalysis.catalogAudit) ||
+    auditAgainstStandardCatalog([], [], '');
+  const scaffoldResult = scaffoldProductLayers(packDir, manifest, latestUrlAnalysis, {
+    catalogAudit: effectiveAudit,
+  });
   manifest.files = {
     ...(manifest.files || {}),
     tokens: 'tokens.json',
@@ -1437,6 +1966,7 @@ async function onboardProduct(options = {}) {
     conflicts: mergeReport.conflicts,
     hasConflictFile: mergeReport.conflicts.length > 0,
     hasOpenQuestions: openQuestions.length > 0,
+    scaffoldedFiles: scaffoldResult.created,
     compileResult,
   };
 }
@@ -1539,6 +2069,9 @@ if (require.main === module) {
       console.log(`📁 档案目录: products/${result.id}/`);
       console.log(`✨ 本次升级/写入样式: ${result.applied.length} 项`);
       console.log(`📦 已自动编译生成: products/${result.id}/generated/semantic.css (${result.compileResult.tokenCount} 个语义变量)`);
+      if (result.scaffoldedFiles && result.scaffoldedFiles.length > 0) {
+        console.log(`🧱 已自动生成三层 TSX 与 Stories: ${result.scaffoldedFiles.length} 个文件（可直接运行 node MDSS/scripts/storybook-product.js dev ${result.id} 预览）`);
+      }
       if (result.conflicts.length > 0) {
         console.log(`⚠️  检测到 ${result.conflicts.length} 项与【人工拍板】冲突，已保护旧配置！请查看 products/${result.id}/CONFLICT-REVIEW.md`);
       }

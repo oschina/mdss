@@ -10,7 +10,7 @@ const preview: Preview = {
     layout: "centered",
     options: {
       storySort: {
-        order: ["Templates", "Blocks", "Components"],
+        order: ["Foundations", "Templates", "Blocks", "Components"],
       },
     },
   },

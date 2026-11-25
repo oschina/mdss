@@ -1,0 +1,955 @@
+{
+  "auditedAt": "2026-11-25",
+  "summary": {
+    "components": {
+      "total": 68,
+      "extracted": 53,
+      "synthesized": 15
+    },
+    "blocks": {
+      "total": 11,
+      "extracted": 11,
+      "synthesized": 0
+    },
+    "templates": {
+      "total": 5,
+      "extracted": 4,
+      "synthesized": 1
+    }
+  },
+  "components": [
+    {
+      "id": "button",
+      "name": "Button",
+      "group": "Actions",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "icon-button",
+      "name": "IconButton",
+      "group": "Actions",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "button-group",
+      "name": "ButtonGroup",
+      "group": "Actions",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "toggle-button",
+      "name": "ToggleButton",
+      "group": "Actions",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "toggle-button-group",
+      "name": "ToggleButtonGroup",
+      "group": "Actions",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "breadcrumbs",
+      "name": "Breadcrumbs",
+      "group": "Navigation",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "tabs",
+      "name": "Tabs",
+      "group": "Navigation",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "segmented-control",
+      "name": "SegmentedControl",
+      "group": "Navigation",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/settings/general"
+      ]
+    },
+    {
+      "id": "pagination",
+      "name": "Pagination",
+      "group": "Navigation",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "collapsible",
+      "name": "Collapsible",
+      "group": "Navigation",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "accordion",
+      "name": "Accordion",
+      "group": "Navigation",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "stepper",
+      "name": "Stepper",
+      "group": "Navigation",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "link",
+      "name": "Link",
+      "group": "Navigation",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "outline",
+      "name": "Outline",
+      "group": "Navigation",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "text-input",
+      "name": "TextInput",
+      "group": "Forms",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "text-area",
+      "name": "TextArea",
+      "group": "Forms",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "number-input",
+      "name": "NumberInput",
+      "group": "Forms",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "input-group",
+      "name": "InputGroup",
+      "group": "Forms",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "select",
+      "name": "Select",
+      "group": "Forms",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "multi-selector",
+      "name": "MultiSelector",
+      "group": "Forms",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "combobox",
+      "name": "Combobox",
+      "group": "Forms",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "checkbox",
+      "name": "Checkbox",
+      "group": "Forms",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/emails",
+        "/tasks",
+        "/leads",
+        "/customers"
+      ]
+    },
+    {
+      "id": "switch",
+      "name": "Switch",
+      "group": "Forms",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/workflows",
+        "/settings/general"
+      ]
+    },
+    {
+      "id": "radio-group",
+      "name": "RadioGroup",
+      "group": "Forms",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/settings/general"
+      ]
+    },
+    {
+      "id": "slider",
+      "name": "Slider",
+      "group": "Forms",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "file-input",
+      "name": "FileInput",
+      "group": "Forms",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "field",
+      "name": "Field",
+      "group": "Forms",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "command-search",
+      "name": "CommandSearch",
+      "group": "Forms",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "date-input",
+      "name": "DateInput",
+      "group": "DateTime",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "date-range-input",
+      "name": "DateRangeInput",
+      "group": "DateTime",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "time-input",
+      "name": "TimeInput",
+      "group": "DateTime",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/inbox",
+        "/customers",
+        "/workflows"
+      ]
+    },
+    {
+      "id": "calendar",
+      "name": "Calendar",
+      "group": "DateTime",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/meetings",
+        "/tasks",
+        "/notes"
+      ]
+    },
+    {
+      "id": "timestamp",
+      "name": "Timestamp",
+      "group": "DateTime",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "badge",
+      "name": "Badge",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "status-dot",
+      "name": "StatusDot",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "token",
+      "name": "Token",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "(global-css)"
+      ]
+    },
+    {
+      "id": "avatar",
+      "name": "Avatar",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "avatar-group",
+      "name": "AvatarGroup",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "card",
+      "name": "Card",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/whiteboards"
+      ]
+    },
+    {
+      "id": "clickable-card",
+      "name": "ClickableCard",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "table",
+      "name": "Table",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/notes",
+        "/leads",
+        "/customers",
+        "/contracts"
+      ]
+    },
+    {
+      "id": "list",
+      "name": "List",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/inbox",
+        "/tasks",
+        "/notes",
+        "/whiteboards"
+      ]
+    },
+    {
+      "id": "tree-list",
+      "name": "TreeList",
+      "group": "DataDisplay",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "metadata-list",
+      "name": "MetadataList",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "overflow-list",
+      "name": "OverflowList",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "kbd",
+      "name": "Kbd",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "code",
+      "name": "Code",
+      "group": "RichContent",
+      "status": "extracted",
+      "matchedRoutes": [
+        "(global-css)"
+      ]
+    },
+    {
+      "id": "code-block",
+      "name": "CodeBlock",
+      "group": "RichContent",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "blockquote",
+      "name": "Blockquote",
+      "group": "RichContent",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "markdown",
+      "name": "Markdown",
+      "group": "RichContent",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "rich-text-editor",
+      "name": "RichTextEditor",
+      "group": "RichContent",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "aspect-ratio",
+      "name": "AspectRatio",
+      "group": "RichContent",
+      "status": "extracted",
+      "matchedRoutes": [
+        "(global-css)"
+      ]
+    },
+    {
+      "id": "thumbnail",
+      "name": "Thumbnail",
+      "group": "RichContent",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "chat-message",
+      "name": "ChatMessage",
+      "group": "AiChat",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "chat-message-list",
+      "name": "ChatMessageList",
+      "group": "AiChat",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "chat-tool-calls",
+      "name": "ChatToolCalls",
+      "group": "AiChat",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "citation",
+      "name": "Citation",
+      "group": "AiChat",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "banner",
+      "name": "Banner",
+      "group": "Feedback",
+      "status": "extracted",
+      "matchedRoutes": [
+        "(global-css)"
+      ]
+    },
+    {
+      "id": "toast",
+      "name": "Toast",
+      "group": "Feedback",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "dialog",
+      "name": "Dialog",
+      "group": "Feedback",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "alert-dialog",
+      "name": "AlertDialog",
+      "group": "Feedback",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "drawer",
+      "name": "Drawer",
+      "group": "Feedback",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "popover",
+      "name": "Popover",
+      "group": "Feedback",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "dropdown-menu",
+      "name": "DropdownMenu",
+      "group": "Feedback",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "context-menu",
+      "name": "ContextMenu",
+      "group": "Feedback",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "tooltip",
+      "name": "Tooltip",
+      "group": "Feedback",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "progress-and-spinner",
+      "name": "ProgressAndSpinner",
+      "group": "Feedback",
+      "status": "extracted",
+      "matchedRoutes": [
+        "(global-css)"
+      ]
+    },
+    {
+      "id": "skeleton-and-empty",
+      "name": "SkeletonAndEmpty",
+      "group": "Feedback",
+      "status": "extracted",
+      "matchedRoutes": [
+        "(global-css)"
+      ]
+    }
+  ],
+  "blocks": [
+    {
+      "id": "app-shell",
+      "name": "AppShell",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "side-nav",
+      "name": "SideNav",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "page-toolbar",
+      "name": "PageToolbar",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "metric-strip",
+      "name": "MetricStrip",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/documents"
+      ]
+    },
+    {
+      "id": "filter-toolbar",
+      "name": "FilterToolbar",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "data-table-block",
+      "name": "DataTableBlock",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/notes",
+        "/leads",
+        "/customers",
+        "/contracts"
+      ]
+    },
+    {
+      "id": "detail-metadata-panel",
+      "name": "DetailMetadataPanel",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "activity-timeline",
+      "name": "ActivityTimeline",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "chat-composer-block",
+      "name": "ChatComposerBlock",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "settings-form-section",
+      "name": "SettingsFormSection",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/",
+        "/inbox",
+        "/messages",
+        "/emails"
+      ]
+    },
+    {
+      "id": "empty-and-loading-block",
+      "name": "EmptyAndLoadingBlock",
+      "status": "extracted",
+      "matchedRoutes": [
+        "(global-css)"
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "id": "dashboard-overview",
+      "name": "DashboardOverview",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/home",
+        "/"
+      ]
+    },
+    {
+      "id": "records-ledger",
+      "name": "RecordsLedger",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/tasks",
+        "/notes",
+        "/leads",
+        "/customers",
+        "/contracts",
+        "/network"
+      ]
+    },
+    {
+      "id": "record-detail",
+      "name": "RecordDetail",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "ai-workspace",
+      "name": "AiWorkspace",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/inbox",
+        "/messages",
+        "/emails",
+        "/meetings",
+        "/whiteboards",
+        "/apps"
+      ]
+    },
+    {
+      "id": "workspace-settings",
+      "name": "WorkspaceSettings",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/settings/general"
+      ]
+    }
+  ]
+}

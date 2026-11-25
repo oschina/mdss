@@ -84,6 +84,23 @@
         "hasCommandSearch": {
           "type": "boolean",
           "description": "侧边栏顶部是否内嵌 ⌘K 快捷搜索触发条"
+        },
+        "shellSurface": {
+          "type": "string",
+          "enum": ["inset-framed", "flush"],
+          "description": "画布贴合方式：inset-framed(外框灰底包裹悬浮圆角白画布) | flush(常规贴边平铺)"
+        },
+        "mainMargin": {
+          "type": "string",
+          "description": "主画布外边距（inset-framed 模式下如 8px 8px 8px 0）"
+        },
+        "mainRadius": {
+          "type": "string",
+          "description": "主画布圆角（inset-framed 模式下如 8px）"
+        },
+        "sidebarDivider": {
+          "type": "boolean",
+          "description": "侧边栏右侧是否显示硬分割线（inset-framed 模式下通常为 false）"
         }
       }
     },

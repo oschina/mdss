@@ -1,0 +1,68 @@
+{
+  "probedAt": "2026-11-25",
+  "specs": {
+    "chatComposer": {
+      "sourceRoute": "/",
+      "borderRadius": "18px",
+      "boxShadow": "0 1px 2px #0000000a,0 6px 20px -6px #0000001a",
+      "darkBoxShadow": "0 1px 2px #0006,0 6px 20px -6px #0009",
+      "focusBoxShadow": "0 1px 2px #0000000d,0 14px 34px -10px #0003",
+      "darkFocusBoxShadow": "0 1px 2px #00000080,0 14px 34px -10px #000c",
+      "minHeight": "106px",
+      "classes": [
+        "relative",
+        "box-border",
+        "flex",
+        "w-full",
+        "flex-col",
+        "items-start",
+        "gap-3",
+        "border",
+        "border-borderDark",
+        "bg-card",
+        "p-2.5",
+        "transition-shadow",
+        "duration-300",
+        "ease-out",
+        "min-h-[106px]",
+        "justify-between",
+        "chatbox-idle",
+        "chatbox-glow",
+        "rounded-[18px]"
+      ]
+    },
+    "card": {
+      "sourceRoute": "/",
+      "borderRadius": "18px",
+      "boxShadow": "0 1px 2px #0000000a,0 6px 20px -6px #0000001a",
+      "darkBoxShadow": "0 1px 2px #0006,0 6px 20px -6px #0009",
+      "focusBoxShadow": "0 1px 2px #0000000d,0 14px 34px -10px #0003",
+      "darkFocusBoxShadow": "0 1px 2px #00000080,0 14px 34px -10px #000c",
+      "minHeight": "106px",
+      "classes": [
+        "relative",
+        "box-border",
+        "flex",
+        "w-full",
+        "flex-col",
+        "items-start",
+        "gap-3",
+        "border",
+        "border-borderDark",
+        "bg-card",
+        "p-2.5",
+        "transition-shadow",
+        "duration-300",
+        "ease-out",
+        "min-h-[106px]",
+        "justify-between",
+        "chatbox-idle",
+        "chatbox-glow",
+        "rounded-[18px]"
+      ]
+    },
+    "highElevation": {
+      "boxShadow": "-10px 0 60px -20px #0000004d"
+    }
+  }
+}

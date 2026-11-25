@@ -17,6 +17,10 @@ const config: StorybookConfig = {
   },
   async viteFinal(config) {
     config.root = WORKBENCH_ROOT;
+    config.esbuild = {
+      ...config.esbuild,
+      jsx: "automatic",
+    };
     if (config.resolve) {
       config.resolve.alias = {
         ...config.resolve.alias,

@@ -24,13 +24,6 @@
       "label": "线上网址实测 (https://demo.accordee.app/home)",
       "url": "https://demo.accordee.app/home",
       "capturedAt": "2026-11-25"
-    },
-    {
-      "type": "url",
-      "trustLevel": "measured",
-      "label": "线上网址实测 (https://demo.accordee.app/home)",
-      "url": "https://demo.accordee.app/home",
-      "capturedAt": "2026-11-25"
     }
   ],
   "provenance": {
@@ -39,11 +32,6 @@
     "required.light.--primary": "measured",
     "required.light.--primary-foreground": "measured",
     "required.fonts.--font-sans": "measured",
-    "required.dark.--background": "measured",
-    "required.dark.--foreground": "measured",
-    "required.dark.--primary": "measured",
-    "required.dark.--primary-foreground": "measured",
-    "defaults.light.--radius": "measured",
     "optional.light.--sidebar-bg": "measured",
     "optional.light.--sidebar-active": "measured",
     "optional.light.--surface-panel": "measured",
@@ -53,6 +41,10 @@
     "optional.light.--border": "measured",
     "optional.light.--border-hairline": "measured",
     "optional.light.--input": "measured",
+    "required.dark.--background": "measured",
+    "required.dark.--foreground": "measured",
+    "required.dark.--primary": "measured",
+    "required.dark.--primary-foreground": "measured",
     "optional.dark.--sidebar-bg": "measured",
     "optional.dark.--sidebar-active": "measured",
     "optional.dark.--surface-panel": "measured",
@@ -62,10 +54,36 @@
     "optional.dark.--border": "measured",
     "optional.dark.--border-hairline": "measured",
     "optional.dark.--input": "measured",
+    "defaults.light.--radius": "measured",
+    "defaults.layout.--radius-chip": "measured",
+    "defaults.layout.--radius-panel": "measured",
+    "defaults.layout.--radius-popover": "measured",
+    "defaults.layout.--border-width-hairline": "measured",
     "defaults.layout.--control-height": "measured",
     "defaults.layout.--button-height": "measured",
+    "defaults.layout.--toolbar-height": "measured",
     "defaults.layout.--sidebar-width": "measured",
-    "defaults.layout.--font-weight-emphasis": "measured"
+    "defaults.layout.--shell-main-margin": "measured",
+    "defaults.layout.--font-weight-emphasis": "measured",
+    "defaults.layout.--font-weight-medium": "measured",
+    "defaults.layout.--text-micro": "measured",
+    "defaults.layout.--text-caption": "measured",
+    "defaults.layout.--text-label": "measured",
+    "defaults.layout.--text-body": "measured",
+    "defaults.layout.--text-title": "measured",
+    "defaults.layout.--text-heading": "measured",
+    "defaults.layout.--text-display": "measured",
+    "defaults.layout.--duration-panel": "measured",
+    "defaults.layout.--ease-smooth": "measured",
+    "required.fonts.--font-serif": "measured",
+    "defaults.layout.--radius-composer": "measured",
+    "defaults.layout.--shadow-composer": "measured",
+    "defaults.layout.--shadow-med": "measured",
+    "defaults.dark.--shadow-composer": "measured",
+    "defaults.layout.--shadow-composer-focus": "measured",
+    "defaults.dark.--shadow-composer-focus": "measured",
+    "defaults.layout.--composer-min-height": "measured",
+    "defaults.layout.--shadow-high": "measured"
   },
   "files": {
     "tokens": "tokens.json",
@@ -82,32 +100,16 @@
       "date": "2026-11-25",
       "summary": "初次建档（基线预设：enterprise-neutral）",
       "author": "onboard-product"
-    },
-    {
-      "date": "2026-11-25",
-      "summary": "沉淀业务术语：合同编号 (Contract ID)",
-      "author": "evolve-pack"
-    },
-    {
-      "date": "2026-11-25",
-      "summary": "沉淀业务术语：年经常性收入 (ARR)",
-      "author": "evolve-pack"
-    },
-    {
-      "date": "2026-11-25",
-      "summary": "沉淀业务术语：合同状态流",
-      "author": "evolve-pack"
-    },
-    {
-      "date": "2026-11-25",
-      "summary": "增量补料更新：升级 22 项样式，拦截 0 项人工拍板冲突",
-      "author": "onboard-product"
     }
   ],
   "layout": {
     "archetype": "sidebar-only-compact",
     "density": "compact",
     "sidebarWidth": "196px",
-    "hasCommandSearch": true
+    "hasCommandSearch": true,
+    "shellSurface": "inset-framed",
+    "mainMargin": "8px 8px 8px 0",
+    "mainRadius": "8px",
+    "sidebarDivider": false
   }
 }

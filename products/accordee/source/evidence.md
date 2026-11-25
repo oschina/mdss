@@ -31,6 +31,7 @@
 
 ## 4. 壳层骨架与视觉密度实测
 - **壳层范式 (archetype)**：`sidebar-only-compact`
+- **画布贴合方式 (shellSurface)**：`inset-framed`（margin: `8px 8px 8px 0`, radius: `8px`, 侧栏右分割线: `无`）
 - **视觉密度 (density)**：`compact`
 - **侧边栏宽度**：`196px`
 - **内嵌 ⌘K 搜索**：`是`
