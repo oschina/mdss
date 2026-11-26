@@ -1,0 +1,513 @@
+<div>
+<div>
+<div></div>
+<div></div>
+</div>
+<div>
+<icon>
+<div></div>
+<div></div>
+</div>
+</div>
+<div>
+<header>
+<div></div>
+<div>
+<div>
+<a aria-label="Cloudflare logo" href="/">
+<icon>
+<div>
+<icon>
+</div>
+</a>
+</div>
+<div>
+<astro-island><div><div><nav aria-label="Main navigation"><div><div><div></div><a aria-expanded="false" aria-haspopup="true" href="/products/">Products<icon></a><a aria-expanded="false" aria-haspopup="true" href="/solutions/">Solutions<icon></a><a aria-expanded="false" aria-haspopup="true" href="/resource-hub/">Resources<icon></a><a href="/plans/">Pricing</a></div></div></nav></div></div></astro-island>
+</div>
+<div>
+<div>
+<div>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/login">Login</a>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/"> Dashboard </a>
+<a data-slot="button" type="button" href="/resource/contact-enterprise-sales/">Contact sales</a>
+<button aria-label="Search Cloudflare" data-slot="button" type="button">
+<icon>
+</button>
+</div>
+</div>
+<div>
+<a data-slot="button" href="https://dash.cloudflare.com/sign-up">Start building</a>
+<a data-slot="button" href="https://dash.cloudflare.com/"> Dashboard </a>
+<astro-island><div><a data-slot="button" href="https://dash.cloudflare.com/login">Login</a></div><div><button aria-label="Search Cloudflare" data-slot="button" type="button"><icon></button></div><button aria-expanded="false" aria-label="Open menu" data-slot="button" type="button"><span data-state="a"><span><icon></span><span><icon></span></span></button></astro-island>
+</div>
+</div>
+</div>
+</header>
+</div>
+<main>
+<div>
+<section>
+<div></div>
+<div>
+<astro-island><div><icon><icon></div></astro-island>
+<div>
+<astro-island><icon></astro-island>
+<div>
+<h2 type="text"> Cloudflare Careers </h2>
+<h3 type="text"> We believe that with our talented team, smart technology and engaged users we can join in helping build a better Internet </h3>
+<div>
+<a data-slot="button" type="text" href="/careers/jobs/">
+<span type="text"> See Open Positions </span>
+</a>
+</div>
+</div>
+<div>
+<astro-island><div><div><div><canvas></canvas></div></div><div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div></div><div><div><div><div><h6>3,800+</h6><p>Team members across 30+ countries — and growing every quarter.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div><div><div><p>Our fastest-growing hub. In-hub, hybrid, and distributed roles all available.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div><div><div><p>Our Latin American teams span multiple time zones — collaboration never stops.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div><div><div><h6>12 hubs</h6><p>Across Europe — from Lisbon to Warsaw. Each team sets its own in-office cadence.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div><div><div><p>Expanding across the Middle East and Africa — new roles opening every month.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div><div><div><p>Our Asia-Pacific hub. Fully distributed roles mean you can work from anywhere in-country.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div><div><div><p>Engineering, product, and go-to-market teams — building for the world&#x27;s largest markets.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div><div><div><p>The sun never sets on Cloudflare — teams hand off work across every time zone.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div></div></div></astro-island>
+</div>
+</div>
+<div>
+<astro-island><div><icon></div></astro-island>
+<div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<div>
+<h3 type="text"> Principled </h3>
+<p type="text"> Our mission to help build a better Internet is bold, and we take it seriously. We build with a global mindset and democratize sophisticated technology so everyone can benefit. </p>
+</div>
+</div><div>
+<div>
+<h3 type="text"> Curious </h3>
+<p type="text"> We&#39;re pioneering innovators who tackle the Internet&#39;s toughest challenges with a desire to learn. We stay curious and empathetic to deliver exceptional experiences. </p>
+</div>
+</div><div>
+<div>
+<h3 type="text"> Transparent </h3>
+<p type="text"> We prioritize clear, open communication and never withhold vital information. We hold ourselves accountable for our actions, whether internal or public-facing. </p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<astro-island><section><div><div><div></div><div></div><div></div><div></div></div><div><div><icon><div><article><header><h2>Latest roles</h2></header><div><small>Role</small><small>Team and location</small><small>Date posted</small></div><div><div><div><div><div data-slot="skeleton"></div></div><div data-slot="skeleton"></div><div data-slot="skeleton"></div></div><div><div><div data-slot="skeleton"></div></div><div data-slot="skeleton"></div><div data-slot="skeleton"></div></div><div><div><div data-slot="skeleton"></div></div><div data-slot="skeleton"></div><div data-slot="skeleton"></div></div><div><div><div data-slot="skeleton"></div></div><div data-slot="skeleton"></div><div data-slot="skeleton"></div></div><div><div><div data-slot="skeleton"></div></div><div data-slot="skeleton"></div><div data-slot="skeleton"></div></div><div><div><div data-slot="skeleton"></div></div><div data-slot="skeleton"></div><div data-slot="skeleton"></div></div></div></div><footer><div data-slot="skeleton"></div></footer></article></div></div></div></div></section></astro-island>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<section><div><div><h3 type="text">Cloudflare Capabilities<astro-island><button type="button"><icon><icon></button></astro-island></h3><p type="text">The behaviors we value and reference when measuring success, giving feedback, and rewarding performance. They serve as the building blocks of an inclusive company culture.</p></div></div></section>
+<section>
+<div>
+<div>
+<div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Be curious to learn and grow</strong>
+</p>
+<p type="text">
+<astro-island><span>Approach every challenge with a desire to learn. Stay curious, ask questions, and seek out new ways to improve.</span></astro-island>
+</p>
+</div>
+</div><div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Communicate clearly and transparently</strong>
+</p>
+<p type="text">
+<astro-island><span>Share information openly, give direct feedback, and keep your team in the loop.</span></astro-island>
+</p>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Do the right thing</strong>
+</p>
+<p type="text">
+<astro-island><span>Act with integrity, make principled decisions, and hold yourself accountable.</span></astro-island>
+</p>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Embrace diversity</strong>
+</p>
+<p type="text">
+<astro-island><span>Value different perspectives and experiences to make Cloudflare and our products better.</span></astro-island>
+</p>
+</div>
+</div><div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Get your work across the finish line</strong>
+</p>
+<p type="text">
+<astro-island><span>Take ownership, follow through on commitments, and deliver results that matter.</span></astro-island>
+</p>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Lead with empathy</strong>
+</p>
+<p type="text">
+<astro-island><span>Assume good intentions, support your teammates, and create a welcoming environment.</span></astro-island>
+</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<section><h3 type="text">Our Hiring Process<astro-island><button type="button"><icon><icon></button></astro-island></h3><astro-island><div><div><div><img><div><icon><div><div></div></div></div><span>1</span></div><div></div></div><div><h3 type="text">Initial Conversations</h3><p type="text"><span>Connect with a recruiter to discuss your background, interests, and the role. We want to understand what excites you and make sure there&#x27;s a strong mutual fit.</span></p></div></div></astro-island><astro-island><div><div><div><img><div><icon><div><div></div></div></div><span>2</span></div><div></div></div><div><h3 type="text">Team Panel Interviews</h3><p type="text"><span>Meet with your prospective manager and peers. These conversations focus on how you think, your problem-solving approach, and the skills you bring to the table.</span></p></div></div></astro-island><astro-island><div><div><div><img><div><icon><div><div></div></div></div><span>3</span></div><div></div></div><div><h3 type="text">Executive Calls</h3><p type="text"><span>A conversation with senior leadership to align on vision, values, and long-term goals. This includes our Orange Cloud Interview focused on the behaviors we value.</span></p></div></div></astro-island><astro-island><div><div><div><img><div><icon><div><div></div></div></div><span>4</span></div><div></div></div><div><h3 type="text">Offer</h3><p type="text"><span>We move quickly once we&#x27;ve found the right person. You&#x27;ll receive a competitive offer that reflects your experience and the impact we expect you to make.</span></p></div></div></astro-island><astro-island><div><div><div><img><div><icon><div><div></div></div></div><span>5</span></div></div><div><h3 type="text">Orientation</h3><p type="text"><span>Your first weeks are designed to set you up for success — meet your team, learn our systems, and start contributing to helping build a better Internet.</span></p></div></div></astro-island></section><section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<section><div><div><h3 type="text">How &amp; Where We Work<astro-island><button type="button"><icon><icon></button></astro-island></h3><p type="text">We empower our employees to do their best work, wherever they are. Our flexible approach ensures equitable and inclusive working arrangements across the globe.</p></div></div></section>
+<section>
+<div>
+<div>
+<div>
+<div>
+<div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>In-Hub</strong>
+</p>
+</div>
+<p type="text"> Split your time between home and your local Cloudflare office. Each team determines the cadence that works best. </p>
+</div>
+</div><div>
+<div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Hybrid</strong>
+</p>
+</div>
+<p type="text"> Work from a Cloudflare Hub a few days per week with the flexibility to work remotely the rest of the time. </p>
+</div>
+</div><div>
+<div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Distributed</strong>
+</p>
+</div>
+<p type="text"> Work from anywhere in your country of employment. No Hub location required — some roles are fully remote. </p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<section>
+<div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<div>
+<img>
+</div>
+<div>
+<h4 type="text">Life at Cloudflare</h4>
+<div type="text">
+<astro-island><span>Cloudflare employees come from all walks of life. Our team is energized by a </span><strong>collaborative</strong><span>, </span><strong>creative</strong><span> environment that celebrates our differences and fosters new ways to </span><strong>grow together.</strong></astro-island>
+</div>
+<div>
+<a data-slot="button" type="text" href="/careers/life-at-cloudflare/">
+<span type="text"> Explore Life at Cloudflare </span>
+</a>
+</div>
+</div>
+</div>
+</div>
+</section><section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<section><div><div><h3 type="text">Benefits &amp; Perks<astro-island><button type="button"><icon><icon></button></astro-island></h3><p type="text">We want to empower and inspire our team members to do their best work every day - making sure they feel happy, healthy and fulfilled both inside and outside of the workplace.</p></div></div></section>
+<section>
+<div>
+<div>
+<div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Competitive pay</strong>
+</p>
+<p type="text">
+<astro-island><span>We offer a competitive total rewards package, where every employee is an owner of our stock.</span></astro-island>
+</p>
+</div>
+</div><div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Take-what-you-need vacation</strong>
+</p>
+<p type="text">
+<astro-island><span>We encourage employees to find a comfortable work-life balance by taking as many days off as they need while still being able to perform their jobs satisfactorily. (We really mean it!)</span></astro-island>
+</p>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Paid maternity &amp; paternity leave</strong>
+</p>
+<p type="text">
+<astro-island><span>Our global parental leave policy allows up to sixteen paid weeks of bonding leave time for all qualifying new parents.</span></astro-island>
+</p>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Employee benefits</strong>
+</p>
+<p type="text">
+<astro-island><span>We offer a comprehensive benefits package including healthcare, life insurance, short- and long-term disability, pension plans in accordance with the market practice in our locations.</span></astro-island>
+</p>
+</div>
+</div><div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Commuter program</strong>
+</p>
+<p type="text">
+<astro-island><span>We are flexible about where we work and value connecting at the office. Our commuter benefits program is in place to support team members&#x27; commute to work via public transportation without the extra cost.</span></astro-island>
+</p>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Wellbeing</strong>
+</p>
+<p type="text">
+<astro-island><span>Global offerings that provide mental health, childcare and family forming support to our employees across our offices.</span></astro-island>
+</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<section>
+<astro-island><div><icon><icon></div></astro-island>
+<div>
+<div>
+<div>
+<div></div>
+<astro-island><div><div><div><div><div></div><div></div><div></div><div></div></div></div><div><div><div></div><div></div><div></div><div></div></div></div></div></div></astro-island>
+<div>
+<h1 type="text">Build without boundaries</h1>
+<p type="text"> Join thousands of developers who&#39;ve eliminated infrastructure complexity and deployed globally with Cloudflare. Start building for free — no credit card required. </p>
+<div>
+<astro-island><a data-slot="button" type="text" href="https://dash.cloudflare.com/sign-up"><astro-slot>
+<span type="text"> Start building for free </span>
+</astro-slot></a></astro-island>
+<astro-island><a data-slot="button" type="text" href="https://developers.cloudflare.com/"><astro-slot>
+<span type="text"> View docs </span>
+</astro-slot></a></astro-island>
+</div>
+</div>
+</div>
+<div>
+<astro-island><template><span>
+<icon>
+<span type="text"> No cold starts or region complexity </span>
+</span><span>
+<icon>
+<span type="text"> SASE and Zero Trust without the complexity </span>
+</span><span>
+<icon>
+<span type="text"> Deploy to 330+ cities instantly </span>
+</span><span>
+<icon>
+<span type="text"> Defend against the Internet&#39;s biggest DDoS attacks </span>
+</span><span>
+<icon>
+<span type="text"> Predictable pricing without surprises </span>
+</span><span>
+<icon>
+<span type="text"> Identity-aware Zero Trust access that retires your VPN </span>
+</span><span>
+<icon>
+<span type="text"> Battle-tested infrastructure powering millions </span>
+</span><span>
+<icon>
+<span type="text"> CDN, WAF, and DNS faster than the public Internet </span>
+</span><span>
+<icon>
+<span type="text"> No cold starts or region complexity </span>
+</span><span>
+<icon>
+<span type="text"> SASE and Zero Trust without the complexity </span>
+</span><span>
+<icon>
+<span type="text"> Deploy to 330+ cities instantly </span>
+</span><span>
+<icon>
+<span type="text"> Defend against the Internet&#39;s biggest DDoS attacks </span>
+</span><span>
+<icon>
+<span type="text"> Predictable pricing without surprises </span>
+</span><span>
+<icon>
+<span type="text"> Identity-aware Zero Trust access that retires your VPN </span>
+</span><span>
+<icon>
+<span type="text"> Battle-tested infrastructure powering millions </span>
+</span><span>
+<icon>
+<span type="text"> CDN, WAF, and DNS faster than the public Internet </span>
+</span></template></astro-island>
+</div>
+</div>
+</div>
+</section>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+</div>
+</main>
+<div>
+<footer>
+<div>
+<div>
+<div>
+<div>
+<icon>
+</div>
+</div>
+<div>
+<div>
+<div>
+<div>
+<span> Getting started </span>
+</div>
+<a type="footer" href="/plans/"> Plans </a><a type="footer" href="/resource/contact-enterprise-sales/"> Contact sales </a><a type="footer" href="/partners/"> Partners </a><a type="footer" href="https://partnerlocator.cloudflare.com/dashboard"> Find a partner </a><a type="footer" href="/startups/"> Startups </a><a type="footer" href="/under-attack-hotline/"> Under attack? </a><a type="footer" href="/domains/"> Domain name search </a>
+</div><div>
+<div>
+<span> Company </span>
+</div>
+<a type="footer" href="/about/"> About </a><a type="footer" href="/careers/"> Careers </a><a type="footer" href="https://cloudflare.net/"> Investors </a><a type="footer" href="/press/"> Press </a><a type="footer" href="/press/press-kit/"> Press kit </a><a type="footer" href="/network/"> Global network </a>
+</div>
+</div><div>
+<div>
+<div>
+<span> Public interest </span>
+</div>
+<a type="footer" href="/galileo/"> Project Galileo </a><a type="footer" href="/athenian/"> Athenian Project </a><a type="footer" href="/campaigns/"> Cloudflare for Campaigns </a><a type="footer" href="/fair-shot/"> Project Fairshot </a><a type="footer" href="/impact/"> Impact </a>
+</div><div>
+<div>
+<span> Compliance </span>
+</div>
+<a type="footer" href="/trust-hub/compliance-resources/"> Compliance resources </a><a type="footer" href="/trust-hub/"> Trust Hub </a><a type="footer" href="/trust-hub/gdpr/"> Data Protection </a><a type="footer" href="/trust-hub/responsible-ai/"> Responsible AI </a><a type="footer" href="/transparency/"> Transparency report </a><a type="footer" href="/trust-hub/abuse-approach/"> Report abuse </a>
+</div>
+</div><div>
+<div>
+<div>
+<span> Resources </span>
+</div>
+<a type="footer" href="/resource/app-innovation-report/"> App innovation report </a><a type="footer" href="https://radar.cloudflare.com/"> Cloudflare Radar </a><a type="footer" href="/case-studies/"> Case studies </a><a type="footer" href="https://www.cloudflarestatus.com/"> Status </a><a type="footer" href="https://support.cloudflare.com/"> Support </a><a type="footer" href="/events/"> Events </a><a type="footer" href="https://blog.cloudflare.com/"> Blog </a>
+</div><div>
+<div>
+<span> Developers </span>
+</div>
+<a type="footer" href="https://developers.cloudflare.com/"> Documentation </a><a type="footer" href="/learning/"> Learning center </a><a type="footer" href="/community/"> Community </a>
+</div>
+</div><div>
+<div>
+<div>
+<span> Solutions </span>
+</div>
+<a type="footer" href="/sase/"> SSE and SASE platform </a>
+</div>
+</div>
+<div>
+<astro-island><a data-slot="button" type="button" href="https://dash.cloudflare.com/sign-up"><astro-slot> Start Building </astro-slot><icon></a></astro-island>
+<astro-island><a data-slot="button" type="button" href="https://dash.cloudflare.com/login"><astro-slot> Log In </astro-slot><icon></a></astro-island>
+</div>
+</div>
+<div>
+<div>
+<icon>
+</div>
+</div>
+</div>
+<div>
+<icon>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<div>
+<span>© 2026 Cloudflare, Inc.</span>
+<div>
+<div>
+<a href="/policies/privacy/">Privacy policy</a><span>|</span>
+<a href="https://www.cloudflare.com/disclosure/">Report security issues</a><span>|</span>
+<a href="/policies/terms/">Terms of use</a><span>|</span>
+<a href="https://www.cloudflare.com/trademark/">Trademark</a>
+</div>
+<span>|</span>
+<astro-island><button type="button"><icon><span>Your privacy choices</span></button></astro-island>
+</div>
+</div>
+</div>
+</div>
+</footer>
+</div>
+<search-modal-snippet placeholder="Search Cloudflare..."></search-modal-snippet>

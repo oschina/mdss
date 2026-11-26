@@ -122,13 +122,18 @@ async function runTests() {
     assert(pulseTokens.required.fonts['--font-sans'].includes('IBM Plex Sans'), '自动提取外链 CSS 字体栈');
     assert(evidenceMd.includes('inline-header-svg') && evidenceMd.includes('#059669'), '生成 source/evidence.md 实测证据');
     assert(fs.existsSync(path.join(tmpProductsDir, 'pulse-bi', 'components', 'primitives.tsx')), '自动生成 Components 层可运行 TSX');
-    assert(fs.existsSync(path.join(tmpProductsDir, 'pulse-bi', 'blocks', 'app-shell.tsx')), '自动生成 Blocks 层壳层 TSX');
-    assert(fs.existsSync(path.join(tmpProductsDir, 'pulse-bi', 'templates', 'starter-workspace.tsx')), '自动生成 Templates 层模板 TSX');
+    assert(fs.existsSync(path.join(tmpProductsDir, 'pulse-bi', 'blocks', 'app-shell.tsx')), '自动生成 Blocks 层实测壳层 TSX');
     assert(
-      fs.existsSync(path.join(tmpProductsDir, 'pulse-bi', 'stories', 'templates', 'RecordsLedger.stories.tsx')) &&
+      !fs.existsSync(path.join(tmpProductsDir, 'pulse-bi', 'blocks', 'core-blocks.tsx')) &&
+      !fs.existsSync(path.join(tmpProductsDir, 'pulse-bi', 'templates', 'starter-workspace.tsx')) &&
+      fs.existsSync(path.join(tmpProductsDir, 'pulse-bi', 'source', 'synthesis-brief.md')),
+      '有 URL 实测时阶段 1 不灌入无关通用假模板，并产出 source/synthesis-brief.md 引导阶段 2'
+    );
+    assert(
+      fs.existsSync(path.join(tmpProductsDir, 'pulse-bi', 'stories', 'blocks', 'AppShell.stories.tsx')) &&
       fs.existsSync(path.join(tmpProductsDir, 'pulse-bi', 'stories', 'components', 'Button.stories.tsx')) &&
       fs.existsSync(path.join(tmpProductsDir, 'pulse-bi', '.storybook', 'main.ts')),
-      '自动生成专属 .storybook 配置与全量三层 Stories'
+      '自动生成专属 .storybook 配置与 Foundations/Components/AppShell Stories'
     );
     assert(fs.existsSync(path.join(tmpProductsDir, 'pulse-bi', 'generated', 'semantic.css')), '自动编译生成 semantic.css');
 
@@ -139,6 +144,10 @@ async function runTests() {
       productsDir: tmpProductsDir,
     });
     assert(blockedPack.hasOpenQuestions === true, '遇 403 反爬不崩溃，优雅降级并生成 OPEN-QUESTIONS.md');
+    assert(
+      fs.existsSync(path.join(tmpProductsDir, 'blocked-app', 'templates', 'starter-workspace.tsx')),
+      '降级/无实测模式下仍保留通用 B 端模板兜底'
+    );
     const blockedEv = fs.readFileSync(path.join(tmpProductsDir, 'blocked-app', 'source', 'evidence.md'), 'utf8');
     assert(blockedEv.includes('HTTP 403'), 'evidence.md 透明记录 403 降级原因');
 

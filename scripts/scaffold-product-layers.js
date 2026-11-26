@@ -1020,7 +1020,7 @@ export function ProductBrandLogo({
 // ============================================================
 // 2. BLOCKS 层（含精准 top-only / sidebar-only / inset-framed AppShell + 9 个核心业务区块）
 // ============================================================
-function generateAppShellTsx(manifest, navItems, navGroups) {
+function generateAppShellTsx(manifest, navItems, navGroups, analysis = null) {
   const layout = manifest.layout || {
     archetype: 'top-and-side',
     density: 'comfortable',
@@ -1048,6 +1048,103 @@ function generateAppShellTsx(manifest, navItems, navGroups) {
     const isRightAligned = navAlignment === 'right';
     const isCenterAligned = navAlignment === 'center';
     const cmdImport = showCmd ? 'import { ProductCommandTrigger } from "../components/forms";\n' : '';
+    const rawFooter = (analysis && analysis.footer) || null;
+    const footerGroups = rawFooter && Array.isArray(rawFooter.groups) ? rawFooter.groups : [];
+    const footerFlatLinks = rawFooter && Array.isArray(rawFooter.flatLinks) ? rawFooter.flatLinks : [];
+    const footerLegalLinks = rawFooter && Array.isArray(rawFooter.legalLinks) ? rawFooter.legalLinks : [];
+    const footerCopyright = (rawFooter && rawFooter.copyright) || `© ${new Date().getFullYear()} ${safeName}. All rights reserved.`;
+    const hasMeasuredFooter = Boolean(rawFooter && (footerGroups.length > 0 || footerFlatLinks.length > 0 || footerLegalLinks.length > 0));
+    const footerGroupsJson = JSON.stringify(footerGroups, null, 2);
+    const footerFlatJson = JSON.stringify(footerFlatLinks, null, 2);
+    const footerLegalJson = JSON.stringify(footerLegalLinks, null, 2);
+    const footerCopyrightSafe = escapeTs(footerCopyright);
+    const footerTsxBlock = hasMeasuredFooter ? `
+export interface FooterLinkItem {
+  label: string;
+  href: string;
+}
+
+export interface FooterLinkGroup {
+  title: string;
+  links: FooterLinkItem[];
+}
+
+export const DEFAULT_FOOTER_GROUPS: FooterLinkGroup[] = ${footerGroupsJson};
+export const DEFAULT_FOOTER_FLAT_LINKS: FooterLinkItem[] = ${footerFlatJson};
+export const DEFAULT_FOOTER_LEGAL_LINKS: FooterLinkItem[] = ${footerLegalJson};
+
+export function ProductFooter({
+  groups = DEFAULT_FOOTER_GROUPS,
+  flatLinks = DEFAULT_FOOTER_FLAT_LINKS,
+  legalLinks = DEFAULT_FOOTER_LEGAL_LINKS,
+  copyright = "${footerCopyrightSafe}",
+  className,
+}: {
+  groups?: FooterLinkGroup[];
+  flatLinks?: FooterLinkItem[];
+  legalLinks?: FooterLinkItem[];
+  copyright?: string;
+  className?: string;
+}) {
+  return (
+    <footer className={cn("border-t border-border bg-surface-subtle text-foreground", className)}>
+      <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6">
+        {groups.length > 0 ? (
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:grid-cols-6">
+            {groups.map((group) => (
+              <div key={group.title}>
+                <h3 className="text-caption font-emphasis text-foreground">{group.title}</h3>
+                <ul className="mt-3 space-y-2">
+                  {group.links.map((link) => (
+                    <li key={link.label}>
+                      <a
+                        href={link.href}
+                        className="text-caption text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        {link.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        ) : flatLinks.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            {flatLinks.map((link) => (
+              <a
+                key={link.label}
+                href={link.href}
+                className="text-caption text-muted-foreground transition-colors hover:text-foreground"
+              >
+                {link.label}
+              </a>
+            ))}
+          </div>
+        ) : null}
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6 text-caption text-muted-foreground">
+          <div className="flex items-center gap-3">
+            <ProductBrandLogo showLabel={false} />
+            <span>{copyright}</span>
+          </div>
+          {legalLinks.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              {legalLinks.map((link) => (
+                <a key={link.label} href={link.href} className="transition-colors hover:text-foreground">
+                  {link.label}
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </footer>
+  );
+}
+` : '';
+    const footerRenderExpr = hasMeasuredFooter ? '\n      {showFooter && <ProductFooter />}' : '';
+    const showFooterPropDecl = hasMeasuredFooter ? '\n  showFooter?: boolean;' : '';
+    const showFooterParam = hasMeasuredFooter ? '\n  showFooter = true,' : '';
     return `import * as React from "react";
 import { Menu, X } from "lucide-react";
 import { cn } from "../../../workbench/src/lib/utils";
@@ -1110,7 +1207,7 @@ export interface ProductAppShellProps {
   navGroups?: ShellNavGroup[];
   activeNavId?: string;
   onSelectNav?: (id: string) => void;
-  headerActions?: React.ReactNode;
+  headerActions?: React.ReactNode;${showFooterPropDecl}
   children: React.ReactNode;
 }
 
@@ -1123,7 +1220,7 @@ export function ProductAppShell({
   navGroups = DEFAULT_NAV_GROUPS,
   activeNavId,
   onSelectNav,
-  headerActions,
+  headerActions,${showFooterParam}
   children,
 }: ProductAppShellProps) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
@@ -1269,11 +1366,11 @@ export function ProductAppShell({
           </nav>
         )}
       </header>
-      <main className="flex min-w-0 flex-1 flex-col bg-background">{children}</main>
+      <main className="flex min-w-0 flex-1 flex-col bg-background">{children}</main>${footerRenderExpr}
     </div>
   );
 }
-`;
+${footerTsxBlock}`;
   }
 
   return `import * as React from "react";
@@ -2695,14 +2792,17 @@ export const Default: StoryObj = {
     'stories/blocks/AppShell.stories.tsx': `import * as React from "react";
 import type { Meta, StoryObj } from "@storybook/react";
 import { ProductAppShell } from "../../blocks/app-shell";
-import { ProductPageToolbar } from "../../blocks/core-blocks";
 const meta: Meta = { title: "Blocks/AppShell", parameters: { layout: "fullscreen" } };
 export default meta;
 export const Default: StoryObj = {
   render: () => (
     <ProductAppShell>
-      <ProductPageToolbar title="${bt.shellPreview} (${escapeTs((blockAudit['app-shell'] && blockAudit['app-shell'].status) || 'extracted')})" />
-      <div className="p-6 text-label text-muted-foreground">${bt.shellBody}</div>
+      <div className="mx-auto w-full max-w-6xl px-6 py-8">
+        <div className="rounded-card border border-border bg-surface-subtle p-6">
+          <h1 className="text-heading font-emphasis text-foreground">${bt.shellPreview}</h1>
+          <p className="mt-2 text-label text-muted-foreground">${bt.shellBody}</p>
+        </div>
+      </div>
     </ProductAppShell>
   ),
 };
@@ -2898,7 +2998,12 @@ function localizeComponentKitSource(code, defaultLocale = 'zh-CN') {
   return out;
 }
 
-function scaffoldProductLayers(packDir, manifest, analysis = null, { force = false, catalogAudit = null } = {}) {
+function scaffoldProductLayers(
+  packDir,
+  manifest,
+  analysis = null,
+  { force = false, catalogAudit = null, includeGenericBlocksAndTemplates = true } = {}
+) {
   const navItems = buildNavItemsFromAnalysis(analysis);
   const navGroups = buildNavGroupsFromAnalysis(analysis, navItems);
   const routeRows = buildRouteRowsFromAnalysis(manifest, analysis);
@@ -2912,20 +3017,46 @@ function scaffoldProductLayers(packDir, manifest, analysis = null, { force = fal
     }
   }
 
+  const hasMeasuredFooter = Boolean(
+    analysis &&
+    analysis.footer &&
+    ((analysis.footer.groups && analysis.footer.groups.length > 0) ||
+      (analysis.footer.flatLinks && analysis.footer.flatLinks.length > 0) ||
+      (analysis.footer.legalLinks && analysis.footer.legalLinks.length > 0))
+  );
+
   // 仅保留 Blocks 与 Templates Stories，Components Stories 全部由 68 项生成器产出
+  const allExtraStories = generateAllStories(catalogAudit, manifest);
   const blockAndTemplateStories = {};
-  for (const [k, v] of Object.entries(generateAllStories(catalogAudit, manifest))) {
-    if (!k.startsWith('stories/components/')) {
-      blockAndTemplateStories[k] = v;
+  const hasSidebar = (manifest.layout && manifest.layout.archetype) !== 'top-only';
+  for (const [k, v] of Object.entries(allExtraStories)) {
+    if (k.startsWith('stories/components/')) continue;
+    if (!includeGenericBlocksAndTemplates) {
+      if (k === 'stories/blocks/AppShell.stories.tsx' || (hasSidebar && k === 'stories/blocks/SideNav.stories.tsx')) {
+        blockAndTemplateStories[k] = v;
+      }
+      continue;
     }
+    blockAndTemplateStories[k] = v;
+  }
+  if (hasMeasuredFooter && !hasSidebar) {
+    blockAndTemplateStories['stories/blocks/Footer.stories.tsx'] = `import * as React from "react";
+import type { Meta, StoryObj } from "@storybook/react";
+import { ProductFooter } from "../../blocks/app-shell";
+const meta: Meta = { title: "Blocks/Footer", parameters: { layout: "fullscreen" } };
+export default meta;
+export const Default: StoryObj = {
+  render: () => <ProductFooter />,
+};
+`;
   }
 
   const files = {
     ...kitFiles,
     'components/brand-logo.tsx': generateBrandLogoTsx(manifest, analysis),
-    'blocks/app-shell.tsx': generateAppShellTsx(manifest, navItems, navGroups),
-    'blocks/core-blocks.tsx': generateCoreBlocksTsx(manifest),
-    ...generateTemplatesFiles(manifest, routeRows),
+    'blocks/app-shell.tsx': generateAppShellTsx(manifest, navItems, navGroups, analysis),
+    ...(includeGenericBlocksAndTemplates ? { 'blocks/core-blocks.tsx': generateCoreBlocksTsx(manifest) } : {}),
+    ...(includeGenericBlocksAndTemplates ? generateTemplatesFiles(manifest, routeRows) : {}),
     ...generateFoundationsStories(manifest, analysis),
     ...generateAllComponentStories(catalogAudit, manifest),
     ...blockAndTemplateStories,
@@ -2938,7 +3069,12 @@ function scaffoldProductLayers(packDir, manifest, analysis = null, { force = fal
     }
   }
 
-  return { created, navCount: navItems.length, routeCount: routeRows.length };
+  return {
+    created,
+    navCount: navItems.length,
+    routeCount: routeRows.length,
+    includeGenericBlocksAndTemplates,
+  };
 }
 
 module.exports = { scaffoldProductLayers };

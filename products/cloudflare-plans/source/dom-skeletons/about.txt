@@ -1,0 +1,562 @@
+<div>
+<div>
+<div></div>
+<div></div>
+</div>
+<div>
+<icon>
+<div></div>
+<div></div>
+</div>
+</div>
+<div>
+<header>
+<div></div>
+<div>
+<div>
+<a aria-label="Cloudflare logo" href="/">
+<icon>
+<div>
+<icon>
+</div>
+</a>
+</div>
+<div>
+<astro-island><div><div><nav aria-label="Main navigation"><div><div><div></div><a aria-expanded="false" aria-haspopup="true" href="/products/">Products<icon></a><a aria-expanded="false" aria-haspopup="true" href="/solutions/">Solutions<icon></a><a aria-expanded="false" aria-haspopup="true" href="/resource-hub/">Resources<icon></a><a href="/plans/">Pricing</a></div></div></nav></div></div></astro-island>
+</div>
+<div>
+<div>
+<div>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/login">Login</a>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/"> Dashboard </a>
+<a data-slot="button" type="button" href="/resource/contact-enterprise-sales/">Contact sales</a>
+<button aria-label="Search Cloudflare" data-slot="button" type="button">
+<icon>
+</button>
+</div>
+</div>
+<div>
+<a data-slot="button" href="https://dash.cloudflare.com/sign-up">Start building</a>
+<a data-slot="button" href="https://dash.cloudflare.com/"> Dashboard </a>
+<astro-island><div><a data-slot="button" href="https://dash.cloudflare.com/login">Login</a></div><div><button aria-label="Search Cloudflare" data-slot="button" type="button"><icon></button></div><button aria-expanded="false" aria-label="Open menu" data-slot="button" type="button"><span data-state="a"><span><icon></span><span><icon></span></span></button></astro-island>
+</div>
+</div>
+</div>
+</header>
+</div>
+<main>
+<div>
+<section>
+<div>
+<astro-island><div><icon><icon></div></astro-island>
+<div>
+<astro-island><icon></astro-island>
+<div>
+<figure>
+<astro-island><img type="image"></astro-island>
+</figure>
+<div>
+<div>
+<h1 type="text"> Help us build a better Internet </h1>
+<p type="text"> We have our eyes set on an ambitious goal — to help build a better Internet. We believe that with our talented team, smart technology, and engaged users we can solve some of the biggest problems on the Internet. Just how big? </p>
+<div>
+<a data-slot="button" type="text" href="/our-story/">
+<span type="text"> Read our story </span>
+</a>
+<a data-slot="button" type="text" href="/careers/">
+<span type="text"> See open positions </span>
+</a>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section><section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<section>
+<div>
+<div>
+<div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Push to deploy</strong>
+</p>
+<p type="text">
+<astro-island><span>Anytime we push code, it automatically affects </span><strong>millions of Internet properties</strong><span> within seconds, with zero downtime.</span></astro-island>
+</p>
+</div>
+</div><div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Constant growth</strong>
+</p>
+<p type="text">
+<astro-island><span>Every day, </span><strong>thousands of new customers</strong><span> sign up for Cloudflare — from independent developers to the world&#x27;s largest enterprises.</span></astro-island>
+</p>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Massive scale</strong>
+</p>
+<p type="text">
+<astro-island><span>We serve an average of </span><strong>102 million HTTP requests per second</strong><span>, and proxy roughly 20% of the web&#x27;s traffic.</span></astro-island>
+</p>
+</div>
+</div><div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Global reach</strong>
+</p>
+<p type="text">
+<astro-island><span>We serve data from </span><strong>335 cities in over 125 countries</strong><span> — putting our network within milliseconds of nearly everyone on Earth.</span></astro-island>
+</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<section><div><div><h3 type="text">One connectivity cloud<astro-island><button type="button"><icon><icon></button></astro-island></h3><p type="text">Sixty-plus services across SASE, application security, performance, and full-stack development — all on the same global network.</p></div></div></section>
+<section>
+<div>
+<div>
+<div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<astro-island><icon></astro-island>
+</div><div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>SASE and SSE</strong>
+</p>
+<p type="text">
+<astro-island><span>Connect and secure your employees, contractors, devices, networks, apps, and data everywhere they live. Deliver Internet-native Zero Trust security and simplify your journey to a unified SSE or SASE.</span></astro-island>
+</p>
+<a aria-label="Learn more about SASE and SSE" data-slot="button" type="text" href="/sase/">Learn more<icon></a>
+</div>
+</div><div>
+<div>
+<astro-island><icon></astro-island>
+</div><div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Fast app delivery and network infrastructure</strong>
+</p>
+<p type="text">
+<astro-island><span>Give your digital products top-notch security, reliability, and performance for customers everywhere. Reduce risk with built-in threat intelligence drawn from proxying ~20% of the web.</span></astro-island>
+</p>
+<a data-slot="button" type="text" href="/solutions/">Learn more<icon></a>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<astro-island><icon></astro-island>
+</div><div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Full-stack development</strong>
+</p>
+<p type="text">
+<astro-island><span>Build and deploy full-stack applications everywhere, thanks to integrated compute, storage, and networking. Skip time-wasting steps and ship faster with services that scale automatically.</span></astro-island>
+</p>
+<a aria-label="Learn more about Full-stack development" data-slot="button" type="text" href="/products/">Learn more<icon></a>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<div>
+<section>
+<div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<div>
+<img>
+</div>
+<div>
+<h4 type="text">Our story</h4>
+<div type="text">
+<astro-island><span>Cloudflare started as a simple application to find the source of email spam. From there it grew into a service that protects websites from all manner of attacks, while simultaneously optimizing performance. Today, we&#x27;re one connectivity cloud helping organizations of every size build a better Internet — for their employees, their customers, and themselves.</span></astro-island>
+</div>
+<div>
+<a data-slot="button" type="text" href="/our-story/">
+<span type="text"> Read our founding story </span>
+</a>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<section>
+<div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<div>
+<img>
+</div>
+<div>
+<h4 type="text">Our IPO</h4>
+<div type="text">
+<astro-island><span>Cloudflare&#x27;s global cloud platform delivers a wide range of network services to businesses of all sizes around the world — making them more secure while enhancing performance and reliability of their critical Internet properties. On </span><strong>13 September 2019</strong><span>, Cloudflare made its debut on the public market as it rang the bell at the New York Stock Exchange and became a publicly traded company </span><strong>(NYSE: NET)</strong><span>.</span></astro-island>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<section>
+<div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<div>
+<img>
+</div>
+<div>
+<h4 type="text">Meet the team</h4>
+<div type="text">
+<astro-island><span>We are still an engineering company at our core, but we need passionate people in every part of our company. From sales and support to marketing and business development, we&#x27;re always looking for valuable team members that want to make an impact and help build a better Internet.</span></astro-island>
+</div>
+<div>
+<a data-slot="button" type="text" href="/careers/">
+<span type="text"> Explore open roles </span>
+</a>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+</div>
+<section><div><div><h3 type="text">Where we work<astro-island><button type="button"><icon><icon></button></astro-island></h3><p type="text">Cloudflare has 18 offices around the world — and we're hiring across every one of them.</p></div></div></section>
+<section>
+<div>
+<div>
+<div>
+<astro-island><div><div><div><canvas></canvas></div></div><div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div></div><div><div><div><div><h6>HQ</h6><p>Where Cloudflare was founded in 2009 — and where it all started.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div><div><div><h6>EMEA</h6><p>Our European headquarters — serving customers from Lisbon to Dubai.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div><div><div><h6>APAC</h6><p>Our Asia-Pacific hub — connecting customers across 15+ time zones.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div></div></div></astro-island>
+</div>
+</div>
+<div>
+<div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<div>
+<p type="text"> San Francisco (HQ) </p>
+<small type="text"> 101 Townsend St. San Francisco, CA 94107 </small>
+</div>
+</div><div>
+<div>
+<p type="text"> Austin </p>
+<small type="text"> 405 Comal St. Austin, TX 78702 </small>
+</div>
+</div><div>
+<div>
+<p type="text"> Champaign </p>
+<small type="text"> 301 N Neil St Suite 440, Champaign, IL 61820 </small>
+</div>
+</div><div>
+<div>
+<p type="text"> New York City </p>
+<small type="text"> 1 World Trade Center, 88th Floor, New York, NY 10007 </small>
+</div>
+</div><div>
+<div>
+<p type="text"> Washington DC </p>
+<small type="text"> 900 19th Street, N.W., Suite 375, Washington, DC 20006 </small>
+</div>
+</div><div>
+<div>
+<p type="text"> Mexico City </p>
+<small type="text"> Viaducto Rio Becerra 27 piso 10, Colonia Nápoles, Alcaldía Benito Juárez, C.P. 03810, Ciudad de México </small>
+</div>
+</div><div>
+<div>
+<p type="text"> London </p>
+<small type="text"> County Hall / The Riverside Building, Belvedere Road, London, SE1 7PB </small>
+</div>
+</div><div>
+<div>
+<p type="text"> Paris </p>
+<small type="text"> 6 Place de la Madeleine, 75008 Paris </small>
+</div>
+</div><div>
+<div>
+<p type="text"> Lisbon </p>
+<small type="text"> Av. da Índia 10, 6º Piso, 1300-249 Lisboa, Portugal </small>
+</div>
+</div><div>
+<div>
+<p type="text"> Munich </p>
+<small type="text"> Rosenheimer Straße 143C, 8th floor, 81671 München, Germany </small>
+</div>
+</div><div>
+<div>
+<p type="text"> Brussels </p>
+<small type="text"> Rue de la Loi 38, 1000 Bruxelles </small>
+</div>
+</div><div>
+<div>
+<p type="text"> Dubai </p>
+<small type="text"> DIC Building 15, Offices G10-11, Dubai Internet City </small>
+</div>
+</div><div>
+<div>
+<p type="text"> Bengaluru </p>
+<small type="text"> 2nd Floor, TS Suites, Godrej Centre, Old Madras Road, Bengaluru, Karnataka 560038 </small>
+</div>
+</div><div>
+<div>
+<p type="text"> Singapore </p>
+<small type="text"> 182 Cecil Street, Frasers Tower #35-01, Singapore 069547 </small>
+</div>
+</div><div>
+<div>
+<p type="text"> Beijing </p>
+<small type="text"> 16 South Guangshun Street, Donghuang Building 17th Floor, Chaoyang District, Beijing 100015 </small>
+</div>
+</div><div>
+<div>
+<p type="text"> Tokyo </p>
+<small type="text"> Level 26, Kyobashi Edo Grand, 2-2-1 Kyobashi, Chuo-ku, Tokyo, 104-0031 </small>
+</div>
+</div><div>
+<div>
+<p type="text"> Seoul </p>
+<small type="text"> Suite 06B105, 6F, 55, Seocho-daero 77-gil, Seocho-gu 06611, Korea </small>
+</div>
+</div><div>
+<div>
+<p type="text"> Sydney </p>
+<small type="text"> 388 George Street, Sydney, NSW 2000 </small>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<section>
+<astro-island><div><icon><icon></div></astro-island>
+<div>
+<div>
+<div>
+<div></div>
+<astro-island><div><div><div><div><div></div><div></div><div></div><div></div></div></div><div><div><div></div><div></div><div></div><div></div></div></div></div></div></astro-island>
+<div>
+<h1 type="text">Build without boundaries</h1>
+<p type="text"> Join thousands of developers who&#39;ve eliminated infrastructure complexity and deployed globally with Cloudflare. Start building for free — no credit card required. </p>
+<div>
+<astro-island><a data-slot="button" type="text" href="https://dash.cloudflare.com/sign-up"><astro-slot>
+<span type="text"> Start building for free </span>
+</astro-slot></a></astro-island>
+<astro-island><a data-slot="button" type="text" href="https://developers.cloudflare.com/"><astro-slot>
+<span type="text"> View docs </span>
+</astro-slot></a></astro-island>
+</div>
+</div>
+</div>
+<div>
+<astro-island><template><span>
+<icon>
+<span type="text"> No cold starts or region complexity </span>
+</span><span>
+<icon>
+<span type="text"> SASE and Zero Trust without the complexity </span>
+</span><span>
+<icon>
+<span type="text"> Deploy to 330+ cities instantly </span>
+</span><span>
+<icon>
+<span type="text"> Defend against the Internet&#39;s biggest DDoS attacks </span>
+</span><span>
+<icon>
+<span type="text"> Predictable pricing without surprises </span>
+</span><span>
+<icon>
+<span type="text"> Identity-aware Zero Trust access that retires your VPN </span>
+</span><span>
+<icon>
+<span type="text"> Battle-tested infrastructure powering millions </span>
+</span><span>
+<icon>
+<span type="text"> CDN, WAF, and DNS faster than the public Internet </span>
+</span><span>
+<icon>
+<span type="text"> No cold starts or region complexity </span>
+</span><span>
+<icon>
+<span type="text"> SASE and Zero Trust without the complexity </span>
+</span><span>
+<icon>
+<span type="text"> Deploy to 330+ cities instantly </span>
+</span><span>
+<icon>
+<span type="text"> Defend against the Internet&#39;s biggest DDoS attacks </span>
+</span><span>
+<icon>
+<span type="text"> Predictable pricing without surprises </span>
+</span><span>
+<icon>
+<span type="text"> Identity-aware Zero Trust access that retires your VPN </span>
+</span><span>
+<icon>
+<span type="text"> Battle-tested infrastructure powering millions </span>
+</span><span>
+<icon>
+<span type="text"> CDN, WAF, and DNS faster than the public Internet </span>
+</span></template></astro-island>
+</div>
+</div>
+</div>
+</section>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+</div>
+</main>
+<div>
+<footer>
+<div>
+<div>
+<div>
+<div>
+<icon>
+</div>
+</div>
+<div>
+<div>
+<div>
+<div>
+<span> Getting started </span>
+</div>
+<a type="footer" href="/plans/"> Plans </a><a type="footer" href="/resource/contact-enterprise-sales/"> Contact sales </a><a type="footer" href="/partners/"> Partners </a><a type="footer" href="https://partnerlocator.cloudflare.com/dashboard"> Find a partner </a><a type="footer" href="/startups/"> Startups </a><a type="footer" href="/under-attack-hotline/"> Under attack? </a><a type="footer" href="/domains/"> Domain name search </a>
+</div><div>
+<div>
+<span> Company </span>
+</div>
+<a type="footer" href="/about/"> About </a><a type="footer" href="/careers/"> Careers </a><a type="footer" href="https://cloudflare.net/"> Investors </a><a type="footer" href="/press/"> Press </a><a type="footer" href="/press/press-kit/"> Press kit </a><a type="footer" href="/network/"> Global network </a>
+</div>
+</div><div>
+<div>
+<div>
+<span> Public interest </span>
+</div>
+<a type="footer" href="/galileo/"> Project Galileo </a><a type="footer" href="/athenian/"> Athenian Project </a><a type="footer" href="/campaigns/"> Cloudflare for Campaigns </a><a type="footer" href="/fair-shot/"> Project Fairshot </a><a type="footer" href="/impact/"> Impact </a>
+</div><div>
+<div>
+<span> Compliance </span>
+</div>
+<a type="footer" href="/trust-hub/compliance-resources/"> Compliance resources </a><a type="footer" href="/trust-hub/"> Trust Hub </a><a type="footer" href="/trust-hub/gdpr/"> Data Protection </a><a type="footer" href="/trust-hub/responsible-ai/"> Responsible AI </a><a type="footer" href="/transparency/"> Transparency report </a><a type="footer" href="/trust-hub/abuse-approach/"> Report abuse </a>
+</div>
+</div><div>
+<div>
+<div>
+<span> Resources </span>
+</div>
+<a type="footer" href="/resource/app-innovation-report/"> App innovation report </a><a type="footer" href="https://radar.cloudflare.com/"> Cloudflare Radar </a><a type="footer" href="/case-studies/"> Case studies </a><a type="footer" href="https://www.cloudflarestatus.com/"> Status </a><a type="footer" href="https://support.cloudflare.com/"> Support </a><a type="footer" href="/events/"> Events </a><a type="footer" href="https://blog.cloudflare.com/"> Blog </a>
+</div><div>
+<div>
+<span> Developers </span>
+</div>
+<a type="footer" href="https://developers.cloudflare.com/"> Documentation </a><a type="footer" href="/learning/"> Learning center </a><a type="footer" href="/community/"> Community </a>
+</div>
+</div><div>
+<div>
+<div>
+<span> Solutions </span>
+</div>
+<a type="footer" href="/sase/"> SSE and SASE platform </a>
+</div>
+</div>
+<div>
+<astro-island><a data-slot="button" type="button" href="https://dash.cloudflare.com/sign-up"><astro-slot> Start Building </astro-slot><icon></a></astro-island>
+<astro-island><a data-slot="button" type="button" href="https://dash.cloudflare.com/login"><astro-slot> Log In </astro-slot><icon></a></astro-island>
+</div>
+</div>
+<div>
+<div>
+<icon>
+</div>
+</div>
+</div>
+<div>
+<icon>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<div>
+<span>© 2026 Cloudflare, Inc.</span>
+<div>
+<div>
+<a href="/policies/privacy/">Privacy policy</a><span>|</span>
+<a href="https://www.cloudflare.com/disclosure/">Report security issues</a><span>|</span>
+<a href="/policies/terms/">Terms of use</a><span>|</span>
+<a href="https://www.cloudflare.com/trademark/">Trademark</a>
+</div>
+<span>|</span>
+<astro-island><button type="button"><icon><span>Your privacy choices</span></button></astro-island>
+</div>
+</div>
+</div>
+</div>
+</footer>
+</div>
+<search-modal-snippet placeholder="Search Cloudflare..."></search-modal-snippet>

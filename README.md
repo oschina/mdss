@@ -12,7 +12,7 @@ MDSS 现已从单一产品规范库演进为 **「产品无关通用底座 (`cor
 ## 核心架构与工作闭环
 
 ```text
-1. 建档与补料 (onboard-product.js)  --> 网址实测 / 预设 / Figma / 文档 -> 生成 products/<id>/
+1. 两阶段建档 (onboard-product.js + AI 阶段2) --> 阶段1浏览器实测 Tokens/Logo/AppShell/页面区块 -> 阶段2 AI 抽象源站专属 Blocks/Templates
 2. 编译与检索 (compile-pack / mdss-build.js) --> 唯一源头编译 CSS + 智能匹配模板或通用骨架
 3. 打包与落地 (mdss-build.js --bundle / scan-repo.js) --> 新项目一键打包带走 / 老项目扫描复用宿主
 4. 自动质检与沉淀 (verify-page.js / evolve-pack.js) --> 红黄牌拦截自修 + 纠错记规矩 + 定期体检

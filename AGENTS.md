@@ -22,6 +22,9 @@
 
 ## 页面
 
+**通过 `--url` 为新产品建档时必须完成“两阶段闭环”，绝不允许跑完阶段 1 脚本就直接汇报“档案已就绪”。**
+阶段 1（`onboard-product.js`）仅负责确定性实测（Foundations Token、源站真实 `brand-logo.tsx` 与 `app-shell.tsx`、`source/page-sections.json`、整页参考截图与 `source/synthesis-brief.md`）；若生成了 `source/synthesis-brief.md`，必须紧接着执行阶段 2，读取实测区块与截图为该产品抽象真实专属的 `blocks/`、`templates/`、对应 Stories 并补齐 `domain.md`，再经 `verify-page.js --strict` 门禁通过后才算建档完成。
+
 **日常使用 MDSS 生成的新页面必须输出到独立交付区（`output/<产品ID>/<page-slug>/page.tsx` 或用户指定的业务工程路径），严禁未经审核直接写入 `products/<产品ID>/templates/`、`stories/` 或擅自修改 `products/<产品ID>/blocks/` 官方积木。**
 `products/<产品ID>/` 是团队共享的官方设计系统资产库，而日常需求画出的页面是待验收交付物；只有用户在预览满意并明确同意沉淀时，才通过 `node scripts/evolve-pack.js promote-template|promote-block|promote-component` 经门禁正式入库（每次变更会自动递增 `manifest.json` 版本号并保存本地回退快照，随时可用 `history` / `rollback` 复原；团队多人协作时优先使用 `node scripts/evolve-pack.js ... --propose` 切出提案分支提 PR 经 Owner 审批合入）。
 

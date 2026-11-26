@@ -24,6 +24,20 @@
       "label": "线上网址实测 (https://www.cloudflare.com/plans/) [browser-rendered]",
       "url": "https://www.cloudflare.com/plans/",
       "capturedAt": "2026-11-26"
+    },
+    {
+      "type": "url",
+      "trustLevel": "measured",
+      "label": "线上网址实测 (https://www.cloudflare.com/plans/) [browser-rendered]",
+      "url": "https://www.cloudflare.com/plans/",
+      "capturedAt": "2026-11-26"
+    },
+    {
+      "type": "url",
+      "trustLevel": "measured",
+      "label": "线上网址实测 (https://www.cloudflare.com/plans/) [browser-rendered]",
+      "url": "https://www.cloudflare.com/plans/",
+      "capturedAt": "2026-11-26"
     }
   ],
   "provenance": {
@@ -80,12 +94,24 @@
     "templates": "templates/README.md",
     "siteMap": "source/site-map.json",
     "storybook": ".storybook",
-    "referenceScreenshot": "source/reference-desktop.png"
+    "referenceScreenshot": "source/reference-desktop.png",
+    "referenceFullPageScreenshot": "source/reference-fullpage.png",
+    "synthesisBrief": "source/synthesis-brief.md"
   },
   "changelog": [
     {
       "date": "2026-11-26",
       "summary": "初次建档（基线预设：enterprise-neutral）",
+      "author": "onboard-product"
+    },
+    {
+      "date": "2026-11-26",
+      "summary": "增量补料更新：升级 0 项样式，拦截 0 项人工拍板冲突",
+      "author": "onboard-product"
+    },
+    {
+      "date": "2026-11-26",
+      "summary": "增量补料更新：升级 0 项样式，拦截 0 项人工拍板冲突",
       "author": "onboard-product"
     }
   ],
@@ -101,7 +127,8 @@
     "shellSurface": "flush",
     "mainMargin": "0px",
     "mainRadius": "0px",
-    "sidebarDivider": true
+    "sidebarDivider": true,
+    "hasFooter": true
   },
   "defaultTheme": "light"
 }

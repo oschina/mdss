@@ -17,7 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { compileProductPack } = require('./compile-pack.js');
 const { scaffoldProductLayers } = require('./scaffold-product-layers.js');
-const { probeUrlWithBrowser, isBrowserProbeAvailable } = require('./browser-probe.js');
+const { probeUrlWithBrowser, probeMultiPagesSections, isBrowserProbeAvailable } = require('./browser-probe.js');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const PRODUCTS_DIR = path.join(REPO_ROOT, 'products');
@@ -727,7 +727,7 @@ function probeComponentSpecs(pageHtmlList = [], combinedCss = '') {
 /**
  * 通用无损 DOM 语义骨架提取：剥离脚本/样式与长 SVG 路径，保留层级、交互语义属性与短文本，供 AI 开放式发现站点特有组件
  */
-function extractDomSkeleton(html, maxChars = 6000) {
+function extractDomSkeleton(html, maxChars = 24000) {
   const body = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] || html;
   const cleaned = body
     .replace(/<script[\s\S]*?<\/script>/gi, '')
@@ -1294,6 +1294,20 @@ function applyBrowserProbeToAnalysis(analysis, probeData) {
     analysis.logos = otherLogos;
   }
 
+  if (probeData.screenshotSaved) {
+    analysis.referenceScreenshot = 'source/reference-desktop.png';
+  }
+  if (probeData.fullPageScreenshotSaved) {
+    analysis.referenceFullPageScreenshot = 'source/reference-fullpage.png';
+  }
+  if (probeData.footer) {
+    analysis.footer = probeData.footer;
+    if (analysis.layout) analysis.layout.hasFooter = true;
+  }
+  if (Array.isArray(probeData.pageSections) && probeData.pageSections.length > 0) {
+    analysis.pageSections = probeData.pageSections;
+  }
+
   analysis.measured = m;
   return analysis;
 }
@@ -1304,8 +1318,8 @@ function applyBrowserProbeToAnalysis(analysis, probeData) {
 async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
   const opts =
     typeof optionsOrTimeout === 'number'
-      ? { timeoutMs: optionsOrTimeout, crawl: true, maxPages: 20, useBrowser: true, screenshotPath: null }
-      : { timeoutMs: 15000, crawl: true, maxPages: 20, useBrowser: true, screenshotPath: null, ...optionsOrTimeout };
+      ? { timeoutMs: optionsOrTimeout, crawl: true, maxPages: 20, probePages: 6, useBrowser: true, screenshotPath: null, fullPageScreenshotPath: null, screenshotsDir: null }
+      : { timeoutMs: 15000, crawl: true, maxPages: 20, probePages: 6, useBrowser: true, screenshotPath: null, fullPageScreenshotPath: null, screenshotsDir: null, ...optionsOrTimeout };
 
   const fetchText = async (u, ms = opts.timeoutMs, retries = 0) => {
     for (let attempt = 0; attempt <= retries; attempt++) {
@@ -1372,6 +1386,7 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
     const probeRes = await probeUrlWithBrowser(targetUrl, {
       timeoutMs: Math.max(opts.timeoutMs, 20000),
       screenshotPath: opts.screenshotPath || null,
+      fullPageScreenshotPath: opts.fullPageScreenshotPath || null,
     });
     if (probeRes.ok && probeRes.data) {
       browserProbeData = probeRes.data;
@@ -1446,10 +1461,66 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
         browserProbeData
       );
       analysis.componentSpecs = probeComponentSpecs(scannedHtmls, fullCss);
-      analysis.domSkeletons = scannedHtmls.slice(0, 8).map((p) => ({
+      analysis.domSkeletons = scannedHtmls.slice(0, 12).map((p) => ({
         route: p.route,
         skeleton: extractDomSkeleton(p.html),
       }));
+
+      // 多页复用 Headless Chrome 实测：自动扩展同源一级导航与代表页面区块及长截图
+      if (opts.useBrowser !== false && isBrowserProbeAvailable() && (opts.probePages || 1) > 1 && origin) {
+        const entryRouteNorm = (analysis.entryPage.route || '/').replace(/\/+$/, '') || '/';
+        const picked = [];
+        const seenNorm = new Set([entryRouteNorm]);
+        const tryAdd = (rawHref) => {
+          if (!rawHref || !rawHref.startsWith('/')) return;
+          const norm = rawHref.replace(/\/+$/, '') || '/';
+          if (seenNorm.has(norm)) return;
+          if (picked.length >= Math.max(0, (opts.probePages || 6) - 1)) return;
+          seenNorm.add(norm);
+          const slug = norm === '/' ? 'index' : norm.replace(/^\/+/, '').replace(/[^a-zA-Z0-9_-]+/g, '_');
+          picked.push({
+            route: rawHref,
+            url: new URL(rawHref, origin).toString(),
+            slug,
+          });
+        };
+        // 1. 优先顶栏一级导航页
+        for (const nav of (analysis.entryPage.navItems || [])) {
+          tryAdd(nav.href);
+        }
+        // 2. 其次首页 `/`
+        tryAdd('/');
+        // 3. 再按不同页面类型补充代表页
+        const seenTypes = new Set([analysis.entryPage.pageType]);
+        for (const sp of scannedPages) {
+          if (!seenTypes.has(sp.pageType)) {
+            seenTypes.add(sp.pageType);
+            tryAdd(sp.route);
+          }
+        }
+        for (const sp of scannedPages) {
+          tryAdd(sp.route);
+        }
+
+        if (picked.length > 0) {
+          const extraPageProbes = await probeMultiPagesSections(picked, {
+            timeoutMs: Math.min(opts.timeoutMs, 15000),
+            screenshotsDir: opts.screenshotsDir || null,
+          });
+          analysis.multiPageSections = [
+            {
+              route: analysis.entryPage.route || '/',
+              url: targetUrl,
+              slug: entryRouteNorm === '/' ? 'index' : entryRouteNorm.replace(/^\/+/, '').replace(/[^a-zA-Z0-9_-]+/g, '_'),
+              title: analysis.title,
+              screenshot: analysis.referenceFullPageScreenshot || analysis.referenceScreenshot || null,
+              sectionCount: (analysis.pageSections || []).length,
+              sections: analysis.pageSections || [],
+            },
+            ...extraPageProbes,
+          ];
+        }
+      }
     }
   }
   if (!analysis.catalogAudit) {
@@ -1664,7 +1735,89 @@ function renderEvidenceMarkdown(analysis, fallbackReason = null) {
   return lines.join('\n');
 }
 
-function renderThreeLayerInventories(manifest, analysis) {
+function renderSynthesisBriefMarkdown(manifest, analysis, tokens) {
+  const layout = (analysis && analysis.layout) || manifest.layout || {};
+  const multiPages = (analysis && analysis.multiPageSections) || (analysis && analysis.pageSections ? [{
+    route: (analysis.entryPage && analysis.entryPage.route) || '/',
+    title: analysis.title,
+    screenshot: analysis.referenceFullPageScreenshot || analysis.referenceScreenshot || null,
+    sections: analysis.pageSections,
+  }] : []);
+  const footer = (analysis && analysis.footer) || null;
+  const pages = (analysis && analysis.sitePages) || [];
+  const lightReq = (tokens && tokens.required && tokens.required.light) || {};
+  const darkReq = (tokens && tokens.required && tokens.required.dark) || {};
+  const layoutTokens = (tokens && tokens.defaults && tokens.defaults.layout) || {};
+
+  const lines = [
+    `# ${manifest.name} — 阶段 2 语义抽象任务简报 (source/synthesis-brief.md)`,
+    '',
+    `> 生成时间：${todayStr()} | 产品 ID：\`${manifest.id}\` | 默认语言：\`${manifest.defaultLocale || 'zh-CN'}\` | 默认主题：\`${manifest.defaultTheme || 'light'}\``,
+    '> **强制要求**：阶段 1 脚本仅完成了 Foundations Token、真实 BrandLogo、真实 AppShell（含 Footer）与多页源站实测证据抓取。**请不要直接向用户汇报“建档完成”**，请立即基于下方多页实测素材完成阶段 2，按**全站覆盖率**抽象所有真实可复用的产品专属 Blocks、Templates、对应 Stories 并填实 `domain.md`。',
+    '',
+    '## 1. 阶段 1 已实测的设计基线',
+    `- **浅色主色 / 背景 / 文字**：\`${lightReq['--primary'] || '-'}\` / \`${lightReq['--background'] || '-'}\` / \`${lightReq['--foreground'] || '-'}\``,
+    `- **暗色主色 / 背景 / 文字**：\`${darkReq['--primary'] || '-'}\` / \`${darkReq['--background'] || '-'}\` / \`${darkReq['--foreground'] || '-'}\``,
+    `- **控件圆角 / 卡片圆角 / 按钮高度**：\`${layoutTokens['--radius-control'] || '默认'}\` / \`${layoutTokens['--radius-card'] || '默认'}\` / \`${layoutTokens['--button-height'] || '默认'}\``,
+    `- **壳层与顶栏**：\`${layout.archetype || 'top-only'}\` | 顶栏高度 \`${layout.headerHeight || '56px'}\` | 导航对齐 \`${layout.navAlignment || 'left'}\` | 顶栏搜索 \`${layout.hasHeaderSearch ? '有' : '无'}\` | 实测页脚 \`${footer ? `有 (${(footer.groups || []).length} 组链接)` : '无'}\``,
+    ...(analysis && analysis.referenceScreenshot ? [`- **入口页首屏截图**：\`products/${manifest.id}/${analysis.referenceScreenshot}\``] : []),
+    ...(analysis && analysis.referenceFullPageScreenshot ? [`- **入口页整页长截图**：\`products/${manifest.id}/${analysis.referenceFullPageScreenshot}\``] : []),
+    `- **多页区块结构数据**：\`products/${manifest.id}/source/page-sections.json\`（已实测 **${multiPages.length}** 个代表页面）`,
+    `- **多页截图目录**：\`products/${manifest.id}/source/screenshots/\``,
+    `- **页面 DOM 骨架**：\`products/${manifest.id}/source/dom-skeletons/\``,
+    '',
+    '## 2. 源站多页实测真实业务区块（跨页归并去重，完整抽象为 `blocks/*.tsx`）',
+  ];
+
+  if (multiPages.length === 0) {
+    lines.push('- 未扫描到明确 `<section>` 分块，请直接阅读 `source/dom-skeletons/` 与参考截图识别源站核心区块。');
+  } else {
+    multiPages.forEach((mp) => {
+      lines.push(
+        '',
+        `### 路由 \`${mp.route}\`${mp.title ? ` — ${mp.title}` : ''}${mp.screenshot ? `（截图：\`products/${manifest.id}/${mp.screenshot}\`）` : ''}`
+      );
+      const secs = mp.sections || [];
+      if (secs.length === 0) {
+        lines.push('- 该页未检出标准 `<section>` 节点，请参考对应截图与 `source/dom-skeletons/`。');
+      } else {
+        lines.push('| # | 推断类型 | 真实标题 | 布局形态 | 交互特征 | 关键 CTA / 子项 |', '|---:|---|---|---|---|---|');
+        secs.forEach((s) => {
+          const feats = [
+            s.hasTable ? 'Table' : null,
+            s.hasTabs ? 'Tabs' : null,
+            s.hasAccordion ? 'Accordion' : null,
+            s.hasForm ? 'Form' : null,
+          ].filter(Boolean).join(', ') || '-';
+          const detail = [...(s.ctaTexts || []).slice(0, 2), ...(s.sampleItems || []).slice(0, 3)].join(' · ') || '-';
+          lines.push(`| ${s.index} | \`${s.kind}\` | ${(s.heading || '-').replace(/\|/g, '\\|')} | \`${s.layoutHint}\` (${s.cardCount}项) | ${feats} | ${detail.replace(/\|/g, '\\|')} |`);
+        });
+      }
+    });
+  }
+
+  lines.push('', '## 3. 源站已发现代表路由清单');
+  if (pages.length === 0) {
+    lines.push('- 入口页 `/`');
+  } else {
+    pages.slice(0, 12).forEach((p) => {
+      lines.push(`- \`${p.route}\` (${p.pageType}) — ${p.title || '-'}`);
+    });
+  }
+
+  lines.push(
+    '',
+    '## 4. 阶段 2 必须交付的清单（按全站覆盖率驱动，不设人为数量上限）',
+    `1. **全站真实业务区块 (\`products/${manifest.id}/blocks/\`)**：通读上述所有代表页面的实测区块与截图，跨页去重并归并同类区块——源站有多少种真实可复用的业务区块（Hero、定价卡、特性对比矩阵、客户证言/Logo 墙、解决方案/产品能力网格、资源卡片、FAQ 折叠、CTA 横幅等），就完整抽象出多少个高复用 TSX 区块，100% 消费本产品 \`components/\` 与 \`semantic.css\` 语义 Token，并配套创建 \`stories/blocks/<BlockName>.stories.tsx\` 与更新 \`blocks/README.md\`。`,
+    `2. **覆盖核心路由的真实页面模板 (\`products/${manifest.id}/templates/\`)**：用 \`ProductAppShell\`（含实测 Header 与 Footer）+ 上述真实 Blocks，为每个实测代表页面拼装对应的完整页面模板，并配套创建 \`stories/templates/<TemplateName>.stories.tsx\` 与更新 \`templates/README.md\`。`,
+    `3. **真实业务词典 (\`products/${manifest.id}/domain.md\`)**：根据多页实测内容补齐核心业务实体、真实术语与文案风格，替换默认占位说明。`,
+    `4. **门禁验证**：对新建的 Blocks / Templates 逐个运行 \`node scripts/verify-page.js <文件> --product ${manifest.id} --strict\` 确保零 P0/P1 违规。`,
+    ''
+  );
+  return lines.join('\n');
+}
+
+function renderThreeLayerInventories(manifest, analysis, { includeGenericBlocksAndTemplates = true } = {}) {
   const layout = (analysis && analysis.layout) || manifest.layout || {
     archetype: 'top-and-side',
     density: 'comfortable',
@@ -1678,32 +1831,38 @@ function renderThreeLayerInventories(manifest, analysis) {
   const auditBlocks = (analysis && analysis.catalogAudit && analysis.catalogAudit.blocks) || [];
 
   const compRows = auditComps.length > 0
-    ? auditComps.map((c) => `| \`${c.id}\` | ${c.name} (${c.group}) | \`${c.status}\` | ${(c.matchedRoutes || []).slice(0, 2).join(', ') || 'Foundations Token 补齐'} |`)
+    ? auditComps.map((c) => `| \`${c.id}\` | ${c.name} (${c.group}) | \`${c.status === 'extracted' ? 'base-kit (site-used)' : 'base-kit'}\` | ${(c.matchedRoutes || []).slice(0, 2).join(', ') || 'Token 换皮通用底座'} |`)
     : [
-        `| \`button\` | Button | \`synthesized\` | Foundations Token 补齐 |`,
-        `| \`text-input\` | TextInput | \`synthesized\` | Foundations Token 补齐 |`,
+        `| \`button\` | Button | \`base-kit\` | Token 换皮通用底座 |`,
+        `| \`text-input\` | TextInput | \`base-kit\` | Token 换皮通用底座 |`,
       ];
 
   const componentsMd = [
     `# ${manifest.name} — 产品级组件规格层 (components/)`,
     '',
-    `> 更新时间：${todayStr()} | 视觉密度：\`${layout.density}\` | 强调字重：\`${m.emphasisWeight || '600'}\` | 共收录 **${auditComps.length || 68}** 项核心组件`,
+    `> 更新时间：${todayStr()} | 视觉密度：\`${layout.density}\` | 强调字重：\`${m.emphasisWeight || '600'}\` | 包含 1 项源站实测 \`brand-logo.tsx\` + **${auditComps.length || 68}** 项 Token 换皮通用基础组件底座`,
     '',
-    '| 组件 ID | 组件名称 (分组) | 来源状态 | 实测命中路由 / 补齐说明 |',
+    '| 组件 ID | 组件名称 (分组) | 来源状态 | 实测命中路由 / 说明 |',
     '|---|---|---|---|',
     ...compRows,
     '',
   ].join('\n');
 
-  const blockRows = auditBlocks.length > 0
-    ? auditBlocks.map((b) => `| \`${b.id}\` | \`blocks/${b.id === 'app-shell' || b.id === 'side-nav' ? 'app-shell.tsx' : 'core-blocks.tsx'}\` | ${b.name} (\`${b.status}\`) | ${todayStr()} |`)
-    : [];
+  const blockRows = includeGenericBlocksAndTemplates
+    ? (auditBlocks.length > 0
+        ? auditBlocks.map((b) => `| \`${b.id}\` | \`blocks/${b.id === 'app-shell' || b.id === 'side-nav' ? 'app-shell.tsx' : 'core-blocks.tsx'}\` | ${b.name} (\`${b.status}\`) | ${todayStr()} |`)
+        : [])
+    : [
+        `| \`app-shell\` | \`blocks/app-shell.tsx\` | 源站实测壳层 (\`${layout.archetype}\` / ${layout.headerHeight || '56px'} / nav ${layout.navAlignment || 'left'}) | ${todayStr()} |`,
+      ];
 
   const blocksMd = [
     `# ${manifest.name} — 产品级业务区块层 (blocks/)`,
     '',
     `> 壳层范式：\`${layout.archetype}\` | 画布贴合：\`${layout.shellSurface || 'flush'}\` | 侧栏宽度：\`${layout.sidebarWidth}\``,
-    '> 平时画页面验收满意的新区块或优化后的区块，可用 `node scripts/evolve-pack.js promote-block [--update]` 沉淀到这里。',
+    includeGenericBlocksAndTemplates
+      ? '> 平时画页面验收满意的新区块或优化后的区块，可用 `node scripts/evolve-pack.js promote-block [--update]` 沉淀到这里。'
+      : '> 阶段 1 仅生成源站实测 `app-shell.tsx`；请按 `source/synthesis-brief.md` 执行阶段 2，抽象并登记本产品真实业务区块。',
     '',
     '| 积木 ID | 源码文件 | 用途与来源 | 更新日期 |',
     '|---|---|---|---|',
@@ -1714,7 +1873,9 @@ function renderThreeLayerInventories(manifest, analysis) {
   const templatesLines = [
     `# ${manifest.name} — 产品级页面模板层 (templates/)`,
     '',
-    `> 依据同源整站扫描（共 ${pages.length || 1} 个代表路由）自动归纳的页面模板清单。`,
+    includeGenericBlocksAndTemplates
+      ? `> 依据同源整站扫描（共 ${pages.length || 1} 个代表路由）自动归纳的页面模板清单。`
+      : `> 阶段 1 已扫描 ${pages.length || 1} 个源站代表路由并输出 \`source/page-sections.json\`；请按 \`source/synthesis-brief.md\` 执行阶段 2 拼装本产品真实页面模板。`,
     '',
     '| 路由模板 | 页面类别 | 推荐拼装骨架 | 页面标题 |',
     '|---|---|---|---|',
@@ -1722,7 +1883,7 @@ function renderThreeLayerInventories(manifest, analysis) {
   if (pages.length > 0) {
     pages.forEach((p) => {
       templatesLines.push(
-        `| \`${p.cluster}\` | ${p.pageType} | \`${layout.archetype}\` + 对应业务区块 | ${p.title || '-'} |`
+        `| \`${p.cluster}\` | ${p.pageType} | \`${layout.archetype}\` + 源站实测业务区块 | ${p.title || '-'} |`
       );
     });
   } else {
@@ -1908,6 +2069,8 @@ async function onboardProduct(options = {}) {
     forceOverride = false,
     crawl = true,
     maxPages = 20,
+    probePages = 6,
+    withGenericScaffolds = false,
     productsDir = PRODUCTS_DIR,
     presetsDir = PRESETS_DIR,
     urlFetchFn = extractFromUrl,
@@ -2020,7 +2183,9 @@ async function onboardProduct(options = {}) {
   let latestUrlAnalysis = null;
   if (url) {
     const screenshotPath = path.join(sourceDir, 'reference-desktop.png');
-    const res = await urlFetchFn(url, { crawl, maxPages, screenshotPath });
+    const fullPageScreenshotPath = path.join(sourceDir, 'reference-fullpage.png');
+    const screenshotsDir = path.join(sourceDir, 'screenshots');
+    const res = await urlFetchFn(url, { crawl, maxPages, probePages, screenshotPath, fullPageScreenshotPath, screenshotsDir });
     mergeReport.urlResult = res;
 
     if (res.ok && res.analysis) {
@@ -2057,6 +2222,33 @@ async function onboardProduct(options = {}) {
           path.join(sourceDir, 'component-specs.json'),
           JSON.stringify(
             { probedAt: todayStr(), specs: a.componentSpecs },
+            null,
+            2
+          ) + '\n',
+          'utf8'
+        );
+      }
+      if ((a.multiPageSections && a.multiPageSections.length > 0) || (a.pageSections && a.pageSections.length > 0)) {
+        const pageEntries = a.multiPageSections && a.multiPageSections.length > 0
+          ? a.multiPageSections
+          : [{
+              route: (a.entryPage && a.entryPage.route) || '/',
+              url,
+              title: a.title,
+              screenshot: a.referenceFullPageScreenshot || a.referenceScreenshot || null,
+              sectionCount: a.pageSections.length,
+              sections: a.pageSections,
+            }];
+        fs.writeFileSync(
+          path.join(sourceDir, 'page-sections.json'),
+          JSON.stringify(
+            {
+              probedAt: todayStr(),
+              entryUrl: url,
+              probedPageCount: pageEntries.length,
+              footer: a.footer || null,
+              pages: pageEntries,
+            },
             null,
             2
           ) + '\n',
@@ -2481,13 +2673,17 @@ async function onboardProduct(options = {}) {
   fs.mkdirSync(blocksDir, { recursive: true });
   fs.mkdirSync(templatesDir, { recursive: true });
 
-  const inventories = renderThreeLayerInventories(manifest, latestUrlAnalysis);
+  const includeGenericBlocksAndTemplates = Boolean(withGenericScaffolds || !latestUrlAnalysis);
+
+  const inventories = renderThreeLayerInventories(manifest, latestUrlAnalysis, {
+    includeGenericBlocksAndTemplates,
+  });
   const componentsReadmePath = path.join(componentsDir, 'README.md');
   if (!fs.existsSync(componentsReadmePath) || latestUrlAnalysis) {
     fs.writeFileSync(componentsReadmePath, inventories.componentsMd, 'utf8');
   }
   const blocksReadmePath = path.join(blocksDir, 'README.md');
-  if (!fs.existsSync(blocksReadmePath)) {
+  if (!fs.existsSync(blocksReadmePath) || (latestUrlAnalysis && !includeGenericBlocksAndTemplates)) {
     fs.writeFileSync(blocksReadmePath, inventories.blocksMd, 'utf8');
   }
   const templatesReadmePath = path.join(templatesDir, 'README.md');
@@ -2502,7 +2698,19 @@ async function onboardProduct(options = {}) {
   const scaffoldResult = scaffoldProductLayers(packDir, manifest, latestUrlAnalysis, {
     force: Boolean(latestUrlAnalysis && forceOverride),
     catalogAudit: effectiveAudit,
+    includeGenericBlocksAndTemplates,
   });
+
+  let synthesisBriefPath = null;
+  if (latestUrlAnalysis && !includeGenericBlocksAndTemplates) {
+    synthesisBriefPath = path.join(sourceDir, 'synthesis-brief.md');
+    fs.writeFileSync(
+      synthesisBriefPath,
+      renderSynthesisBriefMarkdown(manifest, latestUrlAnalysis, tokens),
+      'utf8'
+    );
+  }
+
   manifest.files = {
     ...(manifest.files || {}),
     tokens: 'tokens.json',
@@ -2517,6 +2725,10 @@ async function onboardProduct(options = {}) {
     ...(latestUrlAnalysis && latestUrlAnalysis.referenceScreenshot
       ? { referenceScreenshot: latestUrlAnalysis.referenceScreenshot }
       : {}),
+    ...(latestUrlAnalysis && latestUrlAnalysis.referenceFullPageScreenshot
+      ? { referenceFullPageScreenshot: latestUrlAnalysis.referenceFullPageScreenshot }
+      : {}),
+    ...(synthesisBriefPath ? { synthesisBrief: 'source/synthesis-brief.md' } : {}),
   };
 
   // 6. 状态、变更日志、冲突单与待确认单（严格门禁：未实测核心项或存在阻塞性待确认项绝不虚标 verified）
@@ -2582,6 +2794,8 @@ async function onboardProduct(options = {}) {
     conflicts: mergeReport.conflicts,
     hasConflictFile: mergeReport.conflicts.length > 0,
     hasOpenQuestions: openQuestions.length > 0,
+    needsStage2Synthesis: Boolean(synthesisBriefPath),
+    synthesisBrief: synthesisBriefPath ? `products/${id}/source/synthesis-brief.md` : null,
     scaffoldedFiles: scaffoldResult.created,
     compileResult,
   };
@@ -2609,6 +2823,8 @@ function parseCliArgs(argv) {
     else if (a === '--update') opts.update = true;
     else if (a === '--force-override') opts.forceOverride = true;
     else if (a === '--no-crawl') opts.crawl = false;
+    else if (a === '--with-generic-scaffolds') opts.withGenericScaffolds = true;
+    else if (a === '--probe-pages') opts.probePages = Math.max(1, parseInt(nextVal('--probe-pages'), 10) || 6);
     else if (a === '--max-pages') opts.maxPages = Math.max(1, parseInt(nextVal('--max-pages'), 10) || 20);
     else if (a === '--id') opts.id = nextVal('--id');
     else if (a === '--name') opts.name = nextVal('--name');
@@ -2686,7 +2902,12 @@ if (require.main === module) {
       console.log(`✨ 本次升级/写入样式: ${result.applied.length} 项`);
       console.log(`📦 已自动编译生成: products/${result.id}/generated/semantic.css (${result.compileResult.tokenCount} 个语义变量)`);
       if (result.scaffoldedFiles && result.scaffoldedFiles.length > 0) {
-        console.log(`🧱 已自动生成三层 TSX 与 Stories: ${result.scaffoldedFiles.length} 个文件（可直接运行 node MDSS/scripts/storybook-product.js dev ${result.id} 预览）`);
+        if (result.needsStage2Synthesis) {
+          console.log(`🧱 阶段 1 已生成 Foundations + 通用组件底座 + 真实 BrandLogo/AppShell: ${result.scaffoldedFiles.length} 个文件`);
+          console.log(`⏭️  【阶段 2 待执行】产品专属 Blocks 与 Templates 尚未生成！请立即读取 ${result.synthesisBrief} 及参考截图，针对源站真实页面结构抽象产品专属 Blocks / Templates 并填实 domain.md。`);
+        } else {
+          console.log(`🧱 已自动生成三层 TSX 与 Stories: ${result.scaffoldedFiles.length} 个文件（可直接运行 node MDSS/scripts/storybook-product.js dev ${result.id} 预览）`);
+        }
       }
       if (result.conflicts.length > 0) {
         console.log(`⚠️  检测到 ${result.conflicts.length} 项与【人工拍板】冲突，已保护旧配置！请查看 products/${result.id}/CONFLICT-REVIEW.md`);

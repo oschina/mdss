@@ -171,5 +171,343 @@
 <strong>Community</strong>
 </p>
 <p type="text">
-<astro-island><sp
-<!-- truncated -->
+<astro-island><span>Connect with builders and get help in the Cloudflare community.</span></astro-island>
+</p>
+<a aria-label="See resource about Community" data-slot="button" type="text" href="https://community.cloudflare.com/">See resource<icon></a>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<a aria-label="See resource about Community" href="/community/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Community</strong>
+</p>
+<p type="text">
+<astro-island><span>Connect with other developers and experts</span></astro-island>
+</p>
+<a aria-label="See resource about Community" data-slot="button" type="text" href="/community/">See resource<icon></a>
+</div>
+</div><div>
+<a aria-label="See resource about Cloudflare Radar" href="https://radar.cloudflare.com/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Cloudflare Radar</strong>
+</p>
+<p type="text">
+<astro-island><span>Internet traffic and security trends</span></astro-island>
+</p>
+<a aria-label="See resource about Cloudflare Radar" data-slot="button" type="text" href="https://radar.cloudflare.com/">See resource<icon></a>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<a aria-label="See resource about Reference Architectures" href="/architecture/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Reference Architectures</strong>
+</p>
+<p type="text">
+<astro-island><span>Architecture patterns and best practices</span></astro-island>
+</p>
+<a aria-label="See resource about Reference Architectures" data-slot="button" type="text" href="/architecture/">See resource<icon></a>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<a aria-label="See resource about Startups" href="/startups/"></a>
+<div>
+<p type="text">
+<strong>Startups</strong>
+</p>
+<p type="text">
+<astro-island><span>Explore startups resources and opportunities.</span></astro-island>
+</p>
+<a aria-label="See resource about Startups" data-slot="button" type="text" href="/startups/">See resource<icon></a>
+</div>
+</div><div>
+<a aria-label="See resource about Careers" href="/careers/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Careers</strong>
+</p>
+<p type="text">
+<astro-island><span>Explore careers resources and opportunities.</span></astro-island>
+</p>
+<a aria-label="See resource about Careers" data-slot="button" type="text" href="/careers/">See resource<icon></a>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<a aria-label="See resource about Partners" href="/partners/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Partners</strong>
+</p>
+<p type="text">
+<astro-island><span>Explore partners resources and opportunities.</span></astro-island>
+</p>
+<a aria-label="See resource about Partners" data-slot="button" type="text" href="/partners/">See resource<icon></a>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<a aria-label="See resource about Status" href="https://www.cloudflarestatus.com/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Status</strong>
+</p>
+<p type="text">
+<astro-island><span>Explore status resources and opportunities.</span></astro-island>
+</p>
+<a aria-label="See resource about Status" data-slot="button" type="text" href="https://www.cloudflarestatus.com/">See resource<icon></a>
+</div>
+</div><div>
+<a aria-label="See resource about Support" href="https://support.cloudflare.com/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Support</strong>
+</p>
+<p type="text">
+<astro-island><span>Explore support resources and opportunities.</span></astro-island>
+</p>
+<a aria-label="See resource about Support" data-slot="button" type="text" href="https://support.cloudflare.com/">See resource<icon></a>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<a aria-label="See resource about Enterprise" href="/enterprise/"></a>
+<div>
+<p type="text">
+<strong>Enterprise</strong>
+</p>
+<p type="text">
+<astro-island><span>Explore enterprise resources and capabilities.</span></astro-island>
+</p>
+<a aria-label="See resource about Enterprise" data-slot="button" type="text" href="/enterprise/">See resource<icon></a>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<a aria-label="See resource about Global Network" href="/network/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Global Network</strong>
+</p>
+<p type="text">
+<astro-island><span>Explore global network resources and capabilities.</span></astro-island>
+</p>
+<a aria-label="See resource about Global Network" data-slot="button" type="text" href="/network/">See resource<icon></a>
+</div>
+</div><div>
+<a aria-label="See resource about Domain Registration" href="https://domains.cloudflare.com/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Domain Registration</strong>
+</p>
+<p type="text">
+<astro-island><span>Explore domain registration resources and capabilities.</span></astro-island>
+</p>
+<a aria-label="See resource about Domain Registration" data-slot="button" type="text" href="https://domains.cloudflare.com/">See resource<icon></a>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<a aria-label="See resource about 1.1.1.1" href="https://one.one.one.one/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>1.1.1.1</strong>
+</p>
+<p type="text">
+<astro-island><span>Explore 1.1.1.1 resources and capabilities.</span></astro-island>
+</p>
+<a aria-label="See resource about 1.1.1.1" data-slot="button" type="text" href="https://one.one.one.one/">See resource<icon></a>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<section>
+<astro-island><div><icon><icon></div></astro-island>
+<div>
+<div>
+<div>
+<div></div>
+<astro-island><div><div><div><div><div></div><div></div><div></div><div></div></div></div><div><div><div></div><div></div><div></div><div></div></div></div></div></div></astro-island>
+<div>
+<h1 type="text">Build without boundaries</h1>
+<p type="text"> Join thousands of developers who&#39;ve eliminated infrastructure complexity and deployed globally with Cloudflare. Start building for free — no credit card required. </p>
+<div>
+<astro-island><a data-slot="button" type="text" href="https://dash.cloudflare.com/sign-up"><astro-slot>
+<span type="text"> Start building for free </span>
+</astro-slot></a></astro-island>
+<astro-island><a data-slot="button" type="text" href="https://developers.cloudflare.com/"><astro-slot>
+<span type="text"> View docs </span>
+</astro-slot></a></astro-island>
+</div>
+</div>
+</div>
+<div>
+<astro-island><template><span>
+<icon>
+<span type="text"> No cold starts or region complexity </span>
+</span><span>
+<icon>
+<span type="text"> SASE and Zero Trust without the complexity </span>
+</span><span>
+<icon>
+<span type="text"> Deploy to 330+ cities instantly </span>
+</span><span>
+<icon>
+<span type="text"> Defend against the Internet&#39;s biggest DDoS attacks </span>
+</span><span>
+<icon>
+<span type="text"> Predictable pricing without surprises </span>
+</span><span>
+<icon>
+<span type="text"> Identity-aware Zero Trust access that retires your VPN </span>
+</span><span>
+<icon>
+<span type="text"> Battle-tested infrastructure powering millions </span>
+</span><span>
+<icon>
+<span type="text"> CDN, WAF, and DNS faster than the public Internet </span>
+</span><span>
+<icon>
+<span type="text"> No cold starts or region complexity </span>
+</span><span>
+<icon>
+<span type="text"> SASE and Zero Trust without the complexity </span>
+</span><span>
+<icon>
+<span type="text"> Deploy to 330+ cities instantly </span>
+</span><span>
+<icon>
+<span type="text"> Defend against the Internet&#39;s biggest DDoS attacks </span>
+</span><span>
+<icon>
+<span type="text"> Predictable pricing without surprises </span>
+</span><span>
+<icon>
+<span type="text"> Identity-aware Zero Trust access that retires your VPN </span>
+</span><span>
+<icon>
+<span type="text"> Battle-tested infrastructure powering millions </span>
+</span><span>
+<icon>
+<span type="text"> CDN, WAF, and DNS faster than the public Internet </span>
+</span></template></astro-island>
+</div>
+</div>
+</div>
+</section>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+</div>
+</main>
+<div>
+<footer>
+<div>
+<div>
+<div>
+<div>
+<icon>
+</div>
+</div>
+<div>
+<div>
+<div>
+<div>
+<span> Getting started </span>
+</div>
+<a type="footer" href="/plans/"> Plans </a><a type="footer" href="/resource/contact-enterprise-sales/"> Contact sales </a><a type="footer" href="/partners/"> Partners </a><a type="footer" href="https://partnerlocator.cloudflare.com/dashboard"> Find a partner </a><a type="footer" href="/startups/"> Startups </a><a type="footer" href="/under-attack-hotline/"> Under attack? </a><a type="footer" href="/domains/"> Domain name search </a>
+</div><div>
+<div>
+<span> Company </span>
+</div>
+<a type="footer" href="/about/"> About </a><a type="footer" href="/careers/"> Careers </a><a type="footer" href="https://cloudflare.net/"> Investors </a><a type="footer" href="/press/"> Press </a><a type="footer" href="/press/press-kit/"> Press kit </a><a type="footer" href="/network/"> Global network </a>
+</div>
+</div><div>
+<div>
+<div>
+<span> Public interest </span>
+</div>
+<a type="footer" href="/galileo/"> Project Galileo </a><a type="footer" href="/athenian/"> Athenian Project </a><a type="footer" href="/campaigns/"> Cloudflare for Campaigns </a><a type="footer" href="/fair-shot/"> Project Fairshot </a><a type="footer" href="/impact/"> Impact </a>
+</div><div>
+<div>
+<span> Compliance </span>
+</div>
+<a type="footer" href="/trust-hub/compliance-resources/"> Compliance resources </a><a type="footer" href="/trust-hub/"> Trust Hub </a><a type="footer" href="/trust-hub/gdpr/"> Data Protection </a><a type="footer" href="/trust-hub/responsible-ai/"> Responsible AI </a><a type="footer" href="/transparency/"> Transparency report </a><a type="footer" href="/trust-hub/abuse-approach/"> Report abuse </a>
+</div>
+</div><div>
+<div>
+<div>
+<span> Resources </span>
+</div>
+<a type="footer" href="/resource/app-innovation-report/"> App innovation report </a><a type="footer" href="https://radar.cloudflare.com/"> Cloudflare Radar </a><a type="footer" href="/case-studies/"> Case studies </a><a type="footer" href="https://www.cloudflarestatus.com/"> Status </a><a type="footer" href="https://support.cloudflare.com/"> Support </a><a type="footer" href="/events/"> Events </a><a type="footer" href="https://blog.cloudflare.com/"> Blog </a>
+</div><div>
+<div>
+<span> Developers </span>
+</div>
+<a type="footer" href="https://developers.cloudflare.com/"> Documentation </a><a type="footer" href="/learning/"> Learning center </a><a type="footer" href="/community/"> Community </a>
+</div>
+</div><div>
+<div>
+<div>
+<span> Solutions </span>
+</div>
+<a type="footer" href="/sase/"> SSE and SASE platform </a><a type="footer" href="/solutions/ai/"> Cloudflare AI Cloud </a><a type="footer" href="/solutions/ai-security/"> AI Security </a><a type="footer" href="/solutions/frontends/"> Frontend Development Platform </a><a type="footer" href="/solutions/platforms/"> Multi-Tenant Platform Development </a><a type="footer" href="/solutions/security/"> Web Security Platform </a>
+</div>
+</div>
+<div>
+<astro-island><a data-slot="button" type="button" href="https://dash.cloudflare.com/sign-up"><astro-slot> Start Building </astro-slot><icon></a></astro-island>
+<astro-island><a data-slot="button" type="button" href="https://dash.cloudflare.com/login"><astro-slot> Log In </astro-slot><icon></a></astro-island>
+</div>
+</div>
+<div>
+<div>
+<icon>
+</div>
+</div>
+</div>
+<div>
+<icon>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<div>
+<span>© 2026 Cloudflare, Inc.</span>
+<div>
+<div>
+<a href="/policies/privacy/">Privacy policy</a><span>|</span>
+<a href="https://www.cloudflare.com/disclosure/">Report security issues</a><span>|</span>
+<a href="/policies/terms/">Terms of use</a><span>|</span>
+<a href="https://www.cloudflare.com/trademark/">Trademark</a>
+</div>
+<span>|</span>
+<astro-island><button type="button"><icon><span>Your privacy choices</span></button></astro-island>
+</div>
+</div>
+</div>
+</div>
+</footer>
+</div>
+<search-modal-snippet placeholder="Search Cloudflare..."></search-modal-snippet>

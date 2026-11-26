@@ -1,0 +1,433 @@
+<div>
+<div>
+<div></div>
+<div></div>
+</div>
+<div>
+<icon>
+<div></div>
+<div></div>
+</div>
+</div>
+<div>
+<header>
+<div></div>
+<div>
+<div>
+<a aria-label="Cloudflare logo" href="/">
+<icon>
+<div>
+<icon>
+</div>
+</a>
+</div>
+<div>
+<astro-island><div><div><nav aria-label="Main navigation"><div><div><div></div><a aria-expanded="false" aria-haspopup="true" href="/products/">Products<icon></a><a aria-expanded="false" aria-haspopup="true" href="/solutions/">Solutions<icon></a><a aria-expanded="false" aria-haspopup="true" href="/resource-hub/">Resources<icon></a><a href="/plans/">Pricing</a></div></div></nav></div></div></astro-island>
+</div>
+<div>
+<div>
+<div>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/login">Login</a>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/"> Dashboard </a>
+<a data-slot="button" type="button" href="/resource/contact-enterprise-sales/">Contact sales</a>
+<button aria-label="Search Cloudflare" data-slot="button" type="button">
+<icon>
+</button>
+</div>
+</div>
+<div>
+<a data-slot="button" href="https://dash.cloudflare.com/sign-up">Start building</a>
+<a data-slot="button" href="https://dash.cloudflare.com/"> Dashboard </a>
+<astro-island><div><a data-slot="button" href="https://dash.cloudflare.com/login">Login</a></div><div><button aria-label="Search Cloudflare" data-slot="button" type="button"><icon></button></div><button aria-expanded="false" aria-label="Open menu" data-slot="button" type="button"><span data-state="a"><span><icon></span><span><icon></span></span></button></astro-island>
+</div>
+</div>
+</div>
+</header>
+</div>
+<main>
+<div>
+<div>
+<astro-island><div><div><section><div><icon></div><div><div><canvas></canvas></div></div><div><div><div></div><div><div><div><div><h1 type="text">Start your next idea with a domain name</h1></div></div></div><div><div><div><div><div><search><output></output><form><label data-slot="input-group"><input aria-label="Search for a domain name" placeholder="Search for a domain name"></label><small>Enter a name, domain, or website URL. Results update as you type.</small></form><div><button aria-expanded="false" aria-haspopup="dialog" aria-label="Sort &amp; Filter" type="button"><span><icon><small></small></span></button></div></search></div></div></div></div></div></div></div></div></section><output></output></div><div><astro-slot>
+<div>
+<div>
+<div>
+<div><div><icon><icon></div></div>
+</div>
+<div><icon><small>SEC 0.1</small><small type="text">At cost</small></div>
+<section>
+<div>
+<div>
+<section><div><div><div><small type="text"><span>At cost</span></small><span></span><span></span></div><h2 type="text">Never pay more than we do</h2><p>
+<span type="text">Cloudflare Registrar eliminates surprise fees and unnecessary add-ons. Registration, transfer, and renewal prices are always at or below what registries and ICANN charge us.</span>
+</p></div></div></section>
+<astro-island><button aria-expanded="false" aria-haspopup="dialog" data-slot="button" data-state="closed" type="button"><span type="text">Browse supported domain extensions</span></button></astro-island>
+</div>
+</div>
+<section>
+<div>
+<div>
+<div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<icon>
+<p type="text">
+<strong>Transparent pricing</strong>
+</p>
+<p type="text">
+<astro-island><span>See registration, transfer, and renewal prices upfront, with no hidden fees or required add-ons.</span></astro-island>
+</p>
+</div>
+</div><div>
+<div>
+<icon>
+<p type="text">
+<strong>Security included</strong>
+</p>
+<p type="text">
+<astro-island><span>Every domain integrates with free DNS, CDN, SSL, and one-click DNSSEC for built-in security and performance.</span></astro-island>
+</p>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<icon>
+<p type="text">
+<strong>Privacy by default</strong>
+</p>
+<p type="text">
+<astro-island><span>Free WHOIS redaction keeps your personal contact details out of public records, reducing spam and unwanted exposure.</span></astro-island>
+</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+</section>
+<div><icon><small>SEC 0.2</small><small type="text">How it works</small></div>
+<section>
+<section>div]:mx-auto [&amp;>div]:max-w-[1080px]" data-cms-path="pages.domains.marketing"><div><div><div><span></span><span></span><small type="text"><span>How it works</span></small><span></span><span></span></div><h2 type="text">Search, register, and transfer domains in one place</h2><p>
+<span type="text">Register new domains, transfer existing ones, and manage your portfolio from the Cloudflare dashboard.</span>
+</p></div></div></section>
+</section>
+<div><icon><small>SEC 0.3</small><small type="text">Security</small></div>
+<section>
+<section>div]:mx-auto [&amp;>div]:max-w-[1080px]" data-cms-path="pages.domains.marketing"><div><div><div><small type="text"><span>Security</span></small><span></span><span></span></div><h2 type="text">Keep your domain locked down</h2><p>
+<span type="text">Cloudflare Registrar helps prevent unauthorized transfers and DNS spoofing with domain locking and free, one-click DNSSEC. Enterprise customers can add advanced protection for high-profile domains.</span>
+</p></div></div></section>
+<section>
+<div>
+<div>
+<div>
+<div>
+<div>
+<div>
+<span>
+<icon>
+</span>
+<p type="text">
+<strong>Locked by default</strong>
+</p>
+</div>
+<p type="text"> Your domains stay locked to help prevent unauthorized transfers until you choose to unlock them. </p>
+</div>
+</div><div>
+<div>
+<div>
+<span>
+<icon>
+</span>
+<p type="text">
+<strong>Free one-click DNSSEC</strong>
+</p>
+</div>
+<p type="text"> Verify DNS responses and help prevent spoofing and on-path attacks by enabling DNSSEC in a single click. </p>
+</div>
+</div><div>
+<a>
+<div>
+<span>
+<icon>
+</span>
+<p type="text">
+<strong>Custom Domain Protection</strong>
+</p>
+</div>
+<p type="text"> Enterprise customers can safeguard high-profile domains with registry lock and custom out-of-band verification for ownership and nameserver changes. </p>
+</a>
+</div>
+</div>
+</div>
+</div>
+</section>
+</section>
+<div><icon><small>SEC 0.4</small><small type="text">FAQ</small></div>
+<section>
+<section>div]:mx-auto [&amp;>div]:max-w-[1080px]" data-cms-path="pages.domains.marketing"><div><div><div><small type="text"><span>FAQ</span></small><span></span><span></span></div><h2 type="text">Frequently asked questions</h2></div></div></section>
+<div>
+<div>
+<div>
+<dl>
+<div>
+<dt>
+<p type="text"> What is Cloudflare Registrar? </p>
+</dt>
+<dd>
+<p>
+<span type="text"> Cloudflare Registrar allows users to register, renew, and manage domain names without hidden fees or inflated renewal costs. Cloudflare Registrar also offers defenses against domain hijacking and natively integrates DNSSEC for additional domain security. </span>
+</p>
+</dd>
+</div><div>
+<dt>
+<icon>
+<p type="text"> How does Cloudflare Registrar offer domains at cost? </p>
+</dt>
+<dd>
+<p>
+<span type="text"> Cloudflare Registrar does not mark up domain prices at all. Cloudflare ensures customers only pay the price charged by registries and ICANN for domain registration and renewal, eliminating extra fees when buying a domain. </span>
+</p>
+</dd>
+</div><div>
+<dt>
+<icon>
+<p type="text"> What security features does Cloudflare Registrar provide for domains? </p>
+</dt>
+<dd>
+<p>
+<span type="text"> Cloudflare Registrar is natively integrated with our security services like DNS, CDN, and SSL services. It also offers free DNSSEC as well as advanced features such as registry lock and out-of-band auth to prevent hijacking. </span>
+</p>
+</dd>
+</div><div>
+<dt>
+<icon>
+<p type="text"> Can I transfer my existing domains to Cloudflare Registrar? </p>
+</dt>
+<dd>
+<p>
+<span type="text"> Yes, you can easily transfer and manage your existing domains through the Cloudflare Dashboard. </span>
+</p>
+</dd>
+</div><div>
+<dt>
+<icon>
+<p type="text"> What is DNSSEC and how does Cloudflare Registrar support it? </p>
+</dt>
+<dd>
+<p>
+<span type="text"> DNSSEC uses cryptographic signatures to prevent domain hijacking and on-path attacks. Cloudflare Registrar makes it easy and free, offering universal, one-click DNSSEC activation for all your domains. </span>
+</p>
+</dd>
+</div><div>
+<dt>
+<icon>
+<p type="text"> What types of top-level domains (TLDs) does Cloudflare Registrar support? </p>
+</dt>
+<dd>
+<p>
+<span type="text"> Cloudflare Registrar supports over 430 top-level domains, from popular ones like .com, .net, and .org to niche TLDs like .ai, .app and .dev. </span>
+<astro-island><a aria-expanded="false" aria-haspopup="dialog" data-slot="button" data-state="closed" href="#supported-domain-extensions"><span type="text">Browse supported domain extensions</span></a></astro-island>
+</p>
+</dd>
+</div><div>
+<dt>
+<icon>
+<p type="text"> How do I submit a WHOIS Data Disclosure Request? </p>
+</dt>
+<dd>
+<p>
+<span> To submit a WHOIS Data Disclosure Request, <a href="https://abuse.cloudflare.com/registrar_whois">
+<span type="text"> complete this form </span>
+</a>. </span>
+</p>
+</dd>
+</div><div>
+<dt>
+<icon>
+<p type="text"> What are my rights and responsibilities as a registrant? </p>
+</dt>
+<dd>
+<p>
+<span> To learn more about your rights and responsibilities, please review the <a href="https://cloudflare.com/domain-registration-agreement">
+<span type="text"> Cloudflare Domain Registration Agreement </span>
+</a> and <a href="https://www.icann.org/resources/pages/benefits-2013-09-16-en">
+<span type="text"> ICANN&#39;s Registrants&#39; Benefits and Responsibilities page </span>
+</a>. </span>
+</p>
+</dd>
+</div>
+</dl>
+</div>
+</div>
+</div>
+</section>
+</div>
+<section>
+<astro-island><div><icon><icon></div></astro-island>
+<div>
+<div>
+<div>
+<div></div>
+<astro-island><div><div><div><div><div></div><div></div><div></div><div></div></div></div><div><div><div></div><div></div><div></div><div></div></div></div></div></div></astro-island>
+<div>
+<h2 type="text">Build without boundaries</h2>
+<p type="text"> Join thousands of developers who&#39;ve eliminated infrastructure complexity and deployed globally with Cloudflare. Start building for free — no credit card required. </p>
+<div>
+<astro-island><a data-slot="button" type="text" href="https://dash.cloudflare.com/sign-up"><astro-slot>
+<span type="text"> Start building for free </span>
+</astro-slot></a></astro-island>
+<astro-island><a data-slot="button" type="text" href="https://developers.cloudflare.com/"><astro-slot>
+<span type="text"> View docs </span>
+</astro-slot></a></astro-island>
+</div>
+</div>
+</div>
+<div>
+<astro-island><template><span>
+<icon>
+<span type="text"> No cold starts or region complexity </span>
+</span><span>
+<icon>
+<span type="text"> SASE and Zero Trust without the complexity </span>
+</span><span>
+<icon>
+<span type="text"> Deploy to 330+ cities instantly </span>
+</span><span>
+<icon>
+<span type="text"> Defend against the Internet&#39;s biggest DDoS attacks </span>
+</span><span>
+<icon>
+<span type="text"> Predictable pricing without surprises </span>
+</span><span>
+<icon>
+<span type="text"> Identity-aware Zero Trust access that retires your VPN </span>
+</span><span>
+<icon>
+<span type="text"> Battle-tested infrastructure powering millions </span>
+</span><span>
+<icon>
+<span type="text"> CDN, WAF, and DNS faster than the public Internet </span>
+</span><span>
+<icon>
+<span type="text"> No cold starts or region complexity </span>
+</span><span>
+<icon>
+<span type="text"> SASE and Zero Trust without the complexity </span>
+</span><span>
+<icon>
+<span type="text"> Deploy to 330+ cities instantly </span>
+</span><span>
+<icon>
+<span type="text"> Defend against the Internet&#39;s biggest DDoS attacks </span>
+</span><span>
+<icon>
+<span type="text"> Predictable pricing without surprises </span>
+</span><span>
+<icon>
+<span type="text"> Identity-aware Zero Trust access that retires your VPN </span>
+</span><span>
+<icon>
+<span type="text"> Battle-tested infrastructure powering millions </span>
+</span><span>
+<icon>
+<span type="text"> CDN, WAF, and DNS faster than the public Internet </span>
+</span></template></astro-island>
+</div>
+</div>
+</div>
+</section>
+</div>
+</astro-slot></div></div></astro-island>
+</div>
+</div>
+</main>
+<div>
+<footer>
+<div>
+<div>
+<div>
+<div>
+<icon>
+</div>
+</div>
+<div>
+<div>
+<div>
+<div>
+<span> Getting started </span>
+</div>
+<a type="footer" href="/plans/"> Plans </a><a type="footer" href="/resource/contact-enterprise-sales/"> Contact sales </a><a type="footer" href="/partners/"> Partners </a><a type="footer" href="https://partnerlocator.cloudflare.com/dashboard"> Find a partner </a><a type="footer" href="/startups/"> Startups </a><a type="footer" href="/under-attack-hotline/"> Under attack? </a><a type="footer" href="/domains/"> Domain name search </a>
+</div><div>
+<div>
+<span> Company </span>
+</div>
+<a type="footer" href="/about/"> About </a><a type="footer" href="/careers/"> Careers </a><a type="footer" href="https://cloudflare.net/"> Investors </a><a type="footer" href="/press/"> Press </a><a type="footer" href="/press/press-kit/"> Press kit </a><a type="footer" href="/network/"> Global network </a>
+</div>
+</div><div>
+<div>
+<div>
+<span> Public interest </span>
+</div>
+<a type="footer" href="/galileo/"> Project Galileo </a><a type="footer" href="/athenian/"> Athenian Project </a><a type="footer" href="/campaigns/"> Cloudflare for Campaigns </a><a type="footer" href="/fair-shot/"> Project Fairshot </a><a type="footer" href="/impact/"> Impact </a>
+</div><div>
+<div>
+<span> Compliance </span>
+</div>
+<a type="footer" href="/trust-hub/compliance-resources/"> Compliance resources </a><a type="footer" href="/trust-hub/"> Trust Hub </a><a type="footer" href="/trust-hub/gdpr/"> Data Protection </a><a type="footer" href="/trust-hub/responsible-ai/"> Responsible AI </a><a type="footer" href="/transparency/"> Transparency report </a><a type="footer" href="/trust-hub/abuse-approach/"> Report abuse </a>
+</div>
+</div><div>
+<div>
+<div>
+<span> Resources </span>
+</div>
+<a type="footer" href="/resource/app-innovation-report/"> App innovation report </a><a type="footer" href="https://radar.cloudflare.com/"> Cloudflare Radar </a><a type="footer" href="/case-studies/"> Case studies </a><a type="footer" href="https://www.cloudflarestatus.com/"> Status </a><a type="footer" href="https://support.cloudflare.com/"> Support </a><a type="footer" href="/events/"> Events </a><a type="footer" href="https://blog.cloudflare.com/"> Blog </a>
+</div><div>
+<div>
+<span> Developers </span>
+</div>
+<a type="footer" href="https://developers.cloudflare.com/"> Documentation </a><a type="footer" href="/learning/"> Learning center </a><a type="footer" href="/community/"> Community </a>
+</div>
+</div><div>
+<div>
+<div>
+<span> Solutions </span>
+</div>
+<a type="footer" href="/sase/"> SSE and SASE platform </a><a type="footer" href="/solutions/ai/"> Cloudflare AI Cloud </a><a type="footer" href="/solutions/ai-security/"> AI Security </a><a type="footer" href="/solutions/frontends/"> Frontend Development Platform </a><a type="footer" href="/solutions/platforms/"> Multi-Tenant Platform Development </a><a type="footer" href="/solutions/security/"> Web Security Platform </a>
+</div>
+</div>
+<div>
+<astro-island><a data-slot="button" type="button" href="https://dash.cloudflare.com/sign-up"><astro-slot> Start Building </astro-slot><icon></a></astro-island>
+<astro-island><a data-slot="button" type="button" href="https://dash.cloudflare.com/login"><astro-slot> Log In </astro-slot><icon></a></astro-island>
+</div>
+</div>
+<div>
+<div>
+<icon>
+</div>
+</div>
+</div>
+<div>
+<icon>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<div>
+<span>© 2026 Cloudflare, Inc.</span>
+<div>
+<div>
+<a href="/policies/privacy/">Privacy policy</a><span>|</span>
+<a href="https://www.cloudflare.com/disclosure/">Report security issues</a><span>|</span>
+<a href="/policies/terms/">Terms of use</a><span>|</span>
+<a href="https://www.cloudflare.com/trademark/">Trademark</a>
+</div>
+<span>|</span>
+<astro-island><button type="button"><icon><span>Your privacy choices</span></button></astro-island>
+</div>
+</div>
+</div>
+</div>
+</footer>
+</div>
+<search-modal-snippet placeholder="Search Cloudflare..."></search-modal-snippet>

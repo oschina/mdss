@@ -76,6 +76,7 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
   const {
     timeoutMs = 20000,
     screenshotPath = null,
+    fullPageScreenshotPath = null,
     viewport = { width: 1440, height: 900 },
   } = options;
 
@@ -145,10 +146,14 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
     // 轻微滚动再回到顶部，触发首屏懒渲染样式（不破坏首屏截图）
     await page.waitForTimeout(300);
 
-    // 采集桌面端参考截图
+    // 采集桌面端首屏与整页参考截图
     if (screenshotPath) {
       fs.mkdirSync(path.dirname(screenshotPath), { recursive: true });
       await page.screenshot({ path: screenshotPath, fullPage: false }).catch(() => {});
+    }
+    if (fullPageScreenshotPath) {
+      fs.mkdirSync(path.dirname(fullPageScreenshotPath), { recursive: true });
+      await page.screenshot({ path: fullPageScreenshotPath, fullPage: true }).catch(() => {});
     }
 
     // 1. 浅色 / 默认渲染态全面测量
@@ -796,6 +801,237 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         'empty-and-loading-block': visibleCount('[data-slot="skeleton"], [data-slot="empty"]') > 0,
       };
 
+      // --- 真实页面业务区块扫描（供阶段 2 AI 针对性抽象真实 Blocks & Templates）---
+      const pageSections = [];
+      const mainRoot = document.querySelector('main') || document.body;
+      let rawSectionEls = Array.from(mainRoot.querySelectorAll(':scope > section, :scope > div > section, :scope > article, astro-island section'));
+      if (rawSectionEls.length < 2) {
+        rawSectionEls = Array.from(mainRoot.children).filter(
+          (el) => !['HEADER', 'FOOTER', 'NAV', 'SCRIPT', 'STYLE', 'NOSCRIPT'].includes(el.tagName)
+        );
+      }
+      const getCleanText = (node) => {
+        if (!node) return '';
+        const cloned = node.cloneNode(true);
+        cloned.querySelectorAll('script, style, noscript').forEach((n) => n.remove());
+        return (cloned.textContent || '').replace(/\s+/g, ' ').trim();
+      };
+      // 展平仅有单一容器包裹的顶层节点
+      const flatSectionEls = [];
+      for (const el of rawSectionEls) {
+        if (!isVisible(el)) continue;
+        const r = el.getBoundingClientRect();
+        if (r.height < 60 || r.width < 320) continue;
+        const innerSections = Array.from(el.querySelectorAll(':scope > section'));
+        if (innerSections.length >= 2 && el.tagName === 'DIV') {
+          for (const s of innerSections) flatSectionEls.push(s);
+        } else {
+          flatSectionEls.push(el);
+        }
+      }
+
+      for (const sec of flatSectionEls) {
+        if (!isVisible(sec)) continue;
+        const r = sec.getBoundingClientRect();
+        if (r.height < 60 || r.width < 320) continue;
+
+        const headingEl = sec.querySelector('h1, h2, h3');
+        const heading = headingEl ? getCleanText(headingEl).slice(0, 120) : null;
+        const paraEl = Array.from(sec.querySelectorAll('p')).find((p) => {
+          if (!isVisible(p)) return false;
+          const t = getCleanText(p);
+          return t.length >= 16 && t !== heading;
+        });
+        const subheading = paraEl ? getCleanText(paraEl).slice(0, 180) : null;
+
+        const hasTable = Array.from(sec.querySelectorAll('table, [role="table"]')).some(isVisible);
+        const hasTabs = Array.from(sec.querySelectorAll('[role="tablist"], [data-slot="tabs"]')).some(isVisible);
+        const hasAccordion = Array.from(sec.querySelectorAll('details, button[aria-expanded]')).filter(isVisible).length >= 2;
+        const hasForm = Array.from(sec.querySelectorAll('form, input[type="email"], input[type="text"], textarea')).some(isVisible);
+
+        const ctaTexts = [];
+        for (const btn of Array.from(sec.querySelectorAll('a, button, [role="button"]'))) {
+          if (!isVisible(btn)) continue;
+          const br = btn.getBoundingClientRect();
+          if (br.width < 44 || br.height < 26 || br.height > 72) continue;
+          const txt = (btn.textContent || '').replace(/\s+/g, ' ').trim();
+          if (txt.length >= 2 && txt.length <= 40 && !ctaTexts.includes(txt)) {
+            ctaTexts.push(txt);
+            if (ctaTexts.length >= 5) break;
+          }
+        }
+
+        // 统计子卡片/列网格特征
+        const subHeadings = Array.from(sec.querySelectorAll('h2, h3, h4'))
+          .filter((h) => h !== headingEl && isVisible(h))
+          .map((h) => (h.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 64))
+          .filter(Boolean);
+        const uniqueSubHeadings = [...new Set(subHeadings)].slice(0, 8);
+
+        let maxGridCols = 1;
+        for (const g of [sec, ...Array.from(sec.querySelectorAll('div, ul')).slice(0, 40)]) {
+          if (!isVisible(g)) continue;
+          const gcs = getComputedStyle(g);
+          if (gcs.display.includes('grid') && gcs.gridTemplateColumns && gcs.gridTemplateColumns !== 'none') {
+            const cols = gcs.gridTemplateColumns.split(/\s+/).filter((t) => t && t !== '0px').length;
+            if (cols >= 2 && cols <= 6 && cols > maxGridCols) maxGridCols = cols;
+          }
+        }
+
+        const secText = (sec.textContent || '').slice(0, 1200);
+        const hasPricePattern = /\$\s*\d+|\/\s*(?:mo|month|year)|free\s+plan|enterprise/i.test(secText);
+        const secBgRgba = parseRgba(getComputedStyle(sec).backgroundColor);
+        const secBgHex = secBgRgba && secBgRgba.a >= 0.8 ? rgbToHex(secBgRgba) : bodyBgHex;
+        const secBgHsl = secBgRgba && secBgRgba.a >= 0.8 ? rgbToHsl(secBgRgba) : bodyBgHsl;
+
+        let kind = 'content-section';
+        if (pageSections.length === 0 && (sec.querySelector('h1') || r.top < 260)) {
+          kind = 'hero';
+        } else if (hasTable) {
+          kind = 'comparison-table';
+        } else if (hasPricePattern && (maxGridCols >= 2 || uniqueSubHeadings.length >= 3)) {
+          kind = 'pricing-grid';
+        } else if (/faq|frequently asked|questions/i.test(heading || '') || hasAccordion) {
+          kind = 'faq';
+        } else if (hasForm) {
+          kind = 'form-section';
+        } else if ((secBgHsl.s >= 35 || secBgHsl.l <= 18) && r.height <= 640 && ctaTexts.length > 0) {
+          kind = 'cta-banner';
+        } else if (maxGridCols >= 2 && uniqueSubHeadings.length >= 2) {
+          kind = 'feature-grid';
+        }
+
+        const layoutHint = hasTable
+          ? 'table'
+          : hasAccordion
+            ? 'accordion'
+            : maxGridCols >= 2
+              ? `grid-${maxGridCols}col`
+              : 'single-column';
+
+        if (!heading && !subheading && ctaTexts.length === 0 && !hasTable) continue;
+
+        pageSections.push({
+          index: pageSections.length + 1,
+          tag: sec.tagName.toLowerCase(),
+          kind,
+          heading,
+          subheading,
+          bgHex: secBgHex,
+          width: Math.round(r.width),
+          height: Math.round(r.height),
+          layoutHint,
+          cardCount: uniqueSubHeadings.length,
+          hasTable,
+          hasTabs,
+          hasAccordion,
+          hasForm,
+          ctaTexts,
+          sampleItems: uniqueSubHeadings.slice(0, 6),
+        });
+      }
+
+      // --- 真实页脚 Footer 专项实测（取页面最底部、链接数/面积最大的全站页脚，避免误命中卡片内小 <footer>）---
+      let footerData = null;
+      const footerCandidates = Array.from(document.querySelectorAll('footer, [role="contentinfo"]')).filter((el) => {
+        if (!isVisible(el)) return false;
+        const r = el.getBoundingClientRect();
+        return r.height >= 48 && r.width >= vw * 0.5;
+      });
+      footerCandidates.sort((a, b) => {
+        const aLinks = a.querySelectorAll('a').length;
+        const bLinks = b.querySelectorAll('a').length;
+        if (bLinks !== aLinks) return bLinks - aLinks;
+        return b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom;
+      });
+      const footerEl = footerCandidates[0] || null;
+      if (footerEl) {
+        const fRect = footerEl.getBoundingClientRect();
+        const fCs = getComputedStyle(footerEl);
+        const fBgRgba = parseRgba(fCs.backgroundColor);
+        const fBgHex = fBgRgba && fBgRgba.a >= 0.8 ? rgbToHex(fBgRgba) : bodyBgHex;
+
+        // 识别页脚链接分组（常见形态：每列有标题 h2/h3/h4/p/button/span + ul/div > a）
+        const groups = [];
+        const seenGroupTitles = new Set();
+        const colCandidates = Array.from(footerEl.querySelectorAll('nav > div, div > div, section, ul')).filter((el) => {
+          if (!isVisible(el)) return false;
+          const links = Array.from(el.querySelectorAll(':scope > ul a, :scope > div > a, :scope > li > a, :scope > a')).filter(isVisible);
+          return links.length >= 2 && links.length <= 20;
+        });
+
+        for (const col of colCandidates) {
+          if (groups.length >= 8) break;
+          // 查找该列标题
+          const headEl = col.querySelector(':scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > p, :scope > button, :scope > span, :scope > div:first-child');
+          let title = headEl && !headEl.querySelector('a') ? getCleanText(headEl) : '';
+          if (!title && col.tagName === 'UL' && col.previousElementSibling) {
+            title = getCleanText(col.previousElementSibling);
+          }
+          title = title.slice(0, 40);
+          if (!title || seenGroupTitles.has(title.toLowerCase())) continue;
+
+          const linkEls = Array.from(col.querySelectorAll('a')).filter(isVisible);
+          const links = [];
+          const seenLabels = new Set();
+          for (const a of linkEls) {
+            const label = getCleanText(a).slice(0, 48);
+            const href = a.getAttribute('href') || '#';
+            if (!label || label.toLowerCase() === title.toLowerCase() || seenLabels.has(label.toLowerCase())) continue;
+            seenLabels.add(label.toLowerCase());
+            links.push({ label, href });
+            if (links.length >= 10) break;
+          }
+          if (links.length >= 2) {
+            seenGroupTitles.add(title.toLowerCase());
+            groups.push({ title, links });
+          }
+        }
+
+        // 兜底：若未分组，平铺提取页脚主链接
+        const flatLinks = [];
+        if (groups.length === 0) {
+          const seen = new Set();
+          for (const a of Array.from(footerEl.querySelectorAll('a')).filter(isVisible)) {
+            const label = getCleanText(a).slice(0, 48);
+            const href = a.getAttribute('href') || '#';
+            if (!label || seen.has(label.toLowerCase())) continue;
+            seen.add(label.toLowerCase());
+            flatLinks.push({ label, href });
+            if (flatLinks.length >= 16) break;
+          }
+        }
+
+        // 提取底部版权与法律链接
+        const allFooterTexts = Array.from(footerEl.querySelectorAll('p, span, small, div'))
+          .filter((el) => isVisible(el) && el.children.length === 0)
+          .map((el) => getCleanText(el))
+          .filter(Boolean);
+        const copyright = allFooterTexts.find((t) => /©|copyright|\b20\d{2}\b/i.test(t) && t.length <= 120) || null;
+
+        const legalLinks = [];
+        const seenLegal = new Set();
+        for (const a of Array.from(footerEl.querySelectorAll('a')).filter(isVisible)) {
+          const label = getCleanText(a);
+          if (/privacy|terms|cookie|security|trust|legal|disclosure|sitemap|accessibility|status/i.test(label) && label.length <= 36) {
+            if (!seenLegal.has(label.toLowerCase())) {
+              seenLegal.add(label.toLowerCase());
+              legalLinks.push({ label, href: a.getAttribute('href') || '#' });
+              if (legalLinks.length >= 8) break;
+            }
+          }
+        }
+
+        footerData = {
+          height: Math.round(fRect.height),
+          bgHex: fBgHex,
+          groups,
+          flatLinks,
+          copyright,
+          legalLinks,
+        };
+      }
+
       return {
         title,
         description,
@@ -831,6 +1067,7 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         layout: {
           hasGlobalHeader: Boolean(headerEl),
           hasSidebar: Boolean(sidebarEl),
+          hasFooter: Boolean(footerData),
           headerHeight,
           sidebarWidth: sidebarEl ? `${Math.round(sidebarEl.getBoundingClientRect().width)}px` : null,
           navAlignment,
@@ -839,6 +1076,8 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
           headerNavItems,
         },
         brandLogoSvgs,
+        footer: footerData,
+        pageSections,
         domAudit,
         blockAudit,
       };
@@ -1145,6 +1384,7 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         fontAudit,
         dark: darkMeasurement,
         screenshotSaved: Boolean(screenshotPath && fs.existsSync(screenshotPath)),
+        fullPageScreenshotSaved: Boolean(fullPageScreenshotPath && fs.existsSync(fullPageScreenshotPath)),
       },
     };
   } catch (err) {
@@ -1160,11 +1400,206 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
   }
 }
 
+/**
+ * 复用单个 Headless Chrome 实例，对多个同源代表页批量扫描真实业务区块并保存整页参考截图
+ * @param {Array<{route: string, url: string, slug: string}>} targets
+ * @param {object} options
+ */
+async function probeMultiPagesSections(targets = [], options = {}) {
+  const { timeoutMs = 15000, screenshotsDir = null, viewport = { width: 1440, height: 900 } } = options;
+  if (!Array.isArray(targets) || targets.length === 0) return [];
+  const pw = loadPlaywrightCore();
+  const executablePath = findChromeExecutable();
+  if (!pw || !executablePath) return [];
+
+  let browser = null;
+  const results = [];
+  try {
+    browser = await pw.chromium.launch({
+      headless: true,
+      executablePath,
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-gpu',
+        '--disable-blink-features=AutomationControlled',
+      ],
+    });
+    const context = await browser.newContext({
+      viewport,
+      deviceScaleFactor: 1,
+      userAgent:
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      colorScheme: 'light',
+    });
+
+    for (const target of targets) {
+      const page = await context.newPage();
+      page.setDefaultTimeout(timeoutMs);
+      try {
+        const resp = await page.goto(target.url, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
+        if (!resp || resp.status() >= 400) continue;
+        await Promise.race([
+          page.waitForLoadState('networkidle').catch(() => {}),
+          new Promise((r) => setTimeout(r, 3200)),
+        ]);
+        await page.waitForTimeout(200);
+
+        let screenshotRel = null;
+        if (screenshotsDir) {
+          fs.mkdirSync(screenshotsDir, { recursive: true });
+          const shotFile = path.join(screenshotsDir, `${target.slug}.png`);
+          await page.screenshot({ path: shotFile, fullPage: true }).catch(() => {});
+          if (fs.existsSync(shotFile)) screenshotRel = `source/screenshots/${target.slug}.png`;
+        }
+
+        const extracted = await page.evaluate(() => {
+          function isVisible(el) {
+            if (!el || el.nodeType !== 1) return false;
+            const cs = getComputedStyle(el);
+            if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) return false;
+            const r = el.getBoundingClientRect();
+            return r.width > 1 && r.height > 1;
+          }
+          function getCleanText(node) {
+            if (!node) return '';
+            const c = node.cloneNode(true);
+            c.querySelectorAll('script, style, noscript').forEach((n) => n.remove());
+            return (c.textContent || '').replace(/\s+/g, ' ').trim();
+          }
+
+          const title = document.title || null;
+          const mainRoot = document.querySelector('main') || document.body;
+          let rawSectionEls = Array.from(mainRoot.querySelectorAll(':scope > section, :scope > div > section, :scope > article, astro-island section'));
+          if (rawSectionEls.length < 2) {
+            rawSectionEls = Array.from(mainRoot.children).filter(
+              (el) => !['HEADER', 'FOOTER', 'NAV', 'SCRIPT', 'STYLE', 'NOSCRIPT'].includes(el.tagName)
+            );
+          }
+          const flatSectionEls = [];
+          for (const el of rawSectionEls) {
+            if (!isVisible(el)) continue;
+            const r = el.getBoundingClientRect();
+            if (r.height < 60 || r.width < 320) continue;
+            const innerSections = Array.from(el.querySelectorAll(':scope > section'));
+            if (innerSections.length >= 2 && el.tagName === 'DIV') {
+              for (const s of innerSections) flatSectionEls.push(s);
+            } else {
+              flatSectionEls.push(el);
+            }
+          }
+
+          const sections = [];
+          for (const sec of flatSectionEls) {
+            if (!isVisible(sec)) continue;
+            const r = sec.getBoundingClientRect();
+            if (r.height < 60 || r.width < 320) continue;
+            const headingEl = sec.querySelector('h1, h2, h3');
+            const heading = headingEl ? getCleanText(headingEl).slice(0, 120) : null;
+            const paraEl = Array.from(sec.querySelectorAll('p')).find((p) => {
+              if (!isVisible(p)) return false;
+              const t = getCleanText(p);
+              return t.length >= 16 && t !== heading;
+            });
+            const subheading = paraEl ? getCleanText(paraEl).slice(0, 180) : null;
+            const hasTable = Array.from(sec.querySelectorAll('table, [role="table"]')).some(isVisible);
+            const hasTabs = Array.from(sec.querySelectorAll('[role="tablist"], [data-slot="tabs"]')).some(isVisible);
+            const hasAccordion = Array.from(sec.querySelectorAll('details, button[aria-expanded]')).filter(isVisible).length >= 2;
+            const hasForm = Array.from(sec.querySelectorAll('form, input[type="email"], input[type="text"], textarea')).some(isVisible);
+
+            const ctaTexts = [];
+            for (const btn of Array.from(sec.querySelectorAll('a, button, [role="button"]'))) {
+              if (!isVisible(btn)) continue;
+              const br = btn.getBoundingClientRect();
+              if (br.width < 44 || br.height < 26 || br.height > 72) continue;
+              const txt = getCleanText(btn);
+              if (txt.length >= 2 && txt.length <= 40 && !ctaTexts.includes(txt)) {
+                ctaTexts.push(txt);
+                if (ctaTexts.length >= 5) break;
+              }
+            }
+            const subHeadings = Array.from(sec.querySelectorAll('h2, h3, h4'))
+              .filter((h) => h !== headingEl && isVisible(h))
+              .map((h) => getCleanText(h).slice(0, 64))
+              .filter(Boolean);
+            const uniqueSubHeadings = [...new Set(subHeadings)].slice(0, 8);
+
+            let maxGridCols = 1;
+            for (const g of [sec, ...Array.from(sec.querySelectorAll('div, ul')).slice(0, 40)]) {
+              if (!isVisible(g)) continue;
+              const gcs = getComputedStyle(g);
+              if (gcs.display.includes('grid') && gcs.gridTemplateColumns && gcs.gridTemplateColumns !== 'none') {
+                const cols = gcs.gridTemplateColumns.split(/\s+/).filter((t) => t && t !== '0px').length;
+                if (cols >= 2 && cols <= 6 && cols > maxGridCols) maxGridCols = cols;
+              }
+            }
+
+            const secText = getCleanText(sec).slice(0, 1200);
+            const hasPricePattern = /\$\s*\d+|\/\s*(?:mo|month|year)|free\s+plan|enterprise/i.test(secText);
+            let kind = 'content-section';
+            if (sections.length === 0 && (sec.querySelector('h1') || r.top < 260)) kind = 'hero';
+            else if (hasTable) kind = 'comparison-table';
+            else if (hasPricePattern && (maxGridCols >= 2 || uniqueSubHeadings.length >= 3)) kind = 'pricing-grid';
+            else if (/faq|frequently asked|questions/i.test(heading || '') || hasAccordion) kind = 'faq';
+            else if (hasForm) kind = 'form-section';
+            else if (maxGridCols >= 2 && uniqueSubHeadings.length >= 2) kind = 'feature-grid';
+
+            const layoutHint = hasTable ? 'table' : hasAccordion ? 'accordion' : maxGridCols >= 2 ? `grid-${maxGridCols}col` : 'single-column';
+            if (!heading && !subheading && ctaTexts.length === 0 && !hasTable) continue;
+
+            sections.push({
+              index: sections.length + 1,
+              tag: sec.tagName.toLowerCase(),
+              kind,
+              heading,
+              subheading,
+              width: Math.round(r.width),
+              height: Math.round(r.height),
+              layoutHint,
+              cardCount: uniqueSubHeadings.length,
+              hasTable,
+              hasTabs,
+              hasAccordion,
+              hasForm,
+              ctaTexts,
+              sampleItems: uniqueSubHeadings.slice(0, 6),
+            });
+          }
+          return { title, sections };
+        });
+
+        results.push({
+          route: target.route,
+          url: target.url,
+          slug: target.slug,
+          title: extracted.title,
+          screenshot: screenshotRel,
+          sectionCount: extracted.sections.length,
+          sections: extracted.sections,
+        });
+      } catch {
+        // 单页失败不影响其余代表页
+      } finally {
+        await page.close().catch(() => {});
+      }
+    }
+
+    await context.close();
+  } catch {
+    // ignore
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+  }
+  return results;
+}
+
 module.exports = {
   findChromeExecutable,
   loadPlaywrightCore,
   isBrowserProbeAvailable,
   probeUrlWithBrowser,
+  probeMultiPagesSections,
 };
 
 if (require.main === module) {

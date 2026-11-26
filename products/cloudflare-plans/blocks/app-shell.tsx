@@ -100,6 +100,7 @@ export interface ProductAppShellProps {
   activeNavId?: string;
   onSelectNav?: (id: string) => void;
   headerActions?: React.ReactNode;
+  showFooter?: boolean;
   children: React.ReactNode;
 }
 
@@ -113,6 +114,7 @@ export function ProductAppShell({
   activeNavId,
   onSelectNav,
   headerActions,
+  showFooter = true,
   children,
 }: ProductAppShellProps) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
@@ -211,6 +213,336 @@ export function ProductAppShell({
         )}
       </header>
       <main className="flex min-w-0 flex-1 flex-col bg-background">{children}</main>
+      {showFooter && <ProductFooter />}
     </div>
+  );
+}
+
+export interface FooterLinkItem {
+  label: string;
+  href: string;
+}
+
+export interface FooterLinkGroup {
+  title: string;
+  links: FooterLinkItem[];
+}
+
+export const DEFAULT_FOOTER_GROUPS: FooterLinkGroup[] = [
+  {
+    "title": "Getting started",
+    "links": [
+      {
+        "label": "Plans",
+        "href": "/plans/"
+      },
+      {
+        "label": "Contact sales",
+        "href": "/resource/contact-enterprise-sales/"
+      },
+      {
+        "label": "Partners",
+        "href": "/partners/"
+      },
+      {
+        "label": "Find a partner",
+        "href": "https://partnerlocator.cloudflare.com/dashboard"
+      },
+      {
+        "label": "Startups",
+        "href": "/startups/"
+      },
+      {
+        "label": "Under attack?",
+        "href": "/under-attack-hotline/"
+      },
+      {
+        "label": "Domain name search",
+        "href": "/domains/"
+      }
+    ]
+  },
+  {
+    "title": "Company",
+    "links": [
+      {
+        "label": "About",
+        "href": "/about/"
+      },
+      {
+        "label": "Careers",
+        "href": "/careers/"
+      },
+      {
+        "label": "Investors",
+        "href": "https://cloudflare.net/"
+      },
+      {
+        "label": "Press",
+        "href": "/press/"
+      },
+      {
+        "label": "Press kit",
+        "href": "/press/press-kit/"
+      },
+      {
+        "label": "Global network",
+        "href": "/network/"
+      }
+    ]
+  },
+  {
+    "title": "Public interest",
+    "links": [
+      {
+        "label": "Project Galileo",
+        "href": "/galileo/"
+      },
+      {
+        "label": "Athenian Project",
+        "href": "/athenian/"
+      },
+      {
+        "label": "Cloudflare for Campaigns",
+        "href": "/campaigns/"
+      },
+      {
+        "label": "Project Fairshot",
+        "href": "/fair-shot/"
+      },
+      {
+        "label": "Impact",
+        "href": "/impact/"
+      }
+    ]
+  },
+  {
+    "title": "Compliance",
+    "links": [
+      {
+        "label": "Compliance resources",
+        "href": "/trust-hub/compliance-resources/"
+      },
+      {
+        "label": "Trust Hub",
+        "href": "/trust-hub/"
+      },
+      {
+        "label": "Data Protection",
+        "href": "/trust-hub/gdpr/"
+      },
+      {
+        "label": "Responsible AI",
+        "href": "/trust-hub/responsible-ai/"
+      },
+      {
+        "label": "Transparency report",
+        "href": "/transparency/"
+      },
+      {
+        "label": "Report abuse",
+        "href": "/trust-hub/abuse-approach/"
+      }
+    ]
+  },
+  {
+    "title": "Resources",
+    "links": [
+      {
+        "label": "App innovation report",
+        "href": "/resource/app-innovation-report/"
+      },
+      {
+        "label": "Cloudflare Radar",
+        "href": "https://radar.cloudflare.com/"
+      },
+      {
+        "label": "Case studies",
+        "href": "/case-studies/"
+      },
+      {
+        "label": "Status",
+        "href": "https://www.cloudflarestatus.com/"
+      },
+      {
+        "label": "Support",
+        "href": "https://support.cloudflare.com/"
+      },
+      {
+        "label": "Events",
+        "href": "/events/"
+      },
+      {
+        "label": "Blog",
+        "href": "https://blog.cloudflare.com/"
+      }
+    ]
+  },
+  {
+    "title": "Developers",
+    "links": [
+      {
+        "label": "Documentation",
+        "href": "https://developers.cloudflare.com/"
+      },
+      {
+        "label": "Learning center",
+        "href": "/learning/"
+      },
+      {
+        "label": "Community",
+        "href": "/community/"
+      }
+    ]
+  },
+  {
+    "title": "Solutions",
+    "links": [
+      {
+        "label": "SSE and SASE platform",
+        "href": "/sase/"
+      },
+      {
+        "label": "Cloudflare AI Cloud",
+        "href": "/solutions/ai/"
+      },
+      {
+        "label": "AI Security",
+        "href": "/solutions/ai-security/"
+      },
+      {
+        "label": "Frontend Development Platform",
+        "href": "/solutions/frontends/"
+      },
+      {
+        "label": "Multi-Tenant Platform Development",
+        "href": "/solutions/platforms/"
+      },
+      {
+        "label": "Web Security Platform",
+        "href": "/solutions/security/"
+      }
+    ]
+  },
+  {
+    "title": "|",
+    "links": [
+      {
+        "label": "Privacy policy",
+        "href": "/policies/privacy/"
+      },
+      {
+        "label": "Report security issues",
+        "href": "https://www.cloudflare.com/disclosure/"
+      },
+      {
+        "label": "Terms of use",
+        "href": "/policies/terms/"
+      },
+      {
+        "label": "Trademark",
+        "href": "https://www.cloudflare.com/trademark/"
+      }
+    ]
+  }
+];
+export const DEFAULT_FOOTER_FLAT_LINKS: FooterLinkItem[] = [];
+export const DEFAULT_FOOTER_LEGAL_LINKS: FooterLinkItem[] = [
+  {
+    "label": "Trust Hub",
+    "href": "/trust-hub/"
+  },
+  {
+    "label": "Status",
+    "href": "https://www.cloudflarestatus.com/"
+  },
+  {
+    "label": "AI Security",
+    "href": "/solutions/ai-security/"
+  },
+  {
+    "label": "Web Security Platform",
+    "href": "/solutions/security/"
+  },
+  {
+    "label": "Privacy policy",
+    "href": "/policies/privacy/"
+  },
+  {
+    "label": "Report security issues",
+    "href": "https://www.cloudflare.com/disclosure/"
+  },
+  {
+    "label": "Terms of use",
+    "href": "/policies/terms/"
+  }
+];
+
+export function ProductFooter({
+  groups = DEFAULT_FOOTER_GROUPS,
+  flatLinks = DEFAULT_FOOTER_FLAT_LINKS,
+  legalLinks = DEFAULT_FOOTER_LEGAL_LINKS,
+  copyright = "© 2026 Cloudflare, Inc.",
+  className,
+}: {
+  groups?: FooterLinkGroup[];
+  flatLinks?: FooterLinkItem[];
+  legalLinks?: FooterLinkItem[];
+  copyright?: string;
+  className?: string;
+}) {
+  return (
+    <footer className={cn("border-t border-border bg-surface-subtle text-foreground", className)}>
+      <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6">
+        {groups.length > 0 ? (
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:grid-cols-6">
+            {groups.map((group) => (
+              <div key={group.title}>
+                <h3 className="text-caption font-emphasis text-foreground">{group.title}</h3>
+                <ul className="mt-3 space-y-2">
+                  {group.links.map((link) => (
+                    <li key={link.label}>
+                      <a
+                        href={link.href}
+                        className="text-caption text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        {link.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        ) : flatLinks.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            {flatLinks.map((link) => (
+              <a
+                key={link.label}
+                href={link.href}
+                className="text-caption text-muted-foreground transition-colors hover:text-foreground"
+              >
+                {link.label}
+              </a>
+            ))}
+          </div>
+        ) : null}
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6 text-caption text-muted-foreground">
+          <div className="flex items-center gap-3">
+            <ProductBrandLogo showLabel={false} />
+            <span>{copyright}</span>
+          </div>
+          {legalLinks.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              {legalLinks.map((link) => (
+                <a key={link.label} href={link.href} className="transition-colors hover:text-foreground">
+                  {link.label}
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </footer>
   );
 }

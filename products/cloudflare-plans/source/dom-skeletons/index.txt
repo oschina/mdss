@@ -155,5 +155,96 @@
 </div>
 <div>
 <div>
-<astro-island><div role="region" aria-label="Customer stories"><div><div><div><div></div><div></div><div></div></div><div><nav aria-label="Choose a customer story"><div><button aria-label="Currently showing the Shopify customer story" type="button"><
+<astro-island><div role="region" aria-label="Customer stories"><div><div><div><div></div><div></div><div></div></div><div><nav aria-label="Choose a customer story"><div><button aria-label="Currently showing the Shopify customer story" type="button"><span><span><icon></span><small>Shopify</small></span></button><button aria-label="Show the Intercom customer story" type="button"><span><span><icon></span><small>Intercom</small></span></button><button aria-label="Show the DoorDash customer story" type="button"><span><span><icon></span><small>DoorDash</small></span></button><button aria-label="Show the Discord customer story" type="button"><span><span><icon></span><small>Discord</small></span></button><button aria-label="Show the Zendesk customer story" type="button"><span><span><icon></span><small>Zendesk</small></span></button><button aria-label="Show the Lovable customer story" type="button"><span><span><icon></span><small>Lovable</small></span></button><button aria-label="Show the npm customer story" type="button"><span><span><icon></span><small>npm</small></span></button><button aria-label="Show the SiteGPT customer story" type="button"><span><span><icon></span><small>SiteGPT</small></span></button><button aria-label="Show the Liveblocks customer story" type="button"><span><span><icon></span><small>Liveblocks</small></span></button><button aria-label="Show the Leagued customer story" type="button"><span><span><icon></span><small>Leagued</small></span></button><button aria-label="Show the Seated customer story" type="button"><span><span><icon></span><small>Seated</small></span></button><button aria-label="Show the People customer story" type="button"><span><span><icon></span><small>People</small></span></button><button aria-label="Show the Shopify customer story" type="button"><span><span><icon></span><small>Shopify</small></span></button><button aria-label="Show the Intercom customer story" type="button"><span><span><icon></span><small>Intercom</small></span></button><button aria-label="Show the DoorDash customer story" type="button"><span><span><icon></span><small>DoorDash</small></span></button><button aria-label="Show the Discord customer story" type="button"><span><span><icon></span><small>Discord</small></span></button></div></nav><div></div></div></div><section aria-label="Story: Shopify"><button aria-label="Pause customer story and logo rotation" data-slot="button" type="button"><icon><small>Pause</small></button><div><div><div><div><div><div></div><div><div><div><div type="text"><div><div><span><icon></span></div><img type="text"></div></div></div><div><blockquote><h3 type="text"><span>“</span><span><span>For</span>
+<span>Shopify,</span>
+<span>the</span>
+<span>real</span>
+<span>challenge</span>
+<span>is</span>
+<span>not</span>
+<span>about</span>
+<span>how</span>
+<span>many</span>
+<span>different</span>
+<span>pieces</span>
+<span>of</span>
+<span>complex</span>
+<span>technology</span>
+<span>we</span>
+<span>can</span>
+<span>use</span>
+<span>but</span>
+<span>the</span>
+<span>opposite.</span>
+<span>Cloudflare</span>
+<span>helps</span>
+<span>us</span>
+<span>find</span>
+<span>a</span>
+<span>simple</span>
+<span>way</span>
+<span>to</span>
+<span>achieve</span>
+<span>something</span>
+<span>very</span>
+<span>complex</span>
+<span>that</span>
+<span>we</span>
+<span>can</span>
+<span>scale</span>
+<span>and</span>
+<span>maintain.</span></span><span>”</span></h3></blockquote></div><div><p><strong type="text">Duncan Davidson</strong>, <span type="text">VP of Developer Productivity</span>, <span type="text">Shopify</span></p></div></div></div></div></div></div><div></div></div></div></section></div></div></astro-island>
+</div>
+<p type="text"> And thousands more... </p>
+<div>
+<astro-island><div><div><div><div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div></div><div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div><div><img></div></div></div></div></div></astro-island>
+</div>
+</div>
+</div>
+</section>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<section><div><div><h2 type="text"> Why choose Cloudflare <astro-island><button type="button"><icon><icon></button></astro-island></h2><astro-island><p><span>Everything needed to</span><span><span>build</span><span>
+</span><span>secure,</span><span>
+</span><span>performant</span><span>
+</span><span>applications</span><span></span><span><span></span></span></span></p></astro-island></div></div></section><section>
+<div>
+<div>
+<astro-island><div><div><icon><icon></div></div></astro-island>
+<div>
+<h3>Fighting infra with “cloud”</h3>
+<astro-island></astro-island>
+</div>
+<div>
+<div>
+<div>
+<div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+</div>
+</div>
+<h3>Shipping with<br>Cloudflare</h3>
+<astro-island></astro-island>
+</div>
+<div><div></div><div></div><div></div><div></div><div></div><div></div></div>
+</div>
+</div>
+</section>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<section><div><div><astro-island><h2><span type="text">Pay only</span><span><span>when</span><span>
+</span><span>your</span><span>
+</span><span>code</span><span>
+</span><span>runs</span><span></span><span><span></span></span></span></h2></astro-island><p type="text">(Not to keep servers warm.)</p></div></div></section>
+<section>
+<div>
+<astro-island><div><div><div><div><div data-slot="mobile-tab-select"><div><button role="combobox" aria-expanded="false" aria-label="Platform categories" data-slot="select-trigger" data-state="closed" type="button"><span data-slot="select-value"><span><icon>Network &amp; CDN</span></span><icon></button><select></select></div></div><div><div><div><div role="tablist" aria-label="Platform categories"><div><div></div><button role="tab" aria-label="Network &amp; CDN tab" type="button"><icon>Network &amp; CDN</button><button role="tab" aria-label="SASE / Zero Trust tab" type="button"><icon>SASE / Zero Trust</button><button role="tab" aria-label="Compute &amp; Storage tab" type="button"><icon>Compute &amp; Storage</button><div><span><icon>Network &amp; CDN</span><span><icon>SASE / Zero Trust</span><span><icon>Compute &amp; Storage</span></div></div></div></div></div></div></div></div></div><div><div><div></div><div></div><div></div><div></div></div><div><div><div role="tabpanel"><div><div><div><h3 type="text">Pay for clean traffic</h3><p type="text">One stack of security and performance for every site — same DDoS mitigation, same global CDN, same network at every tier. You only pay for the depth your site needs.</p></div><div><div><div></div><div></div><div></div><div></div></div><div><div><small>Visitor traffic</small><small>Your site</small></div><div><div><icon><div><div><icon><small>CDN</small></div></div></div><div></div><div><icon><div><div><icon><small>DDoS</small></div></div></div><div></div><div><icon><div><div><icon><small>SSL</small></div></div></div><div></div><div><icon><div><div><icon><small>WAF</small></div></div></div><div></div><div><icon><div><div><icon><small>Bot</small></div></div></div></div><small>Same protection at every tier — paid plans add depth</small></div></div></div><div><div><p><strong>Free</strong><br><span>for hobby projects</span></p><div><div><h4>$0</h4><small>/month</small></div></div><div><span><small>Unmetered DDoS</small></span><span><small>Universal SSL</small></span><span><small>Global CDN</small></span></div><a data-slot="button" href="/plans#application-services">See Free plan</a></div><div><p><strong>Pro</strong><br><span>for pro websites</span></p><div><div><h4>$20</h4><small>/mo billed annually</small></div><small>or $25/mo billed monthly</small></div><div><span><small>Image optimization</small></span><span><small>Bot protection</small></span><span><small>Ticket support</small></span></div><a data-slot="button" href="/plans#application-services">See Pro plan</a></div><div><p><strong>Business</strong><br><span>for small business</span></p><div><div><h4>$200</h4><small>/mo billed annually</small></div><small>or $250/mo billed monthly</small></div><div><span><small>PCI DSS 4.0</small></span><span><small>100% uptime SLA</small></span><span><small>Chat support</small></span></div><a data-slot="button" href="/plans#application-services">See Business plan</a></div><div><p><strong>Contract</strong><br><span>for mission-critical</span></p><div><div><h4>Custom</h4></div><small>Billed annually</small></div><div><span><small>Network priority</small></span><span><small>24/7 support</small></span><span><small>Custom contracts</small></span></div><a data-slot="button" href="/plans#application-services">See Contract plan</a></div></div></div><div><icon></div></div><div role="tabpanel"><div><div><div><h6 type="text">Pay for active employees</h6><p type="text">Connect and secure users, devices, and data on one Zero Trust platform. The first 50 employees are on us — scale to thousands at a flat per-user rate.</p></div><div><div><div></div><div></div><div></div><div></div></div><div><div><h6 type="text">50 users on us</h6><div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div></div><div><h6 type="text">Then $7 per active user</h6><small type="text">Billed monthly · scales to thousands</small></div></div></div></div><div><div><p><strong>Free</strong><br><span>for teams under 50</span></p><div><div><h4>$0</h4><small>forever</small></div></div><div><span><small>ZTNA, SWG &amp; DEX</small></span><span><small>24h log retention</small></span><span><small>Community support</small></span></div><a data-slot="button" href="/plans#sase">See Free plan</a></div><div><p><strong>Pay-as-you-go</strong><br><span>scales with headcount</span></p><div><div><h4>$7</h4><small>/user/month</small></div></div><div><span><small>100% uptime SLA</small></span><span><small>30-day logs</small></span><span><small>Chat &amp; ticket support</small></span></div><a data-slot="button" href="/plans#sase">See Pay-as-you-go plan</a></div><div><p><strong>Contract</strong><br><span>for full-featured SASE</span></p><div><div><h4>Custom</h4><small>Annual price per user</small></div></div><div><span><small>Unlimited CASB &amp; DLP</small></span><span><small>Logpush</small></span><span><small>24/7 phone support</small></span></div><a data-slot="button" href="/plans#sase">See Contract plan</a></div></div></div><div><icon></div></div><div role="tabpanel"><div><div><div><div><h6 type="text">Wall Clock vs. CPU Time</h6><p type="text">Never pay for idle time waiting for slow APIs, LLMs, or humans. Cloudflare charges only for compute, not wall time, even during long agent workflows or hibernating WebSockets.</p></div><div><div><div></div><div></div><div></div><div></div></div><div><div><div></div><div><div><div></div><div></div><div>1ms</div></div></div><div><div><div></div><div><div><div><div><div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div></div></div><div><div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div></div></div><div><div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div></div></div></div></div></div><div><div>LLM Call 2500ms</div></div></div></div><div><div><div></div><div></div><div>0.5ms</div></div></div><div><div><div></div><div><div><div><div><div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div></div></div><div><div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div></div></div><div><div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div><div>free</div></div></div></div></div></div><div><div>API Call 300ms</div></div></div></div><div><div><div></div><div></div><div>0.75ms</div></div></div><div></div></div></div><div><div></div><div><div></div><code>Paid</code></div><div><div></div><code>Free</code></div><div></div></div></div></div></div><div><div><div><div><h4 type="text">Free</h4><p type="text">No credit card needed</p></div><a data-slot="button" href="/plans#developer-platform">See more</a></div><div><div><div></div><div></div><div></div><div></div></div><div><div role="tablist" aria-label="Pricing categories"><button role="tab" type="button">Workers</button><button role="tab" type="button">Durable Objects</button><button role="tab" type="button">Workers KV</button></div></div><div><div role="tabpanel"><div><div><h6>100,000 </h6><p>/ daily requests</p></div></div><div><div><h6>1 million </h6><p>/ KV daily reads</p></div></div><div><div><h6>25 </h6><p>/ AI daily requests</p></div></div><div><div><h6>10GB </h6><p>/ R2 Storage</p></div></div></div><div role="tabpanel"><div><div><h6>5 GB </h6><p>/ SQL Stored Data</p></div></div><div><div><h6>1 GB </h6><p>/ Stored Data (KV)</p></div></div></div><div role="tabpanel"><div><div><h6>1 GB </h6><p>/ Stored Data</p></div></div><div><div><h6>100,000 </h6><p>/ Read requests</p></div></div><div><div><h6>1,000 </h6><p>/ Write/Delete/List requests</p></div></div></div></div></div></div><div><div><div><h4 type="text">Paid</h4><p type="text">Starts at $5/month</p></div><a data-slot="button" href="/plans#developer-platform">See more</a></div><div><div><div></div><div></div><div></div><div></div></div><div><div role="tablist" aria-label="Pricing categories"><button role="tab" type="button">Workers</button><button role="tab" type="button">Durable Objects</button><button role="tab" type="button">Workers KV</button></div></div><div><div role="tabpanel"><div><div><h6>$0.30 </h6><p>/ million requests</p></div></div><div><div><h6>$0.02 </h6><p>/ million CPU ms</p></div></div></div><div role="tabpanel"><div><div><h6>$0.15 </h6><p>/ million</p></div></div><div><div><h6>$12.50 </h6><p>/ million GB-s</p></div></div><div><div><h6>$0.001 </
 <!-- truncated -->

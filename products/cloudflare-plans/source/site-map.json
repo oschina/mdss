@@ -14,7 +14,8 @@
     "shellSurface": "flush",
     "mainMargin": "0px",
     "mainRadius": "0px",
-    "sidebarDivider": true
+    "sidebarDivider": true,
+    "hasFooter": true
   },
   "pageCount": 20,
   "pages": [
