@@ -58,6 +58,31 @@ async function main() {
     process.exit(1);
   }
 
+  // 读取产品档案中的默认主题、语言与字体配置，确保预览首屏与源站保持一致
+  const manifestPath = path.join(PRODUCTS_DIR, opts.product, 'manifest.json');
+  const tokensPath = path.join(PRODUCTS_DIR, opts.product, 'tokens.json');
+  const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : {};
+  const tokens = fs.existsSync(tokensPath) ? JSON.parse(fs.readFileSync(tokensPath, 'utf8')) : {};
+  const defaultDark = manifest.defaultTheme === 'dark';
+  const defaultLocale = manifest.defaultLocale || 'zh-CN';
+  const isEnglish = /^en\b/i.test(defaultLocale);
+
+  // 为常见开源 Web 字体自动注入 Google Fonts 链接（确保本机未安装 Geist / Inter 等字体时仍可精准还原）
+  const KNOWN_GOOGLE_FONTS = [
+    { match: /\bGeist Mono\b/i, query: 'family=Geist+Mono:wght@400;500;600;700' },
+    { match: /\bGeist\b/i, query: 'family=Geist:wght@400;500;600;700' },
+    { match: /\bInter\b/i, query: 'family=Inter:wght@400;500;600;700' },
+    { match: /\bIBM Plex Sans\b/i, query: 'family=IBM+Plex+Sans:wght@400;500;600;700' },
+    { match: /\bJetBrains Mono\b/i, query: 'family=JetBrains+Mono:wght@400;500;600' },
+    { match: /\bPlus Jakarta Sans\b/i, query: 'family=Plus+Jakarta+Sans:wght@400;500;600;700' },
+  ];
+  const fontText = Object.values((tokens.required && tokens.required.fonts) || {}).join(' ');
+  const fontQueries = KNOWN_GOOGLE_FONTS.filter((f) => f.match.test(fontText)).map((f) => f.query);
+  const googleFontsLink =
+    fontQueries.length > 0
+      ? `\n    <link rel="preconnect" href="https://fonts.googleapis.com" />\n    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />\n    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?${fontQueries.join('&')}&display=swap" />`
+      : '';
+
   const baseTailwindCss = path.join(WORKBENCH_DIR, 'src', 'styles', 'base-tailwind.css');
   const tmpRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `mdss-preview-${opts.product}-`)));
   const outDir = opts.outDir
@@ -66,15 +91,15 @@ async function main() {
 
   const pageName = path.basename(absPageFile, path.extname(absPageFile));
 
-  // 生成临时 Vite 入口（带极简右上角浅色/深色切换条，不出现 Storybook 开发者界面）
+  // 生成临时 Vite 入口（默认主题与语言跟随产品档案 manifest.json，左下角保留浅/深色切换条）
   fs.writeFileSync(
     path.join(tmpRoot, 'index.html'),
     `<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="${defaultLocale}"${defaultDark ? ' class="dark"' : ''}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>${opts.product} · ${pageName} 预览</title>
+    <title>${opts.product} · ${pageName} ${isEnglish ? 'Preview' : '预览'}</title>${googleFontsLink}
   </head>
   <body>
     <div id="root"></div>
@@ -98,7 +123,7 @@ const ResolvedPage: React.ComponentType =
   (Object.values(PageMod).find((v) => typeof v === "function") as React.ComponentType);
 
 function PreviewHost() {
-  const [dark, setDark] = React.useState(false);
+  const [dark, setDark] = React.useState(${defaultDark});
   React.useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
   }, [dark]);
@@ -118,7 +143,7 @@ function PreviewHost() {
           onClick={() => setDark((d) => !d)}
           className="rounded-chip px-1.5 py-0.5 text-caption font-emphasis text-foreground transition-colors hover:bg-surface-panel"
         >
-          {dark ? "切换浅色" : "切换深色"}
+          {dark ? "${isEnglish ? 'Light' : '切换浅色'}" : "${isEnglish ? 'Dark' : '切换深色'}"}
         </button>
       </div>
     </div>

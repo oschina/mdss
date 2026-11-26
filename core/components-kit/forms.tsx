@@ -21,7 +21,7 @@ export const ProductTextArea = React.forwardRef<HTMLTextAreaElement, React.Texta
     <textarea
       ref={ref}
       className={cn(
-        "min-h-[76px] w-full rounded-control border border-border bg-background px-2.5 py-2 text-label text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow] duration-fast ease-smooth hover:border-foreground/30 focus:border-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 aria-[invalid=true]:border-destructive disabled:cursor-not-allowed disabled:bg-surface-panel disabled:opacity-55",
+        "min-h-[76px] w-full rounded-card border border-border bg-background px-2.5 py-2 text-label text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow] duration-fast ease-smooth hover:border-foreground/30 focus:border-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 aria-[invalid=true]:border-destructive disabled:cursor-not-allowed disabled:bg-surface-panel disabled:opacity-55",
         className
       )}
       {...props}
@@ -323,7 +323,7 @@ export function ProductRadioGroup({
             aria-checked={active}
             onClick={() => onChange(opt.value)}
             className={cn(
-              "flex w-full items-start gap-2.5 rounded-control border p-2.5 text-left transition-colors duration-fast",
+              "flex w-full items-start gap-2.5 rounded-card border p-2.5 text-left transition-colors duration-fast",
               active ? "border-foreground bg-surface-panel/50" : "border-border bg-background hover:bg-sidebar-bg"
             )}
           >

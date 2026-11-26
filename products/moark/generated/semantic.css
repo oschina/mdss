@@ -185,7 +185,7 @@
   --status-neutral-bg: var(--slate-800);
   --status-neutral-border: var(--slate-700);
   --background: 222.2 84% 4.9%;
-  --foreground: 210 40% 98% / .8;
+  --foreground: 217 7% 79%;
   --primary: 217.2 91.2% 59.8%;
   --primary-foreground: 222.2 47.4% 11.2%;
   --slate-auto-50: 229 84% 5%;
@@ -193,7 +193,7 @@
   --slate-auto-400: 215 20% 65%;
   --slate-auto-500: 218 11% 65%;
   --slate-auto-700: 216 12% 84%;
-  --slate-auto-900: 210 40% 98% / .8;
+  --slate-auto-900: 217 7% 79%;
   --promo-fg: var(--orange-200);
   --promo-bg: var(--slate-800);
   --promo-border: var(--orange-600);

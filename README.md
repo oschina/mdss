@@ -78,12 +78,12 @@ node scripts/init-agent.js --agent modern --product moark --target ../your-app
 
 ## 文档中心与 Storybook 可视化工作台
 
-- **通用多角色文档中心**：详见 [docs/README.md](./docs/README.md)（11 篇面向产品经理、设计师、运营与开发的纯通用通俗指南）；
+- **通用多角色文档中心**：详见 [docs/README.md](./docs/README.md)（5 篇面向产品经理、设计师、运营与开发的纯通用精简指南，同步编译为静态网页 `docs/index.html`）；
 - **MoArk 0 号产品专属文档**：详见 [products/moark/docs/moark-playbook.md](./products/moark/docs/moark-playbook.md) 与 [products/moark/docs/templates-gallery.md](./products/moark/docs/templates-gallery.md)；
-- **Storybook 交互式文档与组件展台**（与 `docs/` 单源自动同步）：
+- **静态文档站与产品独立 Storybook 展台**：
   ```bash
-  node scripts/sync-storybook-docs.js   # 同步通用文档至 Storybook
-  cd workbench && npm run storybook      # 本地交互式预览
+  node scripts/build-docs-site.js                # 重新编译 docs/index.html 静态文档站
+  node scripts/storybook-product.js dev moark    # 启动指定产品专属 Storybook 展台
   ```
 - **全仓一键回归验收**：
   ```bash

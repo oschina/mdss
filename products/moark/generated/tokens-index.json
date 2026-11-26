@@ -559,7 +559,7 @@
       "layer": "required",
       "trustLevel": "measured",
       "light": "222 47% 11%",
-      "dark": "210 40% 98% / .8"
+      "dark": "217 7% 79%"
     },
     "--primary": {
       "layer": "required",
@@ -612,7 +612,7 @@
       "layer": "extensions",
       "trustLevel": "official",
       "light": "222 47% 11%",
-      "dark": "210 40% 98% / .8"
+      "dark": "217 7% 79%"
     },
     "--promo-fg": {
       "layer": "extensions",

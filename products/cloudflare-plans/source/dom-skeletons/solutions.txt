@@ -1,0 +1,175 @@
+<div>
+<div>
+<div></div>
+<div></div>
+</div>
+<div>
+<icon>
+<div></div>
+<div></div>
+</div>
+</div>
+<div>
+<header>
+<div></div>
+<div>
+<div>
+<a aria-label="Cloudflare logo" href="/">
+<icon>
+<div>
+<icon>
+</div>
+</a>
+</div>
+<div>
+<astro-island><div><div><nav aria-label="Main navigation"><div><div><div></div><a aria-expanded="false" aria-haspopup="true" href="/products/">Products<icon></a><a aria-expanded="false" aria-haspopup="true" href="/solutions/">Solutions<icon></a><a aria-expanded="false" aria-haspopup="true" href="/resource-hub/">Resources<icon></a><a href="/plans/">Pricing</a></div></div></nav></div></div></astro-island>
+</div>
+<div>
+<div>
+<div>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/login">Login</a>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/"> Dashboard </a>
+<a data-slot="button" type="button" href="/resource/contact-enterprise-sales/">Contact sales</a>
+<button aria-label="Search Cloudflare" data-slot="button" type="button">
+<icon>
+</button>
+</div>
+</div>
+<div>
+<a data-slot="button" href="https://dash.cloudflare.com/sign-up">Start building</a>
+<a data-slot="button" href="https://dash.cloudflare.com/"> Dashboard </a>
+<astro-island><div><a data-slot="button" href="https://dash.cloudflare.com/login">Login</a></div><div><button aria-label="Search Cloudflare" data-slot="button" type="button"><icon></button></div><button aria-expanded="false" aria-label="Open menu" data-slot="button" type="button"><span data-state="a"><span><icon></span><span><icon></span></span></button></astro-island>
+</div>
+</div>
+</div>
+</header>
+</div>
+<main>
+<div>
+<section>
+<div></div>
+<div>
+<div><icon></div>
+<header>
+<h2 type="text"> Cloudflare Solutions </h2>
+<div>
+<p type="text"> Explore solution blueprints tailored to the workloads you are building on Cloudflare. </p>
+</div>
+</header>
+</div>
+</section>
+<section>
+<div>
+<div>
+<div>
+<div><div></div><div></div><div></div><div></div></div>
+<a aria-label="See solution about Agentic Commerce" href="/solutions/agentic-commerce/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Agentic Commerce</strong>
+</p>
+<p type="text">
+<astro-island><span>Make your store agent-ready — on your terms</span></astro-island>
+</p>
+<a aria-label="See solution about Agentic Commerce" data-slot="button" type="text" href="/solutions/agentic-commerce/">See solution<icon></a>
+</div>
+</div><div>
+<a aria-label="See solution about AI" href="/solutions/ai/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>AI</strong>
+</p>
+<p type="text">
+<astro-island><span>Build intelligent applications with AI at the edge</span></astro-island>
+</p>
+<a aria-label="See solution about AI" data-slot="button" type="text" href="/solutions/ai/">See solution<icon></a>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<a aria-label="See solution about AI Security" href="/solutions/ai-security/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>AI Security</strong>
+</p>
+<p type="text">
+<astro-island><span>Secure and control AI adoption without slowing innovation.</span></astro-island>
+</p>
+<a aria-label="See solution about AI Security" data-slot="button" type="text" href="/solutions/ai-security/">See solution<icon></a>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<a aria-label="See solution about Financial Services" href="/solutions/financial-services/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Financial Services</strong>
+</p>
+<p type="text">
+<astro-island><span>Secure digital infrastructure for modern financial services.</span></astro-island>
+</p>
+<a aria-label="See solution about Financial Services" data-slot="button" type="text" href="/solutions/financial-services/">See solution<icon></a>
+</div>
+</div><div>
+<a aria-label="See solution about Frontends" href="/solutions/frontends/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Frontends</strong>
+</p>
+<p type="text">
+<astro-island><span>Deploy frontend applications globally in seconds</span></astro-island>
+</p>
+<a aria-label="See solution about Frontends" data-slot="button" type="text" href="/solutions/frontends/">See solution<icon></a>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<a aria-label="See solution about Healthcare" href="/solutions/healthcare/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Healthcare</strong>
+</p>
+<p type="text">
+<astro-island><span>Secure and Accelerate Healthcare Delivery</span></astro-island>
+</p>
+<a aria-label="See solution about Healthcare" data-slot="button" type="text" href="/solutions/healthcare/">See solution<icon></a>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<a aria-label="See solution about Network" href="/solutions/network/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Network</strong>
+</p>
+<p type="text">
+<astro-island><span>Global network services for performance and reliability</span></astro-island>
+</p>
+<a aria-label="See solution about Network" data-slot="button" type="text" href="/solutions/network/">See solution<icon></a>
+</div>
+</div><div>
+<a aria-label="See solution about Platforms" href="/solutions/platforms/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Platforms</strong>
+</p>
+<p type="text">
+<astro-island><span>Build platforms on Cloudflare&#x27;s infrastructure</span></astro-island>
+</p>
+<a aria-label="See solution about Platforms" data-slot="button" type="text" href="/solutions/platforms/">See solution<icon></a>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<a aria-label="See solution about Public Sector" href="/solutions/public-sector/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Public Sector</strong>
+</p>
+<p type="text">
+<astro-island><span>Enhance cyber resilience, accelerate performance, and advance AI innovation.</span></astr
+<!-- truncated -->

@@ -52,18 +52,30 @@ function loadProductPack(productId) {
     process.exit(1);
   }
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const skelDir = path.join(packDir, 'source', 'dom-skeletons');
+  const domSkeletons = fs.existsSync(skelDir)
+    ? fs.readdirSync(skelDir).filter((f) => f.endsWith('.txt')).slice(0, 4).map((f) => `products/${manifest.id}/source/dom-skeletons/${f}`)
+    : [];
+  const brandLogoRel = (manifest.files && manifest.files.brandLogo) || (fs.existsSync(path.join(packDir, 'components', 'brand-logo.tsx')) ? 'components/brand-logo.tsx' : null);
+  const appShellRel = fs.existsSync(path.join(packDir, 'blocks', 'app-shell.tsx')) ? 'blocks/app-shell.tsx' : null;
   return {
     id: manifest.id,
     name: manifest.name,
     englishName: manifest.englishName || manifest.name,
     category: manifest.category,
     status: manifest.status,
+    defaultTheme: manifest.defaultTheme || 'light',
+    defaultLocale: manifest.defaultLocale || 'zh-CN',
+    layout: manifest.layout || null,
     packDir: `products/${manifest.id}`,
     manifestPath: `products/${manifest.id}/manifest.json`,
     tokensPath: `products/${manifest.id}/${(manifest.files && manifest.files.tokens) || 'tokens.json'}`,
     compiledCssPath: `products/${manifest.id}/generated/semantic.css`,
     domainPath: `products/${manifest.id}/${(manifest.files && manifest.files.domain) || 'domain.md'}`,
     rulesPath: `products/${manifest.id}/${(manifest.files && manifest.files.rules) || 'rules.md'}`,
+    brandLogoPath: brandLogoRel ? `products/${manifest.id}/${brandLogoRel}` : null,
+    appShellPath: appShellRel ? `products/${manifest.id}/${appShellRel}` : null,
+    domSkeletons,
     sources: manifest.sources || []
   };
 }
@@ -910,10 +922,16 @@ function analyzeQuery(query, productPack) {
     product: {
       id: product.id,
       name: product.name,
+      defaultTheme: product.defaultTheme,
+      defaultLocale: product.defaultLocale,
+      layout: product.layout,
       packDir: product.packDir,
       compiledCssPath: product.compiledCssPath,
       domainPath: product.domainPath,
       rulesPath: product.rulesPath,
+      brandLogoPath: product.brandLogoPath,
+      appShellPath: product.appShellPath,
+      domSkeletons: product.domSkeletons,
       sources: product.sources
     },
     matchMode,
@@ -1025,7 +1043,17 @@ function formatDense(res) {
     lines.push(`[MDSS Build] Product: ${res.product.id} | Query: "${res.query}" | Mode: dynamic-skeleton (${res.dynamicSkeleton.id}) ${res.confidence}`);
     lines.push(`Blueprint: core/schemas/blueprint.schema.json | Regions: ${res.dynamicSkeleton.regions.join(' / ')}`);
   }
-  lines.push(`Pack: ${res.product.packDir}/ (CSS: ${res.product.compiledCssPath} | Rules: ${res.product.rulesPath})`);
+  const layoutMeta = res.product.layout
+    ? `${res.product.layout.archetype} | navAlignment: ${res.product.layout.navAlignment || 'left'} | headerHeight: ${res.product.layout.headerHeight || '56px'}`
+    : 'standard';
+  lines.push(`Pack: ${res.product.packDir}/ (Theme: ${res.product.defaultTheme || 'light'} | Locale: ${res.product.defaultLocale || 'zh-CN'} | Layout: ${layoutMeta})`);
+  if (res.product.appShellPath || res.product.brandLogoPath) {
+    lines.push(`Must Reuse: ${[res.product.appShellPath && `ProductAppShell (${res.product.appShellPath})`, res.product.brandLogoPath && `ProductBrandLogo (${res.product.brandLogoPath})`].filter(Boolean).join(' + ')}`);
+  }
+  if (res.product.domSkeletons && res.product.domSkeletons.length > 0) {
+    lines.push(`Source DOM Reference: ${res.product.domSkeletons.join(', ')}`);
+  }
+  lines.push(`CSS: ${res.product.compiledCssPath} | Rules: ${res.product.rulesPath}`);
   lines.push(`Craft Cards: ${res.craftCards.join(', ')}`);
   lines.push(`First Action: ${res.firstAction}`);
   lines.push(`Recommended Blocks (${res.blocks.length}):`);

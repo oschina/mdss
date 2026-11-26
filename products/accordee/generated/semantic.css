@@ -18,9 +18,9 @@
   --muted-foreground: 240 4% 46%;
   --accent: 210 40% 96.1%;
   --accent-foreground: var(--foreground);
-  --border: 0 0% 0% / 0.1;
-  --border-hairline: 0 0% 0% / 0.1;
-  --input: 0 0% 0% / 0.1;
+  --border: 0 0% 90%;
+  --border-hairline: 0 0% 90%;
+  --input: 0 0% 90%;
   --ring: var(--primary);
   --form: 213 27% 84%;
   --sidebar-bg: 0 0% 98%;
@@ -126,9 +126,9 @@
   --muted-foreground: 0 0% 54%;
   --accent: 217.2 32.6% 17.5%;
   --accent-foreground: 210 40% 98%;
-  --border: 0 0% 100% / 0.1;
-  --border-hairline: 0 0% 100% / 0.1;
-  --input: 0 0% 100% / 0.1;
+  --border: 0 0% 14%;
+  --border-hairline: 0 0% 14%;
+  --input: 0 0% 14%;
   --ring: var(--primary);
   --form: 217 19% 27%;
   --sidebar-bg: 240 3% 6%;

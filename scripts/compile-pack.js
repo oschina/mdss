@@ -168,6 +168,69 @@ function validateTokens(tokens, expectedId) {
   return errors;
 }
 
+function hslToRgb(h, s, l) {
+  const sn = s / 100;
+  const ln = l / 100;
+  const c = (1 - Math.abs(2 * ln - 1)) * sn;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = ln - c / 2;
+  let r = 0, g = 0, b = 0;
+  if (h < 60) [r, g, b] = [c, x, 0];
+  else if (h < 120) [r, g, b] = [x, c, 0];
+  else if (h < 180) [r, g, b] = [0, c, x];
+  else if (h < 240) [r, g, b] = [0, x, c];
+  else if (h < 300) [r, g, b] = [x, 0, c];
+  else [r, g, b] = [c, 0, x];
+  return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
+}
+
+function rgbToHslTriplet(r, g, b) {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const l = (max + min) / 2;
+  let h = 0;
+  let s = 0;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === rn) h = ((gn - bn) / d + (gn < bn ? 6 : 0)) * 60;
+    else if (max === gn) h = ((bn - rn) / d + 2) * 60;
+    else h = ((rn - gn) / d + 4) * 60;
+  }
+  return `${Math.round(h)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
+}
+
+/**
+ * 将带斜杠透明度的 HSL（如 "0 0% 0% / 0.1"）按对应底色预混合为无斜杠标准 HSL 三元组。
+ * 根治 Tailwind 透明度修饰符（如 border-border/60）展开为非法双斜杠 hsl(0 0% 0% / 0.1 / .6) 退化成纯黑的问题。
+ */
+function flattenAlphaHslMap(tokenMap, meta, mode) {
+  const bgFallback = mode === 'dark' ? '240 4% 9%' : '0 0% 100%';
+  const bgRaw = String(tokenMap['--background'] || bgFallback).trim();
+  const bgMatch = bgRaw.match(/^(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%$/);
+  const bgRgb = bgMatch
+    ? hslToRgb(parseFloat(bgMatch[1]), parseFloat(bgMatch[2]), parseFloat(bgMatch[3]))
+    : (mode === 'dark' ? [22, 22, 24] : [255, 255, 255]);
+
+  for (const [k, v] of Object.entries(tokenMap)) {
+    const m = String(v).trim().match(/^(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%\s*\/\s*(\d*\.?\d+)(%?)$/);
+    if (!m) continue;
+    const fgRgb = hslToRgb(parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3]));
+    let alpha = parseFloat(m[4]);
+    if (m[5] === '%') alpha = alpha / 100;
+    alpha = Math.max(0, Math.min(1, alpha));
+    const outR = fgRgb[0] * alpha + bgRgb[0] * (1 - alpha);
+    const outG = fgRgb[1] * alpha + bgRgb[1] * (1 - alpha);
+    const outB = fgRgb[2] * alpha + bgRgb[2] * (1 - alpha);
+    const solid = rgbToHslTriplet(outR, outG, outB);
+    tokenMap[k] = solid;
+    if (meta[k]) meta[k][mode] = solid;
+  }
+}
+
 function mergeFourLayers(tokens, baseDefaults, manifest = null) {
   const light = {};
   const dark = {};
@@ -220,6 +283,11 @@ function mergeFourLayers(tokens, baseDefaults, manifest = null) {
     applyLayer(dark, tokens.optional && tokens.optional.dark, 'optional', 'dark');
     applyLayer(dark, tokens.required.dark, 'required', 'dark');
     applyLayer(dark, tokens.extensions && tokens.extensions.dark, 'extensions', 'dark');
+  }
+
+  flattenAlphaHslMap(light, meta, 'light');
+  if (hasDark) {
+    flattenAlphaHslMap(dark, meta, 'dark');
   }
 
   return { light, dark, hasDark, meta };

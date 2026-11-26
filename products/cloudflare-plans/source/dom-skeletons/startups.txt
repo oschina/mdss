@@ -1,0 +1,189 @@
+<div>
+<div>
+<div></div>
+<div></div>
+</div>
+<div>
+<icon>
+<div></div>
+<div></div>
+</div>
+</div>
+<div>
+<header>
+<div></div>
+<div>
+<div>
+<a aria-label="Cloudflare logo" href="/">
+<icon>
+<div>
+<icon>
+</div>
+</a>
+</div>
+<div>
+<astro-island><div><div><nav aria-label="Main navigation"><div><div><div></div><a aria-expanded="false" aria-haspopup="true" href="/products/">Products<icon></a><a aria-expanded="false" aria-haspopup="true" href="/solutions/">Solutions<icon></a><a aria-expanded="false" aria-haspopup="true" href="/resource-hub/">Resources<icon></a><a href="/plans/">Pricing</a></div></div></nav></div></div></astro-island>
+</div>
+<div>
+<div>
+<div>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/login">Login</a>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/"> Dashboard </a>
+<a data-slot="button" type="button" href="/resource/contact-enterprise-sales/">Contact sales</a>
+<button aria-label="Search Cloudflare" data-slot="button" type="button">
+<icon>
+</button>
+</div>
+</div>
+<div>
+<a data-slot="button" href="https://dash.cloudflare.com/sign-up">Start building</a>
+<a data-slot="button" href="https://dash.cloudflare.com/"> Dashboard </a>
+<astro-island><div><a data-slot="button" href="https://dash.cloudflare.com/login">Login</a></div><div><button aria-label="Search Cloudflare" data-slot="button" type="button"><icon></button></div><button aria-expanded="false" aria-label="Open menu" data-slot="button" type="button"><span data-state="a"><span><icon></span><span><icon></span></span></button></astro-island>
+</div>
+</div>
+</div>
+</header>
+</div>
+<main>
+<div>
+<section>
+<div></div>
+<div>
+<div><icon></div>
+<img>
+<img>
+<img>
+<div>
+<astro-island><div><div><div><icon></div></div><div><icon></div><div><div><icon></div></div></div></astro-island>
+</div>
+<div>
+<astro-island><div><icon><div><div></div><div><img></div></div><div><div></div><div><img></div></div><div><div></div><div><img></div></div><div><div></div><div><img></div></div></div><div><icon><div><div></div><div><img></div></div><div><div></div><div><img></div></div><div><div></div><div><img></div></div><div><div></div><div><img></div></div></div></astro-island>
+</div>
+</div>
+<div>
+<p type="text"> Cloudflare for Startups gives early-stage companies up to $350k in credits to build the next big idea. Startups get access to our developer platform and global network to build fast, secure, and scalable applications. </p>
+<button data-slot="button" type="text">
+<span type="text">Apply now!</span>
+</button>
+<div>
+<astro-island><div><div><div><div><div><div></div><div><img></div></div><div><div></div><div><img></div></div><div><div></div><div><img></div></div><div><div></div><div><img></div></div><div><div></div><div><img></div></div><div><div></div><div><img></div></div><div><div></div><div><img></div></div><div><div></div><div><img></div></div></div><div><div><div></div><div><img></div></div><div><div></div><div><img></div></div><div><div></div><div><img></div></div><div><div></div><div><img></div></div><div><div></div><div><img></div></div><div><div></div><div><img></div></div><div><div></div><div><img></div></div><div><div></div><div><img></div></div></div></div></div></div></astro-island>
+</div>
+</div>
+</section>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<section>
+<section><div><div><h3 type="text">Program tiers<astro-island><button type="button"><icon><icon></button></astro-island></h3><p type="text">Receive up to $350,000 in credits for a year to support your startup. The program is structured around where you are in your journey.</p></div></div></section>
+<div>
+<div>
+<article aria-label="Tier 3 — $10k">
+<div>
+<span type="icon"><icon></span>
+</div>
+<div><div><div><img><div></div></div></div><h6 type="text">Tier 3</h6><h2 type="text">$10k</h2></div>
+<p type="text"> Get started with $10k in credits to build and launch your product, no minimum funding required. </p>
+<div></div>
+<div>
+<small>Criteria</small>
+<ul>
+<li>
+<icon>
+<span type="text"> Bootstrapped or self-funded </span>
+</li><li>
+<icon>
+<span type="text"> Under $1M raised </span>
+</li>
+</ul>
+</div>
+<div>
+<small>Benefits</small>
+<ul>
+<li>
+<icon>
+<span type="text"> Credits: $10k </span>
+</li><li>
+<icon>
+<span type="text"> Community &amp; events </span>
+</li><li>
+<icon>
+<span type="text"> Developer docs and Discord community </span>
+</li>
+</ul>
+</div>
+</article><article aria-label="Tier 2 — $100k">
+<div>
+<span type="icon"><icon></span>
+</div>
+<div><div><div><img><div></div></div></div><h6 type="text">Tier 2</h6><h2 type="text">$100k</h2></div>
+<p type="text"> Access expanded $100k in credits, an account manager, and technical sessions with Cloudflare experts. </p>
+<div></div>
+<div>
+<small>Criteria</small>
+<ul>
+<li>
+<icon>
+<span type="text"> Under $5M raised </span>
+</li><li>
+<icon>
+<span type="text"> Funded by an affiliated partner </span>
+</li>
+</ul>
+</div>
+<div>
+<small>Benefits</small>
+<ul>
+<li>
+<icon>
+<span type="text"> Credits: $100k </span>
+</li><li>
+<icon>
+<span type="text"> Account manager (case-dependent) </span>
+</li><li>
+<icon>
+<span type="text"> Technical sessions with Cloudflare experts </span>
+</li><li>
+<icon>
+<span type="text"> Community &amp; events </span>
+</li>
+</ul>
+</div>
+</article><article aria-label="Tier 1 — $350k">
+<div>
+<span type="icon"><icon></span>
+</div>
+<div><div><div><img><div></div></div></div><h6 type="text">Tier 1</h6><h2 type="text">$350k</h2></div>
+<p type="text"> Unlock $350k maximum credits, Office Hours with experts, and priority technical support to scale globally. </p>
+<div></div>
+<div>
+<small>Criteria</small>
+<ul>
+<li>
+<icon>
+<span type="text"> $5M+ raised </span>
+</li><li>
+<icon>
+<span type="text"> Funded by an affiliated partner </span>
+</li>
+</ul>
+</div>
+<div>
+<small>Benefits</small>
+<ul>
+<li>
+<icon>
+<span type="text"> Credits: $350k </span>
+</li><li>
+<icon>
+<span type="text"> Account manager </span>
+</li><li>
+<icon>
+<span type="text"> Priority technical support </span>
+</li><li>
+<icon>
+<span 
+<!-- truncated -->

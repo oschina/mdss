@@ -1,0 +1,51 @@
+<div>
+<div>
+<div></div>
+<div></div>
+</div>
+<div>
+<icon>
+<div></div>
+<div></div>
+</div>
+</div>
+<div>
+<header>
+<div></div>
+<div>
+<div>
+<a aria-label="Cloudflare logo" href="/">
+<icon>
+<div>
+<icon>
+</div>
+</a>
+</div>
+<div>
+<astro-island><div><div><nav aria-label="Main navigation"><div><div><div></div><a aria-expanded="false" aria-haspopup="true" href="/products/">Products<icon></a><a aria-expanded="false" aria-haspopup="true" href="/solutions/">Solutions<icon></a><a aria-expanded="false" aria-haspopup="true" href="/resource-hub/">Resources<icon></a><a href="/plans/">Pricing</a></div></div></nav></div></div></astro-island>
+</div>
+<div>
+<div>
+<div>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/login">Login</a>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/"> Dashboard </a>
+<a data-slot="button" type="button" href="/resource/contact-enterprise-sales/">Contact sales</a>
+<button aria-label="Search Cloudflare" data-slot="button" type="button">
+<icon>
+</button>
+</div>
+</div>
+<div>
+<a data-slot="button" href="https://dash.cloudflare.com/sign-up">Start building</a>
+<a data-slot="button" href="https://dash.cloudflare.com/"> Dashboard </a>
+<astro-island><div><a data-slot="button" href="https://dash.cloudflare.com/login">Login</a></div><div><button aria-label="Search Cloudflare" data-slot="button" type="button"><icon></button></div><button aria-expanded="false" aria-label="Open menu" data-slot="button" type="button"><span data-state="a"><span><icon></span><span><icon></span></span></button></astro-island>
+</div>
+</div>
+</div>
+</header>
+</div>
+<main>
+<div>
+<astro-island></astro-island>
+<astro-island><div><section><div></div><div><div><icon></div><header><hgroup><h1 type="text">Scale predictably</h1><p type="text">Pay only for what you use. Simple, transparent pricing for all Cloudflare products</p></hgroup><nav aria-label="Platform categories"><div><div><div data-slot="mobile-tab-select"><div><button role="combobox" aria-expanded="false" aria-label="Platform categories" data-slot="select-trigger" data-state="closed" type="button"><span data-slot="select-value"><span><icon>Network &amp; CDN</span></span><icon></button><select></select></div></div><div><div><div><div role="tablist" aria-label="Platform categories"><div><div></div><button role="tab" aria-label="Network &amp; CDN tab" type="button"><icon>Network &amp; CDN</button><button role="tab" aria-label="SASE / Zero Trust tab" type="button"><icon>SASE / Zero Trust</button><button role="tab" aria-label="Compute &amp; Storage tab" type="button"><icon>Compute &amp; Storage</button><div><span><icon>Network &amp; CDN</span><span><icon>SASE / Zero Trust</span><span><icon>Compute &amp; Storage</span></div></div></div></div></div></div></div></div></nav></header></div></section><div><div><div></div><div></div><div></div><div></div></div><div><div><div role="tabpanel"><div><div><div><icon><div><div><div><h3 type="text">Free</h3><p type="text">For personal or hobby projects that aren&#x27;t business-critical.</p></div><div><p type="text">$0</p><p type="text">/month</p></div><a data-slot="button" type="text" href="https://dash.cloudflare.com/sign-up"><span type="text">Get started</span></a></div></div></div><div><icon><div><div><div><h3 type="text">Pro</h3><p type="text">For professional websites that aren&#x27;t business-critical.</p></div><div><p type="text">$20</p><p type="text">/mo billed annually, or $25/mo billed monthly</p></div><a data-slot="button" type="text" href="https://dash.cloudflare.com/sign-up?pt=p"><span type="text">Get started</span></a></div></div></div><div><icon><div><div><div><h3 type="text">Business</h3><p type="text">For small businesses operating online.</p></div><div><p type="text">$200</p><p type="text">/mo billed annually, or $250/mo billed monthly</p></div><a data-slot="button" type="text" href="https://dash.cloudflare.com/sign-up?pt=b"><span type="text">Get started</span></a></div></div></div><div><icon><div><div><div><h3 type="text">Contract</h3><p type="text">For mission-critical applications that are core to your business.</p></div><div><p type="text">Custom</p><p type="text">Billed annually</p></div><a data-slot="button" type="text" href="https://www.cloudflare.com/plans/enterprise/"><span type="text">See plans</span></a></div></div></div></div><div><div><p>Compare all features</p><button type="button">Expand all</button></div><div><div><div></div><div><small>Free</small></div><div><small>Pro</small></div><div><small>Business</small></div><div><small>Contract</small></div></div></div><div><button aria-expanded="true" type="button"><span type="text">Core Features</span><icon></button><div><div><div><div><span type="text">Fast, Easy-to-use DNS</span></div><div><icon></div><div><icon></div><div><icon></div><div><icon></div></div><div><p type="text">Fast, Easy-to-use DNS</p><div><div><small>Free</small><icon></div><div><small>Pro</small><icon></div><div><small>Business</small><icon></div><div><small>Contract</small><icon></div></div></div></div><div><div><div><span type="text">Unmetered DDoS Protection</span></div><div><icon></div><div><icon></div><div><icon></div><div><icon></div></div><div><p type="text">Unmetered DDoS Protection</p><div><div><small>Free</small><icon></div><div><small>Pro</small><icon></div><div><small>Business</small><icon></div><div><small>Contract</small><icon></div></div></div></div><div><div><div><span type="text">CDN</span></div><div><icon></div><div><icon></div><div><icon></div><div><icon></div></div><div><p type="text">CDN</p><div><div><small>Free</small><icon></div><div><small>Pro</small><icon></div><div><small>Business</small><icon></div><div><small>Contract</small><icon></div></div></div></div><div><div><div><span type="text">Universal SSL Certificate</span></div><div><icon></div><div><icon></div><div><icon></div><div><icon></div></div><div><p type="text">Universal SSL Certificate</p><div><div><small>Free</small><icon></div><div><small>Pro</small>
+<!-- truncated -->

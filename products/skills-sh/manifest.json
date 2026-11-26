@@ -1,0 +1,97 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "skills-sh",
+  "name": "Skills.sh",
+  "summary": "Discover and install skills for AI agents.",
+  "category": "saas",
+  "status": "verified",
+  "defaultLocale": "en",
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "updatedAt": "2026-11-26",
+  "sources": [
+    {
+      "type": "preset",
+      "trustLevel": "inferred",
+      "label": "通用预设：极简企业中性风 (enterprise-neutral)",
+      "capturedAt": "2026-11-26"
+    },
+    {
+      "type": "url",
+      "trustLevel": "measured",
+      "label": "线上网址实测 (https://www.skills.sh/)",
+      "url": "https://www.skills.sh/",
+      "capturedAt": "2026-11-26"
+    }
+  ],
+  "provenance": {
+    "required.light.--background": "measured",
+    "required.light.--foreground": "measured",
+    "required.light.--primary": "measured",
+    "required.light.--primary-foreground": "measured",
+    "required.fonts.--font-sans": "measured",
+    "optional.light.--surface-panel": "measured",
+    "optional.light.--surface-subtle": "measured",
+    "optional.light.--muted": "measured",
+    "optional.light.--muted-foreground": "measured",
+    "optional.light.--border": "measured",
+    "optional.light.--border-hairline": "measured",
+    "optional.light.--input": "measured",
+    "required.dark.--background": "measured",
+    "required.dark.--foreground": "measured",
+    "required.dark.--primary": "measured",
+    "required.dark.--primary-foreground": "measured",
+    "optional.dark.--surface-panel": "measured",
+    "optional.dark.--surface-subtle": "measured",
+    "optional.dark.--muted": "measured",
+    "optional.dark.--muted-foreground": "measured",
+    "optional.dark.--border": "measured",
+    "optional.dark.--border-hairline": "measured",
+    "optional.dark.--input": "measured",
+    "defaults.light.--radius": "measured",
+    "defaults.layout.--sidebar-width": "measured",
+    "defaults.layout.--shell-main-margin": "measured",
+    "defaults.layout.--font-weight-emphasis": "measured",
+    "defaults.layout.--font-weight-medium": "measured",
+    "defaults.layout.--text-caption": "measured",
+    "defaults.layout.--text-label": "measured",
+    "defaults.layout.--text-body": "measured",
+    "required.fonts.--font-mono": "measured",
+    "required.fonts.--font-serif": "measured"
+  },
+  "files": {
+    "tokens": "tokens.json",
+    "domain": "domain.md",
+    "rules": "rules.md",
+    "brandLogo": "components/brand-logo.tsx",
+    "components": "components/README.md",
+    "blocks": "blocks/README.md",
+    "templates": "templates/README.md",
+    "siteMap": "source/site-map.json",
+    "storybook": ".storybook"
+  },
+  "changelog": [
+    {
+      "date": "2026-11-26",
+      "summary": "初次建档（基线预设：enterprise-neutral）",
+      "author": "onboard-product"
+    }
+  ],
+  "layout": {
+    "archetype": "top-only",
+    "density": "comfortable",
+    "sidebarWidth": "224px",
+    "headerHeight": "56px",
+    "navAlignment": "right",
+    "hasHeaderSearch": false,
+    "hasHeaderCta": false,
+    "hasCommandSearch": false,
+    "shellSurface": "flush",
+    "mainMargin": "0px",
+    "mainRadius": "0px",
+    "sidebarDivider": true
+  },
+  "defaultTheme": "dark"
+}

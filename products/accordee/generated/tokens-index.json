@@ -73,20 +73,20 @@
     "--border": {
       "layer": "optional",
       "trustLevel": "inferred",
-      "light": "0 0% 0% / 0.1",
-      "dark": "0 0% 100% / 0.1"
+      "light": "0 0% 90%",
+      "dark": "0 0% 14%"
     },
     "--border-hairline": {
       "layer": "optional",
       "trustLevel": "inferred",
-      "light": "0 0% 0% / 0.1",
-      "dark": "0 0% 100% / 0.1"
+      "light": "0 0% 90%",
+      "dark": "0 0% 14%"
     },
     "--input": {
       "layer": "optional",
       "trustLevel": "inferred",
-      "light": "0 0% 0% / 0.1",
-      "dark": "0 0% 100% / 0.1"
+      "light": "0 0% 90%",
+      "dark": "0 0% 14%"
     },
     "--ring": {
       "layer": "optional-fallback",

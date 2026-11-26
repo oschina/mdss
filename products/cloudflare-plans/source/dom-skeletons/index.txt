@@ -1,0 +1,159 @@
+<div>
+<div>
+<div></div>
+<div></div>
+</div>
+<div>
+<icon>
+<div></div>
+<div></div>
+</div>
+</div>
+<div>
+<header>
+<div></div>
+<div>
+<div>
+<a aria-label="Cloudflare logo" href="/">
+<icon>
+<div>
+<icon>
+</div>
+</a>
+</div>
+<div>
+<astro-island><div><div><nav aria-label="Main navigation"><div><div><div></div><a aria-expanded="false" aria-haspopup="true" href="/products/">Products<icon></a><a aria-expanded="false" aria-haspopup="true" href="/solutions/">Solutions<icon></a><a aria-expanded="false" aria-haspopup="true" href="/resource-hub/">Resources<icon></a><a href="/plans/">Pricing</a></div></div></nav></div></div></astro-island>
+</div>
+<div>
+<div>
+<div>
+<a aria-label="Under attack?" type="navigation" href="/under-attack-hotline/">
+<span>
+<icon>
+</span>
+<span>Under attack?</span>
+</a>
+<a aria-label="Under attack?" type="navigation" href="/under-attack-hotline/">
+<span>
+<icon>
+</span>
+<span> Under attack? </span>
+</a>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/login">Login</a>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/"> Dashboard </a>
+<a data-slot="button" type="button" href="/resource/contact-enterprise-sales/">Contact sales</a>
+<button aria-label="Search Cloudflare" data-slot="button" type="button">
+<icon>
+</button>
+</div>
+</div>
+<div>
+<a data-slot="button" href="https://dash.cloudflare.com/sign-up">Start building</a>
+<a data-slot="button" href="https://dash.cloudflare.com/"> Dashboard </a>
+<astro-island><div><a data-slot="button" href="https://dash.cloudflare.com/login">Login</a></div><div><button aria-label="Search Cloudflare" data-slot="button" type="button"><icon></button></div><button aria-expanded="false" aria-label="Open menu" data-slot="button" type="button"><span data-state="a"><span><icon></span><span><icon></span></span></button></astro-island>
+</div>
+</div>
+</div>
+</header>
+</div>
+<main>
+<div>
+<section>
+<div>
+<astro-island><div><icon><icon></div></astro-island>
+<div>
+<div>
+<div>
+<div>
+<div></div>
+<img>
+<video>
+<source type="video/mp4">
+</video>
+</div>
+<div>
+<small> Hero video off in Low preview — use High mode and refresh for full motion. </small>
+</div>
+</div>
+<div>
+<div>
+<span type="text"> Connect 2026 • The Agentic Conference of the Year • Oct 19-21 </span>
+<span type="text"> Register </span>
+</div>
+<div>
+<h1 type="text"> Everything we learned from powering 20% of the Internet—yours by default </h1>
+<div>
+<p type="text"> One platform for your apps, agents, and workforce. Build, secure, and scale without managing infrastructure. </p>
+</div>
+<a data-slot="button" type="text" href="https://dash.cloudflare.com/sign-up">
+<span type="text"> Start building for free </span>
+</a>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<section>
+<div>
+<div>
+<h2 type="text"> Region: Earth <astro-island><button type="button"><icon><icon></button></astro-island>
+</h2>
+<p type="text"> One smart network for workloads + security — close to users, close to data. </p>
+</div>
+<div>
+<astro-island><div><div><div><canvas></canvas></div></div><div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div></div><div><div><div><div><p>Compute close to users reduces network latency.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div><div><div><p>Smart Placement moves your Worker closer to your data for optimized end-to-end latency.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div><div><div><h6>4.5x faster</h6><p>Faster for 95% of round trips by running Workers near your backend, not you.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div><div><div><p>95% of the world’s Internet-connected population is reached by Cloudflare within 50ms.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div><div><div><h6>310B</h6><p>Daily cyber threats blocked.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div></div></div></astro-island>
+</div>
+<div>
+<div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<div>
+<span type="icon"><icon></span>
+<h3 type="text"> Run everywhere </h3>
+<p type="text">Security, connectivity, and code run in 335+ cities around the world, within 50ms of 95% of the world's population.</p>
+</div>
+</div><div>
+<div>
+<span type="icon"><icon></span>
+<h3 type="text"> Run anywhere </h3>
+<p type="text">Our network is close to your users, applications, and sites. It optimizes all your traffic from source to destination for low latency.</p>
+</div>
+</div><div>
+<div>
+<span type="icon"><icon></span>
+<h3 type="text"> Run at massive scale </h3>
+<p type="text">No more capacity planning. Ever.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<section>
+<div>
+<div>
+<h2>
+<span type="text">Cloudflare powers 45% of the Fortune 500</span>
+<astro-island><button type="button"><icon><icon></button></astro-island>
+</h2>
+<p type="text"> Trusted by the teams you trust. </p>
+</div>
+<div>
+<div>
+<astro-island><div role="region" aria-label="Customer stories"><div><div><div><div></div><div></div><div></div></div><div><nav aria-label="Choose a customer story"><div><button aria-label="Currently showing the Shopify customer story" type="button"><
+<!-- truncated -->

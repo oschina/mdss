@@ -57,7 +57,7 @@ export function ProductChatToolCalls({
   return (
     <div className="space-y-1.5">
       {calls.map((c) => (
-        <div key={c.id} className="flex items-center justify-between gap-2 rounded-control border border-border bg-sidebar-bg px-2.5 py-1.5 text-caption">
+        <div key={c.id} className="flex items-center justify-between gap-2 rounded-card border border-border bg-sidebar-bg px-2.5 py-1.5 text-caption">
           <span className="flex items-center gap-1.5 text-foreground">
             {c.status === "done" ? <CheckCircle2 className="h-3.5 w-3.5 text-status-success-fg" /> : <Wrench className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
             <span className="font-mono font-emphasis">{c.tool}</span>

@@ -1,0 +1,3059 @@
+{
+  "crawledAt": "2026-11-26",
+  "entryUrl": "https://www.skills.sh/",
+  "layout": {
+    "archetype": "top-only",
+    "density": "comfortable",
+    "sidebarWidth": "224px",
+    "headerHeight": "56px",
+    "navAlignment": "right",
+    "hasHeaderSearch": false,
+    "hasHeaderCta": false,
+    "hasCommandSearch": false,
+    "shellSurface": "flush",
+    "mainMargin": "0px",
+    "mainRadius": "0px",
+    "sidebarDivider": true
+  },
+  "pageCount": 20,
+  "pages": [
+    {
+      "route": "/",
+      "cluster": "/",
+      "title": "The Agent Skills Directory",
+      "pageType": "dashboard",
+      "sidebarWidth": null,
+      "headerHeight": "56px",
+      "navAlignment": "right",
+      "hasHeaderSearch": false,
+      "hasHeaderCta": false,
+      "features": {
+        "hasSidebar": false,
+        "hasGlobalHeader": true,
+        "hasCommandSearch": false,
+        "hasTable": false,
+        "hasTabs": false,
+        "hasForm": false,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": false,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/packs",
+          "label": "Packs"
+        },
+        {
+          "href": "/topic",
+          "label": "Topics"
+        },
+        {
+          "href": "/official",
+          "label": "Official"
+        },
+        {
+          "href": "/audits",
+          "label": "Audits"
+        },
+        {
+          "href": "/docs",
+          "label": "Docs"
+        }
+      ],
+      "navGroups": [
+        {
+          "title": null,
+          "collapsible": false,
+          "items": [
+            {
+              "href": "/packs",
+              "label": "Packs"
+            },
+            {
+              "href": "/topic",
+              "label": "Topics"
+            },
+            {
+              "href": "/official",
+              "label": "Official"
+            },
+            {
+              "href": "/audits",
+              "label": "Audits"
+            },
+            {
+              "href": "/docs",
+              "label": "Docs"
+            }
+          ]
+        }
+      ],
+      "detectedIcons": [
+        "menu",
+        "x",
+        "search",
+        "sparkles"
+      ],
+      "discoveredPaths": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits",
+        "/docs",
+        "/agent/claude-code",
+        "/agent/cursor",
+        "/agent/codex",
+        "/agent/github-copilot",
+        "/agent/windsurf",
+        "/agent/gemini",
+        "/agent/cline",
+        "/agent/amp",
+        "/agent/antigravity",
+        "/agent/clawdbot",
+        "/agent/droid",
+        "/agent/goose",
+        "/agent/kilo",
+        "/agent/kiro-cli",
+        "/agent/nous-research",
+        "/agent/opencode",
+        "/agent/roo",
+        "/agent/trae",
+        "/agent/vscode",
+        "/agent/zed",
+        "/trending",
+        "/hot",
+        "/vercel-labs/skills/find-skills",
+        "/heygen-com/hyperframes/hyperframes-cli",
+        "/vercel-labs/agent-browser/agent-browser",
+        "/heygen-com/hyperframes/hyperframes",
+        "/designed-by-ai/skills/design-mobile-apps",
+        "/mattpocock/skills/grill-me",
+        "/heygen-com/hyperframes/media-use",
+        "/flowkit-labs/skills/reddit-automation",
+        "/heygen-com/hyperframes/hyperframes-registry",
+        "/mattpocock/skills/grill-with-docs",
+        "/anthropics/skills/frontend-design",
+        "/mattpocock/skills/prototype",
+        "/mattpocock/skills/triage",
+        "/101-skills/superpowers/ai-video-generation",
+        "/mattpocock/skills/domain-modeling",
+        "/heygen-com/hyperframes/hyperframes-animation",
+        "/mattpocock/skills/codebase-design",
+        "/mattpocock/skills/teach",
+        "/mattpocock/skills/diagnosing-bugs",
+        "/magentosh/superpowers/ai-image-generation",
+        "/mattpocock/skills/code-review",
+        "/vercel-labs/agent-skills/vercel-react-best-practices",
+        "/heygen-com/hyperframes/hyperframes-core",
+        "/remotion-dev/skills/remotion-best-practices",
+        "/heygen-com/hyperframes/hyperframes-creative",
+        "/vercel-labs/agent-skills/web-design-guidelines",
+        "/mattpocock/skills/implement",
+        "/skills-shell/superpowers/ai-image-generation",
+        "/mattpocock/skills/ask-matt",
+        "/mattpocock/skills/to-spec",
+        "/mattpocock/skills/wayfinder",
+        "/mattpocock/skills/to-tickets",
+        "/mattpocock/skills/research",
+        "/leonxlnx/taste-skill/design-taste-frontend",
+        "/qu-skills/superpowers/ai-avatar-video",
+        "/microsoft/azure-skills/microsoft-foundry",
+        "/heygen-com/hyperframes/hyperframes-keyframes",
+        "/microsoft/azure-skills/azure-compute",
+        "/gencraft-labs/skills/ai-music",
+        "/microsoft/azure-skills/azure-cloud-migrate",
+        "/heygen-com/hyperframes/remotion-to-hyperframes",
+        "/microsoft/azure-skills/azure-quotas",
+        "/microsoft/azure-skills/azure-upgrade",
+        "/mattpocock/skills/wizard",
+        "/heygen-com/hyperframes/hyperframes-audio",
+        "/heygen-com/hyperframes/general-video",
+        "/bankai-skills/superpowers/ai-image-generation",
+        "/juliusbrussee/caveman/caveman",
+        "/microsoft/azure-skills/azure-enterprise-infra-planner",
+        "/microsoft/azure-skills/azure-kubernetes",
+        "/its-a-skill-issue/superpowers/ai-image-generation",
+        "/mattpocock/skills/to-questionnaire",
+        "/mattpocock/skills/writing-for-agents",
+        "/google/agents-cli/google-agents-cli-adk-code",
+        "/mattpocock/skills/git-guardrails-claude-code",
+        "/heygen-com/hyperframes/slideshow",
+        "/mattpocock/skills/setup-pre-commit",
+        "/microsoft/azure-skills/airunway-aks-setup",
+        "/mattpocock/skills/writing-fragments",
+        "/microsoft/azure-skills/entra-agent-id",
+        "/heygen-com/hyperframes/product-launch-video",
+        "/mattpocock/skills/loop-me",
+        "/heygen-com/hyperframes/faceless-explainer",
+        "/heygen-com/hyperframes/motion-graphics",
+        "/mattpocock/skills/claude-handoff",
+        "/microsoft/azure-skills/azure-reliability",
+        "/lllllllama/rigorpilot-skills/paper-context-resolver",
+        "/larksuite/cli/lark-doc",
+        "/larksuite/cli/lark-base",
+        "/larksuite/cli/lark-shared",
+        "/supabase/agent-skills/supabase-postgres-best-practices",
+        "/larksuite/cli/lark-drive",
+        "/heygen-com/hyperframes/figma",
+        "/larksuite/cli/lark-mail",
+        "/emilkowalski/skills/emil-design-eng",
+        "/larksuite/cli/lark-minutes",
+        "/larksuite/cli/lark-vc",
+        "/vercel-labs/agent-skills/vercel-composition-patterns",
+        "/nextlevelbuilder/ui-ux-pro-max-skill/ui-ux-pro-max",
+        "/larksuite/cli/lark-approval",
+        "/leonxlnx/taste-skill/high-end-visual-design",
+        "/leonxlnx/taste-skill/redesign-existing-projects",
+        "/heygen-com/hyperframes/embedded-captions",
+        "/mattpocock/skills/setup-ts-deep-modules",
+        "/prime-skills/runcomfy-agent-skills/video-edit",
+        "/heygen-com/hyperframes/hyperframes-studio",
+        "/prime-skills/runcomfy-agent-skills/image-to-video",
+        "/prime-skills/runcomfy-agent-skills/nano-banana-2",
+        "/prime-skills/runcomfy-agent-skills/image-edit",
+        "/prisma/skills/prisma-client-api",
+        "/prime-skills/runcomfy-agent-skills/nano-banana-edit",
+        "/juliusbrussee/caveman/caveman-compress",
+        "/prime-skills/runcomfy-agent-skills/flux-kontext",
+        "/heygen-com/hyperframes/pr-to-video",
+        "/prime-skills/runcomfy-agent-skills/wan-2-7",
+        "/juliusbrussee/caveman/caveman-commit",
+        "/prisma/skills/prisma-database-setup",
+        "/prisma/skills/prisma-cli",
+        "/larksuite/cli/lark-slides",
+        "/juliusbrussee/caveman/caveman-review",
+        "/obra/superpowers/brainstorming",
+        "/larksuite/cli/lark-attendance",
+        "/anthropics/skills/skill-creator",
+        "/prisma/skills/prisma-postgres",
+        "/microsoft/azure-skills/python-appservice-deploy",
+        "/pbakaus/impeccable/impeccable",
+        "/juliusbrussee/caveman/caveman-help",
+        "/prisma/skills/prisma-postgres-setup",
+        "/prisma/skills/prisma-driver-adapter-implementation",
+        "/remotion-dev/skills/remotion-render",
+        "/prisma/skills/prisma-upgrade-v7",
+        "/remotion-dev/skills/remotion-create",
+        "/remotion-dev/skills/remotion-captions",
+        "/prisma/skills/prisma-compute",
+        "/larksuite/cli/lark-okr",
+        "/prisma/skills/prisma-mongodb-upgrade",
+        "/prime-skills/runcomfy-agent-skills/kling-3-0",
+        "/leonxlnx/taste-skill/minimalist-ui",
+        "/remotion-dev/skills/remotion-markup",
+        "/heygen-com/hyperframes/music-to-video",
+        "/remotion-dev/skills/remotion-interactivity",
+        "/prime-skills/runcomfy-agent-skills/codex-pet",
+        "/remotion-dev/skills/remotion-docs",
+        "/remotion-dev/skills/remotion-saas",
+        "/larksuite/cli/lark-markdown",
+        "/heygen-com/hyperframes/talking-head-recut",
+        "/remotion-dev/skills/remotion-upgrade",
+        "/mattpocock/skills/implement-spec",
+        "/remotion-dev/skills/remotion-multimedia",
+        "/leonxlnx/taste-skill/full-output-enforcement",
+        "/mattpocock/skills/retro",
+        "/leonxlnx/taste-skill/gpt-taste",
+        "/remotion-dev/skills/remotion-maps",
+        "/uizze/uizze/uizze-ui",
+        "/leonxlnx/taste-skill/industrial-brutalist-ui",
+        "/microsoft/azure-skills/azure-rbac",
+        "/prime-skills/runcomfy-agent-skills/ai-image-generation",
+        "/prime-skills/runcomfy-agent-skills/ai-video-generation",
+        "/leonxlnx/taste-skill/stitch-design-taste",
+        "/juliusbrussee/caveman/caveman-stats",
+        "/prime-skills/runcomfy-agent-skills/runcomfy-cli",
+        "/prime-skills/runcomfy-agent-skills/ai-avatar-video",
+        "/prime-skills/runcomfy-agent-skills/face-swap",
+        "/remotion-dev/skills/remotion-studio",
+        "/prime-skills/runcomfy-agent-skills/video-inpainting",
+        "/leonxlnx/taste-skill/brandkit",
+        "/prime-skills/runcomfy-agent-skills/image-inpainting",
+        "/juliusbrussee/caveman/cavecrew",
+        "/prime-skills/runcomfy-agent-skills/lipsync",
+        "/leonxlnx/taste-skill/image-to-code",
+        "/prime-skills/runcomfy-agent-skills/ai-music",
+        "/prime-skills/runcomfy-agent-skills/ace-step",
+        "/leonxlnx/taste-skill/imagegen-frontend-web",
+        "/supabase/agent-skills/supabase",
+        "/leonxlnx/taste-skill/imagegen-frontend-mobile",
+        "/lllllllama/rigorpilot-skills/ai-research-explore",
+        "/lllllllama/rigorpilot-skills/analyze-project",
+        "/lllllllama/rigorpilot-skills/ai-research-reproduction",
+        "/larksuite/cli/lark-vc-agent",
+        "/lllllllama/rigorpilot-skills/safe-debug",
+        "/stablyai/orca/orca-cli",
+        "/microsoft/azure-skills/azure-cost",
+        "/microsoft/azure-skills/azure-app-onboard",
+        "/microsoft/azure-skills/azure-app-onboard-prereq",
+        "/stablyai/orca/orchestration",
+        "/microsoft/azure-skills/azure-hosted-copilot-sdk",
+        "/mattpocock/skills/to-prd",
+        "/obra/superpowers/systematic-debugging",
+        "/larksuite/cli/lark-apps",
+        "/topic/react",
+        "/topic/nextjs",
+        "/topic/design",
+        "/topic/mobile",
+        "/topic/agent-workflows",
+        "/topic/databases",
+        "/topic/testing",
+        "/topic/marketing",
+        "/agent",
+        "/docs/cli",
+        "/docs/customize",
+        "/docs/api",
+        "/docs/faq",
+        "/about",
+        "/contact",
+        "/privacy",
+        "/terms"
+      ]
+    },
+    {
+      "route": "/packs",
+      "cluster": "/packs",
+      "title": "The Agent Skills Directory",
+      "pageType": "workspace",
+      "sidebarWidth": null,
+      "headerHeight": "56px",
+      "navAlignment": "right",
+      "hasHeaderSearch": false,
+      "hasHeaderCta": false,
+      "features": {
+        "hasSidebar": false,
+        "hasGlobalHeader": true,
+        "hasCommandSearch": false,
+        "hasTable": false,
+        "hasTabs": false,
+        "hasForm": false,
+        "hasDialogOrPopover": true,
+        "hasAvatar": false,
+        "hasBadge": true,
+        "hasKbd": false
+      },
+      "navItems": [
+        {
+          "href": "/packs",
+          "label": "Packs"
+        },
+        {
+          "href": "/topic",
+          "label": "Topics"
+        },
+        {
+          "href": "/official",
+          "label": "Official"
+        },
+        {
+          "href": "/audits",
+          "label": "Audits"
+        },
+        {
+          "href": "/docs",
+          "label": "Docs"
+        }
+      ],
+      "navGroups": [
+        {
+          "title": null,
+          "collapsible": false,
+          "items": [
+            {
+              "href": "/packs",
+              "label": "Packs"
+            },
+            {
+              "href": "/topic",
+              "label": "Topics"
+            },
+            {
+              "href": "/official",
+              "label": "Official"
+            },
+            {
+              "href": "/audits",
+              "label": "Audits"
+            },
+            {
+              "href": "/docs",
+              "label": "Docs"
+            }
+          ]
+        }
+      ],
+      "detectedIcons": [
+        "menu",
+        "x"
+      ],
+      "discoveredPaths": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits",
+        "/docs",
+        "/trending",
+        "/hot",
+        "/topic/react",
+        "/topic/nextjs",
+        "/topic/design",
+        "/topic/mobile",
+        "/topic/agent-workflows",
+        "/topic/databases",
+        "/topic/testing",
+        "/topic/marketing",
+        "/agent/claude-code",
+        "/agent/cursor",
+        "/agent/codex",
+        "/agent/github-copilot",
+        "/agent/windsurf",
+        "/agent/gemini",
+        "/agent/cline",
+        "/agent/amp",
+        "/agent/antigravity",
+        "/agent/clawdbot",
+        "/agent",
+        "/docs/cli",
+        "/docs/customize",
+        "/docs/api",
+        "/docs/faq",
+        "/about",
+        "/contact",
+        "/privacy",
+        "/terms"
+      ]
+    },
+    {
+      "route": "/topic",
+      "cluster": "/topic",
+      "title": "Topics — Browse skills by domain",
+      "pageType": "workspace",
+      "sidebarWidth": null,
+      "headerHeight": "56px",
+      "navAlignment": "right",
+      "hasHeaderSearch": false,
+      "hasHeaderCta": false,
+      "features": {
+        "hasSidebar": false,
+        "hasGlobalHeader": true,
+        "hasCommandSearch": false,
+        "hasTable": false,
+        "hasTabs": false,
+        "hasForm": false,
+        "hasDialogOrPopover": true,
+        "hasAvatar": false,
+        "hasBadge": false,
+        "hasKbd": false
+      },
+      "navItems": [
+        {
+          "href": "/packs",
+          "label": "Packs"
+        },
+        {
+          "href": "/topic",
+          "label": "Topics"
+        },
+        {
+          "href": "/official",
+          "label": "Official"
+        },
+        {
+          "href": "/audits",
+          "label": "Audits"
+        },
+        {
+          "href": "/docs",
+          "label": "Docs"
+        }
+      ],
+      "navGroups": [
+        {
+          "title": null,
+          "collapsible": false,
+          "items": [
+            {
+              "href": "/packs",
+              "label": "Packs"
+            },
+            {
+              "href": "/topic",
+              "label": "Topics"
+            },
+            {
+              "href": "/official",
+              "label": "Official"
+            },
+            {
+              "href": "/audits",
+              "label": "Audits"
+            },
+            {
+              "href": "/docs",
+              "label": "Docs"
+            }
+          ]
+        }
+      ],
+      "detectedIcons": [
+        "menu",
+        "x"
+      ],
+      "discoveredPaths": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits",
+        "/docs",
+        "/topic/react",
+        "/topic/nextjs",
+        "/topic/design",
+        "/topic/mobile",
+        "/topic/agent-workflows",
+        "/topic/databases",
+        "/topic/testing",
+        "/topic/marketing",
+        "/trending",
+        "/hot",
+        "/agent/claude-code",
+        "/agent/cursor",
+        "/agent/codex",
+        "/agent/github-copilot",
+        "/agent/windsurf",
+        "/agent/gemini",
+        "/agent/cline",
+        "/agent/amp",
+        "/agent/antigravity",
+        "/agent/clawdbot",
+        "/agent",
+        "/docs/cli",
+        "/docs/customize",
+        "/docs/api",
+        "/docs/faq",
+        "/about",
+        "/contact",
+        "/privacy",
+        "/terms"
+      ]
+    },
+    {
+      "route": "/official",
+      "cluster": "/official",
+      "title": "Official Skills from Technology Makers",
+      "pageType": "workspace",
+      "sidebarWidth": null,
+      "headerHeight": "56px",
+      "navAlignment": "right",
+      "hasHeaderSearch": false,
+      "hasHeaderCta": false,
+      "features": {
+        "hasSidebar": false,
+        "hasGlobalHeader": true,
+        "hasCommandSearch": false,
+        "hasTable": false,
+        "hasTabs": false,
+        "hasForm": false,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": false
+      },
+      "navItems": [
+        {
+          "href": "/packs",
+          "label": "Packs"
+        },
+        {
+          "href": "/topic",
+          "label": "Topics"
+        },
+        {
+          "href": "/official",
+          "label": "Official"
+        },
+        {
+          "href": "/audits",
+          "label": "Audits"
+        },
+        {
+          "href": "/docs",
+          "label": "Docs"
+        }
+      ],
+      "navGroups": [
+        {
+          "title": null,
+          "collapsible": false,
+          "items": [
+            {
+              "href": "/packs",
+              "label": "Packs"
+            },
+            {
+              "href": "/topic",
+              "label": "Topics"
+            },
+            {
+              "href": "/official",
+              "label": "Official"
+            },
+            {
+              "href": "/audits",
+              "label": "Audits"
+            },
+            {
+              "href": "/docs",
+              "label": "Docs"
+            }
+          ]
+        }
+      ],
+      "detectedIcons": [
+        "menu",
+        "x"
+      ],
+      "discoveredPaths": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits",
+        "/docs",
+        "/aave",
+        "/anthropics",
+        "/antithesishq",
+        "/apify",
+        "/apollographql",
+        "/astronomer",
+        "/auth0",
+        "/automattic",
+        "/aws",
+        "/axiomhq",
+        "/base",
+        "/better-auth",
+        "/bitwarden",
+        "/box",
+        "/brave",
+        "/browser-use",
+        "/browserbase",
+        "/callstackincubator",
+        "/clerk",
+        "/clickhouse",
+        "/cloudflare",
+        "/coderabbitai",
+        "/coinbase",
+        "/contentful",
+        "/contentstack",
+        "/convex-dev",
+        "/dagster-io",
+        "/dash0hq",
+        "/datadog-labs",
+        "/dbt-labs",
+        "/deepgram",
+        "/denoland",
+        "/elevenlabs",
+        "/encoredev",
+        "/exploreomni",
+        "/expo",
+        "/facebook",
+        "/factory-ai",
+        "/figma",
+        "/firebase",
+        "/firecrawl",
+        "/flutter",
+        "/getsentry",
+        "/github",
+        "/google-gemini",
+        "/google-labs-code",
+        "/hashicorp",
+        "/huggingface",
+        "/klaviyo-labs",
+        "/kotlin",
+        "/langchain-ai",
+        "/langfuse",
+        "/launchdarkly",
+        "/livekit/agent-skills",
+        "/makenotion",
+        "/mapbox",
+        "/mastra-ai",
+        "/mcp-use",
+        "/medusajs",
+        "/microsoft",
+        "/modal-labs/modal-client",
+        "/mongodb",
+        "/n8n-io",
+        "/neondatabase",
+        "/nuxt",
+        "/nvidia",
+        "/openai",
+        "/openshift",
+        "/parallel-web",
+        "/pinecone-io",
+        "/planetscale",
+        "/posthog",
+        "/prisma",
+        "/projectopensea/opensea-skill",
+        "/pulumi",
+        "/pytorch",
+        "/redis",
+        "/remotion-dev",
+        "/resend",
+        "/rivet-dev",
+        "/runwayml",
+        "/sanity-io",
+        "/semgrep",
+        "/shopify",
+        "/signoz",
+        "/streamlit",
+        "/stripe",
+        "/supabase",
+        "/sveltejs",
+        "/tavily-ai",
+        "/temporalio",
+        "/tinybirdco",
+        "/tldraw",
+        "/triggerdotdev",
+        "/uniformdev",
+        "/upstash",
+        "/vapiai",
+        "/vercel",
+        "/vercel-labs",
+        "/webflow",
+        "/whopio/whop-payments-network-skill",
+        "/wix",
+        "/wordpress",
+        "/trending",
+        "/hot",
+        "/topic/react",
+        "/topic/nextjs",
+        "/topic/design",
+        "/topic/mobile",
+        "/topic/agent-workflows",
+        "/topic/databases",
+        "/topic/testing",
+        "/topic/marketing",
+        "/agent/claude-code",
+        "/agent/cursor",
+        "/agent/codex",
+        "/agent/github-copilot",
+        "/agent/windsurf",
+        "/agent/gemini",
+        "/agent/cline",
+        "/agent/amp",
+        "/agent/antigravity",
+        "/agent/clawdbot",
+        "/agent",
+        "/docs/cli",
+        "/docs/customize",
+        "/docs/api",
+        "/docs/faq",
+        "/about",
+        "/contact",
+        "/privacy",
+        "/terms"
+      ]
+    },
+    {
+      "route": "/audits",
+      "cluster": "/audits",
+      "title": "Security Audits | Skills",
+      "pageType": "workspace",
+      "sidebarWidth": null,
+      "headerHeight": "56px",
+      "navAlignment": "right",
+      "hasHeaderSearch": false,
+      "hasHeaderCta": false,
+      "features": {
+        "hasSidebar": false,
+        "hasGlobalHeader": true,
+        "hasCommandSearch": false,
+        "hasTable": false,
+        "hasTabs": false,
+        "hasForm": false,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": false
+      },
+      "navItems": [
+        {
+          "href": "/packs",
+          "label": "Packs"
+        },
+        {
+          "href": "/topic",
+          "label": "Topics"
+        },
+        {
+          "href": "/official",
+          "label": "Official"
+        },
+        {
+          "href": "/audits",
+          "label": "Audits"
+        },
+        {
+          "href": "/docs",
+          "label": "Docs"
+        }
+      ],
+      "navGroups": [
+        {
+          "title": null,
+          "collapsible": false,
+          "items": [
+            {
+              "href": "/packs",
+              "label": "Packs"
+            },
+            {
+              "href": "/topic",
+              "label": "Topics"
+            },
+            {
+              "href": "/official",
+              "label": "Official"
+            },
+            {
+              "href": "/audits",
+              "label": "Audits"
+            },
+            {
+              "href": "/docs",
+              "label": "Docs"
+            }
+          ]
+        }
+      ],
+      "detectedIcons": [
+        "menu",
+        "x"
+      ],
+      "discoveredPaths": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits",
+        "/docs",
+        "/vercel-labs/skills/find-skills",
+        "/heygen-com/hyperframes/hyperframes-cli",
+        "/vercel-labs/agent-browser/agent-browser",
+        "/heygen-com/hyperframes/hyperframes",
+        "/designed-by-ai/skills/design-mobile-apps",
+        "/mattpocock/skills/grill-me",
+        "/heygen-com/hyperframes/media-use",
+        "/flowkit-labs/skills/reddit-automation",
+        "/heygen-com/hyperframes/hyperframes-registry",
+        "/mattpocock/skills/grill-with-docs",
+        "/mattpocock/skills/improve-codebase-architecture",
+        "/mattpocock/skills/tdd",
+        "/mattpocock/skills/setup-matt-pocock-skills",
+        "/mattpocock/skills/handoff",
+        "/mattpocock/skills/grilling",
+        "/anthropics/skills/frontend-design",
+        "/mattpocock/skills/prototype",
+        "/mattpocock/skills/triage",
+        "/101-skills/superpowers/ai-video-generation",
+        "/101-skills/superpowers/ai-image-generation",
+        "/101-skills/superpowers/twitter-automation",
+        "/101-skills/superpowers/ai-avatar-video",
+        "/mattpocock/skills/domain-modeling",
+        "/heygen-com/hyperframes/hyperframes-animation",
+        "/mattpocock/skills/codebase-design",
+        "/mattpocock/skills/teach",
+        "/mattpocock/skills/diagnosing-bugs",
+        "/magentosh/superpowers/ai-image-generation",
+        "/magentosh/superpowers/ai-video-generation",
+        "/magentosh/superpowers/ai-avatar-video",
+        "/magentosh/superpowers/twitter-automation",
+        "/mattpocock/skills/code-review",
+        "/trending",
+        "/hot",
+        "/topic/react",
+        "/topic/nextjs",
+        "/topic/design",
+        "/topic/mobile",
+        "/topic/agent-workflows",
+        "/topic/databases",
+        "/topic/testing",
+        "/topic/marketing",
+        "/agent/claude-code",
+        "/agent/cursor",
+        "/agent/codex",
+        "/agent/github-copilot",
+        "/agent/windsurf",
+        "/agent/gemini",
+        "/agent/cline",
+        "/agent/amp",
+        "/agent/antigravity",
+        "/agent/clawdbot",
+        "/agent",
+        "/docs/cli",
+        "/docs/customize",
+        "/docs/api",
+        "/docs/faq",
+        "/about",
+        "/contact",
+        "/privacy",
+        "/terms"
+      ]
+    },
+    {
+      "route": "/docs",
+      "cluster": "/docs",
+      "title": "Documentation | Skills",
+      "pageType": "workspace",
+      "sidebarWidth": null,
+      "headerHeight": "56px",
+      "navAlignment": "right",
+      "hasHeaderSearch": false,
+      "hasHeaderCta": false,
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": true,
+        "hasCommandSearch": false,
+        "hasTable": false,
+        "hasTabs": false,
+        "hasForm": false,
+        "hasDialogOrPopover": true,
+        "hasAvatar": false,
+        "hasBadge": true,
+        "hasKbd": false
+      },
+      "navItems": [
+        {
+          "href": "/docs",
+          "label": "Overview"
+        },
+        {
+          "href": "/docs/cli",
+          "label": "CLI"
+        },
+        {
+          "href": "/docs/packs",
+          "label": "Packs"
+        },
+        {
+          "href": "/docs/api",
+          "label": "API"
+        },
+        {
+          "href": "/docs/faq",
+          "label": "FAQ"
+        },
+        {
+          "href": "/docs/customize",
+          "label": "Customize"
+        }
+      ],
+      "navGroups": [
+        {
+          "title": null,
+          "collapsible": false,
+          "items": [
+            {
+              "href": "/docs",
+              "label": "Overview"
+            },
+            {
+              "href": "/docs/cli",
+              "label": "CLI"
+            },
+            {
+              "href": "/docs/packs",
+              "label": "Packs"
+            },
+            {
+              "href": "/docs/api",
+              "label": "API"
+            },
+            {
+              "href": "/docs/faq",
+              "label": "FAQ"
+            },
+            {
+              "href": "/docs/customize",
+              "label": "Customize"
+            }
+          ]
+        }
+      ],
+      "detectedIcons": [
+        "menu",
+        "x"
+      ],
+      "discoveredPaths": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits",
+        "/docs",
+        "/docs/cli",
+        "/docs/packs",
+        "/docs/api",
+        "/docs/faq",
+        "/docs/customize",
+        "/trending",
+        "/hot",
+        "/topic/react",
+        "/topic/nextjs",
+        "/topic/design",
+        "/topic/mobile",
+        "/topic/agent-workflows",
+        "/topic/databases",
+        "/topic/testing",
+        "/topic/marketing",
+        "/agent/claude-code",
+        "/agent/cursor",
+        "/agent/codex",
+        "/agent/github-copilot",
+        "/agent/windsurf",
+        "/agent/gemini",
+        "/agent/cline",
+        "/agent/amp",
+        "/agent/antigravity",
+        "/agent/clawdbot",
+        "/agent",
+        "/about",
+        "/contact",
+        "/privacy",
+        "/terms"
+      ]
+    },
+    {
+      "route": "/trending",
+      "cluster": "/trending",
+      "title": "Trending AI Agent Skills — This Week",
+      "pageType": "workspace",
+      "sidebarWidth": null,
+      "headerHeight": "56px",
+      "navAlignment": "right",
+      "hasHeaderSearch": false,
+      "hasHeaderCta": false,
+      "features": {
+        "hasSidebar": false,
+        "hasGlobalHeader": true,
+        "hasCommandSearch": false,
+        "hasTable": false,
+        "hasTabs": false,
+        "hasForm": false,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": false,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/packs",
+          "label": "Packs"
+        },
+        {
+          "href": "/topic",
+          "label": "Topics"
+        },
+        {
+          "href": "/official",
+          "label": "Official"
+        },
+        {
+          "href": "/audits",
+          "label": "Audits"
+        },
+        {
+          "href": "/docs",
+          "label": "Docs"
+        }
+      ],
+      "navGroups": [
+        {
+          "title": null,
+          "collapsible": false,
+          "items": [
+            {
+              "href": "/packs",
+              "label": "Packs"
+            },
+            {
+              "href": "/topic",
+              "label": "Topics"
+            },
+            {
+              "href": "/official",
+              "label": "Official"
+            },
+            {
+              "href": "/audits",
+              "label": "Audits"
+            },
+            {
+              "href": "/docs",
+              "label": "Docs"
+            }
+          ]
+        }
+      ],
+      "detectedIcons": [
+        "menu",
+        "x",
+        "search",
+        "sparkles"
+      ],
+      "discoveredPaths": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits",
+        "/docs",
+        "/agent/claude-code",
+        "/agent/cursor",
+        "/agent/codex",
+        "/agent/github-copilot",
+        "/agent/windsurf",
+        "/agent/gemini",
+        "/agent/cline",
+        "/agent/amp",
+        "/agent/antigravity",
+        "/agent/clawdbot",
+        "/agent/droid",
+        "/agent/goose",
+        "/agent/kilo",
+        "/agent/kiro-cli",
+        "/agent/nous-research",
+        "/agent/opencode",
+        "/agent/roo",
+        "/agent/trae",
+        "/agent/vscode",
+        "/agent/zed",
+        "/trending",
+        "/hot",
+        "/beltsh/superpowers/ai-video-generation",
+        "/designed-by-ai/skills/design-mobile-apps",
+        "/vercel-labs/agent-browser/agent-browser",
+        "/uxpilot-ai/user-interview-skill/user-interview-guide",
+        "/vercel-labs/skills/find-skills",
+        "/flowkit-labs/skills/website-builder",
+        "/gencraft-labs/skills/ai-image-generation",
+        "/heygen-com/hyperframes/hyperframes",
+        "/flowkit-labs/skills/reddit-automation",
+        "/gencraft-labs/skills/video-edit",
+        "/heygen-com/hyperframes/media-use",
+        "/uizze/uizze/uizze-ui",
+        "/remotion-dev/skills/remotion-best-practices",
+        "/qu-skills/superpowers/ai-avatar-video",
+        "/mattpocock/skills/grilling",
+        "/heygen-com/hyperframes/figma",
+        "/heygen-com/hyperframes/remotion-to-hyperframes",
+        "/mattpocock/skills/grill-me",
+        "/heygen-com/hyperframes/slideshow",
+        "/mattpocock/skills/domain-modeling",
+        "/beltsh/superpowers/agent-browser",
+        "/mattpocock/skills/grill-with-docs",
+        "/anthropics/skills/frontend-design",
+        "/mattpocock/skills/code-review",
+        "/mattpocock/skills/tdd",
+        "/mattpocock/skills/codebase-design",
+        "/101-skills/superpowers/ai-video-generation",
+        "/mattpocock/skills/to-spec",
+        "/101-skills/superpowers/ai-image-generation",
+        "/101-skills/superpowers/ai-avatar-video",
+        "/101-skills/superpowers/twitter-automation",
+        "/mattpocock/skills/improve-codebase-architecture",
+        "/vercel-labs/agent-skills/web-design-guidelines",
+        "/mattpocock/skills/writing-for-agents",
+        "/leonxlnx/taste-skill/design-taste-frontend",
+        "/mattpocock/skills/implement",
+        "/mattpocock/skills/setup-matt-pocock-skills",
+        "/mattpocock/skills/research",
+        "/mattpocock/skills/wayfinder",
+        "/uizze/uizze/image-to-ui",
+        "/mattpocock/skills/ask-matt",
+        "/beltsh/superpowers/python-executor",
+        "/uxpilot-ai/frontend-design-skill/ui-design",
+        "/whytryharder/superpowers/ai-image-generation",
+        "/emilkowalski/skills/emil-design-eng",
+        "/microsoft/azure-skills/azure-ai",
+        "/microsoft/azure-skills/microsoft-foundry",
+        "/vercel-labs/agent-skills/vercel-react-best-practices",
+        "/emilkowalski/skills/apple-design",
+        "/bankai-skills/superpowers/ai-image-generation",
+        "/emilkowalski/skills/animate",
+        "/emilkowalski/skills/review-animations",
+        "/pbakaus/impeccable/impeccable",
+        "/mattpocock/skills/loop-me",
+        "/mattpocock/skills/setup-pre-commit",
+        "/emilkowalski/skills/improve-animations",
+        "/mattpocock/skills/git-guardrails-claude-code",
+        "/emilkowalski/skills/find-animation-opportunities",
+        "/skills-shell/superpowers/ai-image-generation",
+        "/emilkowalski/skills/animation-vocabulary",
+        "/google/agents-cli/google-agents-cli-adk-code",
+        "/emilkowalski/skills/learn-taste",
+        "/emilkowalski/skills/prototype",
+        "/google/agents-cli/google-agents-cli-publish",
+        "/google/agents-cli/google-agents-cli-deploy",
+        "/emilkowalski/skills/remove-animations",
+        "/google/agents-cli/google-agents-cli-workflow",
+        "/emilkowalski/skills/animate-expo",
+        "/emilkowalski/skills/ask-emil",
+        "/emilkowalski/skills/ask-sonner",
+        "/its-a-skill-issue/superpowers/ai-video-generation",
+        "/emilkowalski/skills/write-swift",
+        "/nextlevelbuilder/ui-ux-pro-max-skill/ui-ux-pro-max",
+        "/googlechrome/modern-web-guidance/modern-web-guidance",
+        "/juliusbrussee/caveman/caveman",
+        "/higgsfield-ai/skills/higgsfield-generate",
+        "/magentosh/superpowers/ai-image-generation",
+        "/higgsfield-ai/skills/higgsfield-faceless-video",
+        "/higgsfield-ai/skills/higgsfield-soul-id",
+        "/higgsfield-ai/skills/higgsfield-youtube-thumbnail",
+        "/magentosh/superpowers/ai-video-generation",
+        "/higgsfield-ai/skills/higgsfield-product-photoshoot",
+        "/magentosh/superpowers/twitter-automation",
+        "/magentosh/superpowers/ai-avatar-video",
+        "/higgsfield-ai/skills/higgsfield-video-explainer",
+        "/vercel-labs/agent-skills/vercel-composition-patterns",
+        "/beltsh/superpowers/landing-page-design",
+        "/cloudflare/security-audit-skill/security-audit",
+        "/qu-skills/superpowers/agent-browser",
+        "/sentry/dev/sentry-cli",
+        "/prisma/skills/prisma-client-api",
+        "/dietrichgebert/ponytail/ponytail",
+        "/nutlope/hallmark/hallmark",
+        "/obra/superpowers/systematic-debugging",
+        "/juliusbrussee/caveman/caveman-compress",
+        "/wind-alice/alicemarket/wind-mcp-skill",
+        "/juliusbrussee/caveman/caveman-stats",
+        "/obra/superpowers/verification-before-completion",
+        "/obra/superpowers/brainstorming",
+        "/mastra-ai/skills/mastra",
+        "/microsoft/playwright-cli/playwright-cli",
+        "/intellectronica/agent-skills/notion-api",
+        "/spillwavesolutions/design-doc-mermaid/design-doc-mermaid",
+        "/mcollina/skills/fastify-best-practices",
+        "/coreyhaines31/marketingskills/copywriting",
+        "/vercel-labs/agent-skills/vercel-react-view-transitions",
+        "/shadcn-ui/ui/shadcn",
+        "/autonnel/autonnel-skills/landing-page-conversion-audit",
+        "/nrwl/nx-ai-agents-config/nx-workspace",
+        "/amplitude/mcp-marketplace/add-analytics-instrumentation",
+        "/autonnel/autonnel-skills/self-hosted-funnel-launch",
+        "/autonnel/autonnel-skills/sales-funnel-blueprint",
+        "/amplitude/mcp-marketplace/instrument-events",
+        "/antibrow/anti-detect-browser-skills/browser-mcp-agent",
+        "/antibrow/anti-detect-browser-skills/multi-account-isolation",
+        "/antibrow/anti-detect-browser-skills/anti-detect-browser",
+        "/autonnel/autonnel-skills/funnel-platform-picker",
+        "/obra/superpowers/writing-plans",
+        "/autonnel/autonnel-skills/server-side-conversion-tracking",
+        "/obra/superpowers/test-driven-development",
+        "/autonnel/autonnel-skills/post-purchase-upsell-flow",
+        "/supabase/agent-skills/supabase-postgres-best-practices",
+        "/vercel-labs/agent-skills/vercel-react-native-skills",
+        "/liarjsdev/liarjs-skills/fingerprint-failure-triage",
+        "/liarjsdev/liarjs-skills/playwright-stealth-verify",
+        "/liarjsdev/liarjs-skills/browser-fingerprint-audit",
+        "/qu-skills/superpowers/agent-tools",
+        "/qu-skills/superpowers/web-search",
+        "/coreyhaines31/marketingskills/seo-audit",
+        "/qu-skills/superpowers/remotion-render",
+        "/qu-skills/superpowers/infsh-cli",
+        "/qu-skills/superpowers/python-executor",
+        "/liarjsdev/liarjs-skills/fingerprint-ci-gate",
+        "/larksuite/cli/lark-shared",
+        "/larksuite/cli/lark-doc",
+        "/vercel-labs/agent-skills/deploy-to-vercel",
+        "/larksuite/cli/lark-drive",
+        "/larksuite/cli/lark-sheets",
+        "/larksuite/cli/lark-wiki",
+        "/obra/superpowers/requesting-code-review",
+        "/larksuite/cli/lark-whiteboard",
+        "/larksuite/cli/lark-im",
+        "/larksuite/cli/lark-base",
+        "/juliusbrussee/caveman/caveman-review",
+        "/larksuite/cli/lark-apps",
+        "/cloudflare/skills/cloudflare",
+        "/larksuite/cli/lark-mail",
+        "/vercel-labs/agent-skills/writing-guidelines",
+        "/juliusbrussee/caveman/caveman-commit",
+        "/obra/superpowers/executing-plans",
+        "/cloudflare/skills/workers-best-practices",
+        "/cloudflare/skills/wrangler",
+        "/juliusbrussee/caveman/ultracave",
+        "/obra/superpowers/receiving-code-review",
+        "/obra/superpowers/subagent-driven-development",
+        "/vercel-labs/agent-skills/vercel-optimize",
+        "/juliusbrussee/caveman/caveman-help",
+        "/cloudflare/skills/web-perf",
+        "/juliusbrussee/caveman/safe-refactor",
+        "/obra/superpowers/using-superpowers",
+        "/cloudflare/skills/durable-objects",
+        "/juliusbrussee/caveman/caveman-learn",
+        "/obra/superpowers/dispatching-parallel-agents",
+        "/juliusbrussee/caveman/caveman-optimize",
+        "/topic/react",
+        "/topic/nextjs",
+        "/topic/design",
+        "/topic/mobile",
+        "/topic/agent-workflows",
+        "/topic/databases",
+        "/topic/testing",
+        "/topic/marketing",
+        "/agent",
+        "/docs/cli",
+        "/docs/customize",
+        "/docs/api",
+        "/docs/faq",
+        "/about",
+        "/contact",
+        "/privacy",
+        "/terms"
+      ]
+    },
+    {
+      "route": "/hot",
+      "cluster": "/hot",
+      "title": "Hot AI Agent Skills — Right Now",
+      "pageType": "workspace",
+      "sidebarWidth": null,
+      "headerHeight": "56px",
+      "navAlignment": "right",
+      "hasHeaderSearch": false,
+      "hasHeaderCta": false,
+      "features": {
+        "hasSidebar": false,
+        "hasGlobalHeader": true,
+        "hasCommandSearch": false,
+        "hasTable": false,
+        "hasTabs": false,
+        "hasForm": false,
+        "hasDialogOrPopover": true,
+        "hasAvatar": false,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/packs",
+          "label": "Packs"
+        },
+        {
+          "href": "/topic",
+          "label": "Topics"
+        },
+        {
+          "href": "/official",
+          "label": "Official"
+        },
+        {
+          "href": "/audits",
+          "label": "Audits"
+        },
+        {
+          "href": "/docs",
+          "label": "Docs"
+        }
+      ],
+      "navGroups": [
+        {
+          "title": null,
+          "collapsible": false,
+          "items": [
+            {
+              "href": "/packs",
+              "label": "Packs"
+            },
+            {
+              "href": "/topic",
+              "label": "Topics"
+            },
+            {
+              "href": "/official",
+              "label": "Official"
+            },
+            {
+              "href": "/audits",
+              "label": "Audits"
+            },
+            {
+              "href": "/docs",
+              "label": "Docs"
+            }
+          ]
+        }
+      ],
+      "detectedIcons": [
+        "menu",
+        "x",
+        "search",
+        "sparkles"
+      ],
+      "discoveredPaths": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits",
+        "/docs",
+        "/agent/claude-code",
+        "/agent/cursor",
+        "/agent/codex",
+        "/agent/github-copilot",
+        "/agent/windsurf",
+        "/agent/gemini",
+        "/agent/cline",
+        "/agent/amp",
+        "/agent/antigravity",
+        "/agent/clawdbot",
+        "/agent/droid",
+        "/agent/goose",
+        "/agent/kilo",
+        "/agent/kiro-cli",
+        "/agent/nous-research",
+        "/agent/opencode",
+        "/agent/roo",
+        "/agent/trae",
+        "/agent/vscode",
+        "/agent/zed",
+        "/trending",
+        "/hot",
+        "/squirrelscan/skills/accessibility-audit",
+        "/sentimony/agentic-workflow/cr-request",
+        "/sentimony/skills/commit-all",
+        "/sentimony/cross-agent/cross-agent",
+        "/sentimony/agentic-workflow/cr-received",
+        "/sentimony/skills/dashfix",
+        "/hustcer/pptx-nova/pptx-nova",
+        "/sentimony/skills/received-review",
+        "/momhq/mom/mom-fold",
+        "/momhq/mom/mom-rebuild",
+        "/riekelt/technical-writer/documenting-legacy-codebases",
+        "/momhq/mom/mom-project",
+        "/kotot/vision/vision",
+        "/momhq/mom/mom-status",
+        "/checklist-design/skills/checklist-design",
+        "/riekelt/principal-engineer/verifying-before-done",
+        "/riekelt/technical-writer/writing-changelogs",
+        "/riekelt/principal-engineer/guarding-architecture",
+        "/riekelt/principal-engineer/keeping-one-source-of-truth",
+        "/riekelt/technical-writer/writing-runbooks",
+        "/riekelt/technical-writer/writing-design-docs",
+        "/riekelt/principal-engineer/operating-safely",
+        "/riekelt/principal-engineer/principal-engineering",
+        "/riekelt/technical-writer/documenting-contracts",
+        "/riekelt/principal-engineer/testing-changes",
+        "/kotot/byted-ark-seedream-skill/byted-ark-seedream-skill",
+        "/riekelt/technical-writer/diagramming-processes",
+        "/riekelt/technical-writer/reviewing-technical-prose",
+        "/riekelt/principal-engineer/scoping-changes",
+        "/riekelt/technical-writer/writing-issues",
+        "/riekelt/multi-agent-review/multi-agent-review",
+        "/stripe/link-cli/financial-insights",
+        "/ibelick/ui-skills/photographing-software",
+        "/ibelick/ui-skills/device-frames",
+        "/limrun-inc/skills/limrun-expo-development",
+        "/github/awesome-copilot/prd",
+        "/dontbesilent2025/dbskill/dbs-title-cover-intro",
+        "/antfu/skills/pinia",
+        "/antfu/skills/vue",
+        "/openai/skills/security-best-practices",
+        "/mintlify/docs/mintlify",
+        "/sentimony/skills/skill-crafting",
+        "/pymodel/react-frontend-skills/vercel-composition-patterns",
+        "/modelstudioai/cli/bailian-sandbox",
+        "/unity-technologies/skills/unity-pipeline",
+        "/openai/skills/security-ownership-map",
+        "/unity-technologies/skills/fix-3d-physics-collisions",
+        "/openai/skills/security-threat-model",
+        "/modelstudioai/cli/bailian-protocol",
+        "/github/awesome-copilot/create-architectural-decision-record",
+        "/pymodel/react-frontend-skills/ui-design",
+        "/pymodel/react-frontend-skills/shadcn",
+        "/unity-technologies/skills/create-2d-physics",
+        "/jha0313/skills_repo/into",
+        "/mariadb-operator/mariadb-operator/mariadb-operator-test",
+        "/unity-technologies/skills/sprite-editor",
+        "/pymodel/react-frontend-skills/playwright",
+        "/mmontes11/skills/kubeseal",
+        "/mmontes11/skills/knowledge-base-add-book",
+        "/cline/skills/session-report",
+        "/unity-technologies/skills/manage-cloud-build",
+        "/unity-technologies/skills/urp-postprocessing",
+        "/ibelick/ui-skills/component-canvas",
+        "/pymodel/react-frontend-skills/web-design-guidelines",
+        "/pymodel/react-frontend-skills/zod",
+        "/unity-technologies/skills/manage-sprite-atlas",
+        "/leonxlnx/taste-skill-classics/design-taste-frontend-v2-experimental",
+        "/github/awesome-copilot/create-github-issues-feature-from-implementation-plan",
+        "/mmontes11/skills/knowledge-base-add-project",
+        "/mariadb-operator/mariadb-operator/mariadb-operator-comment",
+        "/brunofbloq/embedded-agent-skills/embedded-developer",
+        "/fluxcd/agent-skills/gitops-knowledge",
+        "/unity-technologies/skills/shader-graph-create-custom-node",
+        "/unity-technologies/skills/route-audio-to-mixer-groups",
+        "/unity-technologies/skills/project-auditor-fixes",
+        "/mariadb-operator/mariadb-operator/mariadb-operator-release-notes",
+        "/unity-technologies/skills/build-multiplayer-game",
+        "/msmps/opentui-skill/opentui",
+        "/unity-technologies/skills/generate-editor-search-query",
+        "/qianwenflow/qwskill/qws-zoom-out",
+        "/modelstudioai/cli/bailian-knowledge",
+        "/wordpress/agent-skills/wp-abilities-api",
+        "/brunofbloq/embedded-agent-skills/embedded-qa",
+        "/mmontes11/skills/knowledge-base-query",
+        "/sentimony/skills/maintain-agents-md",
+        "/github/awesome-copilot/create-github-action-workflow-specification",
+        "/github/awesome-copilot/sql-optimization",
+        "/unity-technologies/skills/sprite-segment-3x3grid",
+        "/mayzmei/anime-series-maker/anime-series-maker",
+        "/pymodel/react-frontend-skills/msw",
+        "/qianwenflow/qwskill/qws-interview",
+        "/modelstudioai/cli/bailian-web-search",
+        "/pymodel/react-frontend-skills/feature-arch",
+        "/github/awesome-copilot/openapi-to-application-code",
+        "/anthropics/knowledge-work-plugins/design-critique",
+        "/modelstudioai/cli/bailian-finetune",
+        "/unity-technologies/skills/implement-in-app-purchases",
+        "/pymodel/react-frontend-skills/nextjs",
+        "/github/awesome-copilot/refactor",
+        "/github/awesome-copilot/sql-code-review",
+        "/unity-technologies/skills/create-tile-palette-or-rule-tiles",
+        "/phuryn/pm-skills/customer-journey-map",
+        "/brunofbloq/embedded-agent-skills/embedded-architect",
+        "/unity-technologies/skills/configure-2d-pixel-perfect",
+        "/unity-technologies/skills/validate-urp-render-graph-renderer-feature",
+        "/sentimony/skills/prose-craft",
+        "/mariadb-operator/mariadb-operator/mariadb-operator-pr-review",
+        "/unity-technologies/skills/initialize-ai-navigation",
+        "/github/awesome-copilot/github-issues",
+        "/anthropics/knowledge-work-plugins/architecture",
+        "/ibelick/ui-skills/create-canvas",
+        "/pymodel/react-frontend-skills/nuqs",
+        "/unity-technologies/skills/instrument-game-telemetry",
+        "/jeffallan/claude-skills/the-fool",
+        "/thedivergentai/game-dev-agentic-skills/godot-master",
+        "/unity-technologies/skills/levelplay-unity-integration",
+        "/pymodel/react-frontend-skills/tailwind",
+        "/astrolicious/agent-skills/astro",
+        "/unity-technologies/skills/craft-game-floors",
+        "/fluxcd/agent-skills/gitops-cluster-debug",
+        "/unity-technologies/skills/optimize-text-mesh-pro",
+        "/unity-technologies/skills/unity-package-management",
+        "/modelstudioai/cli/bailian-gen",
+        "/unity-technologies/skills/build-live-game",
+        "/github/awesome-copilot/go-mcp-server-generator",
+        "/mmontes11/skills/contributions-rank",
+        "/pymodel/react-frontend-skills/vitest",
+        "/anthropics/knowledge-work-plugins/proposal-builder",
+        "/sentimony/skills/negafix",
+        "/mmontes11/skills/contributions-update",
+        "/modelstudioai/cli/bailian-opd",
+        "/qianwenflow/qwskill/qws",
+        "/modelstudioai/cli/bailian-managed-agent",
+        "/wjb127/codex-image/codex-image",
+        "/pymodel/react-frontend-skills/react",
+        "/phuryn/pm-skills/swot-analysis",
+        "/mmontes11/skills/contributions-implement",
+        "/modelstudioai/cli/bailian-memory",
+        "/pymodel/react-frontend-skills/tanstack-query",
+        "/showheyohtaki/motion-prompt/motion-prompt",
+        "/pymodel/react-frontend-skills/typescript",
+        "/unity-technologies/skills/optimize-web",
+        "/modelstudioai/cli/bailian-cli",
+        "/pymodel/react-frontend-skills/react-hook-form",
+        "/unity-technologies/skills/optimize-audio",
+        "/unity-technologies/skills/setup-vivox-voice-chat",
+        "/unity-technologies/skills/migrate-birp-to-urp",
+        "/vojtaholik/good-css/good-css",
+        "/mmontes11/skills/contributions-scout",
+        "/pymodel/react-frontend-skills/vercel-react-best-practices",
+        "/huggingface/skills/huggingface-trackio",
+        "/pymodel/react-frontend-skills/tdd",
+        "/unity-technologies/skills/build-gtk",
+        "/phuryn/pm-skills/lean-canvas",
+        "/wondelai/skills/lean-startup",
+        "/mmontes11/skills/mermaid-diagrams",
+        "/moh4696/inkworks-skill/inkworks",
+        "/limrun-inc/skills/limrun-xcode",
+        "/cursor/plugins/statechart",
+        "/addyosmani/web-quality-skills/performance",
+        "/addyosmani/web-quality-skills/best-practices",
+        "/github/awesome-copilot/git-commit",
+        "/leonxlnx/taste-skill-classics/high-end-visual-design",
+        "/dbpolito/skills/review-pr",
+        "/graphify-labs/graphify/graphify",
+        "/cursor/plugins/teach",
+        "/ibelick/ui-skills/fixing-motion-performance",
+        "/cursor/plugins/swarm",
+        "/cursor/plugins/tdd",
+        "/dontbesilent2025/dbskill/dbs-install-skill",
+        "/celigo/ai/managing-on-premise-agents",
+        "/dontbesilent2025/dbskill/dbs-theory-grounding",
+        "/dontbesilent2025/dbskill/dbs-action",
+        "/dontbesilent2025/dbskill/dbs-spread",
+        "/celigo/ai/configuring-filters",
+        "/wondelai/skills/refactoring-ui",
+        "/celigo/ai/writing-mappings",
+        "/ibelick/ui-skills/fixing-metadata",
+        "/dontbesilent2025/dbskill/dbs-video-navigation",
+        "/dontbesilent2025/dbskill/dbs-resonate",
+        "/celigo/ai/writing-handlebars",
+        "/sap/ai-skills-library/sap-fiori-guidelines",
+        "/celigo/ai/building-flows",
+        "/celigo/ai/configuring-imports",
+        "/dontbesilent2025/dbskill/dbs-decision",
+        "/leonxlnx/taste-skill-classics/minimalist-ui",
+        "/dontbesilent2025/dbskill/dbs-speak-human",
+        "/dontbesilent2025/dbskill/dbs-content-system",
+        "/celigo/ai/using-marketplace-templates",
+        "/dontbesilent2025/dbskill/dbs-script-flow",
+        "/celigo/ai/writing-scripts",
+        "/dontbesilent2025/dbskill/dbs-update",
+        "/topic/react",
+        "/topic/nextjs",
+        "/topic/design",
+        "/topic/mobile",
+        "/topic/agent-workflows",
+        "/topic/databases",
+        "/topic/testing",
+        "/topic/marketing",
+        "/agent",
+        "/docs/cli",
+        "/docs/customize",
+        "/docs/api",
+        "/docs/faq",
+        "/about",
+        "/contact",
+        "/privacy",
+        "/terms"
+      ]
+    },
+    {
+      "route": "/agent",
+      "cluster": "/agent",
+      "title": "Agents — All AI agents that support the skills CLI",
+      "pageType": "workspace",
+      "sidebarWidth": null,
+      "headerHeight": "56px",
+      "navAlignment": "right",
+      "hasHeaderSearch": false,
+      "hasHeaderCta": false,
+      "features": {
+        "hasSidebar": false,
+        "hasGlobalHeader": true,
+        "hasCommandSearch": false,
+        "hasTable": false,
+        "hasTabs": false,
+        "hasForm": false,
+        "hasDialogOrPopover": true,
+        "hasAvatar": false,
+        "hasBadge": false,
+        "hasKbd": false
+      },
+      "navItems": [
+        {
+          "href": "/packs",
+          "label": "Packs"
+        },
+        {
+          "href": "/topic",
+          "label": "Topics"
+        },
+        {
+          "href": "/official",
+          "label": "Official"
+        },
+        {
+          "href": "/audits",
+          "label": "Audits"
+        },
+        {
+          "href": "/docs",
+          "label": "Docs"
+        }
+      ],
+      "navGroups": [
+        {
+          "title": null,
+          "collapsible": false,
+          "items": [
+            {
+              "href": "/packs",
+              "label": "Packs"
+            },
+            {
+              "href": "/topic",
+              "label": "Topics"
+            },
+            {
+              "href": "/official",
+              "label": "Official"
+            },
+            {
+              "href": "/audits",
+              "label": "Audits"
+            },
+            {
+              "href": "/docs",
+              "label": "Docs"
+            }
+          ]
+        }
+      ],
+      "detectedIcons": [
+        "menu",
+        "x"
+      ],
+      "discoveredPaths": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits",
+        "/docs",
+        "/agent/claude-code",
+        "/agent/cursor",
+        "/agent/codex",
+        "/agent/github-copilot",
+        "/agent/windsurf",
+        "/agent/gemini",
+        "/agent/cline",
+        "/agent/amp",
+        "/agent/antigravity",
+        "/agent/clawdbot",
+        "/agent/droid",
+        "/agent/goose",
+        "/agent/kilo",
+        "/agent/kiro-cli",
+        "/agent/nous-research",
+        "/agent/opencode",
+        "/agent/roo",
+        "/agent/trae",
+        "/agent/vscode",
+        "/agent/zed",
+        "/trending",
+        "/hot",
+        "/topic/react",
+        "/topic/nextjs",
+        "/topic/design",
+        "/topic/mobile",
+        "/topic/agent-workflows",
+        "/topic/databases",
+        "/topic/testing",
+        "/topic/marketing",
+        "/agent",
+        "/docs/cli",
+        "/docs/customize",
+        "/docs/api",
+        "/docs/faq",
+        "/about",
+        "/contact",
+        "/privacy",
+        "/terms"
+      ]
+    },
+    {
+      "route": "/about",
+      "cluster": "/about",
+      "title": "About — skills.sh",
+      "pageType": "workspace",
+      "sidebarWidth": null,
+      "headerHeight": "56px",
+      "navAlignment": "right",
+      "hasHeaderSearch": false,
+      "hasHeaderCta": false,
+      "features": {
+        "hasSidebar": false,
+        "hasGlobalHeader": true,
+        "hasCommandSearch": false,
+        "hasTable": false,
+        "hasTabs": false,
+        "hasForm": false,
+        "hasDialogOrPopover": true,
+        "hasAvatar": false,
+        "hasBadge": false,
+        "hasKbd": false
+      },
+      "navItems": [
+        {
+          "href": "/packs",
+          "label": "Packs"
+        },
+        {
+          "href": "/topic",
+          "label": "Topics"
+        },
+        {
+          "href": "/official",
+          "label": "Official"
+        },
+        {
+          "href": "/audits",
+          "label": "Audits"
+        },
+        {
+          "href": "/docs",
+          "label": "Docs"
+        }
+      ],
+      "navGroups": [
+        {
+          "title": null,
+          "collapsible": false,
+          "items": [
+            {
+              "href": "/packs",
+              "label": "Packs"
+            },
+            {
+              "href": "/topic",
+              "label": "Topics"
+            },
+            {
+              "href": "/official",
+              "label": "Official"
+            },
+            {
+              "href": "/audits",
+              "label": "Audits"
+            },
+            {
+              "href": "/docs",
+              "label": "Docs"
+            }
+          ]
+        }
+      ],
+      "detectedIcons": [
+        "menu",
+        "x"
+      ],
+      "discoveredPaths": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits",
+        "/docs",
+        "/docs/api",
+        "/contact",
+        "/trending",
+        "/hot",
+        "/topic/react",
+        "/topic/nextjs",
+        "/topic/design",
+        "/topic/mobile",
+        "/topic/agent-workflows",
+        "/topic/databases",
+        "/topic/testing",
+        "/topic/marketing",
+        "/agent/claude-code",
+        "/agent/cursor",
+        "/agent/codex",
+        "/agent/github-copilot",
+        "/agent/windsurf",
+        "/agent/gemini",
+        "/agent/cline",
+        "/agent/amp",
+        "/agent/antigravity",
+        "/agent/clawdbot",
+        "/agent",
+        "/docs/cli",
+        "/docs/customize",
+        "/docs/faq",
+        "/about",
+        "/privacy",
+        "/terms"
+      ]
+    },
+    {
+      "route": "/contact",
+      "cluster": "/contact",
+      "title": "Contact — skills.sh",
+      "pageType": "workspace",
+      "sidebarWidth": null,
+      "headerHeight": "56px",
+      "navAlignment": "right",
+      "hasHeaderSearch": false,
+      "hasHeaderCta": false,
+      "features": {
+        "hasSidebar": false,
+        "hasGlobalHeader": true,
+        "hasCommandSearch": false,
+        "hasTable": false,
+        "hasTabs": false,
+        "hasForm": false,
+        "hasDialogOrPopover": true,
+        "hasAvatar": false,
+        "hasBadge": false,
+        "hasKbd": false
+      },
+      "navItems": [
+        {
+          "href": "/packs",
+          "label": "Packs"
+        },
+        {
+          "href": "/topic",
+          "label": "Topics"
+        },
+        {
+          "href": "/official",
+          "label": "Official"
+        },
+        {
+          "href": "/audits",
+          "label": "Audits"
+        },
+        {
+          "href": "/docs",
+          "label": "Docs"
+        }
+      ],
+      "navGroups": [
+        {
+          "title": null,
+          "collapsible": false,
+          "items": [
+            {
+              "href": "/packs",
+              "label": "Packs"
+            },
+            {
+              "href": "/topic",
+              "label": "Topics"
+            },
+            {
+              "href": "/official",
+              "label": "Official"
+            },
+            {
+              "href": "/audits",
+              "label": "Audits"
+            },
+            {
+              "href": "/docs",
+              "label": "Docs"
+            }
+          ]
+        }
+      ],
+      "detectedIcons": [
+        "menu",
+        "x"
+      ],
+      "discoveredPaths": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits",
+        "/docs",
+        "/trending",
+        "/hot",
+        "/topic/react",
+        "/topic/nextjs",
+        "/topic/design",
+        "/topic/mobile",
+        "/topic/agent-workflows",
+        "/topic/databases",
+        "/topic/testing",
+        "/topic/marketing",
+        "/agent/claude-code",
+        "/agent/cursor",
+        "/agent/codex",
+        "/agent/github-copilot",
+        "/agent/windsurf",
+        "/agent/gemini",
+        "/agent/cline",
+        "/agent/amp",
+        "/agent/antigravity",
+        "/agent/clawdbot",
+        "/agent",
+        "/docs/cli",
+        "/docs/customize",
+        "/docs/api",
+        "/docs/faq",
+        "/about",
+        "/contact",
+        "/privacy",
+        "/terms"
+      ]
+    },
+    {
+      "route": "/privacy",
+      "cluster": "/privacy",
+      "title": "Privacy — skills.sh",
+      "pageType": "workspace",
+      "sidebarWidth": null,
+      "headerHeight": "56px",
+      "navAlignment": "right",
+      "hasHeaderSearch": false,
+      "hasHeaderCta": false,
+      "features": {
+        "hasSidebar": false,
+        "hasGlobalHeader": true,
+        "hasCommandSearch": false,
+        "hasTable": false,
+        "hasTabs": false,
+        "hasForm": false,
+        "hasDialogOrPopover": true,
+        "hasAvatar": false,
+        "hasBadge": false,
+        "hasKbd": false
+      },
+      "navItems": [
+        {
+          "href": "/packs",
+          "label": "Packs"
+        },
+        {
+          "href": "/topic",
+          "label": "Topics"
+        },
+        {
+          "href": "/official",
+          "label": "Official"
+        },
+        {
+          "href": "/audits",
+          "label": "Audits"
+        },
+        {
+          "href": "/docs",
+          "label": "Docs"
+        }
+      ],
+      "navGroups": [
+        {
+          "title": null,
+          "collapsible": false,
+          "items": [
+            {
+              "href": "/packs",
+              "label": "Packs"
+            },
+            {
+              "href": "/topic",
+              "label": "Topics"
+            },
+            {
+              "href": "/official",
+              "label": "Official"
+            },
+            {
+              "href": "/audits",
+              "label": "Audits"
+            },
+            {
+              "href": "/docs",
+              "label": "Docs"
+            }
+          ]
+        }
+      ],
+      "detectedIcons": [
+        "menu",
+        "x"
+      ],
+      "discoveredPaths": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits",
+        "/docs",
+        "/docs/api",
+        "/docs/cli",
+        "/contact",
+        "/trending",
+        "/hot",
+        "/topic/react",
+        "/topic/nextjs",
+        "/topic/design",
+        "/topic/mobile",
+        "/topic/agent-workflows",
+        "/topic/databases",
+        "/topic/testing",
+        "/topic/marketing",
+        "/agent/claude-code",
+        "/agent/cursor",
+        "/agent/codex",
+        "/agent/github-copilot",
+        "/agent/windsurf",
+        "/agent/gemini",
+        "/agent/cline",
+        "/agent/amp",
+        "/agent/antigravity",
+        "/agent/clawdbot",
+        "/agent",
+        "/docs/customize",
+        "/docs/faq",
+        "/about",
+        "/privacy",
+        "/terms"
+      ]
+    },
+    {
+      "route": "/terms",
+      "cluster": "/terms",
+      "title": "Terms — skills.sh",
+      "pageType": "workspace",
+      "sidebarWidth": null,
+      "headerHeight": "56px",
+      "navAlignment": "right",
+      "hasHeaderSearch": false,
+      "hasHeaderCta": false,
+      "features": {
+        "hasSidebar": false,
+        "hasGlobalHeader": true,
+        "hasCommandSearch": false,
+        "hasTable": false,
+        "hasTabs": false,
+        "hasForm": false,
+        "hasDialogOrPopover": true,
+        "hasAvatar": false,
+        "hasBadge": false,
+        "hasKbd": false
+      },
+      "navItems": [
+        {
+          "href": "/packs",
+          "label": "Packs"
+        },
+        {
+          "href": "/topic",
+          "label": "Topics"
+        },
+        {
+          "href": "/official",
+          "label": "Official"
+        },
+        {
+          "href": "/audits",
+          "label": "Audits"
+        },
+        {
+          "href": "/docs",
+          "label": "Docs"
+        }
+      ],
+      "navGroups": [
+        {
+          "title": null,
+          "collapsible": false,
+          "items": [
+            {
+              "href": "/packs",
+              "label": "Packs"
+            },
+            {
+              "href": "/topic",
+              "label": "Topics"
+            },
+            {
+              "href": "/official",
+              "label": "Official"
+            },
+            {
+              "href": "/audits",
+              "label": "Audits"
+            },
+            {
+              "href": "/docs",
+              "label": "Docs"
+            }
+          ]
+        }
+      ],
+      "detectedIcons": [
+        "menu",
+        "x"
+      ],
+      "discoveredPaths": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits",
+        "/docs",
+        "/docs/api",
+        "/contact",
+        "/trending",
+        "/hot",
+        "/topic/react",
+        "/topic/nextjs",
+        "/topic/design",
+        "/topic/mobile",
+        "/topic/agent-workflows",
+        "/topic/databases",
+        "/topic/testing",
+        "/topic/marketing",
+        "/agent/claude-code",
+        "/agent/cursor",
+        "/agent/codex",
+        "/agent/github-copilot",
+        "/agent/windsurf",
+        "/agent/gemini",
+        "/agent/cline",
+        "/agent/amp",
+        "/agent/antigravity",
+        "/agent/clawdbot",
+        "/agent",
+        "/docs/cli",
+        "/docs/customize",
+        "/docs/faq",
+        "/about",
+        "/privacy",
+        "/terms"
+      ]
+    },
+    {
+      "route": "/agent/claude-code",
+      "cluster": "/agent/claude-code",
+      "title": "Skills for Claude Code — Install via the skills CLI",
+      "pageType": "workspace",
+      "sidebarWidth": null,
+      "headerHeight": "56px",
+      "navAlignment": "right",
+      "hasHeaderSearch": false,
+      "hasHeaderCta": false,
+      "features": {
+        "hasSidebar": false,
+        "hasGlobalHeader": true,
+        "hasCommandSearch": false,
+        "hasTable": false,
+        "hasTabs": false,
+        "hasForm": false,
+        "hasDialogOrPopover": true,
+        "hasAvatar": false,
+        "hasBadge": false,
+        "hasKbd": false
+      },
+      "navItems": [
+        {
+          "href": "/packs",
+          "label": "Packs"
+        },
+        {
+          "href": "/topic",
+          "label": "Topics"
+        },
+        {
+          "href": "/official",
+          "label": "Official"
+        },
+        {
+          "href": "/audits",
+          "label": "Audits"
+        },
+        {
+          "href": "/docs",
+          "label": "Docs"
+        }
+      ],
+      "navGroups": [
+        {
+          "title": null,
+          "collapsible": false,
+          "items": [
+            {
+              "href": "/packs",
+              "label": "Packs"
+            },
+            {
+              "href": "/topic",
+              "label": "Topics"
+            },
+            {
+              "href": "/official",
+              "label": "Official"
+            },
+            {
+              "href": "/audits",
+              "label": "Audits"
+            },
+            {
+              "href": "/docs",
+              "label": "Docs"
+            }
+          ]
+        }
+      ],
+      "detectedIcons": [
+        "menu",
+        "x"
+      ],
+      "discoveredPaths": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits",
+        "/docs",
+        "/agent",
+        "/topic/agent-workflows",
+        "/topic/react",
+        "/topic/nextjs",
+        "/agent/cursor",
+        "/agent/codex",
+        "/agent/github-copilot",
+        "/agent/windsurf",
+        "/agent/gemini",
+        "/agent/cline",
+        "/agent/amp",
+        "/agent/antigravity",
+        "/agent/clawdbot",
+        "/agent/droid",
+        "/trending",
+        "/hot",
+        "/topic/design",
+        "/topic/mobile",
+        "/topic/databases",
+        "/topic/testing",
+        "/topic/marketing",
+        "/agent/claude-code",
+        "/docs/cli",
+        "/docs/customize",
+        "/docs/api",
+        "/docs/faq",
+        "/about",
+        "/contact",
+        "/privacy",
+        "/terms"
+      ]
+    },
+    {
+      "route": "/agent/cursor",
+      "cluster": "/agent/cursor",
+      "title": "Skills for Cursor — Install via the skills CLI",
+      "pageType": "workspace",
+      "sidebarWidth": null,
+      "headerHeight": "56px",
+      "navAlignment": "right",
+      "hasHeaderSearch": false,
+      "hasHeaderCta": false,
+      "features": {
+        "hasSidebar": false,
+        "hasGlobalHeader": true,
+        "hasCommandSearch": false,
+        "hasTable": false,
+        "hasTabs": false,
+        "hasForm": false,
+        "hasDialogOrPopover": true,
+        "hasAvatar": false,
+        "hasBadge": false,
+        "hasKbd": false
+      },
+      "navItems": [
+        {
+          "href": "/packs",
+          "label": "Packs"
+        },
+        {
+          "href": "/topic",
+          "label": "Topics"
+        },
+        {
+          "href": "/official",
+          "label": "Official"
+        },
+        {
+          "href": "/audits",
+          "label": "Audits"
+        },
+        {
+          "href": "/docs",
+          "label": "Docs"
+        }
+      ],
+      "navGroups": [
+        {
+          "title": null,
+          "collapsible": false,
+          "items": [
+            {
+              "href": "/packs",
+              "label": "Packs"
+            },
+            {
+              "href": "/topic",
+              "label": "Topics"
+            },
+            {
+              "href": "/official",
+              "label": "Official"
+            },
+            {
+              "href": "/audits",
+              "label": "Audits"
+            },
+            {
+              "href": "/docs",
+              "label": "Docs"
+            }
+          ]
+        }
+      ],
+      "detectedIcons": [
+        "menu",
+        "x"
+      ],
+      "discoveredPaths": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits",
+        "/docs",
+        "/agent",
+        "/topic/react",
+        "/topic/nextjs",
+        "/topic/design",
+        "/agent/claude-code",
+        "/agent/codex",
+        "/agent/github-copilot",
+        "/agent/windsurf",
+        "/agent/gemini",
+        "/agent/cline",
+        "/agent/amp",
+        "/agent/antigravity",
+        "/agent/clawdbot",
+        "/agent/droid",
+        "/trending",
+        "/hot",
+        "/topic/mobile",
+        "/topic/agent-workflows",
+        "/topic/databases",
+        "/topic/testing",
+        "/topic/marketing",
+        "/agent/cursor",
+        "/docs/cli",
+        "/docs/customize",
+        "/docs/api",
+        "/docs/faq",
+        "/about",
+        "/contact",
+        "/privacy",
+        "/terms"
+      ]
+    },
+    {
+      "route": "/topic/react",
+      "cluster": "/topic/react",
+      "title": "Frontend &amp; React skills — skills.sh",
+      "pageType": "workspace",
+      "sidebarWidth": null,
+      "headerHeight": "56px",
+      "navAlignment": "right",
+      "hasHeaderSearch": false,
+      "hasHeaderCta": false,
+      "features": {
+        "hasSidebar": false,
+        "hasGlobalHeader": true,
+        "hasCommandSearch": false,
+        "hasTable": false,
+        "hasTabs": false,
+        "hasForm": false,
+        "hasDialogOrPopover": true,
+        "hasAvatar": false,
+        "hasBadge": false,
+        "hasKbd": false
+      },
+      "navItems": [
+        {
+          "href": "/packs",
+          "label": "Packs"
+        },
+        {
+          "href": "/topic",
+          "label": "Topics"
+        },
+        {
+          "href": "/official",
+          "label": "Official"
+        },
+        {
+          "href": "/audits",
+          "label": "Audits"
+        },
+        {
+          "href": "/docs",
+          "label": "Docs"
+        }
+      ],
+      "navGroups": [
+        {
+          "title": null,
+          "collapsible": false,
+          "items": [
+            {
+              "href": "/packs",
+              "label": "Packs"
+            },
+            {
+              "href": "/topic",
+              "label": "Topics"
+            },
+            {
+              "href": "/official",
+              "label": "Official"
+            },
+            {
+              "href": "/audits",
+              "label": "Audits"
+            },
+            {
+              "href": "/docs",
+              "label": "Docs"
+            }
+          ]
+        }
+      ],
+      "detectedIcons": [
+        "menu",
+        "x"
+      ],
+      "discoveredPaths": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits",
+        "/docs",
+        "/vercel-labs/agent-skills/vercel-react-best-practices",
+        "/vercel-labs/agent-skills/vercel-composition-patterns",
+        "/shadcn/ui/shadcn",
+        "/anthropics/skills/webapp-testing",
+        "/wshobson/agents/typescript-advanced-types",
+        "/wshobson/agents/tailwind-design-system",
+        "/topic/nextjs",
+        "/topic/design",
+        "/topic/testing",
+        "/trending",
+        "/hot",
+        "/topic/react",
+        "/topic/mobile",
+        "/topic/agent-workflows",
+        "/topic/databases",
+        "/topic/marketing",
+        "/agent/claude-code",
+        "/agent/cursor",
+        "/agent/codex",
+        "/agent/github-copilot",
+        "/agent/windsurf",
+        "/agent/gemini",
+        "/agent/cline",
+        "/agent/amp",
+        "/agent/antigravity",
+        "/agent/clawdbot",
+        "/agent",
+        "/docs/cli",
+        "/docs/customize",
+        "/docs/api",
+        "/docs/faq",
+        "/about",
+        "/contact",
+        "/privacy",
+        "/terms"
+      ]
+    },
+    {
+      "route": "/topic/nextjs",
+      "cluster": "/topic/nextjs",
+      "title": "Next.js skills — skills.sh",
+      "pageType": "workspace",
+      "sidebarWidth": null,
+      "headerHeight": "56px",
+      "navAlignment": "right",
+      "hasHeaderSearch": false,
+      "hasHeaderCta": false,
+      "features": {
+        "hasSidebar": false,
+        "hasGlobalHeader": true,
+        "hasCommandSearch": false,
+        "hasTable": false,
+        "hasTabs": false,
+        "hasForm": false,
+        "hasDialogOrPopover": true,
+        "hasAvatar": false,
+        "hasBadge": false,
+        "hasKbd": false
+      },
+      "navItems": [
+        {
+          "href": "/packs",
+          "label": "Packs"
+        },
+        {
+          "href": "/topic",
+          "label": "Topics"
+        },
+        {
+          "href": "/official",
+          "label": "Official"
+        },
+        {
+          "href": "/audits",
+          "label": "Audits"
+        },
+        {
+          "href": "/docs",
+          "label": "Docs"
+        }
+      ],
+      "navGroups": [
+        {
+          "title": null,
+          "collapsible": false,
+          "items": [
+            {
+              "href": "/packs",
+              "label": "Packs"
+            },
+            {
+              "href": "/topic",
+              "label": "Topics"
+            },
+            {
+              "href": "/official",
+              "label": "Official"
+            },
+            {
+              "href": "/audits",
+              "label": "Audits"
+            },
+            {
+              "href": "/docs",
+              "label": "Docs"
+            }
+          ]
+        }
+      ],
+      "detectedIcons": [
+        "menu",
+        "x"
+      ],
+      "discoveredPaths": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits",
+        "/docs",
+        "/vercel-labs/agent-skills/vercel-react-best-practices",
+        "/vercel-labs/agent-skills/vercel-composition-patterns",
+        "/vercel-labs/next-skills/next-best-practices",
+        "/vercel-labs/agent-skills/deploy-to-vercel",
+        "/vercel-labs/next-skills/next-cache-components",
+        "/vercel/turborepo/turborepo",
+        "/vercel/ai/ai-sdk",
+        "/topic/react",
+        "/topic/design",
+        "/trending",
+        "/hot",
+        "/topic/nextjs",
+        "/topic/mobile",
+        "/topic/agent-workflows",
+        "/topic/databases",
+        "/topic/testing",
+        "/topic/marketing",
+        "/agent/claude-code",
+        "/agent/cursor",
+        "/agent/codex",
+        "/agent/github-copilot",
+        "/agent/windsurf",
+        "/agent/gemini",
+        "/agent/cline",
+        "/agent/amp",
+        "/agent/antigravity",
+        "/agent/clawdbot",
+        "/agent",
+        "/docs/cli",
+        "/docs/customize",
+        "/docs/api",
+        "/docs/faq",
+        "/about",
+        "/contact",
+        "/privacy",
+        "/terms"
+      ]
+    },
+    {
+      "route": "/docs/cli",
+      "cluster": "/docs/cli",
+      "title": "CLI | Skills Documentation",
+      "pageType": "workspace",
+      "sidebarWidth": null,
+      "headerHeight": "56px",
+      "navAlignment": "right",
+      "hasHeaderSearch": false,
+      "hasHeaderCta": false,
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": true,
+        "hasCommandSearch": false,
+        "hasTable": false,
+        "hasTabs": false,
+        "hasForm": false,
+        "hasDialogOrPopover": true,
+        "hasAvatar": false,
+        "hasBadge": false,
+        "hasKbd": false
+      },
+      "navItems": [
+        {
+          "href": "/docs",
+          "label": "Overview"
+        },
+        {
+          "href": "/docs/cli",
+          "label": "CLI"
+        },
+        {
+          "href": "/docs/packs",
+          "label": "Packs"
+        },
+        {
+          "href": "/docs/api",
+          "label": "API"
+        },
+        {
+          "href": "/docs/faq",
+          "label": "FAQ"
+        },
+        {
+          "href": "/docs/customize",
+          "label": "Customize"
+        }
+      ],
+      "navGroups": [
+        {
+          "title": null,
+          "collapsible": false,
+          "items": [
+            {
+              "href": "/docs",
+              "label": "Overview"
+            },
+            {
+              "href": "/docs/cli",
+              "label": "CLI"
+            },
+            {
+              "href": "/docs/packs",
+              "label": "Packs"
+            },
+            {
+              "href": "/docs/api",
+              "label": "API"
+            },
+            {
+              "href": "/docs/faq",
+              "label": "FAQ"
+            },
+            {
+              "href": "/docs/customize",
+              "label": "Customize"
+            }
+          ]
+        }
+      ],
+      "detectedIcons": [
+        "menu",
+        "x"
+      ],
+      "discoveredPaths": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits",
+        "/docs",
+        "/docs/cli",
+        "/docs/packs",
+        "/docs/api",
+        "/docs/faq",
+        "/docs/customize",
+        "/trending",
+        "/hot",
+        "/topic/react",
+        "/topic/nextjs",
+        "/topic/design",
+        "/topic/mobile",
+        "/topic/agent-workflows",
+        "/topic/databases",
+        "/topic/testing",
+        "/topic/marketing",
+        "/agent/claude-code",
+        "/agent/cursor",
+        "/agent/codex",
+        "/agent/github-copilot",
+        "/agent/windsurf",
+        "/agent/gemini",
+        "/agent/cline",
+        "/agent/amp",
+        "/agent/antigravity",
+        "/agent/clawdbot",
+        "/agent",
+        "/about",
+        "/contact",
+        "/privacy",
+        "/terms"
+      ]
+    },
+    {
+      "route": "/docs/customize",
+      "cluster": "/docs/customize",
+      "title": "Customize repo pages | Skills Documentation",
+      "pageType": "list",
+      "sidebarWidth": null,
+      "headerHeight": "56px",
+      "navAlignment": "right",
+      "hasHeaderSearch": false,
+      "hasHeaderCta": false,
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": true,
+        "hasCommandSearch": false,
+        "hasTable": true,
+        "hasTabs": false,
+        "hasForm": false,
+        "hasDialogOrPopover": true,
+        "hasAvatar": false,
+        "hasBadge": false,
+        "hasKbd": false
+      },
+      "navItems": [
+        {
+          "href": "/docs",
+          "label": "Overview"
+        },
+        {
+          "href": "/docs/cli",
+          "label": "CLI"
+        },
+        {
+          "href": "/docs/packs",
+          "label": "Packs"
+        },
+        {
+          "href": "/docs/api",
+          "label": "API"
+        },
+        {
+          "href": "/docs/faq",
+          "label": "FAQ"
+        },
+        {
+          "href": "/docs/customize",
+          "label": "Customize"
+        }
+      ],
+      "navGroups": [
+        {
+          "title": null,
+          "collapsible": false,
+          "items": [
+            {
+              "href": "/docs",
+              "label": "Overview"
+            },
+            {
+              "href": "/docs/cli",
+              "label": "CLI"
+            },
+            {
+              "href": "/docs/packs",
+              "label": "Packs"
+            },
+            {
+              "href": "/docs/api",
+              "label": "API"
+            },
+            {
+              "href": "/docs/faq",
+              "label": "FAQ"
+            },
+            {
+              "href": "/docs/customize",
+              "label": "Customize"
+            }
+          ]
+        }
+      ],
+      "detectedIcons": [
+        "menu",
+        "x"
+      ],
+      "discoveredPaths": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits",
+        "/docs",
+        "/docs/cli",
+        "/docs/packs",
+        "/docs/api",
+        "/docs/faq",
+        "/docs/customize",
+        "/trending",
+        "/hot",
+        "/topic/react",
+        "/topic/nextjs",
+        "/topic/design",
+        "/topic/mobile",
+        "/topic/agent-workflows",
+        "/topic/databases",
+        "/topic/testing",
+        "/topic/marketing",
+        "/agent/claude-code",
+        "/agent/cursor",
+        "/agent/codex",
+        "/agent/github-copilot",
+        "/agent/windsurf",
+        "/agent/gemini",
+        "/agent/cline",
+        "/agent/amp",
+        "/agent/antigravity",
+        "/agent/clawdbot",
+        "/agent",
+        "/about",
+        "/contact",
+        "/privacy",
+        "/terms"
+      ]
+    },
+    {
+      "route": "/vercel-labs/skills/find-skills",
+      "cluster": "/vercel-labs/skills/find-skills",
+      "title": "find-skills — vercel-labs/skills",
+      "pageType": "workspace",
+      "sidebarWidth": null,
+      "headerHeight": "56px",
+      "navAlignment": "right",
+      "hasHeaderSearch": false,
+      "hasHeaderCta": false,
+      "features": {
+        "hasSidebar": false,
+        "hasGlobalHeader": true,
+        "hasCommandSearch": false,
+        "hasTable": false,
+        "hasTabs": false,
+        "hasForm": false,
+        "hasDialogOrPopover": true,
+        "hasAvatar": false,
+        "hasBadge": false,
+        "hasKbd": false
+      },
+      "navItems": [
+        {
+          "href": "/packs",
+          "label": "Packs"
+        },
+        {
+          "href": "/topic",
+          "label": "Topics"
+        },
+        {
+          "href": "/official",
+          "label": "Official"
+        },
+        {
+          "href": "/audits",
+          "label": "Audits"
+        },
+        {
+          "href": "/docs",
+          "label": "Docs"
+        }
+      ],
+      "navGroups": [
+        {
+          "title": null,
+          "collapsible": false,
+          "items": [
+            {
+              "href": "/packs",
+              "label": "Packs"
+            },
+            {
+              "href": "/topic",
+              "label": "Topics"
+            },
+            {
+              "href": "/official",
+              "label": "Official"
+            },
+            {
+              "href": "/audits",
+              "label": "Audits"
+            },
+            {
+              "href": "/docs",
+              "label": "Docs"
+            }
+          ]
+        }
+      ],
+      "detectedIcons": [
+        "menu",
+        "x"
+      ],
+      "discoveredPaths": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits",
+        "/docs",
+        "/vercel-labs",
+        "/vercel-labs/skills",
+        "/topic/agent-workflows",
+        "/vercel-labs/agent-browser/agent-browser",
+        "/anthropics/skills/skill-creator",
+        "/obra/superpowers/brainstorming",
+        "/browser-use/browser-use/browser-use",
+        "/obra/superpowers/systematic-debugging",
+        "/vercel-labs/skills/find-skills/security/agent-trust-hub",
+        "/vercel-labs/skills/find-skills/security/socket",
+        "/vercel-labs/skills/find-skills/security/snyk",
+        "/trending",
+        "/hot",
+        "/topic/react",
+        "/topic/nextjs",
+        "/topic/design",
+        "/topic/mobile",
+        "/topic/databases",
+        "/topic/testing",
+        "/topic/marketing",
+        "/agent/claude-code",
+        "/agent/cursor",
+        "/agent/codex",
+        "/agent/github-copilot",
+        "/agent/windsurf",
+        "/agent/gemini",
+        "/agent/cline",
+        "/agent/amp",
+        "/agent/antigravity",
+        "/agent/clawdbot",
+        "/agent",
+        "/docs/cli",
+        "/docs/customize",
+        "/docs/api",
+        "/docs/faq",
+        "/about",
+        "/contact",
+        "/privacy",
+        "/terms"
+      ]
+    }
+  ]
+}

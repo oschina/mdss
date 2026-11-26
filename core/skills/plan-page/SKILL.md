@@ -22,7 +22,8 @@ description: 在写任何业务页面代码之前，先检索产品档案与通�
    - 页面唯一主按钮（Primary）是什么、放在哪；
    - 核心业务区域与真实字段清单；
    - 四态与窄屏策略（正常 / 加载骨架屏 / 空状态 / 报错重试 / `< lg` 窄屏表现）。
-4. **用户确认后再生成代码（严格产出物隔离 + 零门槛预览）**：
+4. **用户确认后再生成代码（严格产出物隔离 + 复用官方壳层 + 零门槛预览）**：
+   - 若产品档案已提供 `products/<id>/blocks/app-shell.tsx`（`ProductAppShell`），页面必须直接复用 `<ProductAppShell navGroups={...} />`；需要新增左侧导航入口时直接通过 `navGroups` 传参注入，**严禁为了加菜单项而绕过 `ProductAppShell` 手拼 `<aside>` 或自行添加原站不存在的分隔线**；
    - 新生成的页面必须写入 `output/<product-id>/<page-slug>/page.tsx`（或用户指定的业务工程目录），**严禁未经用户审核直接写入 `products/<id>/templates/`、`stories/` 或修改 `products/<id>/blocks/`**；
    - 生成完代码后，自动运行：
      ```bash

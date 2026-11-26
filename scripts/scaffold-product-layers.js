@@ -148,7 +148,7 @@ export const ProductButton = React.forwardRef<HTMLButtonElement, ProductButtonPr
       disabled={disabled || loading}
       className={cn(
         "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-control text-label leading-none transition-all duration-fast ease-smooth active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45",
-        size === "sm" ? "h-control px-2" : "h-button px-2.5",
+        size === "sm" ? "h-control px-3" : "h-button px-4",
         variant === "primary" && "bg-primary text-primary-foreground hover:opacity-90 font-emphasis shadow-low",
         variant === "secondary" && "border border-border bg-background text-foreground hover:bg-surface-panel hover:border-foreground/25 font-emphasis",
         variant === "ghost" && "bg-transparent text-muted-foreground hover:bg-surface-panel hover:text-foreground",
@@ -349,7 +349,7 @@ export const ProductTextArea = React.forwardRef<
   <textarea
     ref={ref}
     className={cn(
-      "min-h-[76px] w-full rounded-control border border-border bg-background px-2.5 py-2 text-label text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow] duration-fast ease-smooth hover:border-foreground/30 focus:border-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 aria-[invalid=true]:border-destructive disabled:cursor-not-allowed disabled:bg-surface-panel disabled:opacity-55",
+      "min-h-[76px] w-full rounded-card border border-border bg-background px-2.5 py-2 text-label text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow] duration-fast ease-smooth hover:border-foreground/30 focus:border-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 aria-[invalid=true]:border-destructive disabled:cursor-not-allowed disabled:bg-surface-panel disabled:opacity-55",
       className
     )}
     {...props}
@@ -481,7 +481,7 @@ export function ProductRadioGroup({
             aria-checked={active}
             onClick={() => onChange(opt.value)}
             className={cn(
-              "flex w-full items-start gap-2.5 rounded-control border p-2.5 text-left transition-colors",
+              "flex w-full items-start gap-2.5 rounded-card border p-2.5 text-left transition-colors",
               active ? "border-foreground bg-surface-panel/50" : "border-border bg-background hover:bg-sidebar-bg"
             )}
           >
@@ -657,7 +657,7 @@ export function ProductTable({
   rows: React.ReactNode[][];
 }) {
   return (
-    <div className="overflow-hidden rounded-control border border-border bg-background">
+    <div className="overflow-hidden rounded-card border border-border bg-background">
       <table className="w-full border-collapse text-label">
         <thead>
           <tr className="h-control border-b border-border bg-sidebar-bg text-caption text-muted-foreground">
@@ -695,7 +695,7 @@ export function ProductTable({
 
 export function ProductMetadataList({ items }: { items: { key: string; value: React.ReactNode }[] }) {
   return (
-    <dl className="divide-y divide-border rounded-control border border-border bg-background text-label">
+    <dl className="divide-y divide-border rounded-card border border-border bg-background text-label">
       {items.map((item) => (
         <div key={item.key} className="flex items-center justify-between gap-4 px-3 py-2">
           <dt className="text-muted-foreground">{item.key}</dt>
@@ -716,7 +716,7 @@ export function ProductKbd({ children }: { children: React.ReactNode }) {
 
 export function ProductCodeBlock({ code, label }: { code: string; label?: string }) {
   return (
-    <div className="overflow-hidden rounded-control border border-border bg-surface-code text-surface-code-foreground">
+    <div className="overflow-hidden rounded-card border border-border bg-surface-code text-surface-code-foreground">
       {label && (
         <div className="border-b border-surface-code-border px-3 py-1 text-micro text-muted-foreground">
           {label}
@@ -754,7 +754,7 @@ export function ProductBanner({
   }[tone];
   const Icon = map.Icon;
   return (
-    <div role="alert" className={cn("flex items-start gap-2.5 rounded-control border px-3 py-2.5 text-label", map.cls)}>
+    <div role="alert" className={cn("flex items-start gap-2.5 rounded-card border px-3 py-2.5 text-label", map.cls)}>
       <Icon className="mt-0.5 h-4 w-4 shrink-0" />
       <div className="min-w-0">
         <div className="font-emphasis">{title}</div>
@@ -836,7 +836,7 @@ export function ProductEmptyState({
   onAction?: () => void;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-control border border-border bg-background px-6 py-12 text-center">
+    <div className="flex flex-col items-center justify-center rounded-card border border-border bg-background px-6 py-12 text-center">
       <div className="text-body font-emphasis text-foreground">{title}</div>
       {description && <p className="mt-1 max-w-sm text-label text-muted-foreground">{description}</p>}
       {actionLabel && (
@@ -918,26 +918,363 @@ export function ProductTooltip({
 }
 
 // ============================================================
-// 2. BLOCKS 层（含精准 inset-framed AppShell + 9 个核心业务区块）
+// 1.5 BRAND LOGO 组件（无损承载从源站提取的真实内联矢量 SVG 或图片 Logo）
+// ============================================================
+function generateBrandLogoTsx(manifest, analysis = null) {
+  const brandLogo = (analysis && analysis.brandLogo) || null;
+  const safeName = escapeTs((brandLogo && brandLogo.brandText) || manifest.name || manifest.id);
+  const initial = escapeTs((manifest.name || manifest.id || 'P').slice(0, 1).toUpperCase());
+
+  if (brandLogo && brandLogo.kind === 'inline-svg' && Array.isArray(brandLogo.jsxSvgs) && brandLogo.jsxSvgs.length > 0) {
+    const svgBlocks = brandLogo.jsxSvgs
+      .map((jsx) => `      <span className="inline-flex shrink-0 items-center text-foreground" aria-hidden="true">${jsx}</span>`)
+      .join('\n');
+    const hasEmbeddedWordmark =
+      brandLogo.jsxSvgs.length >= 2 || /wordmark/i.test(brandLogo.jsxSvgs.join(''));
+    const defaultShowLabel = hasEmbeddedWordmark ? 'false' : 'true';
+
+    return `import * as React from "react";
+import { cn } from "../../../workbench/src/lib/utils";
+
+export interface ProductBrandLogoProps {
+  label?: string;
+  showLabel?: boolean;
+  className?: string;
+}
+
+/**
+ * 从源站导航区无损提取的真实矢量品牌 Logo（自动继承 currentColor 适配深/浅双主题）
+ */
+export function ProductBrandLogo({
+  label = "${safeName}",
+  showLabel = ${defaultShowLabel},
+  className,
+}: ProductBrandLogoProps) {
+  return (
+    <span className={cn("inline-flex min-w-0 items-center gap-2 text-foreground", className)}>
+${svgBlocks}
+      {showLabel && label && (
+        <span className="truncate text-base font-medium tracking-tight text-foreground">{label}</span>
+      )}
+    </span>
+  );
+}
+`;
+  }
+
+  if (brandLogo && brandLogo.kind === 'image' && brandLogo.src) {
+    return `import * as React from "react";
+import { cn } from "../../../workbench/src/lib/utils";
+
+export interface ProductBrandLogoProps {
+  label?: string;
+  showLabel?: boolean;
+  className?: string;
+}
+
+export function ProductBrandLogo({
+  label = "${safeName}",
+  showLabel = true,
+  className,
+}: ProductBrandLogoProps) {
+  return (
+    <span className={cn("inline-flex min-w-0 items-center gap-2 text-foreground", className)}>
+      <img src="${escapeTs(brandLogo.src)}" alt="${escapeTs(brandLogo.alt || safeName)}" className="h-6 w-auto shrink-0 object-contain" />
+      {showLabel && (
+        <span className="truncate text-base font-medium tracking-tight text-foreground">{label}</span>
+      )}
+    </span>
+  );
+}
+`;
+  }
+
+  return `import * as React from "react";
+import { cn } from "../../../workbench/src/lib/utils";
+
+export interface ProductBrandLogoProps {
+  label?: string;
+  showLabel?: boolean;
+  className?: string;
+}
+
+export function ProductBrandLogo({
+  label = "${safeName}",
+  showLabel = true,
+  className,
+}: ProductBrandLogoProps) {
+  return (
+    <span className={cn("inline-flex min-w-0 items-center gap-2 text-foreground", className)}>
+      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-chip bg-primary font-mono text-micro text-primary-foreground">
+        ${initial}
+      </span>
+      {showLabel && (
+        <span className="truncate text-body font-medium tracking-tight text-foreground">{label}</span>
+      )}
+    </span>
+  );
+}
+`;
+}
+
+// ============================================================
+// 2. BLOCKS 层（含精准 top-only / sidebar-only / inset-framed AppShell + 9 个核心业务区块）
 // ============================================================
 function generateAppShellTsx(manifest, navItems, navGroups) {
   const layout = manifest.layout || {
     archetype: 'top-and-side',
     density: 'comfortable',
     sidebarWidth: '224px',
+    headerHeight: '56px',
+    navAlignment: 'left',
+    hasHeaderSearch: false,
     hasCommandSearch: false,
     shellSurface: 'flush',
     mainMargin: '0px',
     mainRadius: '0px',
     sidebarDivider: true,
   };
+  const isTopOnly = layout.archetype === 'top-only';
   const isSidebarOnly = layout.archetype === 'sidebar-only-compact';
   const isInsetFramed = layout.shellSurface === 'inset-framed';
-  const showCmd = Boolean(layout.hasCommandSearch);
+  const showCmd = Boolean(layout.hasCommandSearch || layout.hasHeaderSearch);
+  const headerHeight = escapeTs(layout.headerHeight || '56px');
+  const navAlignment = layout.navAlignment || 'left';
   const safeName = escapeTs(manifest.name || manifest.id);
-  const initial = escapeTs((manifest.name || manifest.id || 'P').slice(0, 1).toUpperCase());
   const navJson = JSON.stringify(navItems, null, 2);
   const groupsJson = JSON.stringify(navGroups, null, 2);
+
+  if (isTopOnly) {
+    const isRightAligned = navAlignment === 'right';
+    const isCenterAligned = navAlignment === 'center';
+    const cmdImport = showCmd ? 'import { ProductCommandTrigger } from "../components/forms";\n' : '';
+    return `import * as React from "react";
+import { Menu, X } from "lucide-react";
+import { cn } from "../../../workbench/src/lib/utils";
+import { ProductBrandLogo } from "../components/brand-logo";
+${cmdImport}
+
+export interface ShellNavItem {
+  id: string;
+  label: string;
+  icon?: string;
+  badge?: string;
+  kbd?: string;
+}
+
+export interface ShellNavGroup {
+  title?: string;
+  collapsible?: boolean;
+  items: ShellNavItem[];
+}
+
+export const DEFAULT_NAV_ITEMS: ShellNavItem[] = ${navJson};
+export const DEFAULT_NAV_GROUPS: ShellNavGroup[] = ${groupsJson};
+
+export function ProductSideNav({
+  groups = DEFAULT_NAV_GROUPS,
+  activeNavId,
+  onSelectNav,
+}: {
+  groups?: ShellNavGroup[];
+  activeNavId?: string;
+  collapsed?: boolean;
+  onSelectNav?: (id: string) => void;
+}) {
+  const items = groups.flatMap((g) => g.items);
+  return (
+    <nav className="flex flex-col gap-1 p-2">
+      {items.map((item) => {
+        const active = item.id === activeNavId;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => onSelectNav && onSelectNav(item.id)}
+            className={cn(
+              "flex h-control items-center rounded-control px-2.5 text-left text-label transition-colors",
+              active ? "bg-surface-panel font-emphasis text-foreground" : "text-muted-foreground hover:bg-surface-panel hover:text-foreground"
+            )}
+          >
+            {item.label}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+export interface ProductAppShellProps {
+  workspaceName?: string;
+  navItems?: ShellNavItem[];
+  navGroups?: ShellNavGroup[];
+  activeNavId?: string;
+  onSelectNav?: (id: string) => void;
+  headerActions?: React.ReactNode;
+  children: React.ReactNode;
+}
+
+/**
+ * 壳层范式: top-only | 顶栏高度: ${headerHeight} | 导航对齐: ${navAlignment}
+ */
+export function ProductAppShell({
+  workspaceName = "${safeName}",
+  navItems,
+  navGroups = DEFAULT_NAV_GROUPS,
+  activeNavId,
+  onSelectNav,
+  headerActions,
+  children,
+}: ProductAppShellProps) {
+  const [mobileOpen, setMobileOpen] = React.useState(false);
+  const resolvedItems = React.useMemo(
+    () => navItems || navGroups.flatMap((g) => g.items),
+    [navItems, navGroups]
+  );
+  const currentId = activeNavId || resolvedItems[0]?.id || "";
+
+  const handleSelect = (id: string) => {
+    setMobileOpen(false);
+    if (onSelectNav) onSelectNav(id);
+  };
+
+  return (
+    <div className="flex min-h-screen w-full flex-col bg-background text-foreground font-sans text-label">
+      <header className="sticky top-0 z-40 border-b border-border/60 bg-background/95 backdrop-blur-sm">
+        <div
+          style={{ height: "${headerHeight}" }}
+          className="relative mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6"
+        >
+          <div className="flex min-w-0 items-center gap-6">
+            <a
+              href="/"
+              onClick={(e) => {
+                if (onSelectNav) {
+                  e.preventDefault();
+                  handleSelect("/");
+                }
+              }}
+              className="inline-flex shrink-0 items-center focus-visible:outline-none"
+            >
+              <ProductBrandLogo label={workspaceName} />
+            </a>
+            ${
+              !isRightAligned && !isCenterAligned
+                ? `<nav aria-label="Primary navigation" className="hidden items-center gap-6 lg:flex">
+              {resolvedItems.map((item) => {
+                const active = item.id === currentId;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => handleSelect(item.id)}
+                    className={cn(
+                      "whitespace-nowrap text-sm transition-colors duration-fast",
+                      active ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </nav>`
+                : ''
+            }
+          </div>
+          ${
+            isCenterAligned
+              ? `<nav aria-label="Primary navigation" className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-6 lg:flex">
+            {resolvedItems.map((item) => {
+              const active = item.id === currentId;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => handleSelect(item.id)}
+                  className={cn(
+                    "whitespace-nowrap text-sm transition-colors duration-fast",
+                    active ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>`
+              : ''
+          }
+          <div className="flex items-center gap-4 lg:gap-6">
+            ${
+              isRightAligned
+                ? `<nav aria-label="Primary navigation" className="hidden items-center gap-6 lg:flex">
+              {resolvedItems.map((item) => {
+                const active = item.id === currentId;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => handleSelect(item.id)}
+                    className={cn(
+                      "whitespace-nowrap text-sm transition-colors duration-fast",
+                      active ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </nav>`
+                : ''
+            }
+            ${showCmd ? '<div className="hidden w-52 sm:block"><ProductCommandTrigger /></div>' : ''}
+            {headerActions}
+            <button
+              type="button"
+              aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={mobileOpen}
+              onClick={() => setMobileOpen((v) => !v)}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-surface-panel hover:text-foreground lg:hidden"
+            >
+              {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
+        </div>
+        {mobileOpen && (
+          <nav
+            aria-label="Mobile navigation"
+            className="border-t border-border bg-background px-4 py-2 lg:hidden"
+          >
+            <div className="flex flex-col gap-1">
+              {resolvedItems.map((item) => {
+                const active = item.id === currentId;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => handleSelect(item.id)}
+                    className={cn(
+                      "flex h-10 items-center rounded-control px-3 text-left text-sm transition-colors",
+                      active ? "bg-surface-panel font-medium text-foreground" : "text-muted-foreground hover:bg-surface-panel hover:text-foreground"
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+        )}
+      </header>
+      <main className="flex min-w-0 flex-1 flex-col bg-background">{children}</main>
+    </div>
+  );
+}
+`;
+  }
 
   return `import * as React from "react";
 import {
@@ -963,6 +1300,7 @@ import {
   Globe,
 } from "lucide-react";
 import { cn } from "../../../workbench/src/lib/utils";
+import { ProductBrandLogo } from "../components/brand-logo";
 import { ProductCollapsible } from "../components/actions-nav";
 import { ProductCommandTrigger } from "../components/forms";
 import { ProductKbd } from "../components/data-display";
@@ -1114,15 +1452,8 @@ export function ProductAppShell({
         isSidebarOnly
           ? ''
           : `<header className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-background px-4">
-        <div className="flex items-center gap-2">
-          <span className="flex h-5 w-5 items-center justify-center rounded bg-primary font-mono text-micro text-primary-foreground">
-            ${initial}
-          </span>
-          <span className="text-body font-medium text-foreground">{workspaceName}</span>
-        </div>
-        <div className="w-56">
-          <ProductCommandTrigger />
-        </div>
+        <ProductBrandLogo label={workspaceName} />
+        ${showCmd ? '<div className="w-56"><ProductCommandTrigger /></div>' : '<div />'}
       </header>`
       }
       <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -1139,12 +1470,7 @@ export function ProductAppShell({
                 type="button"
                 className="flex min-w-0 flex-1 items-center gap-2 rounded-control px-1.5 py-1 text-left transition-colors hover:bg-sidebar-active"
               >
-                <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-chip bg-primary font-mono text-micro text-primary-foreground">
-                  ${initial}
-                </span>
-                <span className="truncate text-label font-emphasis text-foreground">
-                  {workspaceName}
-                </span>
+                <ProductBrandLogo label={workspaceName} className="min-w-0 flex-1" />
                 <ChevronsUpDown className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               </button>
             )}
@@ -1189,7 +1515,65 @@ export function ProductAppShell({
 `;
 }
 
-function generateCoreBlocksTsx() {
+function generateCoreBlocksTsx(manifest = {}) {
+  const isEn = /^en\b/i.test(manifest.defaultLocale || '');
+  const t = isEn
+    ? {
+        more: 'More',
+        searchPlaceholder: 'Search records...',
+        active: 'Active',
+        review: 'In Review',
+        pending: 'Pending',
+        emptyTitle: 'No matching records found',
+        emptyDesc: 'Try adjusting filters or clearing your search query.',
+        resetFilter: 'Reset filters',
+        colCode: 'ID',
+        colName: 'Name & Route',
+        colStatus: 'Status',
+        colAmount: 'Amount',
+        colOwner: 'Owner',
+        colUpdated: 'Updated',
+        chatPlaceholder: 'Ask the assistant or run a workflow...',
+        chatHint: 'Focus the input to preview elevation transition',
+        send: 'Send',
+        wsNameLabel: 'Workspace Name',
+        wsNameHint: 'Displayed in the workspace header and notifications',
+        autoSyncTitle: 'Enable automated sync & alerts',
+        autoSyncDesc: 'Notify owners automatically before upcoming milestones',
+        switchEmpty: 'Switch to Empty',
+        switchSkeleton: 'Switch to Skeleton',
+        emptyBlockTitle: 'No data in this view',
+        emptyBlockDesc: 'Empty states expose a secondary action rather than a primary CTA.',
+        refresh: 'Refresh',
+      }
+    : {
+        more: '更多',
+        searchPlaceholder: '搜索记录...',
+        active: '生效中',
+        review: '审批中',
+        pending: '待处理',
+        emptyTitle: '未找到匹配的业务记录',
+        emptyDesc: '请尝试调整状态筛选或清空检索词后重试。',
+        resetFilter: '重置筛选',
+        colCode: '编号',
+        colName: '名称与路由',
+        colStatus: '状态',
+        colAmount: '金额',
+        colOwner: '负责人',
+        colUpdated: '更新日期',
+        chatPlaceholder: '向 AI Agent 提问或下达工作流指令...',
+        chatHint: '点击输入框体验真实 Focus 阴影抬升动效',
+        send: '发送',
+        wsNameLabel: '工作区名称',
+        wsNameHint: '将显示在工作区顶部与通知抬头中',
+        autoSyncTitle: '启用自动同步与提醒',
+        autoSyncDesc: '关键节点到期前 7 天自动推送通知给负责人',
+        switchEmpty: '切换为空态',
+        switchSkeleton: '切换为骨架屏',
+        emptyBlockTitle: '当前视图暂无数据',
+        emptyBlockDesc: '符合 B 端规范：空状态仅提供次级操作按钮，不放置 Primary 主按钮。',
+        refresh: '刷新视图',
+      };
   return `import * as React from "react";
 import { Asterisk, ChevronDown, Search, ArrowUpDown, Send, Bot } from "lucide-react";
 import { cn } from "../../../workbench/src/lib/utils";
@@ -1226,7 +1610,7 @@ export function ProductPageToolbar({
               <Asterisk className="h-3.5 w-3.5" />
               <span>Quick Chat</span>
             </button>
-            <button type="button" aria-label="更多" className="flex h-full items-center border-l border-border px-1.5 text-muted-foreground hover:bg-surface-panel">
+            <button type="button" aria-label="${t.more}" className="flex h-full items-center border-l border-border px-1.5 text-muted-foreground hover:bg-surface-panel">
               <ChevronDown className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -1309,8 +1693,8 @@ export function ProductFilterToolbar({
       </div>
       <div className="flex items-center gap-1.5">
         <div className="relative flex h-control w-52 items-center">
-          <Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" />
-          <ProductTextInput value={query} onChange={(e) => onQueryChange(e.target.value)} placeholder="搜索记录..." className="pl-7" />
+          <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground" />
+          <ProductTextInput value={query} onChange={(e) => onQueryChange(e.target.value)} placeholder="${t.searchPlaceholder}" className="pl-8" />
         </div>
         <ProductButton variant="secondary" size="sm" onClick={onToggleSort}>
           <ArrowUpDown className="h-3 w-3 text-muted-foreground" />
@@ -1333,9 +1717,9 @@ export interface DataTableRecord {
 }
 
 const RECORD_STATUS: Record<DataTableRecord["status"], { label: string; tone: ProductBadgeTone }> = {
-  active: { label: "生效中", tone: "success" },
-  review: { label: "审批中", tone: "info" },
-  pending: { label: "待处理", tone: "warning" },
+  active: { label: "${t.active}", tone: "success" },
+  review: { label: "${t.review}", tone: "info" },
+  pending: { label: "${t.pending}", tone: "warning" },
 };
 
 export function ProductDataTableBlock({
@@ -1364,9 +1748,9 @@ export function ProductDataTableBlock({
     return (
       <div className="p-6">
         <ProductEmptyState
-          title="未找到匹配的业务记录"
-          description="请尝试调整状态筛选或清空检索词后重试。"
-          actionLabel={onReset ? "重置筛选" : undefined}
+          title="${t.emptyTitle}"
+          description="${t.emptyDesc}"
+          actionLabel={onReset ? "${t.resetFilter}" : undefined}
           onAction={onReset}
         />
       </div>
@@ -1376,12 +1760,12 @@ export function ProductDataTableBlock({
     <table className="w-full table-fixed border-collapse text-label">
       <thead>
         <tr className="h-control border-b border-border bg-sidebar-bg text-caption text-muted-foreground">
-          <th className="w-[100px] px-3.5 text-left font-normal">编号</th>
-          <th className="px-2 text-left font-normal">名称与路由</th>
-          <th className="w-[96px] px-2 text-left font-normal">状态</th>
-          <th className="w-[120px] px-2 text-right font-normal">金额</th>
-          <th className="w-[124px] px-2 text-left font-normal">负责人</th>
-          <th className="w-[104px] px-3.5 text-right font-normal">更新日期</th>
+          <th className="w-[100px] px-3.5 text-left font-normal">${t.colCode}</th>
+          <th className="px-2 text-left font-normal">${t.colName}</th>
+          <th className="w-[96px] px-2 text-left font-normal">${t.colStatus}</th>
+          <th className="w-[120px] px-2 text-right font-normal">${t.colAmount}</th>
+          <th className="w-[124px] px-2 text-left font-normal">${t.colOwner}</th>
+          <th className="w-[104px] px-3.5 text-right font-normal">${t.colUpdated}</th>
         </tr>
       </thead>
       <tbody className="divide-y divide-border">
@@ -1438,7 +1822,7 @@ export function ProductActivityTimeline({
   return (
     <div className="space-y-3">
       {events.map((ev) => (
-        <div key={ev.id} className="flex items-start gap-2.5 rounded-control border border-border bg-background p-3 text-label">
+        <div key={ev.id} className="flex items-start gap-2.5 rounded-card border border-border bg-background p-3 text-label">
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border bg-surface-panel text-muted-foreground">
             <Bot className="h-3.5 w-3.5" />
           </span>
@@ -1456,7 +1840,7 @@ export function ProductActivityTimeline({
 }
 
 export function ProductChatComposerBlock({
-  placeholder = "向 AI Agent 提问或下达工作流指令...",
+  placeholder = "${t.chatPlaceholder}",
   disabled = false,
 }: {
   placeholder?: string;
@@ -1479,10 +1863,10 @@ export function ProductChatComposerBlock({
         className="w-full resize-none bg-transparent text-body text-foreground placeholder:text-muted-foreground focus:outline-none disabled:cursor-not-allowed"
       />
       <div className="mt-2 flex items-center justify-between pt-2">
-        <span className="text-caption text-muted-foreground">点击输入框体验真实 Focus 阴影抬升动效</span>
+        <span className="text-caption text-muted-foreground">${t.chatHint}</span>
         <ProductButton variant="primary" size="sm" disabled={disabled || text.trim().length === 0} onClick={() => setText("")}>
           <Send className="h-3 w-3" />
-          <span>发送</span>
+          <span>${t.send}</span>
         </ProductButton>
       </div>
     </div>
@@ -1510,13 +1894,13 @@ export function ProductSettingsFormSection({
         <div className="text-body font-emphasis text-foreground">{title}</div>
         <div className="mt-0.5 text-caption text-muted-foreground">{description}</div>
       </div>
-      <ProductField label="工作区名称" hint="将显示在左侧侧边栏顶部与邮件通知抬头中">
+      <ProductField label="${t.wsNameLabel}" hint="${t.wsNameHint}">
         <ProductTextInput value={workspaceName} onChange={(e) => onWorkspaceNameChange(e.target.value)} />
       </ProductField>
       <div className="flex items-center justify-between border-t border-border pt-3">
         <div>
-          <div className="text-label font-emphasis text-foreground">启用自动对账与提醒</div>
-          <div className="text-caption text-muted-foreground">到期前 7 天自动推送通知给客户经理</div>
+          <div className="text-label font-emphasis text-foreground">${t.autoSyncTitle}</div>
+          <div className="text-caption text-muted-foreground">${t.autoSyncDesc}</div>
         </div>
         <ProductSwitch checked={autoSync} onChange={onAutoSyncChange} />
       </div>
@@ -1530,20 +1914,20 @@ export function ProductEmptyAndLoadingBlock() {
     <div className="space-y-3">
       <div className="flex justify-end">
         <ProductButton variant="secondary" size="sm" onClick={() => setLoading((v) => !v)}>
-          {loading ? "切换为空态" : "切换为骨架屏"}
+          {loading ? "${t.switchEmpty}" : "${t.switchSkeleton}"}
         </ProductButton>
       </div>
       {loading ? (
-        <div className="space-y-2 rounded-control border border-border p-4">
+        <div className="space-y-2 rounded-card border border-border p-4">
           <ProductSkeleton className="h-4 w-40" />
           <ProductSkeleton className="h-4 w-full" />
           <ProductSkeleton className="h-4 w-3/4" />
         </div>
       ) : (
         <ProductEmptyState
-          title="当前视图暂无数据"
-          description="符合 B 端规范：空状态仅提供次级操作按钮，不放置 Primary 主按钮。"
-          actionLabel="刷新视图"
+          title="${t.emptyBlockTitle}"
+          description="${t.emptyBlockDesc}"
+          actionLabel="${t.refresh}"
           onAction={() => setLoading(true)}
         />
       )}
@@ -1559,6 +1943,118 @@ export function ProductEmptyAndLoadingBlock() {
 function generateTemplatesFiles(manifest, routeRows) {
   const safeName = escapeTs(manifest.name || manifest.id);
   const rowsJson = JSON.stringify(routeRows, null, 2);
+  const isEn = /^en\b/i.test(manifest.defaultLocale || '');
+  const t = isEn
+    ? {
+        dashTitle: `${safeName} · Dashboard Overview`,
+        restore: 'Restore',
+        skeleton: 'Skeleton',
+        newItem: 'New Item',
+        metric1: 'Total Volume',
+        metric1Hint: 'Rolling 30 days',
+        metric2: 'Active Records',
+        metric2Hint: 'Scanned site baseline',
+        metric3: 'Pending Review',
+        metric3Delta: 'Due today',
+        metric3Hint: 'Pre-checked',
+        metric4: 'Automation Rate',
+        metric4Hint: 'Workflow efficiency',
+        recentActivity: 'Recent Activity',
+        ev1Actor: 'Operations Bot',
+        ev1Time: '10m ago',
+        ev1Summary: 'Completed automated verification for 3 recent workspace records.',
+        ev2Actor: 'Review Assistant',
+        ev2Time: '2h ago',
+        ev2Summary: 'Prepared summary report for upcoming quarterly review.',
+        ledgerTitle: `${safeName} · Records Ledger`,
+        newRecord: 'New Record',
+        ledgerTotal: 'Ledger Total',
+        vsPrevQ: 'vs. last quarter',
+        active: 'Active',
+        activeHint: 'Healthy',
+        review: 'In Review',
+        reviewHint: 'Needs check',
+        pending: 'Pending',
+        pendingHint: 'Follow up',
+        all: 'All',
+        sortDesc: 'Amount: High to Low',
+        sortAsc: 'Amount: Low to High',
+        detailTitle: 'REC-1021 · Record Detail',
+        confirmArchive: 'Archive Record',
+        recordsCrumb: 'Records',
+        timelineHeading: 'Activity Timeline',
+        detailEv1Actor: 'Audit Bot',
+        detailEv1Summary: 'Completed standard validation with no blocking issues found.',
+        detailEv2Summary: 'Updated annual allocation to $128,400.00 and submitted for approval.',
+        metaTitle: 'Record Properties',
+        metaCode: 'Record ID',
+        metaStatus: 'Status',
+        metaAmount: 'Annual Value',
+        metaOwner: 'Owner',
+        metaExpiry: 'Target Date',
+        aiTitle: `${safeName} · AI Workspace`,
+        aiTime: 'Just now',
+        aiSummary: `Summarized 5 active records and 3 pending items in ${safeName}. Ask me to draft a summary or export a report.`,
+        settingsTitle: 'Workspace Settings · General',
+        saveChanges: 'Save Changes',
+        settingsSecTitle: 'General & Automation',
+        settingsSecDesc: 'Changes apply immediately to all workspace members.',
+      }
+    : {
+        dashTitle: `${safeName} · Dashboard 总览`,
+        restore: '恢复',
+        skeleton: '骨架屏',
+        newItem: '新建条目',
+        metric1: '核心业务总额',
+        metric1Hint: '近 30 天滚动',
+        metric2: '活跃记录数',
+        metric2Hint: '整站扫描基线',
+        metric3: '待审批事项',
+        metric3Delta: '今日到期',
+        metric3Hint: '已预检',
+        metric4: '自动完成率',
+        metric4Hint: '协同效率',
+        recentActivity: '最新处理动态',
+        ev1Actor: 'Operations Bot',
+        ev1Time: '10 分钟前',
+        ev1Summary: '已完成近期 3 笔核心记录自动核验并归档。',
+        ev2Actor: 'Review Assistant',
+        ev2Time: '2 小时前',
+        ev2Summary: '已整理本周期复核摘要，等待负责人确认。',
+        ledgerTitle: `${safeName} · 核心台账列表`,
+        newRecord: '新建记录',
+        ledgerTotal: '台账总额',
+        vsPrevQ: '较上季度',
+        active: '生效中',
+        activeHint: '正常运行',
+        review: '审批中',
+        reviewHint: '待复核',
+        pending: '待处理',
+        pendingHint: '需跟进',
+        all: '全部',
+        sortDesc: '金额由高到低',
+        sortAsc: '金额由低到高',
+        detailTitle: 'REC-1021 · 详情审阅',
+        confirmArchive: '确认归档',
+        recordsCrumb: '台账列表',
+        timelineHeading: '处理记录与时间线',
+        detailEv1Actor: 'Audit Bot',
+        detailEv1Summary: '已完成标准项核对，未发现异常风险项。',
+        detailEv2Summary: '更新年度额度为 $128,400.00 并提交终审。',
+        metaTitle: '基础属性',
+        metaCode: '记录编号',
+        metaStatus: '当前状态',
+        metaAmount: '年度金额',
+        metaOwner: '负责人',
+        metaExpiry: '目标日期',
+        aiTitle: `${safeName} · AI 协同工作台`,
+        aiTime: '刚刚',
+        aiSummary: `已汇总 ${safeName} 本周 5 条活跃记录与 3 项待复核任务，可直接让我生成摘要或导出报表。`,
+        settingsTitle: 'Workspace Settings · 常规设置',
+        saveChanges: '保存更改',
+        settingsSecTitle: '基础信息与自动化',
+        settingsSecDesc: '修改后立即对当前工作区全部成员生效。',
+      };
 
   const dashboardTsx = `import * as React from "react";
 import { Plus, RefreshCw } from "lucide-react";
@@ -1581,17 +2077,17 @@ export function DashboardOverviewPage() {
   return (
     <ProductAppShell workspaceName="${safeName}" activeNavId={activeNav} onSelectNav={setActiveNav}>
       <ProductPageToolbar
-        title="${safeName} · Dashboard 总览"
+        title="${t.dashTitle}"
         countLabel={String(ROWS.length)}
         actions={
           <div className="flex items-center gap-1.5">
             <ProductButton variant="ghost" size="sm" onClick={() => setLoading((v) => !v)}>
               <RefreshCw className="h-3.5 w-3.5" />
-              <span>{loading ? "恢复" : "骨架屏"}</span>
+              <span>{loading ? "${t.restore}" : "${t.skeleton}"}</span>
             </ProductButton>
             <ProductButton variant="primary">
               <Plus className="h-3.5 w-3.5" />
-              <span>新建条目</span>
+              <span>${t.newItem}</span>
             </ProductButton>
           </div>
         }
@@ -1599,22 +2095,22 @@ export function DashboardOverviewPage() {
       <ProductMetricStrip
         loading={loading}
         items={[
-          { label: "核心业务总额", value: "$216,400.00", delta: "+12.4%", hint: "近 30 天滚动" },
-          { label: "活跃记录数", value: String(ROWS.length), delta: "+3", hint: "整站扫描基线" },
-          { label: "待审批事项", value: "2", delta: "今日到期", hint: "Agent 已预检" },
-          { label: "自动完成率", value: "94.2%", delta: "+1.8%", hint: "AI 协同效率" },
+          { label: "${t.metric1}", value: "$216,400.00", delta: "+12.4%", hint: "${t.metric1Hint}" },
+          { label: "${t.metric2}", value: String(ROWS.length), delta: "+3", hint: "${t.metric2Hint}" },
+          { label: "${t.metric3}", value: "2", delta: "${t.metric3Delta}", hint: "${t.metric3Hint}" },
+          { label: "${t.metric4}", value: "94.2%", delta: "+1.8%", hint: "${t.metric4Hint}" },
         ]}
       />
       <div className="grid flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 lg:grid-cols-3">
-        <div className="overflow-hidden rounded-control border border-border lg:col-span-2">
+        <div className="overflow-hidden rounded-card border border-border lg:col-span-2">
           <ProductDataTableBlock rows={ROWS.slice(0, 5)} loading={loading} />
         </div>
         <div className="space-y-2.5">
-          <div className="text-label font-emphasis text-foreground">AI Agent 最新跟进</div>
+          <div className="text-label font-emphasis text-foreground">${t.recentActivity}</div>
           <ProductActivityTimeline
             events={[
-              { id: "1", actor: "Billing Agent", time: "10 分钟前", summary: "已完成本月 3 笔核心客户自动对账并归档回单。" },
-              { id: "2", actor: "Renewal Agent", time: "2 小时前", summary: "已起草下月到期合同续约报价单，等待客户经理确认。" },
+              { id: "1", actor: "${t.ev1Actor}", time: "${t.ev1Time}", summary: "${t.ev1Summary}" },
+              { id: "2", actor: "${t.ev2Actor}", time: "${t.ev2Time}", summary: "${t.ev2Summary}" },
             ]}
           />
         </div>
@@ -1658,17 +2154,17 @@ export function RecordsLedgerPage() {
   return (
     <ProductAppShell workspaceName="${safeName}" activeNavId={activeNav} onSelectNav={setActiveNav}>
       <ProductPageToolbar
-        title="${safeName} · 核心台账列表"
+        title="${t.ledgerTitle}"
         countLabel={String(filtered.length)}
         actions={
           <div className="flex items-center gap-1.5">
             <ProductButton variant="ghost" size="sm" onClick={() => setLoading((v) => !v)}>
               <RefreshCw className="h-3.5 w-3.5" />
-              <span>{loading ? "恢复" : "骨架屏"}</span>
+              <span>{loading ? "${t.restore}" : "${t.skeleton}"}</span>
             </ProductButton>
             <ProductButton variant="primary">
               <Plus className="h-3.5 w-3.5" />
-              <span>新建记录</span>
+              <span>${t.newRecord}</span>
             </ProductButton>
           </div>
         }
@@ -1676,24 +2172,24 @@ export function RecordsLedgerPage() {
       <ProductMetricStrip
         loading={loading}
         items={[
-          { label: "台账总额", value: "$193,200.00", delta: "+14.2%", hint: "较上季度" },
-          { label: "生效中", value: String(INITIAL_ROWS.filter((r) => r.status === "active").length), hint: "正常运行" },
-          { label: "审批中", value: String(INITIAL_ROWS.filter((r) => r.status === "review").length), hint: "待复核" },
-          { label: "待处理", value: String(INITIAL_ROWS.filter((r) => r.status === "pending").length), hint: "需跟进" },
+          { label: "${t.ledgerTotal}", value: "$193,200.00", delta: "+14.2%", hint: "${t.vsPrevQ}" },
+          { label: "${t.active}", value: String(INITIAL_ROWS.filter((r) => r.status === "active").length), hint: "${t.activeHint}" },
+          { label: "${t.review}", value: String(INITIAL_ROWS.filter((r) => r.status === "review").length), hint: "${t.reviewHint}" },
+          { label: "${t.pending}", value: String(INITIAL_ROWS.filter((r) => r.status === "pending").length), hint: "${t.pendingHint}" },
         ]}
       />
       <ProductFilterToolbar
         filters={[
-          { id: "all", label: "全部", count: INITIAL_ROWS.length },
-          { id: "active", label: "生效中", count: INITIAL_ROWS.filter((r) => r.status === "active").length },
-          { id: "review", label: "审批中", count: INITIAL_ROWS.filter((r) => r.status === "review").length },
-          { id: "pending", label: "待处理", count: INITIAL_ROWS.filter((r) => r.status === "pending").length },
+          { id: "all", label: "${t.all}", count: INITIAL_ROWS.length },
+          { id: "active", label: "${t.active}", count: INITIAL_ROWS.filter((r) => r.status === "active").length },
+          { id: "review", label: "${t.review}", count: INITIAL_ROWS.filter((r) => r.status === "review").length },
+          { id: "pending", label: "${t.pending}", count: INITIAL_ROWS.filter((r) => r.status === "pending").length },
         ]}
         activeFilter={filter}
         onFilterChange={setFilter}
         query={query}
         onQueryChange={setQuery}
-        sortLabel={desc ? "金额由高到低" : "金额由低到高"}
+        sortLabel={desc ? "${t.sortDesc}" : "${t.sortAsc}"}
         onToggleSort={() => setDesc((v) => !v)}
       />
       <div className="flex-1 overflow-y-auto">
@@ -1724,35 +2220,35 @@ export function RecordDetailPage() {
   return (
     <ProductAppShell workspaceName="${safeName}" activeNavId={activeNav} onSelectNav={setActiveNav}>
       <ProductPageToolbar
-        title="REC-1021 · 详情审阅"
+        title="${t.detailTitle}"
         actions={
           <ProductButton variant="primary">
             <Check className="h-3.5 w-3.5" />
-            <span>确认归档</span>
+            <span>${t.confirmArchive}</span>
           </ProductButton>
         }
       />
       <div className="border-b border-border px-4 py-2">
-        <ProductBreadcrumbs items={[{ label: "${safeName}" }, { label: "台账列表" }, { label: "REC-1021" }]} />
+        <ProductBreadcrumbs items={[{ label: "${safeName}" }, { label: "${t.recordsCrumb}" }, { label: "REC-1021" }]} />
       </div>
       <div className="grid flex-1 grid-cols-1 gap-5 overflow-y-auto p-4 lg:grid-cols-3">
         <div className="space-y-3 lg:col-span-2">
-          <div className="text-body font-emphasis text-foreground">处理记录与时间线</div>
+          <div className="text-body font-emphasis text-foreground">${t.timelineHeading}</div>
           <ProductActivityTimeline
             events={[
-              { id: "e1", actor: "Legal Agent", time: "2026-11-24 14:20", summary: "已完成标准条款核对，未发现异常风险项。" },
-              { id: "e2", actor: "Elena Vance", time: "2026-11-23 09:15", summary: "更新年度订阅金额为 $128,400.00 并提交终审。" },
+              { id: "e1", actor: "${t.detailEv1Actor}", time: "2026-11-24 14:20", summary: "${t.detailEv1Summary}" },
+              { id: "e2", actor: "Elena Vance", time: "2026-11-23 09:15", summary: "${t.detailEv2Summary}" },
             ]}
           />
         </div>
         <ProductDetailMetadataPanel
-          title="基础属性"
+          title="${t.metaTitle}"
           items={[
-            { key: "记录编号", value: "REC-1021" },
-            { key: "当前状态", value: <ProductBadge tone="success" withDot>生效中</ProductBadge> },
-            { key: "年度金额", value: "$128,400.00" },
-            { key: "负责人", value: "Elena Vance" },
-            { key: "到期日期", value: "2027-03-15" },
+            { key: "${t.metaCode}", value: "REC-1021" },
+            { key: "${t.metaStatus}", value: <ProductBadge tone="success" withDot>${t.active}</ProductBadge> },
+            { key: "${t.metaAmount}", value: "$128,400.00" },
+            { key: "${t.metaOwner}", value: "Elena Vance" },
+            { key: "${t.metaExpiry}", value: "2027-03-15" },
           ]}
         />
       </div>
@@ -1770,11 +2266,11 @@ export function AiWorkspacePage() {
   const [activeNav, setActiveNav] = React.useState((DEFAULT_NAV_ITEMS[0] && DEFAULT_NAV_ITEMS[0].id) || "/");
   return (
     <ProductAppShell workspaceName="${safeName}" activeNavId={activeNav} onSelectNav={setActiveNav}>
-      <ProductPageToolbar title="${safeName} · AI 协同工作台" showQuickChat={false} />
+      <ProductPageToolbar title="${t.aiTitle}" showQuickChat={false} />
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-between gap-4 overflow-y-auto p-6">
         <ProductActivityTimeline
           events={[
-            { id: "m1", actor: "${safeName} Agent", time: "刚刚", summary: "已汇总本周 5 份重点合同与 3 笔待对账账单，可直接让我生成续约提醒或导出对账表。" },
+            { id: "m1", actor: "${safeName} Assistant", time: "${t.aiTime}", summary: "${t.aiSummary}" },
           ]}
         />
         <ProductChatComposerBlock />
@@ -1801,18 +2297,18 @@ export function WorkspaceSettingsPage() {
   return (
     <ProductAppShell workspaceName={wsName} activeNavId={activeNav} onSelectNav={setActiveNav}>
       <ProductPageToolbar
-        title="Workspace Settings · 常规设置"
+        title="${t.settingsTitle}"
         actions={
           <ProductButton variant="primary">
             <Save className="h-3.5 w-3.5" />
-            <span>保存更改</span>
+            <span>${t.saveChanges}</span>
           </ProductButton>
         }
       />
       <div className="mx-auto w-full max-w-2xl flex-1 overflow-y-auto p-6">
         <ProductSettingsFormSection
-          title="基础信息与自动化"
-          description="修改后立即对当前工作区全部成员生效。"
+          title="${t.settingsSecTitle}"
+          description="${t.settingsSecDesc}"
           workspaceName={wsName}
           onWorkspaceNameChange={setWsName}
           autoSync={autoSync}
@@ -1838,10 +2334,65 @@ export default WorkspaceSettingsPage;
 // ============================================================
 // 4. STORIES 层（22 Components + 10 Blocks + 5 Templates 独立条目，全部显式 import React）
 // ============================================================
-function generateAllStories(catalogAudit) {
+function generateAllStories(catalogAudit, manifest = {}) {
   const compAudit = getAuditMap(catalogAudit, 'components');
   const blockAudit = getAuditMap(catalogAudit, 'blocks');
   const tplAudit = getAuditMap(catalogAudit, 'templates');
+  const safeName = escapeTs(manifest.name || manifest.id || 'Workspace');
+  const isEn = /^en\b/i.test(manifest.defaultLocale || '');
+  const bt = isEn
+    ? {
+        shellPreview: 'AppShell Preview',
+        shellBody: 'Main canvas area reflecting measured shell geometry and spacing.',
+        toolbarTitle: 'Records',
+        newRecord: 'New Record',
+        m1: 'Active Volume',
+        m2: 'Pending Review',
+        m2Delta: '1 item',
+        m3: 'In Progress',
+        m4: 'Retention',
+        all: 'All',
+        active: 'Active',
+        sortDesc: 'Amount Desc',
+        metaTitle: 'Record Properties',
+        metaId: 'Record ID',
+        metaStatus: 'Status',
+        metaVal: 'Annual Value',
+        evActor: 'Operations Bot',
+        evTime: '5m ago',
+        evSummary: 'Automatically verified and archived record REC-1021.',
+        chatInteractive: 'Interactive (hover/focus to preview elevation; type to enable Send)',
+        chatDisabled: 'Disabled State',
+        chatDisabledPlaceholder: 'This thread is archived and read-only...',
+        settingsTitle: 'Workspace General Settings',
+        settingsDesc: 'Configure workspace name and automation rules',
+      }
+    : {
+        shellPreview: 'AppShell 壳层预览',
+        shellBody: '主画布内容区（精准还原原站壳层几何与留白）。',
+        toolbarTitle: 'Records',
+        newRecord: '新建记录',
+        m1: '活跃总额',
+        m2: '待复核',
+        m2Delta: '1 项',
+        m3: '审批中',
+        m4: '留存率',
+        all: '全部',
+        active: '生效中',
+        sortDesc: '金额降序',
+        metaTitle: '记录属性',
+        metaId: '编号',
+        metaStatus: '状态',
+        metaVal: '年度额度',
+        evActor: 'Operations Bot',
+        evTime: '5 分钟前',
+        evSummary: '已自动核验并归档记录 REC-1021。',
+        chatInteractive: 'Interactive（悬停 / 点击聚焦体验实测 Focus 阴影抬升，输入文字激活发送按钮）',
+        chatDisabled: 'Disabled 禁用态',
+        chatDisabledPlaceholder: '当前对话已归档，无法继续输入...',
+        settingsTitle: '工作区常规设置',
+        settingsDesc: '配置名称与自动化规则',
+      };
 
   const wrapCompStory = (title, id, imports, body) => `import * as React from "react";
 import type { Meta, StoryObj } from "@storybook/react";
@@ -2150,8 +2701,8 @@ export default meta;
 export const Default: StoryObj = {
   render: () => (
     <ProductAppShell>
-      <ProductPageToolbar title="AppShell 壳层预览 (${escapeTs((blockAudit['app-shell'] && blockAudit['app-shell'].status) || 'extracted')})" />
-      <div className="p-6 text-label text-muted-foreground">主画布内容区（精准还原原站壳层几何与留白）。</div>
+      <ProductPageToolbar title="${bt.shellPreview} (${escapeTs((blockAudit['app-shell'] && blockAudit['app-shell'].status) || 'extracted')})" />
+      <div className="p-6 text-label text-muted-foreground">${bt.shellBody}</div>
     </ProductAppShell>
   ),
 };
@@ -2165,7 +2716,7 @@ const meta: Meta = { title: "Blocks/PageToolbar", parameters: { layout: "fullscr
 export default meta;
 export const Default: StoryObj = {
   render: () => (
-    <ProductPageToolbar title="Contracts" countLabel="5" actions={<ProductButton variant="primary"><Plus className="h-3.5 w-3.5" />新建合同</ProductButton>} />
+    <ProductPageToolbar title="${bt.toolbarTitle}" countLabel="5" actions={<ProductButton variant="primary"><Plus className="h-3.5 w-3.5" />${bt.newRecord}</ProductButton>} />
   ),
 };
 `,
@@ -2176,7 +2727,7 @@ const meta: Meta = { title: "Blocks/MetricStrip", parameters: { layout: "fullscr
 export default meta;
 export const Default: StoryObj = {
   render: () => (
-    <ProductMetricStrip items={[{ label: "生效中 ARR", value: "$193,200.00", delta: "+14.2%" }, { label: "待续约", value: "$64,800.00", delta: "1 份" }, { label: "审批中", value: "$96,000.00" }, { label: "NDR", value: "112.5%", delta: "+3.1%" }]} />
+    <ProductMetricStrip items={[{ label: "${bt.m1}", value: "$193,200.00", delta: "+14.2%" }, { label: "${bt.m2}", value: "$64,800.00", delta: "${bt.m2Delta}" }, { label: "${bt.m3}", value: "$96,000.00" }, { label: "${bt.m4}", value: "112.5%", delta: "+3.1%" }]} />
   ),
 };
 `,
@@ -2189,7 +2740,7 @@ export const Default: StoryObj = {
   render: () => {
     const [f, setF] = React.useState("all");
     const [q, setQ] = React.useState("");
-    return <ProductFilterToolbar filters={[{ id: "all", label: "全部", count: 5 }, { id: "active", label: "生效中", count: 3 }]} activeFilter={f} onFilterChange={setF} query={q} onQueryChange={setQ} sortLabel="金额降序" onToggleSort={() => {}} />;
+    return <ProductFilterToolbar filters={[{ id: "all", label: "${bt.all}", count: 5 }, { id: "active", label: "${bt.active}", count: 3 }]} activeFilter={f} onFilterChange={setF} query={q} onQueryChange={setQ} sortLabel="${bt.sortDesc}" onToggleSort={() => {}} />;
   },
 };
 `,
@@ -2200,7 +2751,7 @@ const meta: Meta = { title: "Blocks/DataTableBlock", parameters: { layout: "full
 export default meta;
 export const Default: StoryObj = {
   render: () => (
-    <ProductDataTableBlock rows={[{ code: "REC-1021", route: "/contracts/CT-1021", title: "Northstar Logistics Inc.", category: "list", status: "active", amount: 128400, owner: "Elena Vance", updatedAt: "2026-11-20" }]} />
+    <ProductDataTableBlock rows={[{ code: "REC-1021", route: "/records/REC-1021", title: "Northstar Logistics Inc.", category: "list", status: "active", amount: 128400, owner: "Elena Vance", updatedAt: "2026-11-20" }]} />
   ),
 };
 `,
@@ -2212,7 +2763,7 @@ const meta: Meta = { title: "Blocks/DetailMetadataPanel", parameters: { layout: 
 export default meta;
 export const Default: StoryObj = {
   render: () => (
-    <div className="w-[360px]"><ProductDetailMetadataPanel title="合同属性" items={[{ key: "编号", value: "CT-1021" }, { key: "状态", value: <ProductBadge tone="success" withDot>生效中</ProductBadge> }, { key: "ARR", value: "$128,400.00" }]} /></div>
+    <div className="w-[360px]"><ProductDetailMetadataPanel title="${bt.metaTitle}" items={[{ key: "${bt.metaId}", value: "REC-1021" }, { key: "${bt.metaStatus}", value: <ProductBadge tone="success" withDot>${bt.active}</ProductBadge> }, { key: "${bt.metaVal}", value: "$128,400.00" }]} /></div>
   ),
 };
 `,
@@ -2223,7 +2774,7 @@ const meta: Meta = { title: "Blocks/ActivityTimeline", parameters: { layout: "ce
 export default meta;
 export const Default: StoryObj = {
   render: () => (
-    <div className="w-[460px]"><ProductActivityTimeline events={[{ id: "1", actor: "Billing Agent", time: "5 分钟前", summary: "已自动核销电汇回单 INV-8812。" }]} /></div>
+    <div className="w-[460px]"><ProductActivityTimeline events={[{ id: "1", actor: "${bt.evActor}", time: "${bt.evTime}", summary: "${bt.evSummary}" }]} /></div>
   ),
 };
 `,
@@ -2236,12 +2787,12 @@ export const Default: StoryObj = {
   render: () => (
     <div className="w-[540px] space-y-5">
       <div className="space-y-1.5">
-        <div className="text-caption text-muted-foreground">Interactive（悬停 / 点击聚焦体验实测 Focus 阴影抬升，输入文字激活发送按钮）</div>
+        <div className="text-caption text-muted-foreground">${bt.chatInteractive}</div>
         <ProductChatComposerBlock />
       </div>
       <div className="space-y-1.5">
-        <div className="text-caption text-muted-foreground">Disabled 禁用态</div>
-        <ProductChatComposerBlock disabled placeholder="当前对话已归档，无法继续输入..." />
+        <div className="text-caption text-muted-foreground">${bt.chatDisabled}</div>
+        <ProductChatComposerBlock disabled placeholder="${bt.chatDisabledPlaceholder}" />
       </div>
     </div>
   ),
@@ -2254,9 +2805,9 @@ const meta: Meta = { title: "Blocks/SettingsFormSection", parameters: { layout: 
 export default meta;
 export const Default: StoryObj = {
   render: () => {
-    const [n, setN] = React.useState("Locally inc.");
+    const [n, setN] = React.useState("${safeName}");
     const [s, setS] = React.useState(true);
-    return <div className="w-[520px]"><ProductSettingsFormSection title="工作区常规设置" description="配置名称与自动化规则" workspaceName={n} onWorkspaceNameChange={setN} autoSync={s} onAutoSyncChange={setS} /></div>;
+    return <div className="w-[520px]"><ProductSettingsFormSection title="${bt.settingsTitle}" description="${bt.settingsDesc}" workspaceName={n} onWorkspaceNameChange={setN} autoSync={s} onAutoSyncChange={setS} /></div>;
   },
 };
 `,
@@ -2313,22 +2864,57 @@ export const Default: StoryObj<typeof WorkspaceSettingsPage> = {};
   return stories;
 }
 
+function localizeComponentKitSource(code, defaultLocale = 'zh-CN') {
+  if (!/^en\b/i.test(defaultLocale || '')) return code;
+  const pairs = [
+    ['"已完成"', '"Done"'],
+    ['"执行中"', '"Running"'],
+    ['aria-label={`移除 ${label}`}', 'aria-label={`Remove ${label}`}'],
+    ['aria-label={`移除 ${lbl}`}', 'aria-label={`Remove ${lbl}`}'],
+    ['+{hidden} 更多', '+{hidden} more'],
+    ['>至<', '>to<'],
+    ['monthLabel = "2026 年 11 月"', 'monthLabel = "November 2026"'],
+    ['["日", "一", "二", "三", "四", "五", "六"]', '["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]'],
+    ['aria-label="关闭通知"', 'aria-label="Close notification"'],
+    ['aria-label="关闭抽屉"', 'aria-label="Close drawer"'],
+    ['aria-label="关闭"', 'aria-label="Close"'],
+    ['confirmLabel = "确认删除"', 'confirmLabel = "Confirm delete"'],
+    ['>取消<', '>Cancel<'],
+    ['请选择一项或多项...', 'Select options...'],
+    ['placeholder = "输入关键词筛选..."', 'placeholder = "Filter..."'],
+    ['>无匹配项<', '>No matches<'],
+    ['"点击或拖拽文件到此处上传"', '"Click or drag file to upload"'],
+    ['支持 PDF / CSV / XLSX，单文件不超过 20MB', 'Supports PDF / CSV / XLSX up to 20MB'],
+    ['\n        上一页\n', '\n        Previous\n'],
+    ['\n        下一页\n', '\n        Next\n'],
+    ['{ label: "加粗",', '{ label: "Bold",'],
+    ['{ label: "斜体",', '{ label: "Italic",'],
+    ['{ label: "代码",', '{ label: "Code",'],
+  ];
+  let out = code;
+  for (const [from, to] of pairs) {
+    out = out.split(from).join(to);
+  }
+  return out;
+}
+
 function scaffoldProductLayers(packDir, manifest, analysis = null, { force = false, catalogAudit = null } = {}) {
   const navItems = buildNavItemsFromAnalysis(analysis);
   const navGroups = buildNavGroupsFromAnalysis(analysis, navItems);
   const routeRows = buildRouteRowsFromAnalysis(manifest, analysis);
 
-  // 从 core/components-kit/ 同步完整 68 个 Astryx 对标核心组件源码（100% 绑定 Foundations 语义令牌）
+  // 从 core/components-kit/ 同步完整 68 个 Astryx 对标核心组件源码（100% 绑定 Foundations 语义令牌，并按 defaultLocale 本地化默认文案）
   const kitFiles = {};
   if (fs.existsSync(COMPONENTS_KIT_DIR)) {
     for (const file of fs.readdirSync(COMPONENTS_KIT_DIR).filter((f) => f.endsWith('.tsx') || f.endsWith('.ts'))) {
-      kitFiles[`components/${file}`] = fs.readFileSync(path.join(COMPONENTS_KIT_DIR, file), 'utf8');
+      const raw = fs.readFileSync(path.join(COMPONENTS_KIT_DIR, file), 'utf8');
+      kitFiles[`components/${file}`] = localizeComponentKitSource(raw, manifest.defaultLocale);
     }
   }
 
   // 仅保留 Blocks 与 Templates Stories，Components Stories 全部由 68 项生成器产出
   const blockAndTemplateStories = {};
-  for (const [k, v] of Object.entries(generateAllStories(catalogAudit))) {
+  for (const [k, v] of Object.entries(generateAllStories(catalogAudit, manifest))) {
     if (!k.startsWith('stories/components/')) {
       blockAndTemplateStories[k] = v;
     }
@@ -2336,11 +2922,12 @@ function scaffoldProductLayers(packDir, manifest, analysis = null, { force = fal
 
   const files = {
     ...kitFiles,
+    'components/brand-logo.tsx': generateBrandLogoTsx(manifest, analysis),
     'blocks/app-shell.tsx': generateAppShellTsx(manifest, navItems, navGroups),
-    'blocks/core-blocks.tsx': generateCoreBlocksTsx(),
+    'blocks/core-blocks.tsx': generateCoreBlocksTsx(manifest),
     ...generateTemplatesFiles(manifest, routeRows),
     ...generateFoundationsStories(manifest, analysis),
-    ...generateAllComponentStories(catalogAudit),
+    ...generateAllComponentStories(catalogAudit, manifest),
     ...blockAndTemplateStories,
   };
 

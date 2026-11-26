@@ -20,7 +20,7 @@ export function ProductBanner({
   }[tone];
   const Icon = map.Icon;
   return (
-    <div role="alert" className={cn("flex items-start gap-2.5 rounded-control border px-3 py-2.5 text-label", map.cls)}>
+    <div role="alert" className={cn("flex items-start gap-2.5 rounded-card border px-3 py-2.5 text-label", map.cls)}>
       <Icon className="mt-0.5 h-4 w-4 shrink-0" />
       <div className="min-w-0">
         <div className="font-emphasis">{title}</div>
@@ -313,7 +313,7 @@ export function ProductEmptyState({
   onAction?: () => void;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-control border border-border bg-background px-6 py-12 text-center">
+    <div className="flex flex-col items-center justify-center rounded-card border border-border bg-background px-6 py-12 text-center">
       <div className="text-body font-emphasis text-foreground">{title}</div>
       {description && <p className="mt-1 max-w-sm text-label text-muted-foreground">{description}</p>}
       {actionLabel && (

@@ -1,0 +1,107 @@
+<div>
+<div>
+<div></div>
+<div></div>
+</div>
+<div>
+<icon>
+<div></div>
+<div></div>
+</div>
+</div>
+<div>
+<header>
+<div></div>
+<div>
+<div>
+<a aria-label="Cloudflare logo" href="/">
+<icon>
+<div>
+<icon>
+</div>
+</a>
+</div>
+<div>
+<astro-island><div><div><nav aria-label="Main navigation"><div><div><div></div><a aria-expanded="false" aria-haspopup="true" href="/products/">Products<icon></a><a aria-expanded="false" aria-haspopup="true" href="/solutions/">Solutions<icon></a><a aria-expanded="false" aria-haspopup="true" href="/resource-hub/">Resources<icon></a><a href="/plans/">Pricing</a></div></div></nav></div></div></astro-island>
+</div>
+<div>
+<div>
+<div>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/login">Login</a>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/"> Dashboard </a>
+<a data-slot="button" type="button" href="/resource/contact-enterprise-sales/">Contact sales</a>
+<button aria-label="Search Cloudflare" data-slot="button" type="button">
+<icon>
+</button>
+</div>
+</div>
+<div>
+<a data-slot="button" href="https://dash.cloudflare.com/sign-up">Start building</a>
+<a data-slot="button" href="https://dash.cloudflare.com/"> Dashboard </a>
+<astro-island><div><a data-slot="button" href="https://dash.cloudflare.com/login">Login</a></div><div><button aria-label="Search Cloudflare" data-slot="button" type="button"><icon></button></div><button aria-expanded="false" aria-label="Open menu" data-slot="button" type="button"><span data-state="a"><span><icon></span><span><icon></span></span></button></astro-island>
+</div>
+</div>
+</div>
+</header>
+</div>
+<main>
+<div>
+<section>
+<div></div>
+<div>
+<div><icon><icon></div>
+<div>
+<astro-island><icon></astro-island>
+<div>
+<code type="text"> Cloudflare One </code>
+<h2 type="text"> The agile SASE platform </h2>
+<h5 type="text"> Connect and protect your workforce, AI agents, and infrastructure </h5>
+<p type="text"> Take the fast path to safe AI adoption and zero trust access with our composable, programmable platform. Accelerate innovation with a SASE architecture unified by design — on a global connectivity cloud. </p>
+<div>
+<a data-slot="button" type="text" href="https://www.cloudflare.com/contact/sase/">
+<span type="text">Talk to an expert</span>
+</a>
+<a data-slot="button" type="text" href="https://dash.cloudflare.com/sign-up/zero-trust">
+<span type="text">Try Cloudflare One</span>
+</a>
+</div>
+</div>
+<div>
+<astro-island><div><div><div><canvas></canvas></div></div><div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div><div><div><icon></div></div></div><div><div><div><div><h6>Workforce</h6><p>Identity-first zero trust access for every employee, contractor, and AI agent — no VPN required.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div><div><div><h6>Data center</h6><p>Connect private data centers to the global Cloudflare backbone over Magic WAN — quantum-safe by default.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div><div><div><h6>Branch</h6><p>Coffee-shop networking: every branch onboards in minutes onto the same secure backbone — no MPLS.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div><div><div><h6>Apps</h6><p>ZTNA + CASB protect every SaaS and internal app — block lateral movement, isolate risky links.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div><div><div><h6>AI agents</h6><p>First SASE platform to secure connections to MCP servers — govern AI agents like any other identity.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div><div><div><h6>335+ cities</h6><p>Cloudflare delivers full SASE from 335+ cities — &gt;3× more than other SASE vendors.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div><div><div><h6>Quantum-safe</h6><p>First SASE platform with post-quantum encryption across the full stack — protected today, ready for tomorrow.</p></div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div></div></div></astro-island>
+</div>
+</div>
+<div>
+<div>
+<a href="#use-cases">
+<icon>
+<span type="text"> AI security </span>
+</a><a href="#use-cases">
+<icon>
+<span type="text"> Remote access </span>
+</a><a href="#use-cases">
+<icon>
+<span type="text"> Email security </span>
+</a><a href="#use-cases">
+<icon>
+<span type="text"> Web filtering </span>
+</a><a href="#use-cases">
+<icon>
+<span type="text"> Networking </span>
+</a>
+</div>
+</div>
+</div>
+</section>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<section>
+<div>
+<p type="text"> Trusted by the world&#39;s most innovative companies </p>
+<div>
+<div role="img" aria-label="Mars"></div><div role="img" aria-label="L"></div><div role="img" aria-label="DoorDash"></div><div role="img" aria-label="Garmin"></
+<!-- truncated -->

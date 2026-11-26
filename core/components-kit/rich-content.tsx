@@ -12,7 +12,7 @@ export function ProductCode({ children }: { children: React.ReactNode }) {
 
 export function ProductCodeBlock({ code, label }: { code: string; label?: string }) {
   return (
-    <div className="overflow-hidden rounded-control border border-border bg-surface-code text-surface-code-foreground">
+    <div className="overflow-hidden rounded-card border border-border bg-surface-code text-surface-code-foreground">
       {label && <div className="border-b border-surface-code-border px-3 py-1 text-micro text-muted-foreground">{label}</div>}
       <pre className="overflow-x-auto p-3 font-mono text-caption leading-relaxed">
         <code>{code}</code>
@@ -42,7 +42,7 @@ export function ProductMarkdown({ title, paragraphs }: { title: string; paragrap
 }
 
 export function ProductRichTextEditor({
-  initialValue = "在这里起草合同条款或会议纪要...",
+  initialValue = "Write notes or draft content...",
 }: {
   initialValue?: string;
 }) {

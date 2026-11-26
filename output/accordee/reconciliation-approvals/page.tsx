@@ -4,7 +4,7 @@ import { ProductButton } from "../../../products/accordee/components/actions";
 import { ProductBadge } from "../../../products/accordee/components/data-display";
 import { ProductDialog, ProductEmptyState, ProductSkeleton } from "../../../products/accordee/components/feedback";
 import { ProductTextInput } from "../../../products/accordee/components/forms";
-import { DEFAULT_NAV_GROUPS, ProductSideNav, type ShellNavGroup } from "../../../products/accordee/blocks/app-shell";
+import { DEFAULT_NAV_GROUPS, ProductAppShell, type ShellNavGroup } from "../../../products/accordee/blocks/app-shell";
 
 type ApprovalStatus = "pending" | "approved" | "rejected";
 type ReconciliationBatch = {
@@ -132,24 +132,8 @@ export function ReconciliationApprovalsPage() {
   };
 
   return (
-    <div className="flex h-dvh min-h-[560px] w-full overflow-hidden bg-sidebar-bg text-label text-foreground">
-      <aside className="hidden w-[196px] shrink-0 flex-col border-r border-border/60 bg-sidebar-bg py-2 px-1 md:flex">
-        <div className="flex h-control shrink-0 items-center px-2 text-label font-emphasis text-foreground">
-          <span className="mr-2 inline-flex h-4 w-4 items-center justify-center rounded-chip bg-primary font-mono text-micro text-primary-foreground">A</span>
-          Accordee
-        </div>
-        <div className="px-1.5 pb-2 pt-1">
-          <div className="flex h-control items-center gap-2 rounded-control border border-border bg-background px-2 text-caption text-muted-foreground">
-            <Search className="h-3.5 w-3.5 shrink-0" />
-            <span className="flex-1">搜索</span>
-            <kbd className="rounded-chip bg-surface-panel px-1 font-mono text-micro">⌘K</kbd>
-          </div>
-        </div>
-        <ProductSideNav groups={NAV_GROUPS} activeNavId={activeNav} onSelectNav={setActiveNav} />
-      </aside>
-
-      <main className="my-2 mr-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-control border border-border bg-background shadow-low">
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+    <ProductAppShell navGroups={NAV_GROUPS} activeNavId={activeNav} onSelectNav={setActiveNav}>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-6">
             <div className="min-w-0">
               <div className="mb-1 text-caption text-muted-foreground">财务 / 对账管理</div>
@@ -269,8 +253,7 @@ export function ReconciliationApprovalsPage() {
             </label>
           </div>
         </ProductDialog>
-      </main>
-    </div>
+    </ProductAppShell>
   );
 }
 

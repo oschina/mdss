@@ -168,7 +168,7 @@ export function ProductTable({
   rows: React.ReactNode[][];
 }) {
   return (
-    <div className="overflow-hidden rounded-control border border-border bg-background">
+    <div className="overflow-hidden rounded-card border border-border bg-background">
       <table className="w-full border-collapse text-label">
         <thead>
           <tr className="h-control border-b border-border bg-sidebar-bg text-caption text-muted-foreground">
@@ -247,7 +247,7 @@ export function ProductTreeList({ nodes }: { nodes: TreeNode[] }) {
 
 export function ProductMetadataList({ items }: { items: { key: string; value: React.ReactNode }[] }) {
   return (
-    <dl className="divide-y divide-border rounded-control border border-border bg-background text-label">
+    <dl className="divide-y divide-border rounded-card border border-border bg-background text-label">
       {items.map((item) => (
         <div key={item.key} className="flex items-center justify-between gap-4 px-3 py-2">
           <dt className="text-muted-foreground">{item.key}</dt>

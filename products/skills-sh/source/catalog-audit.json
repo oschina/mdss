@@ -1,0 +1,849 @@
+{
+  "auditedAt": "2026-11-26",
+  "summary": {
+    "components": {
+      "total": 68,
+      "extracted": 38,
+      "synthesized": 30
+    },
+    "blocks": {
+      "total": 11,
+      "extracted": 11,
+      "synthesized": 0
+    },
+    "templates": {
+      "total": 5,
+      "extracted": 3,
+      "synthesized": 2
+    }
+  },
+  "components": [
+    {
+      "id": "button",
+      "name": "Button",
+      "group": "Actions",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits"
+      ]
+    },
+    {
+      "id": "icon-button",
+      "name": "IconButton",
+      "group": "Actions",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits"
+      ]
+    },
+    {
+      "id": "button-group",
+      "name": "ButtonGroup",
+      "group": "Actions",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "toggle-button",
+      "name": "ToggleButton",
+      "group": "Actions",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/vercel-labs/skills/find-skills"
+      ]
+    },
+    {
+      "id": "toggle-button-group",
+      "name": "ToggleButtonGroup",
+      "group": "Actions",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "breadcrumbs",
+      "name": "Breadcrumbs",
+      "group": "Navigation",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/topic",
+        "/agent",
+        "/agent/claude-code",
+        "/agent/cursor",
+        "/topic/react"
+      ]
+    },
+    {
+      "id": "tabs",
+      "name": "Tabs",
+      "group": "Navigation",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "segmented-control",
+      "name": "SegmentedControl",
+      "group": "Navigation",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "pagination",
+      "name": "Pagination",
+      "group": "Navigation",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "collapsible",
+      "name": "Collapsible",
+      "group": "Navigation",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits"
+      ]
+    },
+    {
+      "id": "accordion",
+      "name": "Accordion",
+      "group": "Navigation",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "stepper",
+      "name": "Stepper",
+      "group": "Navigation",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "link",
+      "name": "Link",
+      "group": "Navigation",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits"
+      ]
+    },
+    {
+      "id": "outline",
+      "name": "Outline",
+      "group": "Navigation",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits"
+      ]
+    },
+    {
+      "id": "text-input",
+      "name": "TextInput",
+      "group": "Forms",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "text-area",
+      "name": "TextArea",
+      "group": "Forms",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "number-input",
+      "name": "NumberInput",
+      "group": "Forms",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "input-group",
+      "name": "InputGroup",
+      "group": "Forms",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/trending",
+        "/hot",
+        "/vercel-labs/skills/find-skills"
+      ]
+    },
+    {
+      "id": "select",
+      "name": "Select",
+      "group": "Forms",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "multi-selector",
+      "name": "MultiSelector",
+      "group": "Forms",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "combobox",
+      "name": "Combobox",
+      "group": "Forms",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "checkbox",
+      "name": "Checkbox",
+      "group": "Forms",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "switch",
+      "name": "Switch",
+      "group": "Forms",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "radio-group",
+      "name": "RadioGroup",
+      "group": "Forms",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "slider",
+      "name": "Slider",
+      "group": "Forms",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "file-input",
+      "name": "FileInput",
+      "group": "Forms",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "field",
+      "name": "Field",
+      "group": "Forms",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "command-search",
+      "name": "CommandSearch",
+      "group": "Forms",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/official"
+      ]
+    },
+    {
+      "id": "date-input",
+      "name": "DateInput",
+      "group": "DateTime",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "date-range-input",
+      "name": "DateRangeInput",
+      "group": "DateTime",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "time-input",
+      "name": "TimeInput",
+      "group": "DateTime",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "calendar",
+      "name": "Calendar",
+      "group": "DateTime",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/official",
+        "/audits",
+        "/trending"
+      ]
+    },
+    {
+      "id": "timestamp",
+      "name": "Timestamp",
+      "group": "DateTime",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/audits",
+        "/privacy",
+        "/docs/cli"
+      ]
+    },
+    {
+      "id": "badge",
+      "name": "Badge",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/packs",
+        "/official",
+        "/audits",
+        "/docs",
+        "/hot"
+      ]
+    },
+    {
+      "id": "status-dot",
+      "name": "StatusDot",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/official",
+        "/agent/claude-code",
+        "/agent/cursor",
+        "/topic/react",
+        "/topic/nextjs"
+      ]
+    },
+    {
+      "id": "token",
+      "name": "Token",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/topic",
+        "/official",
+        "/audits",
+        "/trending"
+      ]
+    },
+    {
+      "id": "avatar",
+      "name": "Avatar",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/official",
+        "/audits",
+        "/trending"
+      ]
+    },
+    {
+      "id": "avatar-group",
+      "name": "AvatarGroup",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "(global-css)"
+      ]
+    },
+    {
+      "id": "card",
+      "name": "Card",
+      "group": "DataDisplay",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "clickable-card",
+      "name": "ClickableCard",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits"
+      ]
+    },
+    {
+      "id": "table",
+      "name": "Table",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/docs/customize"
+      ]
+    },
+    {
+      "id": "list",
+      "name": "List",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits"
+      ]
+    },
+    {
+      "id": "tree-list",
+      "name": "TreeList",
+      "group": "DataDisplay",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "metadata-list",
+      "name": "MetadataList",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits"
+      ]
+    },
+    {
+      "id": "overflow-list",
+      "name": "OverflowList",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/official",
+        "/audits",
+        "/docs",
+        "/docs/cli",
+        "/docs/customize"
+      ]
+    },
+    {
+      "id": "kbd",
+      "name": "Kbd",
+      "group": "DataDisplay",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/trending",
+        "/hot"
+      ]
+    },
+    {
+      "id": "code",
+      "name": "Code",
+      "group": "RichContent",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits"
+      ]
+    },
+    {
+      "id": "code-block",
+      "name": "CodeBlock",
+      "group": "RichContent",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/packs",
+        "/docs",
+        "/trending",
+        "/hot"
+      ]
+    },
+    {
+      "id": "blockquote",
+      "name": "Blockquote",
+      "group": "RichContent",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "markdown",
+      "name": "Markdown",
+      "group": "RichContent",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/official",
+        "/audits",
+        "/docs",
+        "/trending"
+      ]
+    },
+    {
+      "id": "rich-text-editor",
+      "name": "RichTextEditor",
+      "group": "RichContent",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/official",
+        "/audits",
+        "/hot",
+        "/agent",
+        "/agent/cursor"
+      ]
+    },
+    {
+      "id": "aspect-ratio",
+      "name": "AspectRatio",
+      "group": "RichContent",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "thumbnail",
+      "name": "Thumbnail",
+      "group": "RichContent",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/official",
+        "/trending",
+        "/hot",
+        "/agent"
+      ]
+    },
+    {
+      "id": "chat-message",
+      "name": "ChatMessage",
+      "group": "AiChat",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/official",
+        "/audits",
+        "/hot",
+        "/agent",
+        "/contact"
+      ]
+    },
+    {
+      "id": "chat-message-list",
+      "name": "ChatMessageList",
+      "group": "AiChat",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/official",
+        "/audits"
+      ]
+    },
+    {
+      "id": "chat-tool-calls",
+      "name": "ChatToolCalls",
+      "group": "AiChat",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits"
+      ]
+    },
+    {
+      "id": "citation",
+      "name": "Citation",
+      "group": "AiChat",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits"
+      ]
+    },
+    {
+      "id": "banner",
+      "name": "Banner",
+      "group": "Feedback",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/trending"
+      ]
+    },
+    {
+      "id": "toast",
+      "name": "Toast",
+      "group": "Feedback",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/trending"
+      ]
+    },
+    {
+      "id": "dialog",
+      "name": "Dialog",
+      "group": "Feedback",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits"
+      ]
+    },
+    {
+      "id": "alert-dialog",
+      "name": "AlertDialog",
+      "group": "Feedback",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "drawer",
+      "name": "Drawer",
+      "group": "Feedback",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits"
+      ]
+    },
+    {
+      "id": "popover",
+      "name": "Popover",
+      "group": "Feedback",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits"
+      ]
+    },
+    {
+      "id": "dropdown-menu",
+      "name": "DropdownMenu",
+      "group": "Feedback",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "context-menu",
+      "name": "ContextMenu",
+      "group": "Feedback",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "tooltip",
+      "name": "Tooltip",
+      "group": "Feedback",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "progress-and-spinner",
+      "name": "ProgressAndSpinner",
+      "group": "Feedback",
+      "status": "extracted",
+      "matchedRoutes": [
+        "(global-css)"
+      ]
+    },
+    {
+      "id": "skeleton-and-empty",
+      "name": "SkeletonAndEmpty",
+      "group": "Feedback",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/packs",
+        "/docs/customize"
+      ]
+    }
+  ],
+  "blocks": [
+    {
+      "id": "app-shell",
+      "name": "AppShell",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/official",
+        "/docs",
+        "/docs/cli",
+        "/docs/customize"
+      ]
+    },
+    {
+      "id": "side-nav",
+      "name": "SideNav",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/docs",
+        "/docs/cli",
+        "/docs/customize"
+      ]
+    },
+    {
+      "id": "page-toolbar",
+      "name": "PageToolbar",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits"
+      ]
+    },
+    {
+      "id": "metric-strip",
+      "name": "MetricStrip",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/official",
+        "/audits"
+      ]
+    },
+    {
+      "id": "filter-toolbar",
+      "name": "FilterToolbar",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits"
+      ]
+    },
+    {
+      "id": "data-table-block",
+      "name": "DataTableBlock",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/docs/customize"
+      ]
+    },
+    {
+      "id": "detail-metadata-panel",
+      "name": "DetailMetadataPanel",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits"
+      ]
+    },
+    {
+      "id": "activity-timeline",
+      "name": "ActivityTimeline",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/official",
+        "/audits",
+        "/trending"
+      ]
+    },
+    {
+      "id": "chat-composer-block",
+      "name": "ChatComposerBlock",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/official",
+        "/audits",
+        "/hot",
+        "/agent"
+      ]
+    },
+    {
+      "id": "settings-form-section",
+      "name": "SettingsFormSection",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/",
+        "/official",
+        "/audits",
+        "/hot",
+        "/contact"
+      ]
+    },
+    {
+      "id": "empty-and-loading-block",
+      "name": "EmptyAndLoadingBlock",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/packs",
+        "/docs/customize"
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "id": "dashboard-overview",
+      "name": "DashboardOverview",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/"
+      ]
+    },
+    {
+      "id": "records-ledger",
+      "name": "RecordsLedger",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/docs/customize"
+      ]
+    },
+    {
+      "id": "record-detail",
+      "name": "RecordDetail",
+      "status": "synthesized",
+      "matchedRoutes": []
+    },
+    {
+      "id": "ai-workspace",
+      "name": "AiWorkspace",
+      "status": "extracted",
+      "matchedRoutes": [
+        "/packs",
+        "/topic",
+        "/official",
+        "/audits",
+        "/docs",
+        "/trending"
+      ]
+    },
+    {
+      "id": "workspace-settings",
+      "name": "WorkspaceSettings",
+      "status": "synthesized",
+      "matchedRoutes": []
+    }
+  ]
+}

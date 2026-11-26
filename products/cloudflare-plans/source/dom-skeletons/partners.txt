@@ -1,0 +1,159 @@
+<div>
+<div>
+<div></div>
+<div></div>
+</div>
+<div>
+<icon>
+<div></div>
+<div></div>
+</div>
+</div>
+<div>
+<header>
+<div></div>
+<div>
+<div>
+<a aria-label="Cloudflare logo" href="/">
+<icon>
+<div>
+<icon>
+</div>
+</a>
+</div>
+<div>
+<astro-island><div><div><nav aria-label="Main navigation"><div><div><div></div><a aria-expanded="false" aria-haspopup="true" href="/products/">Products<icon></a><a aria-expanded="false" aria-haspopup="true" href="/solutions/">Solutions<icon></a><a aria-expanded="false" aria-haspopup="true" href="/resource-hub/">Resources<icon></a><a href="/plans/">Pricing</a></div></div></nav></div></div></astro-island>
+</div>
+<div>
+<div>
+<div>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/login">Login</a>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/"> Dashboard </a>
+<a data-slot="button" type="button" href="/resource/contact-enterprise-sales/">Contact sales</a>
+<button aria-label="Search Cloudflare" data-slot="button" type="button">
+<icon>
+</button>
+</div>
+</div>
+<div>
+<a data-slot="button" href="https://dash.cloudflare.com/sign-up">Start building</a>
+<a data-slot="button" href="https://dash.cloudflare.com/"> Dashboard </a>
+<astro-island><div><a data-slot="button" href="https://dash.cloudflare.com/login">Login</a></div><div><button aria-label="Search Cloudflare" data-slot="button" type="button"><icon></button></div><button aria-expanded="false" aria-label="Open menu" data-slot="button" type="button"><span data-state="a"><span><icon></span><span><icon></span></span></button></astro-island>
+</div>
+</div>
+</div>
+</header>
+</div>
+<main>
+<div>
+<astro-island></astro-island>
+<section>
+<div></div>
+<div>
+<div><icon></div>
+<div>
+<div>
+<hgroup>
+<h2 type="text"> Accelerate your growth with our connectivity cloud </h2>
+<h5 type="text"> Power profitability by creating tailored customer solutions for SASE, developer, network, and application services. Combine our composable, programmable infrastructure with your expertise to solve your customers&#39; most complex challenges. </h5>
+</hgroup>
+<a data-slot="button" type="text" href="https://partners.cloudflare.com/">
+<span type="text"> Partner portal login </span>
+<icon></a>
+</div>
+</div>
+</div>
+</section>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<section>
+<div>
+<div>
+<div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Be innovative</strong>
+</p>
+<p type="text">
+<astro-island><span>Provide your customers with Cloudflare security, speed, programmability, and resilience.</span></astro-island>
+</p>
+</div>
+</div><div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Be profitable</strong>
+</p>
+<p type="text">
+<astro-island><span>Grow revenue and deliver greater value at scale to rapidly grow your business and expand your reach.</span></astro-island>
+</p>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Be supported</strong>
+</p>
+<p type="text">
+<astro-island><span>Count on a company that&#x27;s easy to work with and invested in your sales, marketing, and enablement growth.</span></astro-island>
+</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section><div><div><h3 type="text">Why partner with Cloudflare?<astro-island><button type="button"><icon><icon></button></astro-island></h3><p type="text">Cloudflare's connectivity cloud is the digital core that businesses need to transform how they connect, protect, and build for what's next. From solution providers to technology alliances, we empower our partners to help customers address their toughest concerns with the support of Cloudflare's global network — powering 20% of the web and connecting millions of Internet properties across 330+ cities and 13,000 networks worldwide.</p></div></div></section>
+<section>
+<icon>
+<div>
+<icon>
+</div>
+<icon>
+</section>
+<section>
+<div>
+<div><div></div><div></div><div></div><div></div></div>
+<div><div></div><div></div></div>
+<div>
+<div>
+<img>
+<h4 type="text"> Partner programs </h4>
+<h5 type="text"> From solution providers to technology alliances, we offer flexible programs designed to match your business model and help you deliver greater value to your customers. </h5>
+<a data-slot="button" type="text" href="https://partners.cloudflare.com/">
+<span type="text">Partner portal login</span>
+</a>
+</div>
+<div>
+<div><div></div><div></div><div></div><div></div></div>
+<div>
+<span type="icon"><icon></span>
+<p type="text"> PowerUP partner program </p>
+<span type="text"> Our award-winning channel program with four routes-to-revenue — Resell, Manage, Distribute, or Consult — backed by 5-star CRN recognition, partner enablement, and dedicated support. </span>
+<a aria-label="Learn more: PowerUP partner program" data-slot="button" type="text" href="https://www.cloudflare.com/partners/power-up-program/">Learn more<icon></a>
+</div>
+</div><div>
+<div><div></div><div></div></div>
+<div>
+<span type="icon"><icon></span>
+<p type="text"> Technology alliance partners </p>
+<span type="text"> Build integrations on Cloudflare&#39;s global network for application, Zero Trust, network, and developer services. </span>
+<div>
+<div role="img" aria-label="CrowdStrike"></div><div role="img" aria-label="Google Cloud"></div><div role="img" aria-label="Microsoft"></div><div role="img" aria-label="Okta"></div><div role="img" aria-label="Ping Identity"></div><div role="img" aria-label="SentinelOne"></div><div role="img" aria-label="Wiz"></div>
+</div>
+<a aria-label="Learn more: Technology alliance partners" data-slot="button" type="text" href="https://www.cloudflare.com/partners/technology-partners/">Learn more<icon></a>
+</div>
+</div><div>
+<div><div></div><div></div></div>
+<div>
+<span type="icon"><icon></span>
+<p type="text"> Global system integrators </p>
+<span type="text"> Accelerate large-scale transformations with deep technical expertise, pre-built integrations, and dedicated suppor
+<!-- truncated -->

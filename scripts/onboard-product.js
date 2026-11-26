@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { compileProductPack } = require('./compile-pack.js');
 const { scaffoldProductLayers } = require('./scaffold-product-layers.js');
+const { probeUrlWithBrowser, isBrowserProbeAvailable } = require('./browser-probe.js');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const PRODUCTS_DIR = path.join(REPO_ROOT, 'products');
@@ -121,22 +122,36 @@ function pickContrastForeground(hslTriplet) {
 }
 
 /**
- * 解析 CSS 中指定选择器块（如 :root 或 .dark）内的所有自定义属性 (--*)，并支持多级 var(--alias) 求值
+ * 解析 CSS 中指定选择器块（如 :root 或 .dark，支持逗号组合选择器如 :root,.dark 或 .dark,.dark-theme）
+ * 内的所有自定义属性 (--*)，并避免后置的 lab()/oklch() 声明覆盖已提取的可解析 Hex/RGB 值
  */
 function parseCssCustomProps(cssText, blockType = 'root') {
   const vars = new Map();
-  const blockRe =
-    blockType === 'dark'
-      ? /(?:^|[}\s])\.dark\s*\{([^}]+)\}/g
-      : /(?:^|[}\s]):root(?:\s*,\s*:host)?\s*\{([^}]+)\}/g;
+  const rootSelRe = /^(?::root|:host|\.light(?:-theme)?|html(?:\.light)?|\[data-theme=["']?light["']?\])$/i;
+  const darkSelRe = /^(?:\.dark(?:-theme)?|html\.dark|\[data-theme=["']?dark["']?\])$/i;
+  const targetRe = blockType === 'dark' ? darkSelRe : rootSelRe;
 
+  // 逐块扫描顶层或 @supports/@layer 内部的普通规则块
+  const ruleRe = /([^{}@;]+)\{([^{}]+)\}/g;
   let bm;
-  while ((bm = blockRe.exec(cssText)) !== null) {
-    const body = bm[1];
+  while ((bm = ruleRe.exec(cssText)) !== null) {
+    const rawSel = bm[1].trim();
+    if (!rawSel) continue;
+    const selectors = rawSel.split(',').map((s) => s.trim()).filter(Boolean);
+    const matched = selectors.some((s) => targetRe.test(s));
+    if (!matched) continue;
+
+    const body = bm[2];
     for (const dm of body.matchAll(/(--[a-zA-Z0-9_-]+)\s*:\s*([^;]+)/g)) {
       const k = dm[1].trim();
       const v = dm[2].trim();
-      if (k && v) vars.set(k, v);
+      if (!k || !v) continue;
+      const existing = vars.get(k);
+      // 若已有可解析的颜色或 var() 引用，禁止被 Tailwind v4 / Geist 的 lab()/oklch()/color() 覆盖
+      if (existing && /^(?:lab|lch|oklab|oklch|color)\(/i.test(v)) {
+        continue;
+      }
+      vars.set(k, v);
     }
   }
   return vars;
@@ -161,12 +176,124 @@ function normalizeColorToHex(val, allowAlpha = false) {
   const trimmed = val.trim().toLowerCase();
   const re = allowAlpha ? /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/ : /^#([0-9a-f]{3}|[0-9a-f]{6})$/;
   const m = trimmed.match(re);
-  if (!m) return null;
-  let hex = m[1];
-  if (hex.length === 3) {
-    hex = hex.split('').map((c) => c + c).join('');
+  if (m) {
+    let hex = m[1];
+    if (hex.length === 3) {
+      hex = hex.split('').map((c) => c + c).join('');
+    }
+    return `#${hex}`;
   }
-  return `#${hex}`;
+  // 支持 rgb(r, g, b) / rgba(r, g, b, a)
+  const rgbm = trimmed.match(/^rgba?\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/);
+  if (rgbm) {
+    const toHex = (n) => Math.max(0, Math.min(255, parseInt(n, 10))).toString(16).padStart(2, '0');
+    const base = `#${toHex(rgbm[1])}${toHex(rgbm[2])}${toHex(rgbm[3])}`;
+    if (rgbm[4] !== undefined) {
+      const a = rgbm[4].endsWith('%') ? parseFloat(rgbm[4]) / 100 : parseFloat(rgbm[4]);
+      if (!allowAlpha && a < 0.99) return null;
+      if (allowAlpha && a < 0.99) {
+        return `${base}${Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0')}`;
+      }
+    }
+    return base;
+  }
+  return null;
+}
+
+/**
+ * 将提取到的原生 HTML SVG 字符串转换为合法的 JSX 片段，保留 viewBox/fill="currentColor" 以便双主题自适应
+ */
+function svgHtmlToJsx(svgHtml) {
+  return svgHtml
+    .replace(/\sdata-testid=["'][^"']*["']/gi, '')
+    .replace(/\sstyle=["'][^"']*["']/gi, '')
+    .replace(/\sclass=/gi, ' className=')
+    .replace(/\sfill-rule=/gi, ' fillRule=')
+    .replace(/\sclip-rule=/gi, ' clipRule=')
+    .replace(/\sstroke-width=/gi, ' strokeWidth=')
+    .replace(/\sstroke-linecap=/gi, ' strokeLinecap=')
+    .replace(/\sstroke-linejoin=/gi, ' strokeLinejoin=')
+    .replace(/\sstroke-miterlimit=/gi, ' strokeMiterlimit=')
+    .replace(/\sstroke-dasharray=/gi, ' strokeDasharray=')
+    .replace(/\sstroke-dashoffset=/gi, ' strokeDashoffset=')
+    .replace(/\sstop-color=/gi, ' stopColor=')
+    .replace(/\sstop-opacity=/gi, ' stopOpacity=')
+    .replace(/\sfill-opacity=/gi, ' fillOpacity=')
+    .replace(/\sstroke-opacity=/gi, ' strokeOpacity=')
+    .replace(/\sxmlns:xlink=/gi, ' xmlnsXlink=')
+    .replace(/\sxlink:href=/gi, ' xlinkHref=');
+}
+
+/**
+ * 从页面 <header> / <aside> 品牌区无损提取真实品牌 Logo（内联 SVG 组合或 <img>）
+ */
+function extractBrandLogo(html, sourceUrl = '') {
+  const headerMatch = html.match(/<header\b[^>]*>([\s\S]*?)<\/header>/i);
+  const asideMatch = html.match(/<aside\b[^>]*>([\s\S]*?)<\/aside>/i);
+  const region = (headerMatch && headerMatch[1]) || (asideMatch && asideMatch[1]) || '';
+  if (!region) return null;
+
+  // 剔除 <nav> 与移动端 <dialog> 区域，避免把汉堡菜单/关闭/搜索图标当成 Logo
+  const brandArea = region
+    .replace(/<dialog\b[\s\S]*?<\/dialog>/gi, '')
+    .replace(/<nav\b[\s\S]*?<\/nav>/gi, '');
+
+  const isUtilityIcon = (svgTag) =>
+    /\blucide-(?:menu|x|search|chevron|sun|moon|panel-left|bell|user|settings|globe|plus)\b/i.test(svgTag) ||
+    /aria-label=["'][^"']*(?:menu|search|close|toggle)/i.test(svgTag);
+
+  // 1) 优先提取品牌区的内联 SVG（支持如 Vercel 三角 + 斜杠的双 SVG 组合）
+  const rawSvgs = [];
+  for (const m of brandArea.matchAll(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi)) {
+    const s = m[0];
+    if (isUtilityIcon(s)) continue;
+    if (s.length > 12000) continue; // 跳过超大插画
+    rawSvgs.push(s);
+    if (rawSvgs.length >= 2) break;
+  }
+
+  // 提取品牌区首页链接里的文字（如 <a href="/"><span>Skills</span></a>）
+  let brandText = null;
+  const homeLinkMatch = brandArea.match(/<a\b[^>]*href=["']\/["'][^>]*>([\s\S]*?)<\/a>/i);
+  if (homeLinkMatch) {
+    const txt = homeLinkMatch[1]
+      .replace(/<svg[\s\S]*?<\/svg>/gi, '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (txt && txt.length <= 32) brandText = txt;
+  }
+
+  if (rawSvgs.length > 0) {
+    return {
+      kind: 'inline-svg',
+      rawSvgs,
+      jsxSvgs: rawSvgs.map(svgHtmlToJsx),
+      brandText,
+    };
+  }
+
+  // 2) 其次提取品牌区的 <img> Logo
+  const imgMatch = brandArea.match(/<img\b[^>]*src=["']([^"']+)["'][^>]*>/i);
+  if (imgMatch) {
+    let src = imgMatch[1];
+    if (sourceUrl && !/^https?:|^data:/i.test(src)) {
+      try {
+        src = new URL(src, sourceUrl).toString();
+      } catch {
+        // keep original
+      }
+    }
+    const altMatch = imgMatch[0].match(/alt=["']([^"']*)["']/i);
+    return {
+      kind: 'image',
+      src,
+      alt: (altMatch && altMatch[1]) || brandText || 'Brand Logo',
+      brandText,
+    };
+  }
+
+  return null;
 }
 
 /**
@@ -199,8 +326,41 @@ function inspectPageStructure(html, pageUrl) {
   const hasAside = /<aside\b/i.test(html);
   const asideWidthMatch = html.match(/<aside[^>]+style=["'][^"']*width\s*:\s*(\d+px)/i);
   const sidebarWidth = asideWidthMatch ? asideWidthMatch[1] : null;
-  const hasGlobalHeader = /<header\b[^>]*class=["'][^"']*(?:top|global|navbar|nav-bar|h-14|h-16)/i.test(html);
+  const headerBlockMatch = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/i);
+  const headerHtml = headerBlockMatch ? headerBlockMatch[0] : '';
+  const hasGlobalHeader = Boolean(
+    headerHtml &&
+      (/<header\b[^>]*class=["'][^"']*(?:top|global|navbar|nav-bar|sticky|fixed|h-12|h-14|h-16)/i.test(headerHtml) ||
+        /<nav\b/i.test(headerHtml))
+  );
   const hasCommandSearch = /⌘\s*K|Ctrl\s*\+\s*K|title=["'][^"']*Search\s*\(⌘K\)/i.test(html);
+
+  // 实测顶栏高度、导航对齐方式与是否有顶栏搜索/主 CTA
+  let headerHeight = null;
+  let navAlignment = 'left';
+  let hasHeaderSearch = false;
+  let hasHeaderCta = false;
+  if (headerHtml) {
+    if (/\bh-12\b/.test(headerHtml)) headerHeight = '48px';
+    else if (/\bh-14\b/.test(headerHtml)) headerHeight = '56px';
+    else if (/\bh-16\b/.test(headerHtml)) headerHeight = '64px';
+
+    const navTagMatch = headerHtml.match(/<nav\b([^>]*)>/i);
+    const navAttrs = navTagMatch ? navTagMatch[1] : '';
+    if (/\bleft-1\/2\b|\bjustify-center\b/.test(navAttrs)) {
+      navAlignment = 'center';
+    } else if (/\bjustify-between\b/.test(headerHtml) && /<nav\b/.test(headerHtml)) {
+      // 检查 <nav> 之后是否还有独立的右侧桌面端动作块（排除移动端 lg:hidden 汉堡菜单）
+      const afterNav = headerHtml
+        .replace(/<dialog\b[\s\S]*?<\/dialog>/gi, '')
+        .split(/<\/nav>/i)[1] || '';
+      const desktopAfterNav = afterNav.replace(/<div[^>]*class=["'][^"']*(?:lg:hidden|md:hidden|sm:hidden)[^"']*["'][^>]*>[\s\S]*$/i, '');
+      const hasDesktopButtonsAfterNav = /<(?:button|a)\b[^>]*class=["'][^"']*(?:bg-primary|btn-primary|rounded)/i.test(desktopAfterNav);
+      navAlignment = hasDesktopButtonsAfterNav ? 'left' : 'right';
+      hasHeaderCta = hasDesktopButtonsAfterNav;
+    }
+    hasHeaderSearch = /type=["']search["']|⌘\s*K|Search/i.test(headerHtml.replace(/<dialog\b[\s\S]*?<\/dialog>/gi, ''));
+  }
 
   const features = {
     hasSidebar: hasAside,
@@ -331,6 +491,10 @@ function inspectPageStructure(html, pageUrl) {
     title,
     pageType,
     sidebarWidth,
+    headerHeight,
+    navAlignment,
+    hasHeaderSearch,
+    hasHeaderCta,
     features,
     navItems,
     navGroups: cleanNavGroups,
@@ -589,33 +753,59 @@ function extractDomSkeleton(html, maxChars = 6000) {
 }
 
 /**
- * 对照 core/catalog/standard-catalog.json 对整站所有页面做逐项覆盖率盘点 (extracted vs synthesized)
+ * 剥离脚本/样式/注释与纯文本，仅保留 HTML 标签和属性骨架，供静态降级盘点使用（杜绝正文误报）
  */
-function auditAgainstStandardCatalog(pageHtmlList = [], sitePages = [], combinedCss = '') {
+function stripHtmlToMarkupSkeleton(html) {
+  return String(html || '')
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/>[^<]+</g, '><');
+}
+
+/**
+ * 对照 core/catalog/standard-catalog.json 对整站所有页面做逐项覆盖率盘点 (extracted vs synthesized)
+ * 优先采用 Headless 浏览器真实渲染态 DOM 盘点；静态降级时仅扫描剥离脚本与正文后的语义标签骨架。
+ */
+function auditAgainstStandardCatalog(pageHtmlList = [], sitePages = [], combinedCss = '', browserProbeData = null) {
   if (!fs.existsSync(STANDARD_CATALOG_PATH)) return null;
   const catalog = JSON.parse(fs.readFileSync(STANDARD_CATALOG_PATH, 'utf8'));
+  const entryRoute = (pageHtmlList[0] && pageHtmlList[0].route) || '/';
+  const useBrowserDom = Boolean(browserProbeData && browserProbeData.domAudit);
 
-  const matchItem = (patterns) => {
+  const sanitizedPages = pageHtmlList.map((p) => ({
+    route: p.route,
+    markup: stripHtmlToMarkupSkeleton(p.html),
+  }));
+
+  const matchItem = (id, patterns, browserAuditMap = null) => {
     const matchedRoutes = [];
-    for (const p of pageHtmlList) {
-      const hit = patterns.some((pat) => {
-        try {
-          return new RegExp(pat, 'i').test(p.html);
-        } catch {
-          return false;
-        }
-      });
-      if (hit) matchedRoutes.push(p.route);
-    }
-    if (matchedRoutes.length === 0 && combinedCss) {
-      const cssHit = patterns.some((pat) => {
-        try {
-          return new RegExp(pat, 'i').test(combinedCss);
-        } catch {
-          return false;
-        }
-      });
-      if (cssHit) matchedRoutes.push('(global-css)');
+    if (useBrowserDom && browserAuditMap && Object.prototype.hasOwnProperty.call(browserAuditMap, id)) {
+      if (browserAuditMap[id]) {
+        matchedRoutes.push(entryRoute);
+      }
+      // 其他已扫描子路由做严谨标签骨架补充检查
+      for (const p of sanitizedPages.slice(1)) {
+        const hit = patterns.some((pat) => {
+          try {
+            return new RegExp(pat, 'i').test(p.markup);
+          } catch {
+            return false;
+          }
+        });
+        if (hit && !matchedRoutes.includes(p.route)) matchedRoutes.push(p.route);
+      }
+    } else {
+      for (const p of sanitizedPages) {
+        const hit = patterns.some((pat) => {
+          try {
+            return new RegExp(pat, 'i').test(p.markup);
+          } catch {
+            return false;
+          }
+        });
+        if (hit) matchedRoutes.push(p.route);
+      }
     }
     return {
       status: matchedRoutes.length > 0 ? 'extracted' : 'synthesized',
@@ -627,12 +817,12 @@ function auditAgainstStandardCatalog(pageHtmlList = [], sitePages = [], combined
     id: c.id,
     name: c.name,
     group: c.group,
-    ...matchItem(c.patterns || []),
+    ...matchItem(c.id, c.patterns || [], browserProbeData?.domAudit),
   }));
   const blocks = catalog.blocks.map((b) => ({
     id: b.id,
     name: b.name,
-    ...matchItem(b.patterns || []),
+    ...matchItem(b.id, b.patterns || [], browserProbeData?.blockAudit),
   }));
   const templates = catalog.templates.map((t) => {
     const routes = sitePages
@@ -654,6 +844,7 @@ function auditAgainstStandardCatalog(pageHtmlList = [], sitePages = [], combined
 
   return {
     auditedAt: todayStr(),
+    probeMethod: useBrowserDom ? 'browser-dom' : 'static-markup',
     summary: {
       components: summarize(components),
       blocks: summarize(blocks),
@@ -695,9 +886,10 @@ function analyzeHtmlAndCss(html, cssChunks = [], sourceUrl = '') {
     return null;
   };
 
-  // 提取所有 Hex 颜色并统计频次（仅作为无显式变量时的兜底参考）
+  // 提取所有 Hex 颜色并统计频次（排除 Tailwind/设计系统全量调色板变量声明，避免误把 --ds-amber-800 这类未使用色当品牌主色）
   const colorCounts = new Map();
-  const hexMatches = combinedCss.match(/#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g) || [];
+  const nonPaletteCss = combinedCss.replace(/--(?:color|ds|tw)-[a-z0-9-]+\s*:\s*[^;}{]+/gi, '');
+  const hexMatches = nonPaletteCss.match(/#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g) || [];
   for (const raw of hexMatches) {
     const norm = normalizeColorToHex(raw);
     if (norm) colorCounts.set(norm, (colorCounts.get(norm) || 0) + 1);
@@ -710,6 +902,24 @@ function analyzeHtmlAndCss(html, cssChunks = [], sourceUrl = '') {
       return { hex, hsl, count, ...metrics };
     })
     .sort((a, b) => b.count - a.count);
+
+  // 0) 实测默认语言与默认主题（<html lang="..." class="dark"> / data-theme）
+  const htmlTagMatch = html.match(/<html\b([^>]*)>/i);
+  const htmlAttrs = htmlTagMatch ? htmlTagMatch[1] : '';
+  const bodyTagMatch = html.match(/<body\b([^>]*)>/i);
+  const bodyAttrs = bodyTagMatch ? bodyTagMatch[1] : '';
+  const ogLocaleMatch = html.match(/<meta[^>]+property=["']og:locale["'][^>]+content=["']([^"']+)["']/i);
+  const htmlLangMatch = htmlAttrs.match(/\blang=["']([^"']+)["']/i);
+  const rawLocale = (htmlLangMatch && htmlLangMatch[1]) || (ogLocaleMatch && ogLocaleMatch[1].replace('_', '-')) || null;
+  const defaultLocale = rawLocale
+    ? (/^zh/i.test(rawLocale) ? 'zh-CN' : /^en$/i.test(rawLocale) ? 'en' : rawLocale)
+    : null;
+
+  const htmlHasDarkClass =
+    /\bclass=["'][^"']*\bdark(?:-theme)?\b[^"']*["']/i.test(htmlAttrs) ||
+    /\bdata-theme=["']dark["']/i.test(htmlAttrs) ||
+    /\bclass=["'][^"']*\bdark(?:-theme)?\b[^"']*["']/i.test(bodyAttrs) ||
+    /<meta[^>]+name=["']color-scheme["'][^>]+content=["']\s*dark\b/i.test(html);
 
   // 1) 亮色背景色：优先 :root 变量链，其次 body 声明，最后极浅中性色频次
   let bgHex = resolveFirstHex(['--background', '--bg', '--app-bg', '--ac-app-bg', '--surface'], rootVars);
@@ -810,10 +1020,27 @@ function analyzeHtmlAndCss(html, cssChunks = [], sourceUrl = '') {
   const durationPanelVal = extractCssVar(['--motion-panel', '--duration-panel', '--duration-slow'], /^\.?[\d.]+m?s$/);
   const easeSmoothVal = extractCssVar(['--ease-smooth']);
 
-  let primaryFont = resolveCssVarValue('--font-sans', rootVars);
-  if (primaryFont && primaryFont.includes('var(')) {
-    primaryFont = primaryFont.replace(/var\([^)]+\)\s*,?\s*/g, '').trim() || null;
-  }
+  const resolveFontVar = (varName, fallbackStack) => {
+    const rawVal = rootVars.get(varName) || null;
+    let v = resolveCssVarValue(varName, rootVars);
+    // 若 rootVars 指向 Next.js 字体类的中间变量（如 var(--font-geist-sans)），在整份 CSS 中追踪其真实定义
+    const varSource = v || rawVal;
+    if ((!v || v.includes('var(')) && varSource && /^var\(\s*(--[a-zA-Z0-9_-]+)/.test(varSource)) {
+      const innerName = varSource.match(/^var\(\s*(--[a-zA-Z0-9_-]+)/)[1];
+      const escaped = innerName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const m = combinedCss.match(new RegExp(`${escaped}\\s*:\\s*([^;}{]+)`));
+      if (m && m[1]) v = m[1].trim();
+    }
+    if (v && v.includes('var(')) {
+      v = v.replace(/var\([^)]+\)\s*,?\s*/g, '').trim() || null;
+    }
+    if (v && fallbackStack && !/\b(?:sans-serif|serif|monospace|ui-sans-serif|ui-monospace|system-ui)\b/i.test(v)) {
+      v = `${v}, ${fallbackStack}`;
+    }
+    return v || null;
+  };
+
+  let primaryFont = resolveFontVar('--font-sans', 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif');
   if (!primaryFont) {
     const fontRegex = /font-family\s*:\s*([^;}{]+)[;}]/gi;
     let fm;
@@ -825,8 +1052,12 @@ function analyzeHtmlAndCss(html, cssChunks = [], sourceUrl = '') {
       }
     }
   }
+  const monoFont = resolveFontVar('--font-mono', 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace');
   const serifFont = extractCssVar(['--font-serif-family', '--font-serif']);
   const iconLibrary = /\blucide\b/i.test(html) ? 'lucide' : /heroicon/i.test(html) ? 'heroicons' : 'custom-svg';
+
+  const bgLuminance = bgHex ? getHslMetrics(hexToHslTriplet(bgHex)).l : 100;
+  const defaultTheme = htmlHasDarkClass || bgLuminance <= 20 ? 'dark' : 'light';
 
   // 6) 页面壳层结构与密度判定
   const entryPage = inspectPageStructure(html, sourceUrl || 'https://example.com/');
@@ -847,6 +1078,10 @@ function analyzeHtmlAndCss(html, cssChunks = [], sourceUrl = '') {
     archetype,
     density: isCompact ? 'compact' : 'comfortable',
     sidebarWidth: entryPage.sidebarWidth || (archetype === 'sidebar-only-compact' ? '196px' : '224px'),
+    headerHeight: entryPage.headerHeight || '56px',
+    navAlignment: entryPage.navAlignment || 'left',
+    hasHeaderSearch: Boolean(entryPage.hasHeaderSearch),
+    hasHeaderCta: Boolean(entryPage.hasHeaderCta),
     hasCommandSearch: entryPage.features.hasCommandSearch,
     shellSurface: shellGeom.shellSurface,
     mainMargin: shellGeom.mainMargin,
@@ -854,14 +1089,20 @@ function analyzeHtmlAndCss(html, cssChunks = [], sourceUrl = '') {
     sidebarDivider: shellGeom.sidebarDivider,
   };
 
-  // 7) Logo 候选提取
+  // 7) 品牌 Logo 真实提取与候选资产登记
+  const brandLogo = extractBrandLogo(html, sourceUrl);
   const logos = [];
   const iconMatch = html.match(/<link[^>]+rel=["'][^"']*icon[^"']*["'][^>]+href=["']([^"']+)["']/i);
   if (iconMatch) logos.push({ kind: 'favicon', ref: iconMatch[1] });
   const ogImgMatch = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i);
   if (ogImgMatch) logos.push({ kind: 'og:image', ref: ogImgMatch[1] });
-  if (/<header[\s\S]*?<svg\b/i.test(html) || /<nav[\s\S]*?<svg\b/i.test(html) || /<aside[\s\S]*?<svg\b/i.test(html)) {
-    logos.push({ kind: 'inline-header-svg', ref: '页面导航区存在内联矢量 SVG Logo' });
+  if (brandLogo && brandLogo.kind === 'inline-svg') {
+    logos.push({
+      kind: 'inline-header-svg',
+      ref: `已提取 ${brandLogo.rawSvgs.length} 段导航区真实内联矢量 SVG Logo（已生成 components/brand-logo.tsx）`,
+    });
+  } else if (brandLogo && brandLogo.kind === 'image') {
+    logos.push({ kind: 'header-img', ref: brandLogo.src });
   }
 
   return {
@@ -869,10 +1110,13 @@ function analyzeHtmlAndCss(html, cssChunks = [], sourceUrl = '') {
     title: titleMatch ? titleMatch[1].trim() : null,
     detectedName: titleMatch ? pickProductNameFromTitle(titleMatch[1].trim(), null) : null,
     description: descMatch ? descMatch[1].trim() : null,
+    defaultTheme,
+    defaultLocale,
     rankedColors: rankedColors.slice(0, 10),
     layout,
     entryPage,
     sitePages: [entryPage],
+    brandLogo,
     measured: {
       backgroundHex: bgHex,
       foregroundHex: fgHex,
@@ -911,6 +1155,7 @@ function analyzeHtmlAndCss(html, cssChunks = [], sourceUrl = '') {
       durationPanel: durationPanelVal,
       easeSmooth: easeSmoothVal,
       fontSans: primaryFont,
+      fontMono: monoFont,
       fontSerif: serifFont,
       iconLibrary,
     },
@@ -919,13 +1164,148 @@ function analyzeHtmlAndCss(html, cssChunks = [], sourceUrl = '') {
 }
 
 /**
- * 通过原生 fetch 实测拉取目标站点（支持同源整站扫描 + 动态路由聚类，遇反爬优雅降级）
+ * 将 Headless 浏览器真实渲染态实测结果权威合并进静态 analysis 中：
+ * - 非空渲染态实测值覆盖静态正则推测；
+ * - 渲染态未观测到的项（如极简页面无 button）保留静态 CSS 实测值。
+ */
+function applyBrowserProbeToAnalysis(analysis, probeData) {
+  if (!analysis || !probeData) return analysis;
+  const m = analysis.measured || {};
+  const colors = probeData.colors || {};
+  const dark = probeData.dark || {};
+  const fonts = probeData.fonts || {};
+  const radii = probeData.radii || {};
+  const sizing = probeData.sizing || {};
+  const layout = probeData.layout || {};
+
+  analysis.probeMode = 'browser-rendered';
+  analysis.browserProbe = probeData;
+  analysis.darkSupported = Boolean(dark.supported);
+  analysis.fontAudit = probeData.fontAudit || null;
+  analysis.referenceScreenshot = probeData.screenshotSaved ? 'source/reference-desktop.png' : null;
+
+  if (probeData.defaultTheme) analysis.defaultTheme = probeData.defaultTheme;
+  if (probeData.htmlLang) {
+    analysis.defaultLocale = /^zh/i.test(probeData.htmlLang)
+      ? 'zh-CN'
+      : /^en\b/i.test(probeData.htmlLang)
+        ? 'en'
+        : probeData.htmlLang;
+  }
+
+  // 1) 浅色实测颜色（渲染态优先；原生暗色且不支持浅色时，清除静态残留暗色以免污染 light 主题）
+  if (probeData.lightSupported === false && probeData.defaultTheme === 'dark') {
+    delete m.backgroundHex;
+    delete m.foregroundHex;
+    delete m.panelBgHex;
+    delete m.borderHex;
+    delete m.mutedFgHex;
+    if (colors.primaryHex) m.primaryHex = colors.primaryHex;
+  } else {
+    if (colors.backgroundHex) m.backgroundHex = colors.backgroundHex;
+    if (colors.foregroundHex) m.foregroundHex = colors.foregroundHex;
+    if (colors.primaryHex) m.primaryHex = colors.primaryHex;
+    if (colors.surfaceSubtleHex) m.panelBgHex = colors.surfaceSubtleHex;
+    if (colors.borderHex) m.borderHex = colors.borderHex;
+    if (colors.mutedFgHex) m.mutedFgHex = colors.mutedFgHex;
+  }
+
+  // 2) 暗色实测颜色（仅当源站真正支持暗色模式时标为实测）
+  if (dark.supported) {
+    if (dark.backgroundHex) m.darkBackgroundHex = dark.backgroundHex;
+    if (dark.foregroundHex) m.darkForegroundHex = dark.foregroundHex;
+    if (dark.primaryHex) m.darkPrimaryHex = dark.primaryHex;
+    if (dark.surfaceSubtleHex) m.darkPanelBgHex = dark.surfaceSubtleHex;
+    if (dark.borderHex) m.darkBorderHex = dark.borderHex;
+    if (dark.mutedFgHex) m.darkMutedFgHex = dark.mutedFgHex;
+  }
+
+  // 3) 字体实测（若浏览器返回具体非泛用字体栈则覆盖）
+  const isGenericOnlyFont = (f) => !f || /^(?:sans-serif|serif|monospace|system-ui|times|arial|helvetica)$/i.test(f.trim());
+  if (fonts.fontSans && !isGenericOnlyFont(fonts.fontSans)) {
+    m.fontSans = fonts.fontSans;
+  }
+  if (fonts.fontMono && !isGenericOnlyFont(fonts.fontMono)) {
+    m.fontMono = fonts.fontMono;
+  }
+
+  // 4) 控件 / 卡片真实圆角与高度
+  if (radii.control) {
+    m.radiusControl = radii.control;
+    m.isPillButton = Boolean(radii.isPillButton);
+  }
+  if (radii.card) {
+    m.radiusCard = radii.card;
+  }
+  if (sizing.buttonHeight) m.buttonHeight = sizing.buttonHeight;
+  if (sizing.controlHeight) m.controlHeight = sizing.controlHeight;
+
+  // 5) 顶栏高度、几何居中、真实可见搜索框、壳层范式
+  if (analysis.layout) {
+    if (layout.hasSidebar && !layout.hasGlobalHeader) {
+      analysis.layout.archetype = 'sidebar-only-compact';
+    } else if (!layout.hasSidebar && layout.hasGlobalHeader) {
+      analysis.layout.archetype = 'top-only';
+    } else if (layout.hasSidebar && layout.hasGlobalHeader) {
+      analysis.layout.archetype = 'top-and-side';
+    }
+    if (layout.headerHeight) {
+      analysis.layout.headerHeight = layout.headerHeight;
+      m.headerHeightMeasured = layout.headerHeight;
+    }
+    if (layout.sidebarWidth) {
+      analysis.layout.sidebarWidth = layout.sidebarWidth;
+      m.sidebarWidthMeasured = layout.sidebarWidth;
+    }
+    if (layout.navAlignment) analysis.layout.navAlignment = layout.navAlignment;
+    if (typeof layout.hasHeaderSearch === 'boolean') {
+      analysis.layout.hasHeaderSearch = layout.hasHeaderSearch;
+    }
+    if (typeof layout.hasHeaderCta === 'boolean') {
+      analysis.layout.hasHeaderCta = layout.hasHeaderCta;
+    }
+    if (probeData.domAudit && typeof probeData.domAudit['command-search'] === 'boolean') {
+      analysis.layout.hasCommandSearch = probeData.domAudit['command-search'];
+    }
+  }
+
+  // 用真实顶栏可见一级导航替换静态正则噪音导航
+  if (analysis.entryPage && Array.isArray(layout.headerNavItems) && layout.headerNavItems.length >= 2) {
+    analysis.entryPage.navItems = layout.headerNavItems.map((item) => ({
+      label: item.label,
+      href: item.href,
+    }));
+  }
+
+  // 6) 无损自包含 SVG Logo（已剔除隐藏图层并固化真实渲染色）
+  if (Array.isArray(probeData.brandLogoSvgs) && probeData.brandLogoSvgs.length > 0) {
+    const rawSvgs = probeData.brandLogoSvgs.map((s) => s.html);
+    analysis.brandLogo = {
+      kind: 'inline-svg',
+      rawSvgs,
+      jsxSvgs: rawSvgs.map((s) => svgHtmlToJsx(s)),
+      cleanedByBrowser: true,
+    };
+    const otherLogos = (analysis.logos || []).filter((l) => l.kind !== 'inline-header-svg');
+    otherLogos.push({
+      kind: 'inline-header-svg',
+      ref: `已通过渲染态实测提取 ${rawSvgs.length} 段无损自包含 SVG Logo（已剔除隐藏图层并固化真实色值）`,
+    });
+    analysis.logos = otherLogos;
+  }
+
+  analysis.measured = m;
+  return analysis;
+}
+
+/**
+ * 通过原生 fetch + Headless 浏览器渲染态探针实测拉取目标站点（无浏览器环境自动降级静态解析）
  */
 async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
   const opts =
     typeof optionsOrTimeout === 'number'
-      ? { timeoutMs: optionsOrTimeout, crawl: true, maxPages: 20 }
-      : { timeoutMs: 15000, crawl: true, maxPages: 20, ...optionsOrTimeout };
+      ? { timeoutMs: optionsOrTimeout, crawl: true, maxPages: 20, useBrowser: true, screenshotPath: null }
+      : { timeoutMs: 15000, crawl: true, maxPages: 20, useBrowser: true, screenshotPath: null, ...optionsOrTimeout };
 
   const fetchText = async (u, ms = opts.timeoutMs, retries = 0) => {
     for (let attempt = 0; attempt <= retries; attempt++) {
@@ -984,6 +1364,24 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
   }
 
   const analysis = analyzeHtmlAndCss(html, cssChunks, targetUrl);
+  analysis.probeMode = 'static-fallback';
+
+  // Headless 浏览器渲染态实测（可用时自动启用，不可用或失败时优雅降级）
+  let browserProbeData = null;
+  if (opts.useBrowser !== false && isBrowserProbeAvailable()) {
+    const probeRes = await probeUrlWithBrowser(targetUrl, {
+      timeoutMs: Math.max(opts.timeoutMs, 20000),
+      screenshotPath: opts.screenshotPath || null,
+    });
+    if (probeRes.ok && probeRes.data) {
+      browserProbeData = probeRes.data;
+      applyBrowserProbeToAnalysis(analysis, browserProbeData);
+    } else if (probeRes.reason) {
+      analysis.browserFallbackReason = probeRes.reason;
+    }
+  } else if (opts.useBrowser !== false) {
+    analysis.browserFallbackReason = '当前环境未检测到 playwright-core 或本机 Chrome，已自动降级到静态 HTML/CSS 解析';
+  }
 
   // 同源整站扫描：自动发现所有代表路由并聚类动态 ID 路由
   if (opts.crawl && opts.maxPages > 1) {
@@ -996,10 +1394,24 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
 
     if (origin && analysis.entryPage && analysis.entryPage.discoveredPaths.length > 0) {
       const seenClusters = new Set([analysis.entryPage.cluster]);
+      const prefixCounts = new Map();
       const queue = [];
-      for (const p of analysis.entryPage.discoveredPaths) {
+      const sortedPaths = [...analysis.entryPage.discoveredPaths].sort((a, b) => {
+        const da = a.split('/').filter(Boolean).length;
+        const db = b.split('/').filter(Boolean).length;
+        return da - db;
+      });
+      for (const p of sortedPaths) {
         const c = clusterRoutePath(p);
-        if (!seenClusters.has(c) && queue.length < opts.maxPages - 1) {
+        if (seenClusters.has(c)) continue;
+        const segs = p.split('/').filter(Boolean);
+        if (segs.length >= 2) {
+          const prefixKey = `${segs[0]}:${segs.length}`;
+          const cnt = prefixCounts.get(prefixKey) || 0;
+          if (cnt >= 2) continue;
+          prefixCounts.set(prefixKey, cnt + 1);
+        }
+        if (queue.length < opts.maxPages - 1) {
           seenClusters.add(c);
           queue.push(p);
         }
@@ -1030,7 +1442,8 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
       analysis.catalogAudit = auditAgainstStandardCatalog(
         scannedHtmls,
         scannedPages,
-        fullCss
+        fullCss,
+        browserProbeData
       );
       analysis.componentSpecs = probeComponentSpecs(scannedHtmls, fullCss);
       analysis.domSkeletons = scannedHtmls.slice(0, 8).map((p) => ({
@@ -1045,7 +1458,8 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
     analysis.catalogAudit = auditAgainstStandardCatalog(
       singlePage,
       analysis.sitePages || [],
-      fullCss
+      fullCss,
+      browserProbeData
     );
     analysis.componentSpecs = probeComponentSpecs(singlePage, fullCss);
     analysis.domSkeletons = singlePage.map((p) => ({
@@ -1173,14 +1587,28 @@ function renderEvidenceMarkdown(analysis, fallbackReason = null) {
     '## 1. 页面基础信息',
     `- **页面标题**：${analysis.title || '（未检测到）'}`,
     `- **页面简介**：${analysis.description || '（未检测到）'}`,
+    `- **默认主题 (defaultTheme)**：\`${analysis.defaultTheme || 'light'}\``,
+    `- **默认语言 (defaultLocale)**：\`${analysis.defaultLocale || 'zh-CN'}\``,
+    `- **实测引擎模式**：\`${analysis.probeMode || 'static-fallback'}\`${analysis.browserFallbackReason ? `（${analysis.browserFallbackReason}）` : ''}`,
+    ...(analysis.referenceScreenshot ? [`- **桌面参考截图**：\`${analysis.referenceScreenshot}\``] : []),
+    ...(analysis.fontAudit && analysis.fontAudit.isCustomWebFont
+      ? [`- **商业 / 自定义字体提示**：检测到源站使用自定义字体 \`${analysis.fontAudit.primaryFontFamily}\`，本地离线预览缺少授权字体文件时将降级至系统无衬线字体。`]
+      : []),
     '',
     '## 2. 实测核心样式映射',
     '| 语义槽位 | 实测原始值 | 转换后 HSL / 字体 | 可信度 |',
     '|---|---|---|---|',
-    `| \`--background\` | \`${analysis.measured.backgroundHex || '未测出'}\` | \`${analysis.measured.backgroundHex ? hexToHslTriplet(analysis.measured.backgroundHex) : '-'}\` | ${analysis.measured.backgroundHex ? 'measured' : 'inferred'} |`,
-    `| \`--foreground\` | \`${analysis.measured.foregroundHex || '未测出'}\` | \`${analysis.measured.foregroundHex ? hexToHslTriplet(analysis.measured.foregroundHex) : '-'}\` | ${analysis.measured.foregroundHex ? 'measured' : 'inferred'} |`,
-    `| \`--primary\` | \`${analysis.measured.primaryHex || '未测出'}\` | \`${analysis.measured.primaryHex ? hexToHslTriplet(analysis.measured.primaryHex) : '-'}\` | ${analysis.measured.primaryHex ? 'measured' : 'inferred'} |`,
+    `| \`light.--background\` | \`${analysis.measured.backgroundHex || '未测出'}\` | \`${analysis.measured.backgroundHex ? hexToHslTriplet(analysis.measured.backgroundHex) : '-'}\` | ${analysis.measured.backgroundHex ? 'measured' : 'inferred'} |`,
+    `| \`light.--foreground\` | \`${analysis.measured.foregroundHex || '未测出'}\` | \`${analysis.measured.foregroundHex ? hexToHslTriplet(analysis.measured.foregroundHex) : '-'}\` | ${analysis.measured.foregroundHex ? 'measured' : 'inferred'} |`,
+    `| \`light.--primary\` | \`${analysis.measured.primaryHex || '未测出'}\` | \`${analysis.measured.primaryHex ? hexToHslTriplet(analysis.measured.primaryHex) : '-'}\` | ${analysis.measured.primaryHex ? 'measured' : 'inferred'} |`,
+    `| \`light.--border\` | \`${analysis.measured.borderHex || '未测出'}\` | \`${analysis.measured.borderHex ? hexToHslTriplet(analysis.measured.borderHex) : '-'}\` | ${analysis.measured.borderHex ? 'measured' : 'inferred'} |`,
+    `| \`dark.--background\` | \`${analysis.measured.darkBackgroundHex || '未测出'}\` | \`${analysis.measured.darkBackgroundHex ? hexToHslTriplet(analysis.measured.darkBackgroundHex) : '-'}\` | ${analysis.measured.darkBackgroundHex ? 'measured' : 'inferred'} |`,
+    `| \`dark.--foreground\` | \`${analysis.measured.darkForegroundHex || '未测出'}\` | \`${analysis.measured.darkForegroundHex ? hexToHslTriplet(analysis.measured.darkForegroundHex) : '-'}\` | ${analysis.measured.darkForegroundHex ? 'measured' : 'inferred'} |`,
+    `| \`dark.--primary\` | \`${analysis.measured.darkPrimaryHex || '未测出'}\` | \`${analysis.measured.darkPrimaryHex ? hexToHslTriplet(analysis.measured.darkPrimaryHex) : '-'}\` | ${analysis.measured.darkPrimaryHex ? 'measured' : 'inferred'} |`,
+    `| \`--radius-control\` | \`${analysis.measured.radiusControl || '未测出'}\` | ${analysis.measured.isPillButton ? 'pill (全圆角)' : '-'} | ${analysis.measured.radiusControl ? 'measured' : 'inferred'} |`,
+    `| \`--radius-card\` | \`${analysis.measured.radiusCard || '未测出'}\` | - | ${analysis.measured.radiusCard ? 'measured' : 'inferred'} |`,
     `| \`--font-sans\` | \`${analysis.measured.fontSans || '未测出'}\` | - | ${analysis.measured.fontSans ? 'measured' : 'inferred'} |`,
+    `| \`--font-mono\` | \`${analysis.measured.fontMono || '未测出'}\` | - | ${analysis.measured.fontMono ? 'measured' : 'inferred'} |`,
     '',
     '## 3. 页面高频色值 Top 10',
     '| 排名 | Hex 色值 | 出现次数 | 饱和度 / 亮度 |',
@@ -1199,6 +1627,7 @@ function renderEvidenceMarkdown(analysis, fallbackReason = null) {
   if (analysis.layout) {
     lines.push(
       `- **壳层范式 (archetype)**：\`${analysis.layout.archetype}\``,
+      `- **顶栏高度 / 导航对齐**：\`${analysis.layout.headerHeight || '56px'}\` / \`${analysis.layout.navAlignment || 'left'}\`（顶栏搜索: \`${analysis.layout.hasHeaderSearch ? '有' : '无'}\`, 顶栏主 CTA: \`${analysis.layout.hasHeaderCta ? '有' : '无'}\`）`,
       `- **画布贴合方式 (shellSurface)**：\`${analysis.layout.shellSurface || 'flush'}\`（margin: \`${analysis.layout.mainMargin || '0px'}\`, radius: \`${analysis.layout.mainRadius || '0px'}\`, 侧栏右分割线: \`${analysis.layout.sidebarDivider ? '有' : '无'}\`）`,
       `- **视觉密度 (density)**：\`${analysis.layout.density}\``,
       `- **侧边栏宽度**：\`${analysis.layout.sidebarWidth}\``,
@@ -1308,11 +1737,12 @@ function renderThreeLayerInventories(manifest, analysis) {
   };
 }
 
-function ensureProductStorybook(packDir, productId) {
+function ensureProductStorybook(packDir, productId, defaultTheme = 'light') {
   const sbDir = path.join(packDir, '.storybook');
   const storiesDir = path.join(packDir, 'stories');
   fs.mkdirSync(sbDir, { recursive: true });
   fs.mkdirSync(storiesDir, { recursive: true });
+  const sbDefaultTheme = defaultTheme === 'dark' ? 'Dark' : 'Light';
 
   const mainPath = path.join(sbDir, 'main.ts');
   if (!fs.existsSync(mainPath)) {
@@ -1395,7 +1825,7 @@ const preview: Preview = {
         Light: "",
         Dark: "dark",
       },
-      defaultTheme: "Light",
+      defaultTheme: "${sbDefaultTheme}",
     }),
   ],
 };
@@ -1404,6 +1834,12 @@ export default preview;
 `,
       'utf8'
     );
+  } else {
+    const prevText = fs.readFileSync(previewPath, 'utf8');
+    const updatedText = prevText.replace(/defaultTheme:\s*"(?:Light|Dark)"/, `defaultTheme: "${sbDefaultTheme}"`);
+    if (updatedText !== prevText) {
+      fs.writeFileSync(previewPath, updatedText, 'utf8');
+    }
   }
   return { sbDir, storiesDir, productId };
 }
@@ -1536,7 +1972,12 @@ async function onboardProduct(options = {}) {
         'required.light.--foreground': 'inferred',
         'required.light.--primary': 'inferred',
         'required.light.--primary-foreground': 'inferred',
+        'required.dark.--background': 'inferred',
+        'required.dark.--foreground': 'inferred',
+        'required.dark.--primary': 'inferred',
+        'required.dark.--primary-foreground': 'inferred',
         'required.fonts.--font-sans': 'inferred',
+        'defaults.layout.--radius-control': 'inferred',
       },
       files: {
         tokens: 'tokens.json',
@@ -1575,10 +2016,11 @@ async function onboardProduct(options = {}) {
     urlResult: null,
   };
 
-  // 2. 通道 A：URL 同源整站实测抓取
+  // 2. 通道 A：URL 同源整站实测抓取（含 Headless 浏览器渲染态实测与截图）
   let latestUrlAnalysis = null;
   if (url) {
-    const res = await urlFetchFn(url, { crawl, maxPages });
+    const screenshotPath = path.join(sourceDir, 'reference-desktop.png');
+    const res = await urlFetchFn(url, { crawl, maxPages, screenshotPath });
     mergeReport.urlResult = res;
 
     if (res.ok && res.analysis) {
@@ -1592,6 +2034,7 @@ async function onboardProduct(options = {}) {
             {
               crawledAt: todayStr(),
               entryUrl: url,
+              probeMode: a.probeMode || 'static-fallback',
               layout: a.layout || null,
               pageCount: a.sitePages.length,
               pages: a.sitePages,
@@ -1632,6 +2075,36 @@ async function onboardProduct(options = {}) {
       if (a.layout) {
         manifest.layout = a.layout;
       }
+      if (a.defaultTheme) {
+        manifest.defaultTheme = a.defaultTheme;
+      }
+      if (a.defaultLocale && (!update || !manifest.defaultLocale || manifest.defaultLocale === 'zh-CN')) {
+        manifest.defaultLocale = a.defaultLocale;
+      }
+      if (a.brandLogo && a.brandLogo.kind === 'inline-svg' && a.brandLogo.rawSvgs.length > 0) {
+        let singleSvgContent = a.brandLogo.rawSvgs[0];
+        if (a.brandLogo.rawSvgs.length > 1) {
+          const gap = 8;
+          const items = a.brandLogo.rawSvgs.map((raw) => {
+            const wMatch = raw.match(/\bwidth=["']([\d.]+)["']/i);
+            const hMatch = raw.match(/\bheight=["']([\d.]+)["']/i);
+            const w = wMatch ? Math.max(1, Math.round(parseFloat(wMatch[1]))) : 32;
+            const h = hMatch ? Math.max(1, Math.round(parseFloat(hMatch[1]))) : 24;
+            return { raw, w, h };
+          });
+          const totalW = items.reduce((acc, it, idx) => acc + it.w + (idx > 0 ? gap : 0), 0);
+          const maxH = Math.max(...items.map((it) => it.h));
+          let cursorX = 0;
+          const positioned = items.map((it) => {
+            const y = Math.round((maxH - it.h) / 2);
+            const nested = it.raw.replace(/^<svg\b/i, `<svg x="${cursorX}" y="${y}"`);
+            cursorX += it.w + gap;
+            return nested;
+          });
+          singleSvgContent = `<svg xmlns="http://www.w3.org/2000/svg" width="${totalW}" height="${maxH}" viewBox="0 0 ${totalW} ${maxH}" fill="none">${positioned.join('')}</svg>`;
+        }
+        fs.writeFileSync(path.join(sourceDir, 'brand-logo.svg'), singleSvgContent + '\n', 'utf8');
+      }
       if (!summary && a.description && !update) {
         manifest.summary = a.description;
       }
@@ -1640,6 +2113,8 @@ async function onboardProduct(options = {}) {
       }
 
       const urlUpdates = {};
+      const inferredUpdates = {};
+
       if (a.measured.backgroundHex) {
         urlUpdates['required.light.--background'] = hexToHslTriplet(a.measured.backgroundHex);
       }
@@ -1662,26 +2137,53 @@ async function onboardProduct(options = {}) {
         urlUpdates['optional.light.--surface-panel'] = panelHsl;
         urlUpdates['optional.light.--surface-subtle'] = panelHsl;
         urlUpdates['optional.light.--muted'] = panelHsl;
+        urlUpdates['optional.light.--secondary'] = panelHsl;
+        urlUpdates['optional.light.--accent'] = panelHsl;
+        if (!a.measured.sidebarBgHex) urlUpdates['optional.light.--sidebar-bg'] = panelHsl;
+      } else if (a.measured.backgroundHex) {
+        // 未测出独立表面色时，按纯中性灰派生（彻底避免混入预设冷蓝灰）
+        inferredUpdates['optional.light.--surface-subtle'] = '0 0% 98%';
+        inferredUpdates['optional.light.--surface-panel'] = '0 0% 96%';
+        inferredUpdates['optional.light.--muted'] = '0 0% 96%';
+        inferredUpdates['optional.light.--secondary'] = '0 0% 96%';
+        inferredUpdates['optional.light.--accent'] = '0 0% 96%';
+        inferredUpdates['optional.light.--sidebar-bg'] = '0 0% 98%';
       }
       if (a.measured.mutedFgHex) {
         urlUpdates['optional.light.--muted-foreground'] = hexToHslTriplet(a.measured.mutedFgHex);
+      } else if (a.measured.foregroundHex) {
+        inferredUpdates['optional.light.--muted-foreground'] = '0 0% 42%';
       }
       if (a.measured.borderHex) {
         const borderHsl = hexToHslTriplet(a.measured.borderHex);
         urlUpdates['optional.light.--border'] = borderHsl;
         urlUpdates['optional.light.--border-hairline'] = borderHsl;
         urlUpdates['optional.light.--input'] = borderHsl;
+      } else if (a.measured.backgroundHex) {
+        inferredUpdates['optional.light.--border'] = '0 0% 90%';
+        inferredUpdates['optional.light.--border-hairline'] = '0 0% 90%';
+        inferredUpdates['optional.light.--input'] = '0 0% 90%';
       }
+
+      // 暗色模式：实测项标为 measured；未测出项基于实测品牌主色与纯中性暗底派生（绝不回退预设冷蓝）并诚实标为 inferred
       if (a.measured.darkBackgroundHex) {
         urlUpdates['required.dark.--background'] = hexToHslTriplet(a.measured.darkBackgroundHex);
+      } else {
+        inferredUpdates['required.dark.--background'] = '0 0% 8%';
       }
       if (a.measured.darkForegroundHex) {
         urlUpdates['required.dark.--foreground'] = hexToHslTriplet(a.measured.darkForegroundHex);
+      } else {
+        inferredUpdates['required.dark.--foreground'] = '0 0% 96%';
       }
       if (a.measured.darkPrimaryHex) {
         const dpHsl = hexToHslTriplet(a.measured.darkPrimaryHex);
         urlUpdates['required.dark.--primary'] = dpHsl;
         urlUpdates['required.dark.--primary-foreground'] = pickContrastForeground(dpHsl);
+      } else if (a.measured.primaryHex) {
+        const pHsl = hexToHslTriplet(a.measured.primaryHex);
+        inferredUpdates['required.dark.--primary'] = pHsl;
+        inferredUpdates['required.dark.--primary-foreground'] = pickContrastForeground(pHsl);
       }
       if (a.measured.darkSidebarBgHex) {
         urlUpdates['optional.dark.--sidebar-bg'] = hexToHslTriplet(a.measured.darkSidebarBgHex);
@@ -1694,18 +2196,41 @@ async function onboardProduct(options = {}) {
         urlUpdates['optional.dark.--surface-panel'] = dPanelHsl;
         urlUpdates['optional.dark.--surface-subtle'] = dPanelHsl;
         urlUpdates['optional.dark.--muted'] = dPanelHsl;
+        urlUpdates['optional.dark.--secondary'] = dPanelHsl;
+        urlUpdates['optional.dark.--accent'] = dPanelHsl;
+        if (!a.measured.darkSidebarBgHex) urlUpdates['optional.dark.--sidebar-bg'] = dPanelHsl;
+      } else {
+        inferredUpdates['optional.dark.--surface-panel'] = '0 0% 13%';
+        inferredUpdates['optional.dark.--surface-subtle'] = '0 0% 11%';
+        inferredUpdates['optional.dark.--muted'] = '0 0% 14%';
+        inferredUpdates['optional.dark.--secondary'] = '0 0% 15%';
+        inferredUpdates['optional.dark.--accent'] = '0 0% 15%';
+        inferredUpdates['optional.dark.--sidebar-bg'] = '0 0% 10%';
       }
       if (a.measured.darkMutedFgHex) {
         urlUpdates['optional.dark.--muted-foreground'] = hexToHslTriplet(a.measured.darkMutedFgHex);
+      } else {
+        inferredUpdates['optional.dark.--muted-foreground'] = '0 0% 64%';
       }
       if (a.measured.darkBorderHex) {
         const dBorderHsl = hexToHslTriplet(a.measured.darkBorderHex);
         urlUpdates['optional.dark.--border'] = dBorderHsl;
         urlUpdates['optional.dark.--border-hairline'] = dBorderHsl;
         urlUpdates['optional.dark.--input'] = dBorderHsl;
+      } else {
+        inferredUpdates['optional.dark.--border'] = '0 0% 22%';
+        inferredUpdates['optional.dark.--border-hairline'] = '0 0% 22%';
+        inferredUpdates['optional.dark.--input'] = '0 0% 22%';
       }
+
       if (a.measured.radius) {
         urlUpdates['defaults.light.--radius'] = a.measured.radius;
+      }
+      if (a.measured.radiusControl) {
+        urlUpdates['defaults.layout.--radius-control'] = a.measured.radiusControl;
+      }
+      if (a.measured.radiusCard) {
+        urlUpdates['defaults.layout.--radius-card'] = a.measured.radiusCard;
       }
       if (a.measured.radiusChip) urlUpdates['defaults.layout.--radius-chip'] = a.measured.radiusChip;
       if (a.measured.radiusPanel) urlUpdates['defaults.layout.--radius-panel'] = a.measured.radiusPanel;
@@ -1714,8 +2239,11 @@ async function onboardProduct(options = {}) {
       if (a.measured.controlHeight) urlUpdates['defaults.layout.--control-height'] = a.measured.controlHeight;
       if (a.measured.buttonHeight) urlUpdates['defaults.layout.--button-height'] = a.measured.buttonHeight;
       if (a.measured.toolbarHeight) urlUpdates['defaults.layout.--toolbar-height'] = a.measured.toolbarHeight;
-      if (a.layout && a.layout.sidebarWidth) urlUpdates['defaults.layout.--sidebar-width'] = a.layout.sidebarWidth;
-      if (a.layout && a.layout.mainMargin) urlUpdates['defaults.layout.--shell-main-margin'] = a.layout.mainMargin;
+      // 仅当真正测出侧边栏宽度/画布外边距时才标为 measured，不再把默认值虚标为 measured
+      if (a.measured.sidebarWidthMeasured) urlUpdates['defaults.layout.--sidebar-width'] = a.measured.sidebarWidthMeasured;
+      if (a.layout && a.layout.mainMargin && a.layout.mainMargin !== '0px') {
+        urlUpdates['defaults.layout.--shell-main-margin'] = a.layout.mainMargin;
+      }
       if (a.measured.emphasisWeight) urlUpdates['defaults.layout.--font-weight-emphasis'] = a.measured.emphasisWeight;
       if (a.measured.mediumWeight) urlUpdates['defaults.layout.--font-weight-medium'] = a.measured.mediumWeight;
       if (a.measured.textMicro) urlUpdates['defaults.layout.--text-micro'] = a.measured.textMicro;
@@ -1729,6 +2257,7 @@ async function onboardProduct(options = {}) {
       if (a.measured.durationPanel) urlUpdates['defaults.layout.--duration-panel'] = a.measured.durationPanel;
       if (a.measured.easeSmooth) urlUpdates['defaults.layout.--ease-smooth'] = a.measured.easeSmooth;
       if (a.measured.fontSans) urlUpdates['required.fonts.--font-sans'] = a.measured.fontSans;
+      if (a.measured.fontMono) urlUpdates['required.fonts.--font-mono'] = a.measured.fontMono;
       if (a.measured.fontSerif) urlUpdates['required.fonts.--font-serif'] = a.measured.fontSerif;
 
       // 组件级实测样式探针结果自动写入 Foundations 对应槽位
@@ -1757,10 +2286,22 @@ async function onboardProduct(options = {}) {
       manifest.sources.push({
         type: 'url',
         trustLevel: 'measured',
-        label: `线上网址实测 (${url})`,
+        label: `线上网址实测 (${url}) [${a.probeMode || 'static-fallback'}]`,
         url,
         capturedAt: todayStr(),
       });
+
+      // 先写入基于源站派生的 inferred 兜底（同级可替换 preset 的冷蓝灰默认值，但不覆盖已有 measured/official/human）
+      if (Object.keys(inferredUpdates).length > 0) {
+        mergeTokenUpdates({
+          tokens,
+          manifest,
+          updates: inferredUpdates,
+          incomingTrust: 'inferred',
+          sourceLabel: `源站同色系派生兜底 (${url})`,
+          forceOverride: false,
+        });
+      }
 
       const r = mergeTokenUpdates({
         tokens,
@@ -1773,6 +2314,26 @@ async function onboardProduct(options = {}) {
       mergeReport.applied.push(...r.applied);
       mergeReport.skipped.push(...r.skipped);
       mergeReport.conflicts.push(...r.conflicts);
+
+      // 诚实记录需要人工确认的事项到 OPEN-QUESTIONS.md
+      if (a.browserFallbackReason) {
+        openQuestions.push({
+          role: '工程 / 设计师',
+          question: `本次建档未启用 Headless 浏览器渲染态实测（${a.browserFallbackReason}），颜色、圆角与顶栏布局均基于静态解析，建议在有本机 Chrome 环境下重跑建档或人工复核。`,
+        });
+      }
+      if (a.fontAudit && a.fontAudit.isCustomWebFont) {
+        openQuestions.push({
+          role: 'UI/UX 设计师 / 法务',
+          question: `源站正文字体为商业或自定义外链字体 \`${a.fontAudit.primaryFontFamily}\`；离线预览与本地 Storybook 无源站字体文件时将自动降级为系统无衬线字体，请确认字体授权、补充自托管 \`@font-face\` 或指定开源替代字体。`,
+        });
+      }
+      if (!a.measured.darkBackgroundHex || !a.measured.darkPrimaryHex) {
+        openQuestions.push({
+          role: 'UI/UX 设计师',
+          question: `暗色模式部分核心 Token（如 \`dark.--primary\` 或 \`dark.--background\`）未能直接从源站实测，当前已按品牌主色与纯中性暗底派生（标记为 \`inferred\`），请确认后执行 \`--update --trust human\` 锁定。`,
+        });
+      }
     } else {
       fs.writeFileSync(
         path.join(sourceDir, 'evidence.md'),
@@ -1843,25 +2404,33 @@ async function onboardProduct(options = {}) {
   }
 
   // 5. 生成/补充 domain.md、rules.md、blocks/README.md
+  const isEnglishProduct = /^en\b/i.test(manifest.defaultLocale || '');
+  const isFinanceCategory = /finance|billing|ledger|erp|crm|account/i.test(`${manifest.category || ''} ${manifest.summary || ''}`);
   if (!fs.existsSync(domainPath)) {
     let domainContent = '';
     if (domainFile && fs.existsSync(domainFile)) {
       domainContent = fs.readFileSync(domainFile, 'utf8');
     } else {
+      const numericRule = isFinanceCategory
+        ? '- 金额、单价与配额统一使用千分位与两位小数（如 `¥ 12,450.00`），表格中必须右对齐等宽字体。'
+        : isEnglishProduct
+          ? '- Keep UI copy in English matching the source product; format counts/metrics cleanly with tabular monospace alignment (`font-mono tabular-nums`).'
+          : '- 表格中的计数、指标与配额数值统一右对齐并使用等宽字体（`font-mono tabular-nums`）。';
       domainContent = [
         `# ${manifest.name} — 业务词典与领域语境 (domain.md)`,
         '',
         `> 产品简介：${manifest.summary}`,
+        `> 默认语言：\`${manifest.defaultLocale || 'zh-CN'}\` | 默认主题：\`${manifest.defaultTheme || 'light'}\``,
         notes ? `> 补充背景：${notes}` : '> 提示：请产品经理与运营随时补充真实业务术语、状态流转与真实数据样例，让 AI 画出来的页面更懂业务。',
         '',
         '## 核心业务术语与字段',
         '| 术语 / 字段 | 业务含义与真实样例 |',
         '|---|---|',
-        '| 核心实体 | （待产品经理补充：例如“工单 / 账单 / 合同 / 模型端点”） |',
-        '| 常见状态 | （待补充：例如“草稿 / 审批中 / 已生效 / 已作废”） |',
+        '| 核心实体 | （待产品经理补充：例如“Skill / Pack / Author / Workspace”） |',
+        '| 常见状态 | （待补充：例如“Active / Draft / Verified / Deprecated”） |',
         '',
         '## 运营与文案约束',
-        '- 金额、单价与配额统一使用千分位与两位小数（如 `¥ 12,450.00`），表格中必须右对齐等宽字体。',
+        numericRule,
         '- 严禁编造虚假性能或商业指标（如“10× 提速”“99.99% 满意度”）。',
         '',
       ].join('\n');
@@ -1877,6 +2446,22 @@ async function onboardProduct(options = {}) {
   }
 
   if (!fs.existsSync(rulesPath)) {
+    const detectedTheme = manifest.defaultTheme || 'light';
+    const primaryHsl = (detectedTheme === 'dark' ? tokens.required?.dark?.['--primary'] : tokens.required?.light?.['--primary']) || '';
+    const isNeutralBrand = getHslMetrics(primaryHsl).s <= 15;
+    const layoutInfo = manifest.layout || {};
+    const extraRules = [];
+    if (detectedTheme === 'dark') {
+      extraRules.push('- **默认暗色主题**：本产品原生默认采用 Dark 主题（`defaultTheme: "dark"`），页面与预览默认以暗色表面呈现，严禁回退为浅色主题或捏造非档案色值。');
+    }
+    if (isNeutralBrand) {
+      extraRules.push('- **高对比中性品牌约束**：本产品主色为极简高对比中性色，严禁私自引入橙色、蓝色等高饱和装饰色或强行在顶栏塞入彩色 Primary 按钮。');
+    } else {
+      extraRules.push('- **品牌主色约束**：全页唯一 Primary 主按钮严格使用本档案 `tokens.json` 编译出的 `bg-primary text-primary-foreground`，禁止硬写其他色阶。');
+    }
+    if (layoutInfo.archetype === 'top-only') {
+      extraRules.push(`- **纯顶栏壳层复刻**：必须直接复用 \`ProductAppShell\` 与 \`ProductBrandLogo\`，保持顶部导航菜单${layoutInfo.navAlignment === 'right' ? '靠右对齐' : layoutInfo.navAlignment === 'center' ? '居中对齐' : '靠左对齐'}，严禁手写侧边栏或字母方块占位 Logo。`);
+    }
     const rulesContent = [
       `# ${manifest.name} — 产品专属规矩 (rules.md)`,
       '',
@@ -1884,7 +2469,7 @@ async function onboardProduct(options = {}) {
       '> 平时验收发现 AI 哪条细节画得不对，运行 `node scripts/evolve-pack.js add-rule` 即可沉淀进来，以后永不再犯。',
       '',
       '## 专属视觉与交互规矩',
-      '- **品牌主色约束**：全页唯一 Primary 主按钮严格使用本档案 `tokens.json` 编译出的 `bg-primary text-primary-foreground`，禁止硬写其他色阶。',
+      ...extraRules,
       '',
     ].join('\n');
     fs.writeFileSync(rulesPath, rulesContent, 'utf8');
@@ -1910,11 +2495,12 @@ async function onboardProduct(options = {}) {
     fs.writeFileSync(templatesReadmePath, inventories.templatesMd, 'utf8');
   }
 
-  ensureProductStorybook(packDir, id);
+  ensureProductStorybook(packDir, id, manifest.defaultTheme || 'light');
   const effectiveAudit =
     (latestUrlAnalysis && latestUrlAnalysis.catalogAudit) ||
     auditAgainstStandardCatalog([], [], '');
   const scaffoldResult = scaffoldProductLayers(packDir, manifest, latestUrlAnalysis, {
+    force: Boolean(latestUrlAnalysis && forceOverride),
     catalogAudit: effectiveAudit,
   });
   manifest.files = {
@@ -1922,18 +2508,33 @@ async function onboardProduct(options = {}) {
     tokens: 'tokens.json',
     domain: 'domain.md',
     rules: 'rules.md',
+    brandLogo: 'components/brand-logo.tsx',
     components: 'components/README.md',
     blocks: 'blocks/README.md',
     templates: 'templates/README.md',
     siteMap: 'source/site-map.json',
     storybook: '.storybook',
+    ...(latestUrlAnalysis && latestUrlAnalysis.referenceScreenshot
+      ? { referenceScreenshot: latestUrlAnalysis.referenceScreenshot }
+      : {}),
   };
 
-  // 6. 状态、变更日志、冲突单与待确认单
+  // 6. 状态、变更日志、冲突单与待确认单（严格门禁：未实测核心项或存在阻塞性待确认项绝不虚标 verified）
   manifest.updatedAt = todayStr();
-  const inferredCount = Object.values(manifest.provenance || {}).filter((v) => v === 'inferred').length;
-  if (inferredCount === 0 && manifest.status === 'draft') {
+  const inferredEntries = Object.entries(manifest.provenance || {}).filter(([, v]) => v === 'inferred');
+  const inferredCount = inferredEntries.length;
+  const hasBlockingOpenQuestions = openQuestions.some(
+    (q) => q.role.includes('设计师') || q.role.includes('工程') || q.role.includes('法务')
+  );
+  if (inferredCount === 0 && !hasBlockingOpenQuestions && manifest.status === 'draft') {
     manifest.status = 'verified';
+  } else if (inferredCount > 0 || hasBlockingOpenQuestions) {
+    // 若仍存在未实测项或关键设计待确认项，诚实保持 draft
+    if (manifest.status === 'verified' && !forceOverride) {
+      // 保留既有人工已核验档案的状态，避免增量扫描误降级
+    } else if (!update) {
+      manifest.status = 'draft';
+    }
   }
   if (update) {
     manifest.changelog = manifest.changelog || [];
@@ -1945,9 +2546,14 @@ async function onboardProduct(options = {}) {
   }
 
   if (inferredCount > 0) {
+    const inferredPreview = inferredEntries
+      .slice(0, 6)
+      .map(([k]) => `\`${k}\``)
+      .join('、');
+    const extraSuffix = inferredCount > 6 ? ` 等共 ${inferredCount} 项` : '';
     openQuestions.push({
       role: 'UI/UX 设计师',
-      question: `当前仍有 ${inferredCount} 项基础样式处于“AI/预设临时推断 (inferred)”状态，建议确认品牌主色与主字体后执行 \`--update --trust human\` 锁定。`,
+      question: `当前仍有 ${inferredCount} 项样式处于“AI/预设临时推断 (inferred)”状态（${inferredPreview}${extraSuffix}），建议确认后执行 \`--update --trust human\` 锁定。`,
     });
   }
 

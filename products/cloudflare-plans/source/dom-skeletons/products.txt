@@ -1,0 +1,50 @@
+<div>
+<div>
+<div></div>
+<div></div>
+</div>
+<div>
+<icon>
+<div></div>
+<div></div>
+</div>
+</div>
+<div>
+<header>
+<div></div>
+<div>
+<div>
+<a aria-label="Cloudflare logo" href="/">
+<icon>
+<div>
+<icon>
+</div>
+</a>
+</div>
+<div>
+<astro-island><div><div><nav aria-label="Main navigation"><div><div><div></div><a aria-expanded="false" aria-haspopup="true" href="/products/">Products<icon></a><a aria-expanded="false" aria-haspopup="true" href="/solutions/">Solutions<icon></a><a aria-expanded="false" aria-haspopup="true" href="/resource-hub/">Resources<icon></a><a href="/plans/">Pricing</a></div></div></nav></div></div></astro-island>
+</div>
+<div>
+<div>
+<div>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/login">Login</a>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/"> Dashboard </a>
+<a data-slot="button" type="button" href="/resource/contact-enterprise-sales/">Contact sales</a>
+<button aria-label="Search Cloudflare" data-slot="button" type="button">
+<icon>
+</button>
+</div>
+</div>
+<div>
+<a data-slot="button" href="https://dash.cloudflare.com/sign-up">Start building</a>
+<a data-slot="button" href="https://dash.cloudflare.com/"> Dashboard </a>
+<astro-island><div><a data-slot="button" href="https://dash.cloudflare.com/login">Login</a></div><div><button aria-label="Search Cloudflare" data-slot="button" type="button"><icon></button></div><button aria-expanded="false" aria-label="Open menu" data-slot="button" type="button"><span data-state="a"><span><icon></span><span><icon></span></span></button></astro-island>
+</div>
+</div>
+</div>
+</header>
+</div>
+<main>
+<div>
+<astro-island><div><section><div></div><div><div><icon></div><header><div><h2 type="text">Cloudflare Products</h2><div><p type="text">Everything you need to build, deploy, and scale applications on Cloudflare&#x27;s global network.</p></div></div><nav aria-label="Product category filter"><div><div><div data-slot="mobile-tab-select"><div><button role="combobox" aria-expanded="false" aria-label="Product category filter" data-slot="select-trigger" data-state="closed" type="button"><span data-slot="select-value"><span>All Products</span></span><icon></button><select></select></div></div><div><div><div><div role="tablist" aria-label="Product category filter"><div><div></div><button role="tab" aria-label="All Products tab" type="button">All Products</button><button role="tab" aria-label="Compute tab" type="button">Compute</button><button role="tab" aria-label="Storage tab" type="button">Storage</button><button role="tab" aria-label="AI tab" type="button">AI</button><button role="tab" aria-label="Media tab" type="button">Media</button><button role="tab" aria-label="Security tab" type="button">Security</button><button role="tab" aria-label="Network tab" type="button">Network</button><button role="tab" aria-label="SASE / Zero Trust tab" type="button">SASE / Zero Trust</button><div><span>All Products</span><span>Compute</span><span>Storage</span><span>AI</span><span>Media</span><span>Security</span><span>Network</span><span>SASE / Zero Trust</span></div></div></div></div></div></div></div></div></nav></header></div></section><section><div><figure><figcaption>Compute</figcaption><div><div><div><div><div></div><div></div><div></div><div></div></div><a href="/products/browser-run/"><icon><p><strong>Browser Run</strong></p><p>Automated browsers</p></a></div><div><div><div></div><div></div></div><a href="/products/pages/"><icon><p><strong>Cloudflare Pages</strong></p><p>Build &amp; deploy frontend sites</p></a></div><div><div><div></div><div></div></div><a href="/products/containers/"><icon><p><strong>Containers</strong></p><p>Any language, anywhere</p></a></div><div><div><div></div><div></div></div><a href="/products/durable-objects/"><icon><p><strong>Durable Objects</strong></p><p>Stateful compute</p></a></div><div><div><div></div><div></div></div><a href="/products/email-service/"><icon><p><strong>Email Service</strong></p><p>Send and receive email</p></a></div><div><div><div></div></div><a href="/products/sandboxes/"><icon><p><strong>Sandboxes</strong></p><p>Secure code execution</p></a></div><div><div><div></div></div><a href="/products/workers/"><icon><p><strong>Workers</strong></p><p>Global serverless functions</p></a></div><div><div><div></div></div><a href="/products/workers-for-platforms/"><icon><p><strong>Workers for Platforms</strong></p><p>Programmable Platform Solutions</p></a></div><div><div><div></div><div></div></div><a href="/products/workers-observability/"><icon><p><strong>Workers Observability</strong></p><p>First-party observability for Workers</p></a></div><div><div><div></div></div><a href="/products/workflows/"><icon><p><strong>Workflows</strong></p><p>Process orchestration</p></a></div><div><div><div></div></div></div><div><div><div></div></div></div></div></div></figure><figure><figcaption>Storage</figcaption><div><div><div><div><div></div><div></div><div></div><div></div></div><a href="/products/artifacts/"><icon><p><strong>Artifacts</strong></p><p>Git-native versioned storage</p></a></div><div><div><div></div><div></div></div><a href="/products/data-platform/"><icon><p><strong>Basin</strong></p><p>Ingest, catalog &amp; query data</p></a></div><div><div><div></div><div></div></div><a href="/products/cache-reserve/"><icon><p><strong>Cache Reserve</strong></p><p>Persistent caching for static content</p></a></div><div><div><div></div><div></div></div><a href="/products/d1/"><icon><p><strong>D1</strong></p><p>Serverless SQL</p></a></div><div><div><div></div><div></div></div><a href="/products/hyperdrive/"><icon><p><strong>Hyperdrive</strong></p><p>Global databases</p></a></div><div><div><div></div></div><a href="/products/k2/"><icon><p><strong>K2</strong></p><p>Publish and subscribe to durable, ordered event streams</p></a></div><div><div><div></div></div><a href="/products/kv/"><icon><p><strong>KV</strong></p><p>Ultra-fast key-value storage</p></a></div><div><div><div></div></div><a hre
+<!-- truncated -->

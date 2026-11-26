@@ -1,0 +1,175 @@
+<div>
+<div>
+<div></div>
+<div></div>
+</div>
+<div>
+<icon>
+<div></div>
+<div></div>
+</div>
+</div>
+<div>
+<header>
+<div></div>
+<div>
+<div>
+<a aria-label="Cloudflare logo" href="/">
+<icon>
+<div>
+<icon>
+</div>
+</a>
+</div>
+<div>
+<astro-island><div><div><nav aria-label="Main navigation"><div><div><div></div><a aria-expanded="false" aria-haspopup="true" href="/products/">Products<icon></a><a aria-expanded="false" aria-haspopup="true" href="/solutions/">Solutions<icon></a><a aria-expanded="false" aria-haspopup="true" href="/resource-hub/">Resources<icon></a><a href="/plans/">Pricing</a></div></div></nav></div></div></astro-island>
+</div>
+<div>
+<div>
+<div>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/login">Login</a>
+<a data-slot="button" type="navigation" href="https://dash.cloudflare.com/"> Dashboard </a>
+<a data-slot="button" type="button" href="/resource/contact-enterprise-sales/">Contact sales</a>
+<button aria-label="Search Cloudflare" data-slot="button" type="button">
+<icon>
+</button>
+</div>
+</div>
+<div>
+<a data-slot="button" href="https://dash.cloudflare.com/sign-up">Start building</a>
+<a data-slot="button" href="https://dash.cloudflare.com/"> Dashboard </a>
+<astro-island><div><a data-slot="button" href="https://dash.cloudflare.com/login">Login</a></div><div><button aria-label="Search Cloudflare" data-slot="button" type="button"><icon></button></div><button aria-expanded="false" aria-label="Open menu" data-slot="button" type="button"><span data-state="a"><span><icon></span><span><icon></span></span></button></astro-island>
+</div>
+</div>
+</div>
+</header>
+</div>
+<main>
+<div>
+<section>
+<div></div>
+<div>
+<div><icon></div>
+<header>
+<h2 type="text"> Cloudflare Resources </h2>
+<div>
+<p type="text"> Find the docs, guides, and learning materials to design, ship, and scale on Cloudflare. </p>
+</div>
+</header>
+</div>
+</section>
+<section>
+<div>
+<div>
+<div>
+<div><div></div><div></div><div></div><div></div></div>
+<a aria-label="See resource about Developer Documentation" href="https://developers.cloudflare.com/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Developer Documentation</strong>
+</p>
+<p type="text">
+<astro-island><span>Product docs, tutorials, and examples for every Cloudflare service.</span></astro-island>
+</p>
+<a aria-label="See resource about Developer Documentation" data-slot="button" type="text" href="https://developers.cloudflare.com/">See resource<icon></a>
+</div>
+</div><div>
+<a aria-label="See resource about API Reference" href="https://developers.cloudflare.com/api/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>API Reference</strong>
+</p>
+<p type="text">
+<astro-island><span>Endpoints, schemas, and auth details for Cloudflare APIs.</span></astro-island>
+</p>
+<a aria-label="See resource about API Reference" data-slot="button" type="text" href="https://developers.cloudflare.com/api/">See resource<icon></a>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<a aria-label="See resource about Blog" href="/blog/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Blog</strong>
+</p>
+<p type="text">
+<astro-island><span>Product updates, launch posts, and technical deep dives.</span></astro-island>
+</p>
+<a aria-label="See resource about Blog" data-slot="button" type="text" href="/blog/">See resource<icon></a>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<a aria-label="See resource about Engineering Blog" href="https://blog.cloudflare.com/tag/engineering"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Engineering Blog</strong>
+</p>
+<p type="text">
+<astro-island><span>Implementation details and behind-the-scenes engineering stories.</span></astro-island>
+</p>
+<a aria-label="See resource about Engineering Blog" data-slot="button" type="text" href="https://blog.cloudflare.com/tag/engineering">See resource<icon></a>
+</div>
+</div><div>
+<a aria-label="See resource about Case Studies" href="/case-studies/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Case Studies</strong>
+</p>
+<p type="text">
+<astro-island><span>How teams use Cloudflare in production across industries.</span></astro-island>
+</p>
+<a aria-label="See resource about Case Studies" data-slot="button" type="text" href="/case-studies/">See resource<icon></a>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<a aria-label="See resource about Learning Center" href="/learning/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Learning Center</strong>
+</p>
+<p type="text">
+<astro-island><span>Concept explainers and practical guides for modern web architecture.</span></astro-island>
+</p>
+<a aria-label="See resource about Learning Center" data-slot="button" type="text" href="/learning/">See resource<icon></a>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<a aria-label="See resource about Press" href="/press/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Press</strong>
+</p>
+<p type="text">
+<astro-island><span>Company announcements, newsroom updates, and media resources.</span></astro-island>
+</p>
+<a aria-label="See resource about Press" data-slot="button" type="text" href="/press/">See resource<icon></a>
+</div>
+</div><div>
+<a aria-label="See resource about Events" href="/events/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Events</strong>
+</p>
+<p type="text">
+<astro-island><span>Upcoming talks, webinars, and in-person sessions from Cloudflare.</span></astro-island>
+</p>
+<a aria-label="See resource about Events" data-slot="button" type="text" href="/events/">See resource<icon></a>
+</div>
+</div><div>
+<div><div></div><div></div><div></div><div></div></div>
+<a aria-label="See resource about Community" href="https://community.cloudflare.com/"></a>
+<div>
+<span type="icon"><icon></span>
+<p type="text">
+<strong>Community</strong>
+</p>
+<p type="text">
+<astro-island><sp
+<!-- truncated -->

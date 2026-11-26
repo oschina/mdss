@@ -200,7 +200,7 @@ export const Default: StoryObj = {
         </div>
         <div className="rounded-md border border-border p-3">
           <div className="font-mono text-[11px] text-muted-foreground">--font-mono</div>
-          <div className="mt-1 font-mono text-[15px] tabular-nums">$128,400.00 · CT-1021</div>
+          <div className="mt-1 font-mono text-[15px] tabular-nums">$128,400.00 · REC-1021</div>
         </div>
       </div>
       <div className="divide-y divide-border rounded-md border border-border">
