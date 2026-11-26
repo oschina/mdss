@@ -92,3 +92,34 @@ node scripts/evolve-pack.js audit --all
 - 哪些产品还有未处理的冲突单（`CONFLICT-REVIEW.md`）或待确认清单（`OPEN-QUESTIONS.md`）；
 - 哪些产品还有较多 `inferred` 临时推断样式待设计师确认；
 - 哪些私有样式槽位已经在 **2 个及以上不同产品**里共同出现，值得提拔进通用底座 `core/` 让所有新产品一起受益！
+
+---
+
+## 三、产品档案版本管理、一键回退与团队权限管控
+
+当团队所有人都能用 Agent 沉淀和更新产品档案时，MDSS 提供**“本地自动快照后悔药 + Git 原生权限护栏”**双层防线：
+
+### 1. 本地写前自动快照与一键回退（防误操作、随时反悔）
+- **写前自动备份**：每次运行 `evolve-pack.js` 的写入命令（`promote-*` / `add-rule` / `add-block` / `add-term`）前，系统都会自动将改动前的文件备份至 `products/<id>/.history/`（默认保留最近 20 份，已加入 `.gitignore` 不污染主仓库），并自动递增 `manifest.json` 的语义化版本号（新增资产升次版本 `1.0.0 → 1.1.0`，更新/微调升修订号 `1.0.0 → 1.0.1`）。
+- **两句命令查看历史与一键回退**：
+  ```bash
+  # 查看产品档案当前版本、变更记录与本地可回退快照
+  node scripts/evolve-pack.js history --product finledger
+
+  # 一键回退到最近一次操作前（或指定 --to <快照ID>）
+  # 回退前会自动对当前状态打 pre-rollback 快照，所以回退本身也能反悔！
+  node scripts/evolve-pack.js rollback --product finledger [--to <snapshotId>]
+  ```
+
+### 2. 团队协作权限护栏（`CODEOWNERS` + PR 自动门禁 + `--propose` 分支模式）
+- **按产品分权审批**：在仓库 `.github/CODEOWNERS` 中为每个产品目录指定档案 Owner（如 `/products/finledger/ @设计负责人 @前端负责人`），并在 GitHub 开启 `main` 分支保护（要求 PR + Owner 审批 + CI 检查通过）。
+- **PR 自动质检**：仓库内置 `.github/workflows/mdss-check.yml`，每次 PR 修改 `products/**`、`core/**` 或 `scripts/**` 时自动运行全仓校验与回归测试。
+- **提案分支模式（`--propose`）**：团队成员在任意入库命令后加上 `--propose`，脚本会自动切出 `evolve/<product>/<action>` 独立分支，改动只落在分支上，推送后发起 Pull Request 经 Owner 审核通过即可合入生效：
+  ```bash
+  node scripts/evolve-pack.js promote-template \
+    --product finledger \
+    --name reconciliation-approvals \
+    --file output/finledger/reconciliation-approvals/page.tsx \
+    --desc "企业月度财务对账审批列表页" \
+    --propose
+  ```

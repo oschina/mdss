@@ -30,3 +30,13 @@ description: 在日常画页面、验收纠错、沉淀好模块与定期维护�
      ```
 4. **定期一键体检与跨产品晋升**：
    - 运行 `node scripts/evolve-pack.js audit --all`，检查未确认项、冲突单、重复规则，并查看哪些在 ≥ 2 个产品中重复出现的私有样式槽位可以提拔到通用底座 `core/`。
+5. **版本追踪、一键回退与团队提案分支（防误操作与权限管控）**：
+   - 每次写入类操作前都会自动保存本地快照（`products/<id>/.history/`，不污染 Git）并自动递增 `manifest.json` 版本号；
+   - 若用户对刚入库的修改不满意或手滑覆盖，直接运行：
+     ```bash
+     # 查看版本历史与可回退快照
+     node scripts/evolve-pack.js history --product <id>
+     # 一键回退到上一次快照（回退前也会自动备份，回退本身可反悔）
+     node scripts/evolve-pack.js rollback --product <id> [--to <snapshotId>]
+     ```
+   - 团队多人协作且仓库开启了分支保护 / `CODEOWNERS` 时，在任意入库命令后加上 `--propose`，自动切出 `evolve/<product>/<action>` 提案分支，再发起 PR 交由产品档案 Owner 审批合入。

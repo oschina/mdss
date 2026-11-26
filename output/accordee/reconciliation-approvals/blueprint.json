@@ -1,0 +1,34 @@
+{
+  "schemaVersion": "1.0.0",
+  "productId": "accordee",
+  "pageTitle": "月度对账审批",
+  "goal": "按批次查看企业月度对账金额与审批进度，并发起月度对账或导出当前列表。",
+  "matchMode": "dynamic-skeleton",
+  "skeleton": {
+    "layout": "console-shell",
+    "regions": [
+      "Accordee 左侧主导航（财务分组增加月度对账审批入口）",
+      "通栏页面标题与唯一主操作",
+      "审批状态筛选与批次检索工具栏",
+      "可横向滚动的对账批次表格",
+      "空结果提示与筛选重置"
+    ]
+  },
+  "domainFields": ["对账批次号", "所属主体", "账单总额", "审批状态", "创建时间"],
+  "primaryAction": {
+    "label": "发起月度对账",
+    "placement": "页面标题右侧；发起表单确认时显示唯一主操作"
+  },
+  "secondaryActions": ["导出"],
+  "states": {
+    "normal": "展示月度对账批次及审批状态，金额右对齐并使用等宽数字。",
+    "loading": "使用与表格列对应的行骨架屏。",
+    "empty": "筛选无结果时显示空状态，可用次级按钮重置筛选。",
+    "error": "当前静态交付使用本地演示数据、不请求服务端；接入真实数据源后应展示错误提示与重试操作。"
+  },
+  "responsive": {
+    "desktop": "保留 Accordee 左侧主导航与完整列表表格。",
+    "narrow": "折叠左侧导航并保留横向导航入口；表格在固定最小宽度容器内横向滚动，页面本身不横向溢出。"
+  },
+  "craftCards": ["core/craft/b2b-density.md", "core/craft/anti-ai-slop.md"]
+}

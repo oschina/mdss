@@ -1,0 +1,21 @@
+# MDSS 产品档案权限保护配置（GitHub CODEOWNERS）
+# ============================================================
+# 使用方法：
+#   1. 将下面的 @your-design-owner / @your-frontend-owner 替换为团队真实的 GitHub 用户名或团队名（如 @org/design-system）
+#   2. 取消对应行前的 `#` 注释
+#   3. 在 GitHub 仓库 Settings → Branches → Branch protection rules 中保护 `main` 分支：
+#      - 勾选 "Require a pull request before merging"
+#      - 勾选 "Require review from Code Owners"
+#      - 勾选 "Require status checks to pass before merging"（选择 mdss-check）
+#
+# 配置生效后：所有人都能用 Agent 通过 `--propose` 发起修改提案，但只有对应产品档案的 Owner 批准后才能合并进官方主库。
+
+# 通用规范底座与脚本（建议由设计系统核心维护者审批）
+# /core/ @your-design-owner @your-frontend-owner
+# /scripts/ @your-frontend-owner
+
+# 各产品档案分权管理（按产品目录独立指定负责人）
+# /products/moark/ @your-design-owner @your-frontend-owner
+# /products/accordee/ @your-design-owner @your-frontend-owner
+# /products/finledger/ @your-design-owner @your-frontend-owner
+# /products/linear-ops/ @your-design-owner @your-frontend-owner

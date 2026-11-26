@@ -1,0 +1,43 @@
+name: MDSS Validation & Regression Check
+
+on:
+  pull_request:
+    paths:
+      - 'core/**'
+      - 'products/**'
+      - 'scripts/**'
+      - 'docs/**'
+      - 'AGENTS.md'
+  push:
+    branches: [main]
+    paths:
+      - 'core/**'
+      - 'products/**'
+      - 'scripts/**'
+
+jobs:
+  mdss-check:
+    name: Validate MDSS Packs & Scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run full MDSS validation
+        run: python3 scripts/validate-mdss.py
+
+      - name: Run Phase 2 regression tests
+        run: node scripts/test-phase2.js
+
+      - name: Run Phase 3 regression tests
+        run: node scripts/test-phase3.js

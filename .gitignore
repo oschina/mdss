@@ -8,6 +8,9 @@ build/
 storybook-static/
 *.local
 
+# Local MDSS pack rollback snapshots (keep Git clean)
+products/*/.history/
+
 # Logs
 logs/
 *.log

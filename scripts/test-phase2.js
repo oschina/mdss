@@ -26,7 +26,10 @@ const {
 const {
   addRule,
   addBlock,
+  promoteAsset,
   addTerm,
+  listHistory,
+  rollbackPack,
   auditPacks,
 } = require('./evolve-pack.js');
 
@@ -223,6 +226,62 @@ async function runTests() {
     const t1 = addTerm({ productId: 'pulse-bi', term: '日活留存', meaning: '次日仍访问的活跃租户占比', productsDir: tmpProductsDir });
     const tDup = addTerm({ productId: 'pulse-bi', term: '日活留存', meaning: '重复测试', productsDir: tmpProductsDir });
     assert(t1.status === 'added' && tDup.status === 'duplicate', 'add-term 成功沉淀术语并自动去重');
+
+    // 4b. 测试三层资产晋升、语义化版本自增、写前快照与一键回退（含回退反悔）
+    const tplV1Src = path.join(tmpDir, 'audit-demo-v1.tsx');
+    const tplV2Src = path.join(tmpDir, 'audit-demo-v2.tsx');
+    fs.writeFileSync(tplV1Src, 'export function AuditDemoPage() { return <div>V1</div>; }\n', 'utf8');
+    fs.writeFileSync(tplV2Src, 'export function AuditDemoPage() { return <div>V2</div>; }\n', 'utf8');
+
+    const p1 = promoteAsset({
+      kind: 'template',
+      productId: 'pulse-bi',
+      name: 'audit-demo',
+      source: tplV1Src,
+      summary: '版本测试模板 V1',
+      skipVerify: true,
+      productsDir: tmpProductsDir,
+    });
+    assert(p1.status === 'promoted' && p1.snapshotId && p1.version, 'promote-template 新增模板自动递增版本并生成快照');
+
+    let blockedWithoutUpdate = false;
+    try {
+      promoteAsset({
+        kind: 'template',
+        productId: 'pulse-bi',
+        name: 'audit-demo',
+        source: tplV2Src,
+        skipVerify: true,
+        productsDir: tmpProductsDir,
+      });
+    } catch {
+      blockedWithoutUpdate = true;
+    }
+    assert(blockedWithoutUpdate, '未传 --update 时自动拦截同名模板误覆盖');
+
+    const p2 = promoteAsset({
+      kind: 'template',
+      productId: 'pulse-bi',
+      name: 'audit-demo',
+      source: tplV2Src,
+      summary: '版本测试模板 V2',
+      update: true,
+      skipVerify: true,
+      productsDir: tmpProductsDir,
+    });
+    assert(p2.status === 'updated' && p2.version !== p1.version, '传 --update 更新现有模板并递增修订版本号');
+    assert(fs.readFileSync(p2.targetFile, 'utf8').includes('V2'), '模板内容已更新为 V2');
+
+    const hist = listHistory({ productId: 'pulse-bi', productsDir: tmpProductsDir });
+    assert(hist.snapshots.length >= 2 && hist.currentVersion === p2.version, 'history 准确列出本地快照与当前版本号');
+
+    const rb1 = rollbackPack({ productId: 'pulse-bi', productsDir: tmpProductsDir });
+    assert(rb1.status === 'rolled_back' && rb1.restoredVersion === p1.version, 'rollback 一键回退到 V1 并还原 manifest 版本号');
+    assert(fs.readFileSync(p2.targetFile, 'utf8').includes('V1'), 'rollback 精准还原模板源码为 V1');
+    assert(Boolean(rb1.preRollbackSnapshotId), 'rollback 前自动保存 pre-rollback 反悔快照');
+
+    const rbToClean = rollbackPack({ productId: 'pulse-bi', to: p1.snapshotId, productsDir: tmpProductsDir });
+    assert(rbToClean.status === 'rolled_back' && !fs.existsSync(p1.targetFile) && !fs.existsSync(p1.storyFile), '回退到新增前快照时自动清理新增的模板与 Story 文件');
 
     // 构造 2 个产品共享同一个私有 extension 槽位，测试跨产品晋升检测
     for (const pid of ['pulse-bi', 'blocked-app']) {

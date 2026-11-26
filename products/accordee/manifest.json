@@ -10,20 +10,20 @@
     "light",
     "dark"
   ],
-  "updatedAt": "2026-11-25",
+  "updatedAt": "2026-11-26",
   "sources": [
     {
       "type": "preset",
       "trustLevel": "inferred",
       "label": "通用预设：极简企业中性风 (enterprise-neutral)",
-      "capturedAt": "2026-11-25"
+      "capturedAt": "2026-11-26"
     },
     {
       "type": "url",
       "trustLevel": "measured",
       "label": "线上网址实测 (https://demo.accordee.app/)",
       "url": "https://demo.accordee.app/",
-      "capturedAt": "2026-11-25"
+      "capturedAt": "2026-11-26"
     }
   ],
   "provenance": {
@@ -97,7 +97,7 @@
   },
   "changelog": [
     {
-      "date": "2026-11-25",
+      "date": "2026-11-26",
       "summary": "初次建档（基线预设：enterprise-neutral）",
       "author": "onboard-product"
     }

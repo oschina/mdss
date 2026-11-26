@@ -24,4 +24,3 @@
 | `/transactions` | list | `sidebar-only-compact` + 对应业务区块 | Transactions · Accordee |
 | `/apps` | workspace | `sidebar-only-compact` + 对应业务区块 | App Library · Accordee |
 | `/settings/general` | settings | `sidebar-only-compact` + 对应业务区块 | General · Settings · Accordee |
-| `/reconciliations` | list | `sidebar-only-compact` + `ReconciliationApprovalsPage` | 月度对账审批 |
