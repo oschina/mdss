@@ -8,6 +8,7 @@ export default {
     "../06-templates/**/*.tsx",
     "../reference/screens/**/*.tsx",
     "../products/*/{components,blocks,templates,pages,stories,.storybook}/**/*.{ts,tsx}",
+    "../output/**/*.{ts,tsx}",
   ],
   theme: {
     extend: {

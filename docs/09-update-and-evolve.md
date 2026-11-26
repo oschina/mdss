@@ -46,15 +46,33 @@ node scripts/evolve-pack.js add-rule \
 ```
 - 写入前会自动**查重**，如果跟旧规矩主题重叠（如都写了侧栏或主按钮），还会提前预警防前后打架。
 
-### 2. 好模块进积木箱（开发沉淀复用）
-画出一个大家都夸好用的专属业务卡片或审批面板，一键收藏进产品积木箱并登记索引：
+### 2. 满意页面 / 区块 / 组件正式审核入库（支持新增与 `--update` 更新现有）
+日常使用 MDSS 生成的新页面会先输出到独立交付区 `output/<产品ID>/<page-slug>/`，并用 `node scripts/preview-page.js <tsx> --product <id> --build` 生成非程序员可直接打开的静态网页 `preview/index.html`；**绝不未经审核污染官方档案库**。
+
+当你预览满意（或让 Agent 修改多轮后满意）时，按需选择以下 3 种颗粒度沉淀回 `products/<id>/`（若同名资产已存在，需加 `--update` 防误覆盖；模板入库前自动过 `verify-page.js --strict` 门禁）：
 ```bash
-node scripts/evolve-pack.js add-block \
+# ① 整页新增或更新为官方模板（自动生成 Storybook 展台并登记索引）
+node scripts/evolve-pack.js promote-template \
+  --product finledger \
+  --name reconciliation-approvals \
+  --file output/finledger/reconciliation-approvals/page.tsx \
+  --desc "企业月度财务对账审批列表页" [--update]
+
+# ② 新增或更新官方业务区块（向下兼容 add-block）
+node scripts/evolve-pack.js promote-block \
   --product finledger \
   --name approval-timeline-card \
-  --source ./src/components/approval-timeline-card.tsx \
-  --summary "财务多级审批时间轴卡片"
+  --file ./src/components/approval-timeline-card.tsx \
+  --desc "财务多级审批时间轴卡片" [--update]
+
+# ③ 新增或更新官方原子组件
+node scripts/evolve-pack.js promote-component \
+  --product finledger \
+  --name date-range-input \
+  --file ./src/components/date-range-input.tsx \
+  --desc "支持快捷财务账期的日期区间选择器" [--update]
 ```
+> 非程序员无需记命令，只需直接对 Agent 说“这页很满意，加入产品模板库”或“用这版更新现有的筛选栏区块”即可自动代跑。
 
 ### 3. 业务词典越养越懂行（PM / 运营日常补充）
 遇到新的核心业务概念或状态流转，一句命令补进 `domain.md`，AI 下次就不会乱造假字段：

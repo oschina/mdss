@@ -13,6 +13,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { spawnSync } = require('child_process');
 const { listProducts } = require('./compile-pack.js');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -142,6 +143,137 @@ function addBlock({ productId, name, source, summary, productsDir = PRODUCTS_DIR
   return { status: 'saved', targetFile, readmePath };
 }
 
+function toPascalCase(slug) {
+  return String(slug || '')
+    .split(/[^a-zA-Z0-9]+/)
+    .filter(Boolean)
+    .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
+    .join('');
+}
+
+/**
+ * 2.5 三层资产审核晋升（Template / Block / Component 均同时支持「新增」与「--update 更新现有」，强制过质检门禁）
+ */
+function promoteAsset({
+  kind,
+  productId,
+  name,
+  source,
+  summary = '',
+  update = false,
+  skipVerify = false,
+  productsDir = PRODUCTS_DIR,
+}) {
+  const kindMap = {
+    template: { dir: 'templates', storyDir: 'templates', storyPrefix: 'Templates', label: '官方模板', layout: 'fullscreen' },
+    block: { dir: 'blocks', storyDir: 'blocks', storyPrefix: 'Blocks', label: '官方业务区块', layout: 'fullscreen' },
+    component: { dir: 'components', storyDir: 'components', storyPrefix: 'Components', label: '官方原子组件', layout: 'centered' },
+  };
+  const cfg = kindMap[kind];
+  if (!cfg) throw new Error(`不支持的晋升类型: "${kind}"`);
+  if (!name || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name)) {
+    throw new Error(`--name 必须为 kebab-case 小写英文，例如 reconciliation-approvals，收到: "${name}"`);
+  }
+  const absSource = path.resolve(process.cwd(), source || '');
+  if (!source || !fs.existsSync(absSource)) {
+    throw new Error(`找不到源文件 --file/--source: "${source}"`);
+  }
+
+  const { packDir, manifestPath } = ensureProductExists(productId, productsDir);
+  const targetDir = path.join(packDir, cfg.dir);
+  fs.mkdirSync(targetDir, { recursive: true });
+  const ext = path.extname(absSource) || '.tsx';
+  const targetFile = path.join(targetDir, `${name}${ext}`);
+  const alreadyExists = fs.existsSync(targetFile);
+
+  if (alreadyExists && !update) {
+    throw new Error(
+      `${cfg.label} "${name}${ext}" 已存在于 products/${productId}/${cfg.dir}/！为防止误覆盖，如需更新现有资产请显式加上 --update 参数。`
+    );
+  }
+
+  // 强制门禁：入库前运行 verify-page.js --strict（除非测试显式跳过）
+  if (!skipVerify && kind === 'template') {
+    const verifyScript = path.join(__dirname, 'verify-page.js');
+    if (fs.existsSync(verifyScript)) {
+      const check = spawnSync('node', [verifyScript, absSource, '--product', productId, '--strict'], {
+        cwd: REPO_ROOT,
+        encoding: 'utf8',
+      });
+      if (check.status !== 0) {
+        throw new Error(`晋升拦截：目标页面未通过严格质检 (verify-page.js --strict)：\n${check.stdout || check.stderr}`);
+      }
+    }
+  }
+
+  // 自动重写从 output/<id>/<slug>/ 引用 products/<id>/ 的相对路径为产品包内部相对路径
+  let code = fs.readFileSync(absSource, 'utf8');
+  code = code.replace(
+    new RegExp(`(["'])(?:\\.\\./)+products/${productId}/(components|blocks|templates)/`, 'g'),
+    '$1../$2/'
+  );
+  code = code.replace(
+    /(["'])(?:\.\.\/)+workbench\/src\//g,
+    '$1../../../workbench/src/'
+  );
+  fs.writeFileSync(targetFile, code, 'utf8');
+
+  // 自动生成或保持对应的 Storybook Story
+  const pascalName = toPascalCase(name);
+  const storiesDir = path.join(packDir, 'stories', cfg.storyDir);
+  fs.mkdirSync(storiesDir, { recursive: true });
+  const storyFile = path.join(storiesDir, `${pascalName}.stories.tsx`);
+  if (!fs.existsSync(storyFile)) {
+    const exportMatch = code.match(/export\s+(?:default\s+)?function\s+([A-Z][A-Za-z0-9_]*)/);
+    const compName = exportMatch ? exportMatch[1] : `${pascalName}View`;
+    const isDefaultOnly = !exportMatch && /export\s+default\s+/.test(code);
+    const importLine = isDefaultOnly
+      ? `import ${compName} from "../../${cfg.dir}/${name}";`
+      : `import { ${compName} } from "../../${cfg.dir}/${name}";`;
+    fs.writeFileSync(
+      storyFile,
+      `import * as React from "react";
+import type { Meta, StoryObj } from "@storybook/react";
+${importLine}
+
+const meta: Meta<typeof ${compName}> = {
+  title: "${cfg.storyPrefix}/${pascalName}",
+  component: ${compName},
+  parameters: { layout: "${cfg.layout}" },
+};
+export default meta;
+export const Default: StoryObj<typeof ${compName}> = {};
+`,
+      'utf8'
+    );
+  }
+
+  // 自动登记 README 索引
+  const readmePath = path.join(targetDir, 'README.md');
+  let readme = fs.existsSync(readmePath)
+    ? fs.readFileSync(readmePath, 'utf8')
+    : `# ${productId} — ${cfg.label} (${cfg.dir}/)\n\n| ID | 源码文件 | 用途说明 | 更新日期 |\n|---|---|---|---|\n`;
+  const rowRegex = new RegExp(`^\\|\\s*\`?${name}\`?\\s*\\|.*$`, 'm');
+  const newRow = `| \`${name}\` | \`${cfg.dir}/${name}${ext}\` | ${summary || cfg.label} | ${todayStr()} |`;
+  if (rowRegex.test(readme)) {
+    readme = readme.replace(rowRegex, newRow);
+  } else {
+    readme = readme.endsWith('\n') ? `${readme}${newRow}\n` : `${readme}\n${newRow}\n`;
+  }
+  fs.writeFileSync(readmePath, readme, 'utf8');
+
+  const actionLabel = alreadyExists ? '更新' : '晋升新增';
+  appendChangelog(manifestPath, `${actionLabel}${cfg.label}：${name}`);
+
+  return {
+    status: alreadyExists ? 'updated' : 'promoted',
+    kind,
+    targetFile,
+    storyFile,
+    readmePath,
+  };
+}
+
 /**
  * 3. 业务词典沉淀：向 domain.md 登记真实术语与状态流转
  */
@@ -257,7 +389,7 @@ function auditPacks({ productId = null, productsDir = PRODUCTS_DIR } = {}) {
 
 function parseCliArgs(argv) {
   const cmd = argv[2];
-  const opts = { cmd, force: false, all: false };
+  const opts = { cmd, force: false, all: false, update: false, skipVerify: false };
   for (let i = 3; i < argv.length; i++) {
     const a = argv[i];
     const nextVal = (flagName) => {
@@ -271,11 +403,13 @@ function parseCliArgs(argv) {
     else if (a === '--rule') opts.rule = nextVal('--rule');
     else if (a === '--reason') opts.reason = nextVal('--reason');
     else if (a === '--name') opts.name = nextVal('--name');
-    else if (a === '--source') opts.source = nextVal('--source');
-    else if (a === '--summary') opts.summary = nextVal('--summary');
+    else if (a === '--source' || a === '--file') opts.source = nextVal(a);
+    else if (a === '--summary' || a === '--desc') opts.summary = nextVal(a);
     else if (a === '--term') opts.term = nextVal('--term');
     else if (a === '--meaning') opts.meaning = nextVal('--meaning');
     else if (a === '--force') opts.force = true;
+    else if (a === '--update') opts.update = true;
+    else if (a === '--skip-verify') opts.skipVerify = true;
     else if (a === '--all') opts.all = true;
     else throw new Error(`未知参数: ${a}`);
   }
@@ -290,10 +424,13 @@ if (require.main === module) {
 🌱 MDSS Evolve Pack — “越用越成熟”沉淀与档案体检工具
 
 子命令:
-  add-rule   --product <id> --title "<标题>" --rule "<规矩>" [--reason "<原因>"] [--force]
-  add-block  --product <id> --name <block-id> --source <tsx路径> [--summary "<用途>"]
-  add-term   --product <id> --term "<术语>" --meaning "<含义与样例>"
-  audit      [--product <id> | --all]
+  promote-template   --product <id> --name <slug> --file <tsx> [--desc "<用途>"] [--update]
+  promote-block      --product <id> --name <slug> --file <tsx> [--desc "<用途>"] [--update]
+  promote-component  --product <id> --name <slug> --file <tsx> [--desc "<用途>"] [--update]
+  add-rule           --product <id> --title "<标题>" --rule "<规矩>" [--reason "<原因>"] [--force]
+  add-block          --product <id> --name <block-id> --source <tsx路径> [--summary "<用途>"]
+  add-term           --product <id> --term "<术语>" --meaning "<含义与样例>"
+  audit              [--product <id> | --all]
 `);
       process.exit(0);
     }
@@ -305,6 +442,12 @@ if (require.main === module) {
     } else if (opts.cmd === 'add-block') {
       const res = addBlock(opts);
       console.log(`✅ 已收藏积木到 ${res.targetFile} 并登记索引 ${res.readmePath}`);
+    } else if (opts.cmd === 'promote-template' || opts.cmd === 'promote-block' || opts.cmd === 'promote-component') {
+      const kind = opts.cmd.replace('promote-', '');
+      const res = promoteAsset({ ...opts, kind });
+      console.log(`✅ 已${res.status === 'updated' ? '更新' : '晋升新增'} ${kind}: ${res.targetFile}`);
+      console.log(`   ├─ Storybook: ${res.storyFile}`);
+      console.log(`   └─ 索引登记: ${res.readmePath}`);
     } else if (opts.cmd === 'add-term') {
       const res = addTerm(opts);
       if (res.status === 'added') console.log(`✅ 已将业务术语「${res.term}」沉淀至 ${res.domainPath}`);
@@ -340,6 +483,7 @@ if (require.main === module) {
 module.exports = {
   addRule,
   addBlock,
+  promoteAsset,
   addTerm,
   auditPacks,
 };

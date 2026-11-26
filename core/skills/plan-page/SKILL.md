@@ -22,4 +22,13 @@ description: 在写任何业务页面代码之前，先检索产品档案与通�
    - 页面唯一主按钮（Primary）是什么、放在哪；
    - 核心业务区域与真实字段清单；
    - 四态与窄屏策略（正常 / 加载骨架屏 / 空状态 / 报错重试 / `< lg` 窄屏表现）。
-4. **用户确认后再生成代码**；若复用现成模板，优先用 `--scaffold <dir> --bundle --product <id>` 一键带走全部依赖组件与产品配色。
+4. **用户确认后再生成代码（严格产出物隔离 + 零门槛预览）**：
+   - 新生成的页面必须写入 `output/<product-id>/<page-slug>/page.tsx`（或用户指定的业务工程目录），**严禁未经用户审核直接写入 `products/<id>/templates/`、`stories/` 或修改 `products/<id>/blocks/`**；
+   - 生成完代码后，自动运行：
+     ```bash
+     node scripts/verify-page.js output/<product-id>/<page-slug>/page.tsx --product <product-id> --strict
+     node scripts/preview-page.js output/<product-id>/<page-slug>/page.tsx --product <product-id> --build
+     ```
+   - 将源码路径与可直接打开的静态预览页 `output/<product-id>/<page-slug>/preview/index.html` 一并交付给用户；
+   - **验收后沉淀**：仅当用户验收满意并明确确认时，才通过 `node scripts/evolve-pack.js promote-template|promote-block|promote-component [--update]` 正式沉淀进 `products/<id>/` 官方档案库。
+   - 若复用现成模板，优先用 `--scaffold <dir> --bundle --product <id>` 一键带走全部依赖组件与产品配色。

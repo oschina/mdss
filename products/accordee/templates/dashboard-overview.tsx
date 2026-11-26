@@ -13,20 +13,20 @@ import {
 const ROWS: DataTableRecord[] = [
   {
     "code": "REC-1021",
-    "route": "/home",
-    "title": "Dashboard",
+    "route": "/",
+    "title": "Ask Rune",
     "category": "dashboard",
-    "status": "active",
+    "status": "review",
     "amount": 18400,
     "owner": "Elena Vance",
     "updatedAt": "2026-11-10"
   },
   {
     "code": "REC-1022",
-    "route": "/",
-    "title": "Ask Rune",
+    "route": "/home",
+    "title": "Dashboard",
     "category": "dashboard",
-    "status": "review",
+    "status": "active",
     "amount": 36800,
     "owner": "Marcus Chen",
     "updatedAt": "2026-11-11"

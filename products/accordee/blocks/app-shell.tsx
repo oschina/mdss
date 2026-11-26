@@ -138,6 +138,11 @@ export const DEFAULT_NAV_ITEMS: ShellNavItem[] = [
     "icon": "arrow-left-right"
   },
   {
+    "id": "/reconciliations",
+    "label": "对账审批",
+    "icon": "list-check"
+  },
+  {
     "id": "/apps",
     "label": "App Library",
     "icon": "layout-grid"
@@ -265,6 +270,11 @@ export const DEFAULT_NAV_GROUPS: ShellNavGroup[] = [
         "id": "/transactions",
         "label": "Transactions",
         "icon": "arrow-left-right"
+      },
+      {
+        "id": "/reconciliations",
+        "label": "对账审批",
+        "icon": "list-check"
       },
       {
         "id": "/apps",
@@ -401,6 +411,13 @@ export function ProductAppShell({
   children,
 }: ProductAppShellProps) {
   const [collapsed, setCollapsed] = React.useState(false);
+  React.useEffect(() => {
+    const media = window.matchMedia("(max-width: 1023px)");
+    const syncCollapsed = () => setCollapsed(media.matches);
+    syncCollapsed();
+    media.addEventListener("change", syncCollapsed);
+    return () => media.removeEventListener("change", syncCollapsed);
+  }, []);
   const resolvedGroups = navItems ? [{ collapsible: false, items: navItems }] : navGroups;
   const firstId = resolvedGroups[0]?.items[0]?.id || "";
   const currentId = activeNavId || firstId;

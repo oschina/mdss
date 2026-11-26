@@ -1,10 +1,10 @@
 # 线上网址实测提取证据 (source/evidence.md)
 
 > 提取时间：2026-11-25
-> 目标网址：https://demo.accordee.app/home
+> 目标网址：https://demo.accordee.app/
 
 ## 1. 页面基础信息
-- **页面标题**：Dashboard · Accordee
+- **页面标题**：Ask Rune · Accordee
 - **页面简介**：Accordee is a modern AI-assisted CRM application for B2B teams. Your team manages customers, contracts, and billing in one place, and the agents do the busywork.
 
 ## 2. 实测核心样式映射
@@ -41,8 +41,8 @@
 ## 5. 整站同源扫描路由清单
 | 路由 | 聚类模板 | 页面类别 | 标题 | 检出特征 |
 |---|---|---|---|---|
-| `/home` | `/home` | dashboard | Dashboard · Accordee | Sidebar, CommandSearch, Table, Tabs, Form, DialogOrPopover, Avatar, Badge, Kbd |
 | `/` | `/` | dashboard | Ask Rune · Accordee | Sidebar, CommandSearch, Tabs, Form, DialogOrPopover, Avatar, Badge, Kbd |
+| `/home` | `/home` | dashboard | Dashboard · Accordee | Sidebar, CommandSearch, Table, Tabs, Form, DialogOrPopover, Avatar, Badge, Kbd |
 | `/inbox` | `/inbox` | workspace | Inbox · Accordee | Sidebar, CommandSearch, Tabs, Form, DialogOrPopover, Avatar, Badge, Kbd |
 | `/messages` | `/messages` | workspace | Messages · Accordee | Sidebar, CommandSearch, Tabs, Form, DialogOrPopover, Avatar, Badge, Kbd |
 | `/emails` | `/emails` | workspace | Emails · Accordee | Sidebar, CommandSearch, Tabs, Form, DialogOrPopover, Avatar, Badge, Kbd |

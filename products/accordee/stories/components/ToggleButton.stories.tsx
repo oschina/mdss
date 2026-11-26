@@ -15,7 +15,7 @@ export const Default: StoryObj = {
     const [on, setOn] = React.useState(true);
     return (
       <div className="w-[460px] rounded-card border border-border bg-background p-5 text-label text-foreground">
-        <div className="mb-4 flex flex-wrap items-center gap-2 border-b border-border pb-2.5 text-caption text-muted-foreground"><ProductBadge tone="success">Extracted from site</ProductBadge><span className="font-mono">命中: /home, /, /inbox</span></div>
+        <div className="mb-4 flex flex-wrap items-center gap-2 border-b border-border pb-2.5 text-caption text-muted-foreground"><ProductBadge tone="success">Extracted from site</ProductBadge><span className="font-mono">命中: /, /home, /inbox</span></div>
         <div className="flex items-center gap-2"><ProductToggleButton pressed={on} onPressedChange={setOn}><Star className="h-3.5 w-3.5" />{on ? "已收藏" : "收藏"}</ProductToggleButton><ProductToggleButton pressed={false} onPressedChange={() => {}} disabled>已禁用</ProductToggleButton></div>
       </div>
     );

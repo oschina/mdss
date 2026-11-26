@@ -14,7 +14,7 @@ export const Default: StoryObj = {
     
     return (
       <div className="w-[460px] rounded-card border border-border bg-background p-5 text-label text-foreground">
-        <div className="mb-4 flex flex-wrap items-center gap-2 border-b border-border pb-2.5 text-caption text-muted-foreground"><ProductBadge tone="success">Extracted from site</ProductBadge><span className="font-mono">命中: /home, /, /inbox</span></div>
+        <div className="mb-4 flex flex-wrap items-center gap-2 border-b border-border pb-2.5 text-caption text-muted-foreground"><ProductBadge tone="success">Extracted from site</ProductBadge><span className="font-mono">命中: /, /home, /inbox</span></div>
         <ProductChatMessageList messages={[{ id: "1", role: "user", author: "Jane", content: "汇总本周待审批采购申请", time: "10:01" }, { id: "2", role: "assistant", author: "Agent", content: "共 2 笔待审批，合计 $120,600.00。", time: "10:01" }]} />
       </div>
     );

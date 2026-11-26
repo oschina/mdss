@@ -15,7 +15,7 @@ export const Default: StoryObj = {
     
     return (
       <div className="w-[460px] rounded-card border border-border bg-background p-5 text-label text-foreground">
-        <div className="mb-4 flex flex-wrap items-center gap-2 border-b border-border pb-2.5 text-caption text-muted-foreground"><ProductBadge tone="success">Extracted from site</ProductBadge><span className="font-mono">命中: /home, /, /inbox</span></div>
+        <div className="mb-4 flex flex-wrap items-center gap-2 border-b border-border pb-2.5 text-caption text-muted-foreground"><ProductBadge tone="success">Extracted from site</ProductBadge><span className="font-mono">命中: /, /home, /inbox</span></div>
         <div className="flex items-center gap-2"><ProductIconButton label="搜索" variant="secondary"><Search className="h-3.5 w-3.5" /></ProductIconButton><ProductIconButton label="新建" variant="secondary"><Plus className="h-3.5 w-3.5" /></ProductIconButton><ProductIconButton label="设置"><Settings className="h-3.5 w-3.5" /></ProductIconButton><ProductIconButton label="禁用" variant="secondary" disabled><Settings className="h-3.5 w-3.5" /></ProductIconButton></div>
       </div>
     );

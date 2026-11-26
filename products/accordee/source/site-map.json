@@ -1,6 +1,6 @@
 {
   "crawledAt": "2026-11-25",
-  "entryUrl": "https://demo.accordee.app/home",
+  "entryUrl": "https://demo.accordee.app/",
   "layout": {
     "archetype": "sidebar-only-compact",
     "density": "compact",
@@ -13,6 +13,344 @@
   },
   "pageCount": 20,
   "pages": [
+    {
+      "route": "/",
+      "cluster": "/",
+      "title": "Ask Rune · Accordee",
+      "pageType": "dashboard",
+      "sidebarWidth": "196px",
+      "features": {
+        "hasSidebar": true,
+        "hasGlobalHeader": false,
+        "hasCommandSearch": true,
+        "hasTable": false,
+        "hasTabs": true,
+        "hasForm": true,
+        "hasDialogOrPopover": true,
+        "hasAvatar": true,
+        "hasBadge": true,
+        "hasKbd": true
+      },
+      "navItems": [
+        {
+          "href": "/",
+          "label": "Agents",
+          "kbd": "⌘ Y"
+        },
+        {
+          "href": "/home",
+          "label": "Dashboard",
+          "icon": "monitor"
+        },
+        {
+          "href": "/inbox",
+          "label": "Inbox",
+          "icon": "inbox",
+          "badge": "34"
+        },
+        {
+          "href": "/messages",
+          "label": "Messages",
+          "icon": "message-square-more",
+          "badge": "17"
+        },
+        {
+          "href": "/emails",
+          "label": "Emails",
+          "icon": "mail",
+          "badge": "6"
+        },
+        {
+          "href": "/meetings",
+          "label": "Meetings",
+          "icon": "video"
+        },
+        {
+          "href": "/tasks",
+          "label": "Tasks",
+          "icon": "square-check",
+          "badge": "15"
+        },
+        {
+          "href": "/notes",
+          "label": "Notes",
+          "icon": "square-text"
+        },
+        {
+          "href": "/whiteboards",
+          "label": "Whiteboards",
+          "icon": "presentation"
+        },
+        {
+          "href": "/leads",
+          "label": "Leads",
+          "icon": "target",
+          "badge": "8"
+        },
+        {
+          "href": "/customers",
+          "label": "Customers",
+          "icon": "users"
+        },
+        {
+          "href": "/contracts",
+          "label": "Contracts",
+          "icon": "sticky-note-check"
+        },
+        {
+          "href": "/network",
+          "label": "Network",
+          "icon": "waypoints"
+        },
+        {
+          "href": "/documents",
+          "label": "Documents",
+          "icon": "file-text"
+        },
+        {
+          "href": "/workflows",
+          "label": "Workflows",
+          "icon": "network"
+        },
+        {
+          "href": "/invoices",
+          "label": "Invoices",
+          "icon": "receipt",
+          "badge": "17"
+        },
+        {
+          "href": "/balances",
+          "label": "Balances",
+          "icon": "archive"
+        },
+        {
+          "href": "/transactions",
+          "label": "Transactions",
+          "icon": "arrow-left-right"
+        },
+        {
+          "href": "/apps",
+          "label": "App Library",
+          "icon": "layout-grid"
+        },
+        {
+          "href": "/settings/general",
+          "label": "Settings",
+          "icon": "settings"
+        }
+      ],
+      "navGroups": [
+        {
+          "title": null,
+          "collapsible": false,
+          "items": [
+            {
+              "href": "/",
+              "label": "Agents",
+              "kbd": "⌘ Y"
+            },
+            {
+              "href": "/home",
+              "label": "Dashboard",
+              "icon": "monitor"
+            },
+            {
+              "href": "/inbox",
+              "label": "Inbox",
+              "icon": "inbox",
+              "badge": "34"
+            },
+            {
+              "href": "/messages",
+              "label": "Messages",
+              "icon": "message-square-more",
+              "badge": "17"
+            }
+          ]
+        },
+        {
+          "title": "Your Space",
+          "collapsible": true,
+          "items": [
+            {
+              "href": "/emails",
+              "label": "Emails",
+              "icon": "mail",
+              "badge": "6"
+            },
+            {
+              "href": "/meetings",
+              "label": "Meetings",
+              "icon": "video"
+            },
+            {
+              "href": "/tasks",
+              "label": "Tasks",
+              "icon": "square-check",
+              "badge": "15"
+            },
+            {
+              "href": "/notes",
+              "label": "Notes",
+              "icon": "square-text"
+            },
+            {
+              "href": "/whiteboards",
+              "label": "Whiteboards",
+              "icon": "presentation"
+            }
+          ]
+        },
+        {
+          "title": "Company",
+          "collapsible": true,
+          "items": [
+            {
+              "href": "/leads",
+              "label": "Leads",
+              "icon": "target",
+              "badge": "8"
+            },
+            {
+              "href": "/customers",
+              "label": "Customers",
+              "icon": "users"
+            },
+            {
+              "href": "/contracts",
+              "label": "Contracts",
+              "icon": "sticky-note-check"
+            },
+            {
+              "href": "/network",
+              "label": "Network",
+              "icon": "waypoints"
+            },
+            {
+              "href": "/documents",
+              "label": "Documents",
+              "icon": "file-text"
+            },
+            {
+              "href": "/workflows",
+              "label": "Workflows",
+              "icon": "network"
+            }
+          ]
+        },
+        {
+          "title": "Finance",
+          "collapsible": true,
+          "items": [
+            {
+              "href": "/invoices",
+              "label": "Invoices",
+              "icon": "receipt",
+              "badge": "17"
+            },
+            {
+              "href": "/balances",
+              "label": "Balances",
+              "icon": "archive"
+            },
+            {
+              "href": "/transactions",
+              "label": "Transactions",
+              "icon": "arrow-left-right"
+            },
+            {
+              "href": "/apps",
+              "label": "App Library",
+              "icon": "layout-grid"
+            }
+          ]
+        },
+        {
+          "title": "Themes",
+          "collapsible": true,
+          "items": [
+            {
+              "href": "/settings/general",
+              "label": "Settings",
+              "icon": "settings"
+            }
+          ]
+        }
+      ],
+      "detectedIcons": [
+        "chevrons-up-down",
+        "panel-left",
+        "search",
+        "monitor",
+        "inbox",
+        "message-square-more",
+        "mail",
+        "video",
+        "square-check",
+        "square-text",
+        "presentation",
+        "target",
+        "users",
+        "sticky-note-check",
+        "waypoints",
+        "file-text",
+        "network",
+        "receipt",
+        "archive",
+        "arrow-left-right",
+        "layout-grid",
+        "palette",
+        "settings",
+        "circle-ellipsis",
+        "zap",
+        "arrow-right",
+        "x",
+        "ellipsis",
+        "menu",
+        "asterisk",
+        "chevron-down",
+        "rotate-ccw-clock",
+        "share",
+        "circle-question-mark",
+        "plus",
+        "refresh-cw",
+        "settings-2",
+        "at-sign",
+        "square-code",
+        "mic",
+        "send",
+        "message-square",
+        "fast-forward",
+        "circle-plus",
+        "maximize-2",
+        "sparkles",
+        "check",
+        "star"
+      ],
+      "discoveredPaths": [
+        "/",
+        "/home",
+        "/inbox",
+        "/messages",
+        "/emails",
+        "/meetings",
+        "/tasks",
+        "/notes",
+        "/whiteboards",
+        "/leads",
+        "/customers",
+        "/contracts",
+        "/network",
+        "/documents",
+        "/workflows",
+        "/invoices",
+        "/balances",
+        "/transactions",
+        "/apps",
+        "/settings/general",
+        "/memory"
+      ]
+    },
     {
       "route": "/home",
       "cluster": "/home",
@@ -364,344 +702,6 @@
         "/leads/LD-1009",
         "/leads/LD-1015",
         "/leads/LD-1021"
-      ]
-    },
-    {
-      "route": "/",
-      "cluster": "/",
-      "title": "Ask Rune · Accordee",
-      "pageType": "dashboard",
-      "sidebarWidth": "196px",
-      "features": {
-        "hasSidebar": true,
-        "hasGlobalHeader": false,
-        "hasCommandSearch": true,
-        "hasTable": false,
-        "hasTabs": true,
-        "hasForm": true,
-        "hasDialogOrPopover": true,
-        "hasAvatar": true,
-        "hasBadge": true,
-        "hasKbd": true
-      },
-      "navItems": [
-        {
-          "href": "/",
-          "label": "Agents",
-          "kbd": "⌘ Y"
-        },
-        {
-          "href": "/home",
-          "label": "Dashboard",
-          "icon": "monitor"
-        },
-        {
-          "href": "/inbox",
-          "label": "Inbox",
-          "icon": "inbox",
-          "badge": "34"
-        },
-        {
-          "href": "/messages",
-          "label": "Messages",
-          "icon": "message-square-more",
-          "badge": "17"
-        },
-        {
-          "href": "/emails",
-          "label": "Emails",
-          "icon": "mail",
-          "badge": "6"
-        },
-        {
-          "href": "/meetings",
-          "label": "Meetings",
-          "icon": "video"
-        },
-        {
-          "href": "/tasks",
-          "label": "Tasks",
-          "icon": "square-check",
-          "badge": "15"
-        },
-        {
-          "href": "/notes",
-          "label": "Notes",
-          "icon": "square-text"
-        },
-        {
-          "href": "/whiteboards",
-          "label": "Whiteboards",
-          "icon": "presentation"
-        },
-        {
-          "href": "/leads",
-          "label": "Leads",
-          "icon": "target",
-          "badge": "8"
-        },
-        {
-          "href": "/customers",
-          "label": "Customers",
-          "icon": "users"
-        },
-        {
-          "href": "/contracts",
-          "label": "Contracts",
-          "icon": "sticky-note-check"
-        },
-        {
-          "href": "/network",
-          "label": "Network",
-          "icon": "waypoints"
-        },
-        {
-          "href": "/documents",
-          "label": "Documents",
-          "icon": "file-text"
-        },
-        {
-          "href": "/workflows",
-          "label": "Workflows",
-          "icon": "network"
-        },
-        {
-          "href": "/invoices",
-          "label": "Invoices",
-          "icon": "receipt",
-          "badge": "17"
-        },
-        {
-          "href": "/balances",
-          "label": "Balances",
-          "icon": "archive"
-        },
-        {
-          "href": "/transactions",
-          "label": "Transactions",
-          "icon": "arrow-left-right"
-        },
-        {
-          "href": "/apps",
-          "label": "App Library",
-          "icon": "layout-grid"
-        },
-        {
-          "href": "/settings/general",
-          "label": "Settings",
-          "icon": "settings"
-        }
-      ],
-      "navGroups": [
-        {
-          "title": null,
-          "collapsible": false,
-          "items": [
-            {
-              "href": "/",
-              "label": "Agents",
-              "kbd": "⌘ Y"
-            },
-            {
-              "href": "/home",
-              "label": "Dashboard",
-              "icon": "monitor"
-            },
-            {
-              "href": "/inbox",
-              "label": "Inbox",
-              "icon": "inbox",
-              "badge": "34"
-            },
-            {
-              "href": "/messages",
-              "label": "Messages",
-              "icon": "message-square-more",
-              "badge": "17"
-            }
-          ]
-        },
-        {
-          "title": "Your Space",
-          "collapsible": true,
-          "items": [
-            {
-              "href": "/emails",
-              "label": "Emails",
-              "icon": "mail",
-              "badge": "6"
-            },
-            {
-              "href": "/meetings",
-              "label": "Meetings",
-              "icon": "video"
-            },
-            {
-              "href": "/tasks",
-              "label": "Tasks",
-              "icon": "square-check",
-              "badge": "15"
-            },
-            {
-              "href": "/notes",
-              "label": "Notes",
-              "icon": "square-text"
-            },
-            {
-              "href": "/whiteboards",
-              "label": "Whiteboards",
-              "icon": "presentation"
-            }
-          ]
-        },
-        {
-          "title": "Company",
-          "collapsible": true,
-          "items": [
-            {
-              "href": "/leads",
-              "label": "Leads",
-              "icon": "target",
-              "badge": "8"
-            },
-            {
-              "href": "/customers",
-              "label": "Customers",
-              "icon": "users"
-            },
-            {
-              "href": "/contracts",
-              "label": "Contracts",
-              "icon": "sticky-note-check"
-            },
-            {
-              "href": "/network",
-              "label": "Network",
-              "icon": "waypoints"
-            },
-            {
-              "href": "/documents",
-              "label": "Documents",
-              "icon": "file-text"
-            },
-            {
-              "href": "/workflows",
-              "label": "Workflows",
-              "icon": "network"
-            }
-          ]
-        },
-        {
-          "title": "Finance",
-          "collapsible": true,
-          "items": [
-            {
-              "href": "/invoices",
-              "label": "Invoices",
-              "icon": "receipt",
-              "badge": "17"
-            },
-            {
-              "href": "/balances",
-              "label": "Balances",
-              "icon": "archive"
-            },
-            {
-              "href": "/transactions",
-              "label": "Transactions",
-              "icon": "arrow-left-right"
-            },
-            {
-              "href": "/apps",
-              "label": "App Library",
-              "icon": "layout-grid"
-            }
-          ]
-        },
-        {
-          "title": "Themes",
-          "collapsible": true,
-          "items": [
-            {
-              "href": "/settings/general",
-              "label": "Settings",
-              "icon": "settings"
-            }
-          ]
-        }
-      ],
-      "detectedIcons": [
-        "chevrons-up-down",
-        "panel-left",
-        "search",
-        "monitor",
-        "inbox",
-        "message-square-more",
-        "mail",
-        "video",
-        "square-check",
-        "square-text",
-        "presentation",
-        "target",
-        "users",
-        "sticky-note-check",
-        "waypoints",
-        "file-text",
-        "network",
-        "receipt",
-        "archive",
-        "arrow-left-right",
-        "layout-grid",
-        "palette",
-        "settings",
-        "circle-ellipsis",
-        "zap",
-        "arrow-right",
-        "x",
-        "ellipsis",
-        "menu",
-        "asterisk",
-        "chevron-down",
-        "rotate-ccw-clock",
-        "share",
-        "circle-question-mark",
-        "plus",
-        "refresh-cw",
-        "settings-2",
-        "at-sign",
-        "square-code",
-        "mic",
-        "send",
-        "message-square",
-        "fast-forward",
-        "circle-plus",
-        "maximize-2",
-        "sparkles",
-        "check",
-        "star"
-      ],
-      "discoveredPaths": [
-        "/",
-        "/home",
-        "/inbox",
-        "/messages",
-        "/emails",
-        "/meetings",
-        "/tasks",
-        "/notes",
-        "/whiteboards",
-        "/leads",
-        "/customers",
-        "/contracts",
-        "/network",
-        "/documents",
-        "/workflows",
-        "/invoices",
-        "/balances",
-        "/transactions",
-        "/apps",
-        "/settings/general",
-        "/memory"
       ]
     },
     {

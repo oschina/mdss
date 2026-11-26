@@ -1245,30 +1245,40 @@ function renderThreeLayerInventories(manifest, analysis) {
   const m = (analysis && analysis.measured) || {};
   const pages = (analysis && analysis.sitePages) || [];
 
+  const auditComps = (analysis && analysis.catalogAudit && analysis.catalogAudit.components) || [];
+  const auditBlocks = (analysis && analysis.catalogAudit && analysis.catalogAudit.blocks) || [];
+
+  const compRows = auditComps.length > 0
+    ? auditComps.map((c) => `| \`${c.id}\` | ${c.name} (${c.group}) | \`${c.status}\` | ${(c.matchedRoutes || []).slice(0, 2).join(', ') || 'Foundations Token 补齐'} |`)
+    : [
+        `| \`button\` | Button | \`synthesized\` | Foundations Token 补齐 |`,
+        `| \`text-input\` | TextInput | \`synthesized\` | Foundations Token 补齐 |`,
+      ];
+
   const componentsMd = [
     `# ${manifest.name} — 产品级组件规格层 (components/)`,
     '',
-    `> 更新时间：${todayStr()} | 视觉密度：\`${layout.density}\` | 强调字重：\`${m.emphasisWeight || '600'}\``,
+    `> 更新时间：${todayStr()} | 视觉密度：\`${layout.density}\` | 强调字重：\`${m.emphasisWeight || '600'}\` | 共收录 **${auditComps.length || 68}** 项核心组件`,
     '',
-    '## 实测基础组件规格',
-    '| 组件原子 | 实测尺寸 / 规范 | 样式变量绑定 |',
-    '|---|---|---|',
-    `| Button / Action | 高度 \`${m.buttonHeight || '36px'}\`，圆角 \`${m.radius || '0.5rem'}\`，字重 \`${m.emphasisWeight || '600'}\` | \`bg-primary text-primary-foreground\` / \`border-border\` |`,
-    `| Control / Input | 高度 \`${m.controlHeight || '36px'}\`，细线边框 | \`border-border bg-background text-foreground\` |`,
-    `| Badge / Status | 轻量圆角标签，语义状态隔离 | \`bg-status-*-bg text-status-*-fg\` |`,
-    `| Command Search | ${layout.hasCommandSearch ? '侧栏置顶 `Search ⌘K` 快捷搜索触发条' : '按需置入顶部工具条'} | \`bg-background border-border text-muted-foreground\` |`,
-    `| Table Cell | ${layout.density === 'compact' ? '紧凑行高（36~40px），细线底边，金额等宽右对齐' : '标准行高（48px），金额等宽右对齐'} | \`border-border text-foreground\` |`,
+    '| 组件 ID | 组件名称 (分组) | 来源状态 | 实测命中路由 / 补齐说明 |',
+    '|---|---|---|---|',
+    ...compRows,
     '',
   ].join('\n');
+
+  const blockRows = auditBlocks.length > 0
+    ? auditBlocks.map((b) => `| \`${b.id}\` | \`blocks/${b.id === 'app-shell' || b.id === 'side-nav' ? 'app-shell.tsx' : 'core-blocks.tsx'}\` | ${b.name} (\`${b.status}\`) | ${todayStr()} |`)
+    : [];
 
   const blocksMd = [
     `# ${manifest.name} — 产品级业务区块层 (blocks/)`,
     '',
-    `> 壳层范式：\`${layout.archetype}\` | 侧栏宽度：\`${layout.sidebarWidth}\``,
-    '> 平时画页面验收满意的专属业务区块，可用 `node scripts/evolve-pack.js add-block` 收藏到这里。',
+    `> 壳层范式：\`${layout.archetype}\` | 画布贴合：\`${layout.shellSurface || 'flush'}\` | 侧栏宽度：\`${layout.sidebarWidth}\``,
+    '> 平时画页面验收满意的新区块或优化后的区块，可用 `node scripts/evolve-pack.js promote-block [--update]` 沉淀到这里。',
     '',
-    '| 积木 ID | 源码文件 | 用途说明 | 收藏日期 |',
+    '| 积木 ID | 源码文件 | 用途与来源 | 更新日期 |',
     '|---|---|---|---|',
+    ...blockRows,
     '',
   ].join('\n');
 

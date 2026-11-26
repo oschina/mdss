@@ -21,8 +21,8 @@
     {
       "type": "url",
       "trustLevel": "measured",
-      "label": "线上网址实测 (https://demo.accordee.app/home)",
-      "url": "https://demo.accordee.app/home",
+      "label": "线上网址实测 (https://demo.accordee.app/)",
+      "url": "https://demo.accordee.app/",
       "capturedAt": "2026-11-25"
     }
   ],

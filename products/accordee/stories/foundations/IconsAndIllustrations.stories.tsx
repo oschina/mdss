@@ -2,7 +2,7 @@ import * as React from "react";
 import type { Meta, StoryObj } from "@storybook/react";
 import { ProductBadge } from "../../components/data-display";
 
-const DETECTED_ICONS: string[] = ["chevrons-up-down","panel-left","search","monitor","inbox","message-square-more","mail","video","square-check","square-text","presentation","target","users","sticky-note-check","waypoints","file-text","network","receipt","archive","arrow-left-right","layout-grid","palette","settings","circle-ellipsis","zap","arrow-right","x","ellipsis","menu","asterisk","chevron-down","circle-question-mark"];
+const DETECTED_ICONS: string[] = ["chevrons-up-down","panel-left","search","monitor","inbox","message-square-more","mail","video","square-check","square-text","presentation","target","users","sticky-note-check","waypoints","file-text","network","receipt","archive","arrow-left-right","layout-grid","palette","settings","circle-ellipsis","zap","arrow-right","x","ellipsis","menu","asterisk","chevron-down","rotate-ccw-clock"];
 const DETECTED_LOGOS: { kind: string; ref: string }[] = [{"kind":"favicon","ref":"/icon.png?icon.2j004ybywo00a.png"},{"kind":"og:image","ref":"https://accordee.app/opengraph-image.jpg?opengraph-image.1ouetbn_88wy_.jpg"},{"kind":"inline-header-svg","ref":"页面导航区存在内联矢量 SVG Logo"}];
 
 const meta: Meta = {

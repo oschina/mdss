@@ -4,8 +4,8 @@
 
 | 路由模板 | 页面类别 | 推荐拼装骨架 | 页面标题 |
 |---|---|---|---|
-| `/home` | dashboard | `sidebar-only-compact` + 对应业务区块 | Dashboard · Accordee |
 | `/` | dashboard | `sidebar-only-compact` + 对应业务区块 | Ask Rune · Accordee |
+| `/home` | dashboard | `sidebar-only-compact` + 对应业务区块 | Dashboard · Accordee |
 | `/inbox` | workspace | `sidebar-only-compact` + 对应业务区块 | Inbox · Accordee |
 | `/messages` | workspace | `sidebar-only-compact` + 对应业务区块 | Messages · Accordee |
 | `/emails` | workspace | `sidebar-only-compact` + 对应业务区块 | Emails · Accordee |
@@ -24,3 +24,4 @@
 | `/transactions` | list | `sidebar-only-compact` + 对应业务区块 | Transactions · Accordee |
 | `/apps` | workspace | `sidebar-only-compact` + 对应业务区块 | App Library · Accordee |
 | `/settings/general` | settings | `sidebar-only-compact` + 对应业务区块 | General · Settings · Accordee |
+| `/reconciliations` | list | `sidebar-only-compact` + `ReconciliationApprovalsPage` | 月度对账审批 |
