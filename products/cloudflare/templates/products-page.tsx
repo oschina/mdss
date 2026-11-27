@@ -1,0 +1,4 @@
+import * as React from "react";
+import { ProductAppShell } from "../blocks/app-shell";
+import { MarketingHero, FeatureGrid, ClosingCta } from "../blocks/marketing-blocks";
+export function ProductsPage() { return <ProductAppShell activeNavId="/products/"><MarketingHero title="Cloudflare Products" description="Everything you need to build, deploy, and scale applications on Cloudflare's global network." tabs={["All Products","Compute","Storage","Media","Security"]} /><FeatureGrid columns={4} items={["Automated browsers","Containers","Durable Objects","Workers"].map(title=>({title}))} /><ClosingCta title="Build without boundaries" description="Join thousands of developers who've eliminated infrastructure complexity and deployed globally with Cloudflare. Start building for free — no credit card required." /></ProductAppShell>; }

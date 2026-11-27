@@ -46,6 +46,7 @@ function buildNavItemsFromAnalysis(analysis) {
       ...(item.icon ? { icon: item.icon } : {}),
       ...(item.badge ? { badge: item.badge } : {}),
       ...(item.kbd ? { kbd: item.kbd } : {}),
+      ...(Array.isArray(item.children) && item.children.length > 0 ? { children: item.children } : {}),
     });
     if (cleaned.length >= 24) break;
   }
@@ -69,6 +70,7 @@ function buildNavGroupsFromAnalysis(analysis, fallbackItems) {
         ...(item.icon ? { icon: item.icon } : {}),
         ...(item.badge ? { badge: item.badge } : {}),
         ...(item.kbd ? { kbd: item.kbd } : {}),
+        ...(Array.isArray(item.children) && item.children.length > 0 ? { children: item.children } : {}),
       })).filter((x) => x.label);
       if (items.length > 0) {
         cleaned.push({
@@ -1146,10 +1148,17 @@ export function ProductFooter({
     const showFooterPropDecl = hasMeasuredFooter ? '\n  showFooter?: boolean;' : '';
     const showFooterParam = hasMeasuredFooter ? '\n  showFooter = true,' : '';
     return `import * as React from "react";
-import { Menu, X } from "lucide-react";
+import { ChevronDown, Menu, X } from "lucide-react";
 import { cn } from "../../../workbench/src/lib/utils";
 import { ProductBrandLogo } from "../components/brand-logo";
 ${cmdImport}
+
+export interface ShellNavSubItem {
+  group?: string;
+  label: string;
+  description?: string;
+  href: string;
+}
 
 export interface ShellNavItem {
   id: string;
@@ -1157,6 +1166,7 @@ export interface ShellNavItem {
   icon?: string;
   badge?: string;
   kbd?: string;
+  children?: ShellNavSubItem[];
 }
 
 export interface ShellNavGroup {
@@ -1189,7 +1199,7 @@ export function ProductSideNav({
             type="button"
             onClick={() => onSelectNav && onSelectNav(item.id)}
             className={cn(
-              "flex h-control items-center rounded-control px-2.5 text-left text-label transition-colors",
+              "flex h-control items-center rounded-control px-2.5 text-left text-label transition-colors duration-fast ease-smooth",
               active ? "bg-surface-panel font-emphasis text-foreground" : "text-muted-foreground hover:bg-surface-panel hover:text-foreground"
             )}
           >
@@ -1224,20 +1234,127 @@ export function ProductAppShell({
   children,
 }: ProductAppShellProps) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [openMenuId, setOpenMenuId] = React.useState<string | null>(null);
+  const [lastOpenMenuId, setLastOpenMenuId] = React.useState<string | null>(null);
+  const [mobileSubId, setMobileSubId] = React.useState<string | null>(null);
+  const [scrolled, setScrolled] = React.useState(false);
+  const closeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const resolvedItems = React.useMemo(
     () => navItems || navGroups.flatMap((g) => g.items),
     [navItems, navGroups]
   );
   const currentId = activeNavId || resolvedItems[0]?.id || "";
 
+  React.useEffect(() => {
+    if (openMenuId) setLastOpenMenuId(openMenuId);
+  }, [openMenuId]);
+
+  React.useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpenMenuId(null);
+        setMobileOpen(false);
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("keydown", onKeyDown);
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
+  }, []);
+
+  const cancelClose = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const scheduleClose = () => {
+    cancelClose();
+    closeTimerRef.current = setTimeout(() => setOpenMenuId(null), 150);
+  };
+
   const handleSelect = (id: string) => {
     setMobileOpen(false);
+    setOpenMenuId(null);
     if (onSelectNav) onSelectNav(id);
   };
 
+  const firstMenuItem = resolvedItems.find((it) => it.children && it.children.length > 0) || null;
+  const activeMenuItem =
+    resolvedItems.find((it) => it.id === (openMenuId || lastOpenMenuId) && it.children && it.children.length > 0) || firstMenuItem;
+  const isMenuVisible = Boolean(openMenuId && activeMenuItem && activeMenuItem.id === openMenuId);
+
+  const renderDesktopNav = (navClassName: string) => (
+    <nav aria-label="Primary navigation" className={navClassName}>
+      {resolvedItems.map((item) => {
+        const active = item.id === currentId;
+        const hasChildren = Boolean(item.children && item.children.length > 0);
+        const isOpen = openMenuId === item.id;
+        return (
+          <div
+            key={item.id}
+            className="relative flex items-center"
+            onMouseEnter={() => {
+              if (hasChildren) {
+                cancelClose();
+                setOpenMenuId(item.id);
+              } else {
+                scheduleClose();
+              }
+            }}
+            onMouseLeave={() => {
+              if (hasChildren) scheduleClose();
+            }}
+          >
+            <button
+              type="button"
+              aria-current={active ? "page" : undefined}
+              aria-haspopup={hasChildren ? "menu" : undefined}
+              aria-expanded={hasChildren ? isOpen : undefined}
+              onClick={() => {
+                if (hasChildren) {
+                  setOpenMenuId((prev) => (prev === item.id ? null : item.id));
+                } else {
+                  handleSelect(item.id);
+                }
+              }}
+              className={cn(
+                "inline-flex items-center gap-1 whitespace-nowrap rounded-control px-2.5 py-1.5 text-sm transition-all duration-fast ease-smooth active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+                active || isOpen
+                  ? "bg-surface-panel/80 font-medium text-foreground"
+                  : "text-muted-foreground hover:bg-surface-panel/60 hover:text-foreground"
+              )}
+            >
+              <span>{item.label}</span>
+              {hasChildren && (
+                <ChevronDown
+                  className={cn(
+                    "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-fast ease-smooth",
+                    isOpen && "rotate-180 text-primary"
+                  )}
+                />
+              )}
+            </button>
+          </div>
+        );
+      })}
+    </nav>
+  );
+
   return (
     <div className="flex min-h-screen w-full flex-col bg-background text-foreground font-sans text-label">
-      <header className="sticky top-0 z-40 border-b border-border/60 bg-background/95 backdrop-blur-sm">
+      <header
+        className={cn(
+          "sticky top-0 z-40 border-b bg-background/95 backdrop-blur-sm transition-all duration-normal ease-smooth",
+          scrolled ? "border-border shadow-low backdrop-blur-md" : "border-border/60"
+        )}
+      >
         <div
           style={{ height: "${headerHeight}" }}
           className="relative mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6"
@@ -1251,81 +1368,15 @@ export function ProductAppShell({
                   handleSelect("/");
                 }
               }}
-              className="inline-flex shrink-0 items-center focus-visible:outline-none"
+              className="inline-flex shrink-0 items-center transition-opacity duration-fast ease-smooth hover:opacity-85 focus-visible:outline-none"
             >
               <ProductBrandLogo label={workspaceName} />
             </a>
-            ${
-              !isRightAligned && !isCenterAligned
-                ? `<nav aria-label="Primary navigation" className="hidden items-center gap-6 lg:flex">
-              {resolvedItems.map((item) => {
-                const active = item.id === currentId;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => handleSelect(item.id)}
-                    className={cn(
-                      "whitespace-nowrap text-sm transition-colors duration-fast",
-                      active ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </nav>`
-                : ''
-            }
+            ${!isRightAligned && !isCenterAligned ? '{renderDesktopNav("hidden items-center gap-2 lg:flex")}' : ''}
           </div>
-          ${
-            isCenterAligned
-              ? `<nav aria-label="Primary navigation" className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-6 lg:flex">
-            {resolvedItems.map((item) => {
-              const active = item.id === currentId;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-current={active ? "page" : undefined}
-                  onClick={() => handleSelect(item.id)}
-                  className={cn(
-                    "whitespace-nowrap text-sm transition-colors duration-fast",
-                    active ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>`
-              : ''
-          }
+          ${isCenterAligned ? '{renderDesktopNav("absolute left-1/2 hidden -translate-x-1/2 items-center gap-2 lg:flex")}' : ''}
           <div className="flex items-center gap-4 lg:gap-6">
-            ${
-              isRightAligned
-                ? `<nav aria-label="Primary navigation" className="hidden items-center gap-6 lg:flex">
-              {resolvedItems.map((item) => {
-                const active = item.id === currentId;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => handleSelect(item.id)}
-                    className={cn(
-                      "whitespace-nowrap text-sm transition-colors duration-fast",
-                      active ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </nav>`
-                : ''
-            }
+            ${isRightAligned ? '{renderDesktopNav("hidden items-center gap-2 lg:flex")}' : ''}
             ${showCmd ? '<div className="hidden w-52 sm:block"><ProductCommandTrigger /></div>' : ''}
             {headerActions}
             <button
@@ -1333,12 +1384,59 @@ export function ProductAppShell({
               aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
               aria-expanded={mobileOpen}
               onClick={() => setMobileOpen((v) => !v)}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-surface-panel hover:text-foreground lg:hidden"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-muted-foreground transition-colors duration-fast ease-smooth hover:bg-surface-panel hover:text-foreground lg:hidden"
             >
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
         </div>
+        {activeMenuItem && activeMenuItem.children && (
+          <div
+            role="menu"
+            aria-label={activeMenuItem.label}
+            aria-hidden={!isMenuVisible}
+            onMouseEnter={cancelClose}
+            onMouseLeave={scheduleClose}
+            className={cn(
+              "absolute left-0 right-0 top-full z-50 hidden border-b border-border bg-background/95 shadow-med backdrop-blur-md transition-all duration-normal ease-smooth lg:block",
+              isMenuVisible
+                ? "pointer-events-auto translate-y-0 opacity-100"
+                : "pointer-events-none -translate-y-1.5 opacity-0"
+            )}
+          >
+            <div className="mx-auto grid w-full max-w-6xl grid-cols-2 gap-3 px-6 py-5 xl:grid-cols-3">
+              {activeMenuItem.children.map((sub) => (
+                <a
+                  key={sub.label + sub.href}
+                  href={sub.href}
+                  role="menuitem"
+                  tabIndex={isMenuVisible ? 0 : -1}
+                  onClick={(e) => {
+                    if (onSelectNav && sub.href.startsWith("/")) {
+                      e.preventDefault();
+                      handleSelect(sub.href);
+                    }
+                  }}
+                  className="group rounded-card border border-transparent p-3 transition-all duration-fast ease-smooth hover:border-border hover:bg-surface-subtle active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {sub.group && (
+                    <div className="mb-0.5 font-mono text-micro uppercase tracking-wider text-muted-foreground">
+                      {sub.group}
+                    </div>
+                  )}
+                  <div className="text-label font-emphasis text-foreground transition-colors duration-fast group-hover:text-primary">
+                    {sub.label}
+                  </div>
+                  {sub.description && (
+                    <p className="mt-1 line-clamp-2 text-caption text-muted-foreground">
+                      {sub.description}
+                    </p>
+                  )}
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
         {mobileOpen && (
           <nav
             aria-label="Mobile navigation"
@@ -1347,19 +1445,51 @@ export function ProductAppShell({
             <div className="flex flex-col gap-1">
               {resolvedItems.map((item) => {
                 const active = item.id === currentId;
+                const hasChildren = Boolean(item.children && item.children.length > 0);
+                const subOpen = mobileSubId === item.id;
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => handleSelect(item.id)}
-                    className={cn(
-                      "flex h-10 items-center rounded-control px-3 text-left text-sm transition-colors",
-                      active ? "bg-surface-panel font-medium text-foreground" : "text-muted-foreground hover:bg-surface-panel hover:text-foreground"
+                  <div key={item.id}>
+                    <button
+                      type="button"
+                      aria-current={active ? "page" : undefined}
+                      aria-expanded={hasChildren ? subOpen : undefined}
+                      onClick={() => {
+                        if (hasChildren) {
+                          setMobileSubId((prev) => (prev === item.id ? null : item.id));
+                        } else {
+                          handleSelect(item.id);
+                        }
+                      }}
+                      className={cn(
+                        "flex h-10 w-full items-center justify-between rounded-control px-3 text-left text-sm transition-colors duration-fast ease-smooth",
+                        active ? "bg-surface-panel font-medium text-foreground" : "text-muted-foreground hover:bg-surface-panel hover:text-foreground"
+                      )}
+                    >
+                      <span>{item.label}</span>
+                      {hasChildren && (
+                        <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform duration-fast", subOpen && "rotate-180")} />
+                      )}
+                    </button>
+                    {hasChildren && subOpen && item.children && (
+                      <div className="ml-3 mt-1 space-y-1 border-l border-border pl-3">
+                        {item.children.slice(0, 8).map((sub) => (
+                          <a
+                            key={sub.label + sub.href}
+                            href={sub.href}
+                            onClick={(e) => {
+                              if (onSelectNav && sub.href.startsWith("/")) {
+                                e.preventDefault();
+                                handleSelect(sub.href);
+                              }
+                            }}
+                            className="block rounded-control px-2.5 py-1.5 text-caption text-muted-foreground transition-colors duration-fast ease-smooth hover:bg-surface-panel hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            {sub.label}
+                          </a>
+                        ))}
+                      </div>
                     )}
-                  >
-                    {item.label}
-                  </button>
+                  </div>
                 );
               })}
             </div>

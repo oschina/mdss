@@ -1,0 +1,198 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "cloudflare",
+  "name": "Cloudflare",
+  "summary": "Transparent pricing for Cloudflare compute, storage, AI, and more — pay for what you use.",
+  "category": "saas",
+  "status": "draft",
+  "defaultLocale": "en",
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "updatedAt": "2026-11-27",
+  "sources": [
+    {
+      "type": "preset",
+      "trustLevel": "inferred",
+      "label": "通用预设：极简企业中性风 (enterprise-neutral)",
+      "capturedAt": "2026-11-26"
+    },
+    {
+      "type": "url",
+      "trustLevel": "measured",
+      "label": "线上网址实测 (https://www.cloudflare.com/plans/) [browser-rendered]",
+      "url": "https://www.cloudflare.com/plans/",
+      "capturedAt": "2026-11-26"
+    },
+    {
+      "type": "url",
+      "trustLevel": "measured",
+      "label": "线上网址实测 (https://www.cloudflare.com/plans/) [browser-rendered]",
+      "url": "https://www.cloudflare.com/plans/",
+      "capturedAt": "2026-11-26"
+    },
+    {
+      "type": "url",
+      "trustLevel": "measured",
+      "label": "线上网址实测 (https://www.cloudflare.com/plans/) [browser-rendered]",
+      "url": "https://www.cloudflare.com/plans/",
+      "capturedAt": "2026-11-26"
+    },
+    {
+      "type": "url",
+      "trustLevel": "measured",
+      "label": "线上网址实测 (https://www.cloudflare.com/plans/) [browser-rendered]",
+      "url": "https://www.cloudflare.com/plans/",
+      "capturedAt": "2026-11-26"
+    },
+    {
+      "type": "url",
+      "trustLevel": "measured",
+      "label": "线上网址实测 (https://www.cloudflare.com/plans/) [browser-rendered]",
+      "url": "https://www.cloudflare.com/plans/",
+      "capturedAt": "2026-11-27"
+    },
+    {
+      "type": "url",
+      "trustLevel": "measured",
+      "label": "线上网址实测 (https://www.cloudflare.com/plans/) [browser-rendered]",
+      "url": "https://www.cloudflare.com/plans/",
+      "capturedAt": "2026-11-27"
+    },
+    {
+      "type": "url",
+      "trustLevel": "measured",
+      "label": "线上网址实测 (https://www.cloudflare.com/plans/) [browser-rendered]",
+      "url": "https://www.cloudflare.com/plans/",
+      "capturedAt": "2026-11-27"
+    }
+  ],
+  "provenance": {
+    "required.light.--background": "measured",
+    "required.light.--foreground": "measured",
+    "required.light.--primary": "measured",
+    "required.light.--primary-foreground": "measured",
+    "required.dark.--background": "measured",
+    "required.dark.--foreground": "measured",
+    "required.dark.--primary": "measured",
+    "required.dark.--primary-foreground": "measured",
+    "required.fonts.--font-sans": "measured",
+    "defaults.layout.--radius-control": "measured",
+    "optional.light.--surface-panel": "measured",
+    "optional.light.--surface-subtle": "measured",
+    "optional.light.--muted": "measured",
+    "optional.light.--secondary": "measured",
+    "optional.light.--accent": "measured",
+    "optional.light.--sidebar-bg": "measured",
+    "optional.light.--muted-foreground": "measured",
+    "optional.light.--border": "measured",
+    "optional.light.--border-hairline": "measured",
+    "optional.light.--input": "measured",
+    "optional.dark.--surface-panel": "measured",
+    "optional.dark.--surface-subtle": "measured",
+    "optional.dark.--muted": "measured",
+    "optional.dark.--secondary": "measured",
+    "optional.dark.--accent": "measured",
+    "optional.dark.--sidebar-bg": "measured",
+    "optional.dark.--muted-foreground": "measured",
+    "optional.dark.--border": "measured",
+    "optional.dark.--border-hairline": "measured",
+    "optional.dark.--input": "measured",
+    "defaults.light.--radius": "measured",
+    "defaults.layout.--radius-card": "measured",
+    "defaults.layout.--radius-chip": "measured",
+    "defaults.layout.--radius-panel": "measured",
+    "defaults.layout.--radius-popover": "measured",
+    "defaults.layout.--button-height": "measured",
+    "defaults.layout.--font-weight-emphasis": "measured",
+    "defaults.layout.--font-weight-medium": "measured",
+    "defaults.layout.--text-caption": "measured",
+    "defaults.layout.--text-label": "measured",
+    "defaults.layout.--text-body": "measured",
+    "required.fonts.--font-mono": "measured",
+    "defaults.layout.--duration-fast": "measured",
+    "defaults.layout.--duration-normal": "measured",
+    "defaults.layout.--ease-smooth": "measured",
+    "optional.light.--ring": "measured",
+    "defaults.layout.--border-width": "measured",
+    "defaults.layout.--container-max-width": "measured",
+    "defaults.layout.--padding-page": "measured",
+    "defaults.layout.--text-title": "measured",
+    "defaults.layout.--text-heading": "measured",
+    "defaults.layout.--text-display": "measured",
+    "defaults.layout.--shadow-med": "measured",
+    "defaults.layout.--icon-md": "measured",
+    "defaults.layout.--icon-stroke-width": "measured",
+    "defaults.layout.--focus-ring-width": "measured",
+    "defaults.layout.--duration-panel": "measured",
+    "defaults.layout.--active-scale": "measured"
+  },
+  "files": {
+    "tokens": "tokens.json",
+    "domain": "domain.md",
+    "rules": "rules.md",
+    "brandLogo": "components/brand-logo.tsx",
+    "components": "components/README.md",
+    "blocks": "blocks/README.md",
+    "templates": "templates/README.md",
+    "siteMap": "source/site-map.json",
+    "storybook": ".storybook",
+    "referenceScreenshot": "source/reference-desktop.png",
+    "referenceFullPageScreenshot": "source/reference-fullpage.png",
+    "synthesisBrief": "source/synthesis-brief.md"
+  },
+  "changelog": [
+    {
+      "date": "2026-11-26",
+      "summary": "初次建档（基线预设：enterprise-neutral）",
+      "author": "onboard-product"
+    },
+    {
+      "date": "2026-11-26",
+      "summary": "增量补料更新：升级 5 项样式，拦截 0 项人工拍板冲突",
+      "author": "onboard-product"
+    },
+    {
+      "date": "2026-11-26",
+      "summary": "增量补料更新：升级 3 项样式，拦截 0 项人工拍板冲突",
+      "author": "onboard-product"
+    },
+    {
+      "date": "2026-11-26",
+      "summary": "增量补料更新：升级 0 项样式，拦截 0 项人工拍板冲突",
+      "author": "onboard-product"
+    },
+    {
+      "date": "2026-11-27",
+      "summary": "增量补料更新：升级 21 项样式，拦截 0 项人工拍板冲突",
+      "author": "onboard-product"
+    },
+    {
+      "date": "2026-11-27",
+      "summary": "增量补料更新：升级 1 项样式，拦截 0 项人工拍板冲突",
+      "author": "onboard-product"
+    },
+    {
+      "date": "2026-11-27",
+      "summary": "增量补料更新：升级 2 项样式，拦截 0 项人工拍板冲突",
+      "author": "onboard-product"
+    }
+  ],
+  "layout": {
+    "archetype": "top-only",
+    "density": "comfortable",
+    "sidebarWidth": "224px",
+    "headerHeight": "72px",
+    "navAlignment": "center",
+    "hasHeaderSearch": false,
+    "hasHeaderCta": true,
+    "hasCommandSearch": false,
+    "shellSurface": "flush",
+    "mainMargin": "0px",
+    "mainRadius": "0px",
+    "sidebarDivider": true,
+    "hasFooter": true
+  },
+  "defaultTheme": "light"
+}

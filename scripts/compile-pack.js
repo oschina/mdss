@@ -236,19 +236,31 @@ function mergeFourLayers(tokens, baseDefaults, manifest = null) {
   const dark = {};
   const meta = {};
   const provenance = tokens.provenance || {};
+  const manifestProvenance = (manifest && manifest.provenance && typeof manifest.provenance === 'object') ? manifest.provenance : {};
+  const manifestProvenanceByKey = {};
+  for (const [pKey, level] of Object.entries(manifestProvenance)) {
+    if (!VALID_TRUST_LEVELS.has(level)) continue;
+    const shortKey = pKey.includes('.') ? pKey.slice(pKey.lastIndexOf('.') + 1) : pKey;
+    if (!manifestProvenanceByKey[shortKey]) manifestProvenanceByKey[shortKey] = level;
+  }
   const defaultProductTrust =
     (tokens.defaultTrustLevel && VALID_TRUST_LEVELS.has(tokens.defaultTrustLevel) && tokens.defaultTrustLevel) ||
     (manifest && manifest.status === 'production' ? 'official' : 'inferred');
 
-  const applyLayer = (targetMap, sourceMap, layerName, mode) => {
+  const applyLayer = (targetMap, sourceMap, layerName, mode, provenancePrefix = null) => {
     if (!sourceMap) return;
     const isBaseLayer = layerName === 'defaults-base' || layerName === 'optional-fallback';
     for (const [k, v] of Object.entries(sourceMap)) {
       targetMap[k] = v;
-      const resolvedTrust = provenance[k] || (isBaseLayer ? 'official' : defaultProductTrust);
+      const exactManifestTrust = provenancePrefix ? manifestProvenance[`${provenancePrefix}.${k}`] : null;
+      const resolvedTrust =
+        (exactManifestTrust && VALID_TRUST_LEVELS.has(exactManifestTrust) ? exactManifestTrust : null) ||
+        provenance[k] ||
+        (!isBaseLayer && manifestProvenanceByKey[k]) ||
+        (isBaseLayer ? 'official' : defaultProductTrust);
       if (!meta[k]) {
         meta[k] = { layer: layerName, trustLevel: resolvedTrust };
-      } else {
+      } else if (!isBaseLayer) {
         meta[k].layer = layerName;
         meta[k].trustLevel = resolvedTrust;
       }
@@ -263,12 +275,12 @@ function mergeFourLayers(tokens, baseDefaults, manifest = null) {
   applyLayer(light, baseDefaults.defaults.layout, 'defaults-base', 'light');
 
   // 2) 产品覆盖 defaults / optional / required / extensions
-  applyLayer(light, tokens.defaults && tokens.defaults.light, 'defaults', 'light');
-  applyLayer(light, tokens.defaults && tokens.defaults.layout, 'defaults', 'light');
-  applyLayer(light, tokens.optional && tokens.optional.light, 'optional', 'light');
-  applyLayer(light, tokens.required.light, 'required', 'light');
-  applyLayer(light, tokens.required.fonts, 'required', 'light');
-  applyLayer(light, tokens.extensions && tokens.extensions.light, 'extensions', 'light');
+  applyLayer(light, tokens.defaults && tokens.defaults.light, 'defaults', 'light', 'defaults.light');
+  applyLayer(light, tokens.defaults && tokens.defaults.layout, 'defaults', 'light', 'defaults.layout');
+  applyLayer(light, tokens.optional && tokens.optional.light, 'optional', 'light', 'optional.light');
+  applyLayer(light, tokens.required.light, 'required', 'light', 'required.light');
+  applyLayer(light, tokens.required.fonts, 'required', 'light', 'required.fonts');
+  applyLayer(light, tokens.extensions && tokens.extensions.light, 'extensions', 'light', 'extensions.light');
 
   const hasDark =
     Boolean(tokens.required.dark && Object.keys(tokens.required.dark).length > 0) ||
@@ -279,10 +291,10 @@ function mergeFourLayers(tokens, baseDefaults, manifest = null) {
   if (hasDark) {
     applyLayer(dark, baseDefaults.optionalFallbacks.dark, 'optional-fallback', 'dark');
     applyLayer(dark, baseDefaults.defaults.dark, 'defaults-base', 'dark');
-    applyLayer(dark, tokens.defaults && tokens.defaults.dark, 'defaults', 'dark');
-    applyLayer(dark, tokens.optional && tokens.optional.dark, 'optional', 'dark');
-    applyLayer(dark, tokens.required.dark, 'required', 'dark');
-    applyLayer(dark, tokens.extensions && tokens.extensions.dark, 'extensions', 'dark');
+    applyLayer(dark, tokens.defaults && tokens.defaults.dark, 'defaults', 'dark', 'defaults.dark');
+    applyLayer(dark, tokens.optional && tokens.optional.dark, 'optional', 'dark', 'optional.dark');
+    applyLayer(dark, tokens.required.dark, 'required', 'dark', 'required.dark');
+    applyLayer(dark, tokens.extensions && tokens.extensions.dark, 'extensions', 'dark', 'extensions.dark');
   }
 
   flattenAlphaHslMap(light, meta, 'light');

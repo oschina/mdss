@@ -101,6 +101,110 @@ function stripBlockComments(line, state) {
   return out;
 }
 
+function extractJsxOpeningTags(content) {
+  const tags = [];
+  let i = 0;
+  const len = content.length;
+  let line = 1;
+  while (i < len) {
+    const ch = content[i];
+    if (ch === '\n') {
+      line++;
+      i++;
+      continue;
+    }
+    // 跳过单行/多行注释
+    if (ch === '/' && content[i + 1] === '/') {
+      while (i < len && content[i] !== '\n') i++;
+      continue;
+    }
+    if (ch === '/' && content[i + 1] === '*') {
+      i += 2;
+      while (i < len && !(content[i] === '*' && content[i + 1] === '/')) {
+        if (content[i] === '\n') line++;
+        i++;
+      }
+      i += 2;
+      continue;
+    }
+    // 跳过外层字符串/模板字面量，避免文案里的 "<button role='tab'>" 误报
+    if (ch === '"' || ch === "'" || ch === '`') {
+      const q = ch;
+      i++;
+      while (i < len) {
+        if (content[i] === '\\') {
+          i += 2;
+          continue;
+        }
+        if (content[i] === '\n') line++;
+        if (content[i] === q) {
+          i++;
+          break;
+        }
+        i++;
+      }
+      continue;
+    }
+    if (ch === '<' && /[a-zA-Z]/.test(content[i + 1] || '')) {
+      // 排除比较运算符（如 a<b、arr[0]<len、fn()<x），其左侧紧邻标识符/数字/右括号
+      let prevIdx = i - 1;
+      while (prevIdx >= 0 && (content[prevIdx] === ' ' || content[prevIdx] === '\t')) prevIdx--;
+      const prevCh = prevIdx >= 0 ? content[prevIdx] : '';
+      if (/[a-zA-Z0-9_$)\]]/.test(prevCh)) {
+        i++;
+        continue;
+      }
+      const start = i;
+      const startLine = line;
+      let j = i + 1;
+      while (j < len && /[a-zA-Z0-9._-]/.test(content[j])) j++;
+      const tagName = content.slice(i + 1, j);
+      // 标签名后必须是空白、'/'、'>' 或换行，排除 TypeScript 泛型如 Array<string, number>
+      if (j < len && !/[\s/>]/.test(content[j])) {
+        i++;
+        continue;
+      }
+      let braceDepth = 0;
+      let quote = null;
+      let aborted = false;
+      let scanLine = line;
+      while (j < len) {
+        const c = content[j];
+        if (c === '\n') scanLine++;
+        if (quote) {
+          if (c === '\\') {
+            j += 2;
+            continue;
+          }
+          if (c === quote) quote = null;
+        } else {
+          if (c === '"' || c === "'" || c === '`') quote = c;
+          else if (c === '{') braceDepth++;
+          else if (c === '}') braceDepth = Math.max(0, braceDepth - 1);
+          else if (c === ';' && braceDepth === 0) {
+            aborted = true;
+            break;
+          } else if (c === '>' && braceDepth === 0) {
+            tags.push({ tagName, raw: content.slice(start, j + 1), line: startLine });
+            j++;
+            break;
+          }
+        }
+        j++;
+      }
+      if (aborted) {
+        i++;
+      } else {
+        line = scanLine;
+        i = j;
+      }
+      continue;
+    }
+    i++;
+  }
+  return tags;
+}
+
 /**
  * 校验单个页面文件内容
  */
@@ -253,6 +357,92 @@ function verifyPageContent(content, { filePath = '<inline>', productId = 'moark'
       message: `发现 ${rawHexHits.length} 处内联裸十六进制色值（如 ${rawHexHits[0].hexes[0]}）`,
       fix: '请改用当前产品档案的语义 CSS 变量或 Tailwind 语义类名。',
       snippet: rawHexHits[0].snippet,
+    });
+  }
+
+  // P0-7 / P0-8 / P1-4：交互活性与浮层定位质检（拦截静态死 Tab/死按钮、非悬浮下拉菜单、缺失过渡/Hover 反馈）
+  const jsxTags = extractJsxOpeningTags(content);
+  const missingTransitionHits = [];
+
+  for (const tag of jsxTags) {
+    const { tagName, raw, line: tagLine } = tag;
+    const snippet = raw.replace(/\s+/g, ' ').trim().slice(0, 120);
+
+    // P0-7: 静态死交互（任意标签的 role="tab"，或带 aria-selected / aria-pressed / aria-expanded 的 <button> 缺少事件处理）
+    const isTabRole = /\brole\s*=\s*(?:["']tab["']|\{\s*["']tab["']\s*\})/.test(raw);
+    const isStatefulButton = tagName === 'button' && /\baria-(?:selected|pressed|expanded)\s*=/.test(raw);
+    if ((isTabRole || isStatefulButton) && !/\bdisabled\b/.test(raw)) {
+      const hasHandler =
+        /\bon(?:Click|KeyDown|PointerDown|MouseDown|Change|MouseEnter|Focus)\s*=/.test(raw) ||
+        /\{\s*\.\.\./.test(raw);
+      if (!hasHandler) {
+        findings.push({
+          severity: 'P0',
+          rule: 'dead-interactive-control',
+          file: filePath,
+          line: tagLine,
+          message: '检测到带有 role="tab" / aria-selected / aria-pressed / aria-expanded 的静态死交互控件（缺少 onClick / onKeyDown 状态切换）',
+          fix: '请绑定 React 状态与 onClick（Tab 列表需同时支持左右方向键切换），禁止输出不可点击的假交互控件。',
+          snippet,
+        });
+      }
+    }
+
+    // P0-8: 下拉菜单未脱离文档流（role="menu" 缺少 absolute / fixed 定位）
+    if (/\brole\s*=\s*(?:["']menu["']|\{\s*["']menu["']\s*\})/.test(raw)) {
+      const isFloating =
+        /\b(?:absolute|fixed)\b/.test(raw) ||
+        /position\s*:\s*["'](?:absolute|fixed)["']/.test(raw);
+      if (!isFloating) {
+        findings.push({
+          severity: 'P0',
+          rule: 'non-floating-dropdown-menu',
+          file: filePath,
+          line: tagLine,
+          message: '检测到 role="menu" 下拉菜单未使用 absolute / fixed 脱离文档流，展开时会挤动下方页面内容',
+          fix: '请为下拉菜单容器添加 absolute left-0 right-0 top-full z-50（或 fixed），并配合 opacity / translate-y 做平滑过渡。',
+          snippet,
+        });
+      }
+    }
+
+    // P1-4: 交互式 CTA 按钮/链接或可交互卡片缺失 transition 或 hover 态
+    if ((tagName === 'a' || tagName === 'button') && /\bclassName\s*=/.test(raw)) {
+      const looksLikeCta =
+        /\bbg-primary\b/.test(raw) ||
+        (/\brounded-(?:full|control|card|md|lg)\b/.test(raw) && /\b(?:px-|h-\d|h-button|h-control)\b/.test(raw));
+      if (looksLikeCta) {
+        const hasTransition = /\btransition(?:-[a-z]+)?\b/.test(raw);
+        const hasHover = /\b(?:group-)?hover:/.test(raw);
+        if (!hasTransition || !hasHover) {
+          missingTransitionHits.push({
+            line: tagLine,
+            missing: [!hasTransition && 'transition-*', !hasHover && 'hover:*'].filter(Boolean).join(' / '),
+            snippet,
+          });
+        }
+      }
+    } else if (tagName === 'article' && /\bclassName\s*=/.test(raw)) {
+      const isInteractiveCard = /\b(?:cursor-pointer|group)\b/.test(raw) || /\bhover:/.test(raw);
+      if (isInteractiveCard && !/\btransition(?:-[a-z]+)?\b/.test(raw)) {
+        missingTransitionHits.push({
+          line: tagLine,
+          missing: 'transition-*',
+          snippet,
+        });
+      }
+    }
+  }
+
+  if (missingTransitionHits.length > 0) {
+    findings.push({
+      severity: 'P1',
+      rule: 'missing-interactive-transition',
+      file: filePath,
+      line: missingTransitionHits[0].line,
+      message: `发现 ${missingTransitionHits.length} 处交互按钮/CTA/卡片缺失过渡动效或悬停反馈（首处缺少 ${missingTransitionHits[0].missing}）`,
+      fix: '请补充 transition-colors / transition-all + duration-fast/normal + ease-smooth 与 hover: 反馈态。',
+      snippet: missingTransitionHits[0].snippet,
     });
   }
 

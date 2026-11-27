@@ -16,8 +16,8 @@ export const ProductButton = React.forwardRef<HTMLButtonElement, ProductButtonPr
       className={cn(
         "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-control text-label leading-none transition-all duration-fast ease-smooth active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45",
         size === "sm" ? "h-control px-3" : "h-button px-4",
-        variant === "primary" && "bg-primary text-primary-foreground hover:opacity-90 font-emphasis shadow-low",
-        variant === "secondary" && "border border-border bg-background text-foreground hover:bg-surface-panel hover:border-foreground/25 font-emphasis",
+        variant === "primary" && "bg-primary text-primary-foreground hover:bg-primary-hover hover:opacity-95 font-emphasis shadow-low",
+        variant === "secondary" && "border border-border bg-background text-foreground hover:bg-surface-panel hover:border-primary/60 hover:text-primary font-emphasis",
         variant === "ghost" && "bg-transparent text-muted-foreground hover:bg-surface-panel hover:text-foreground",
         variant === "destructive" && "bg-destructive text-destructive-foreground hover:opacity-90 font-emphasis",
         className

@@ -1229,16 +1229,41 @@ function applyBrowserProbeToAnalysis(analysis, probeData) {
     m.fontMono = fonts.fontMono;
   }
 
-  // 4) 控件 / 卡片真实圆角与高度
+  // 4) 控件 / 卡片真实圆角、边框、间距与尺寸
   if (radii.control) {
     m.radiusControl = radii.control;
     m.isPillButton = Boolean(radii.isPillButton);
   }
-  if (radii.card) {
-    m.radiusCard = radii.card;
-  }
+  if (radii.card) m.radiusCard = radii.card;
+  if (radii.popover) m.radiusPopover = radii.popover;
+  if (radii.borderWidth) m.borderWidth = radii.borderWidth;
   if (sizing.buttonHeight) m.buttonHeight = sizing.buttonHeight;
   if (sizing.controlHeight) m.controlHeight = sizing.controlHeight;
+  if (sizing.containerMaxWidth) m.containerMaxWidth = sizing.containerMaxWidth;
+  if (sizing.paddingCard) m.paddingCard = sizing.paddingCard;
+  if (sizing.paddingPage) m.paddingPage = sizing.paddingPage;
+
+  // 4.1) Typography 全阶梯实测
+  const typo = probeData.typography || {};
+  if (typo.textDisplay) m.textDisplay = typo.textDisplay;
+  if (typo.textHeading) m.textHeading = typo.textHeading;
+  if (typo.textTitle) m.textTitle = typo.textTitle;
+  if (typo.textBody) m.textBody = typo.textBody;
+  if (typo.textLabel) m.textLabel = typo.textLabel;
+  if (typo.textCaption) m.textCaption = typo.textCaption;
+  if (typo.emphasisWeight) m.emphasisWeight = typo.emphasisWeight;
+  if (typo.mediumWeight) m.mediumWeight = typo.mediumWeight;
+
+  // 4.2) Elevation 阴影层级实测
+  const elev = probeData.elevation || {};
+  if (elev.shadowLow) m.shadowLow = elev.shadowLow;
+  if (elev.shadowMed) m.shadowMed = elev.shadowMed;
+  if (elev.shadowHigh) m.shadowHigh = elev.shadowHigh;
+
+  // 4.3) Icons 尺寸与描边实测
+  const ic = probeData.icons || {};
+  if (ic.iconMd) m.iconMd = ic.iconMd;
+  if (ic.iconStrokeWidth) m.iconStrokeWidth = ic.iconStrokeWidth;
 
   // 5) 顶栏高度、几何居中、真实可见搜索框、壳层范式
   if (analysis.layout) {
@@ -1269,12 +1294,14 @@ function applyBrowserProbeToAnalysis(analysis, probeData) {
     }
   }
 
-  // 用真实顶栏可见一级导航替换静态正则噪音导航
+  // 用真实顶栏可见一级导航（含实测 Hover 子菜单）替换静态正则噪音导航
   if (analysis.entryPage && Array.isArray(layout.headerNavItems) && layout.headerNavItems.length >= 2) {
     analysis.entryPage.navItems = layout.headerNavItems.map((item) => ({
       label: item.label,
       href: item.href,
+      ...(Array.isArray(item.children) && item.children.length > 0 ? { children: item.children } : {}),
     }));
+    analysis.entryPage.navGroups = [{ collapsible: false, items: analysis.entryPage.navItems }];
   }
 
   // 6) 无损自包含 SVG Logo（已剔除隐藏图层并固化真实渲染色）
@@ -1303,6 +1330,22 @@ function applyBrowserProbeToAnalysis(analysis, probeData) {
   if (probeData.footer) {
     analysis.footer = probeData.footer;
     if (analysis.layout) analysis.layout.hasFooter = true;
+  }
+  if (probeData.interactions) {
+    analysis.interactions = probeData.interactions;
+    const mo = probeData.interactions.motion || {};
+    if (mo.durationFast) m.durationFast = mo.durationFast;
+    if (mo.durationNormal) m.durationNormal = mo.durationNormal;
+    if (mo.durationPanel) m.durationPanel = mo.durationPanel;
+    if (mo.easeSmooth) m.easeSmooth = mo.easeSmooth;
+    if (mo.activeScale) m.activeScale = mo.activeScale;
+    const hs = probeData.interactions.hoverStates || {};
+    if (hs.primaryHoverHex) m.primaryHoverHex = hs.primaryHoverHex;
+    if (hs.cardHoverBorderHex) m.cardHoverBorderHex = hs.cardHoverBorderHex;
+    if (hs.controlHoverBorderHex) m.controlHoverBorderHex = hs.controlHoverBorderHex;
+    const fv = probeData.interactions.focusVisible || {};
+    if (fv.ringWidth) m.focusRingWidth = fv.ringWidth;
+    if (fv.ringHex) m.focusRingHex = fv.ringHex;
   }
   if (Array.isArray(probeData.pageSections) && probeData.pageSections.length > 0) {
     analysis.pageSections = probeData.pageSections;
@@ -1755,14 +1798,20 @@ function renderSynthesisBriefMarkdown(manifest, analysis, tokens) {
     `> 生成时间：${todayStr()} | 产品 ID：\`${manifest.id}\` | 默认语言：\`${manifest.defaultLocale || 'zh-CN'}\` | 默认主题：\`${manifest.defaultTheme || 'light'}\``,
     '> **强制要求**：阶段 1 脚本仅完成了 Foundations Token、真实 BrandLogo、真实 AppShell（含 Footer）与多页源站实测证据抓取。**请不要直接向用户汇报“建档完成”**，请立即基于下方多页实测素材完成阶段 2，按**全站覆盖率**抽象所有真实可复用的产品专属 Blocks、Templates、对应 Stories 并填实 `domain.md`。',
     '',
-    '## 1. 阶段 1 已实测的设计基线',
-    `- **浅色主色 / 背景 / 文字**：\`${lightReq['--primary'] || '-'}\` / \`${lightReq['--background'] || '-'}\` / \`${lightReq['--foreground'] || '-'}\``,
-    `- **暗色主色 / 背景 / 文字**：\`${darkReq['--primary'] || '-'}\` / \`${darkReq['--background'] || '-'}\` / \`${darkReq['--foreground'] || '-'}\``,
-    `- **控件圆角 / 卡片圆角 / 按钮高度**：\`${layoutTokens['--radius-control'] || '默认'}\` / \`${layoutTokens['--radius-card'] || '默认'}\` / \`${layoutTokens['--button-height'] || '默认'}\``,
+    '## 1. 阶段 1 已实测的 7 维 Foundations 设计基线',
+    `- **Color（浅色主色 / 背景 / 文字）**：\`${lightReq['--primary'] || '-'}\` / \`${lightReq['--background'] || '-'}\` / \`${lightReq['--foreground'] || '-'}\``,
+    `- **Color（暗色主色 / 背景 / 文字）**：\`${darkReq['--primary'] || '-'}\` / \`${darkReq['--background'] || '-'}\` / \`${darkReq['--foreground'] || '-'}\``,
+    `- **Typography（Display / Heading / Title / Body / Label / Caption）**：\`${layoutTokens['--text-display'] || '默认'}\` / \`${layoutTokens['--text-heading'] || '默认'}\` / \`${layoutTokens['--text-title'] || '默认'}\` / \`${layoutTokens['--text-body'] || '默认'}\` / \`${layoutTokens['--text-label'] || '默认'}\` / \`${layoutTokens['--text-caption'] || '默认'}\`（强调字重 \`${layoutTokens['--font-weight-emphasis'] || '600'}\`）`,
+    `- **Spacing & Size（容器最大宽 / 卡片内边距 / 区块留白 / 按钮与控件高度）**：\`${layoutTokens['--container-max-width'] || '默认'}\` / \`${layoutTokens['--padding-card'] || '默认'}\` / \`${layoutTokens['--padding-page'] || '默认'}\` / \`${layoutTokens['--button-height'] || '默认'}\` / \`${layoutTokens['--control-height'] || '默认'}\``,
+    `- **Shape（控件圆角 / 卡片圆角 / 浮层圆角 / 边框线宽）**：\`${layoutTokens['--radius-control'] || '默认'}\` / \`${layoutTokens['--radius-card'] || '默认'}\` / \`${layoutTokens['--radius-popover'] || '默认'}\` / \`${layoutTokens['--border-width'] || '1px'}\``,
+    `- **Elevation（Low / Med / High）**：\`${layoutTokens['--shadow-low'] ? 'measured' : '默认'}\` / \`${layoutTokens['--shadow-med'] ? 'measured' : '默认'}\` / \`${layoutTokens['--shadow-high'] ? 'measured' : '默认'}\``,
+    `- **Icons（默认尺寸 / 描边粗细）**：\`${layoutTokens['--icon-md'] || '16px'}\` / \`${layoutTokens['--icon-stroke-width'] || '1.75'}\``,
+    `- **Motion & Interaction（Fast / Normal / Panel / Easing / Active Scale / Focus Ring）**：\`${layoutTokens['--duration-fast'] || '默认'}\` / \`${layoutTokens['--duration-normal'] || '默认'}\` / \`${layoutTokens['--duration-panel'] || '默认'}\` / \`${layoutTokens['--ease-smooth'] || '默认'}\` / \`${layoutTokens['--active-scale'] || '0.98'}\` / \`${layoutTokens['--focus-ring-width'] || '2px'}\``,
     `- **壳层与顶栏**：\`${layout.archetype || 'top-only'}\` | 顶栏高度 \`${layout.headerHeight || '56px'}\` | 导航对齐 \`${layout.navAlignment || 'left'}\` | 顶栏搜索 \`${layout.hasHeaderSearch ? '有' : '无'}\` | 实测页脚 \`${footer ? `有 (${(footer.groups || []).length} 组链接)` : '无'}\``,
     ...(analysis && analysis.referenceScreenshot ? [`- **入口页首屏截图**：\`products/${manifest.id}/${analysis.referenceScreenshot}\``] : []),
     ...(analysis && analysis.referenceFullPageScreenshot ? [`- **入口页整页长截图**：\`products/${manifest.id}/${analysis.referenceFullPageScreenshot}\``] : []),
     `- **多页区块结构数据**：\`products/${manifest.id}/source/page-sections.json\`（已实测 **${multiPages.length}** 个代表页面）`,
+    `- **交互状态与动效数据**：\`products/${manifest.id}/source/interactions.json\`（顶栏子菜单 ${((analysis && analysis.interactions && analysis.interactions.navSubmenus) || []).length} 组 | 动效 \`${layoutTokens['--duration-fast'] || '默认'} / ${layoutTokens['--ease-smooth'] || '默认'}\`）`,
     `- **多页截图目录**：\`products/${manifest.id}/source/screenshots/\``,
     `- **页面 DOM 骨架**：\`products/${manifest.id}/source/dom-skeletons/\``,
     '',
@@ -1807,7 +1856,16 @@ function renderSynthesisBriefMarkdown(manifest, analysis, tokens) {
 
   lines.push(
     '',
-    '## 4. 阶段 2 必须交付的清单（按全站覆盖率驱动，不设人为数量上限）',
+    '## 4. 7 类交互事件与状态强制契约（所有 Blocks / Templates 必须落地）',
+    '1. **指针态（Pointer）**：`hover` 含父子 `group-hover` 联动、`active:scale-[0.98]` 按压物理反馈、顶栏下拉移出防抖收起，所有交互元素必须绑定 `transition-*` + `duration-fast/normal` + `ease-smooth`。',
+    '2. **键盘与焦点无障碍态（Keyboard & Focus）**：所有可聚焦控件配备 `focus-visible:ring-2 focus-visible:ring-ring`，浮层支持 `Escape` 关闭，`Enter`/`Space` 激活，Tab 列表支持 `ArrowLeft`/`ArrowRight` 方向键切换。',
+    '3. **选择与展开态（Selection & Expand）**：Tab 必须真实绑定 `onClick` + `role="tab"` + `aria-selected`，筛选按钮绑定 `aria-pressed`，当前导航绑定 `aria-current="page"`，折叠面板绑定 `aria-expanded`（严禁静态死按钮）。',
+    '4. **表单输入与校验态（Form）**：补齐 `focus` 高亮、`aria-invalid` 校验错态、`disabled` / `readOnly` 态。',
+    '5. **滚动与视口响应态（Scroll & Responsive）**：滚动吸顶 Header 平滑过渡、窄屏汉堡抽屉可用、宽表具备 `overflow-x-auto`。',
+    '6. **浮层与定位态（Overlay）**：所有 `role="menu"` 下拉菜单与浮层**必须**使用 `absolute` 或 `fixed` 脱离文档流悬浮覆盖，绝不挤动下方内容，并具备 `opacity`/`translate-y` 平滑入场与退场过渡。',
+    '7. **异步与反馈态（Async & Feedback）**：数据区块具备 1:1 骨架屏 `loading`、带一键重置动作的空态 `empty`、操作后临时状态反馈与复位。',
+    '',
+    '## 5. 阶段 2 必须交付的清单（按全站覆盖率驱动，不设人为数量上限）',
     `1. **全站真实业务区块 (\`products/${manifest.id}/blocks/\`)**：通读上述所有代表页面的实测区块与截图，跨页去重并归并同类区块——源站有多少种真实可复用的业务区块（Hero、定价卡、特性对比矩阵、客户证言/Logo 墙、解决方案/产品能力网格、资源卡片、FAQ 折叠、CTA 横幅等），就完整抽象出多少个高复用 TSX 区块，100% 消费本产品 \`components/\` 与 \`semantic.css\` 语义 Token，并配套创建 \`stories/blocks/<BlockName>.stories.tsx\` 与更新 \`blocks/README.md\`。`,
     `2. **覆盖核心路由的真实页面模板 (\`products/${manifest.id}/templates/\`)**：用 \`ProductAppShell\`（含实测 Header 与 Footer）+ 上述真实 Blocks，为每个实测代表页面拼装对应的完整页面模板，并配套创建 \`stories/templates/<TemplateName>.stories.tsx\` 与更新 \`templates/README.md\`。`,
     `3. **真实业务词典 (\`products/${manifest.id}/domain.md\`)**：根据多页实测内容补齐核心业务实体、真实术语与文案风格，替换默认占位说明。`,
@@ -2255,6 +2313,21 @@ async function onboardProduct(options = {}) {
           'utf8'
         );
       }
+      if (a.interactions) {
+        fs.writeFileSync(
+          path.join(sourceDir, 'interactions.json'),
+          JSON.stringify(
+            {
+              probedAt: todayStr(),
+              entryUrl: url,
+              ...a.interactions,
+            },
+            null,
+            2
+          ) + '\n',
+          'utf8'
+        );
+      }
       if (a.domSkeletons && a.domSkeletons.length > 0) {
         const skelDir = path.join(sourceDir, 'dom-skeletons');
         fs.mkdirSync(skelDir, { recursive: true });
@@ -2317,6 +2390,18 @@ async function onboardProduct(options = {}) {
         const pHsl = hexToHslTriplet(a.measured.primaryHex);
         urlUpdates['required.light.--primary'] = pHsl;
         urlUpdates['required.light.--primary-foreground'] = pickContrastForeground(pHsl);
+      }
+      if (a.measured.primaryHoverHex) {
+        urlUpdates['optional.light.--primary-hover'] = hexToHslTriplet(a.measured.primaryHoverHex);
+      }
+      if (a.measured.cardHoverBorderHex) {
+        urlUpdates['optional.light.--card-hover-border'] = hexToHslTriplet(a.measured.cardHoverBorderHex);
+      }
+      if (a.measured.controlHoverBorderHex) {
+        urlUpdates['optional.light.--control-hover-border'] = hexToHslTriplet(a.measured.controlHoverBorderHex);
+      }
+      if (a.measured.focusRingHex) {
+        urlUpdates['optional.light.--ring'] = hexToHslTriplet(a.measured.focusRingHex);
       }
       if (a.measured.sidebarBgHex) {
         urlUpdates['optional.light.--sidebar-bg'] = hexToHslTriplet(a.measured.sidebarBgHex);
@@ -2427,7 +2512,11 @@ async function onboardProduct(options = {}) {
       if (a.measured.radiusChip) urlUpdates['defaults.layout.--radius-chip'] = a.measured.radiusChip;
       if (a.measured.radiusPanel) urlUpdates['defaults.layout.--radius-panel'] = a.measured.radiusPanel;
       if (a.measured.radiusPopover) urlUpdates['defaults.layout.--radius-popover'] = a.measured.radiusPopover;
+      if (a.measured.borderWidth) urlUpdates['defaults.layout.--border-width'] = a.measured.borderWidth;
       if (a.measured.hairlineWidth) urlUpdates['defaults.layout.--border-width-hairline'] = a.measured.hairlineWidth;
+      if (a.measured.containerMaxWidth) urlUpdates['defaults.layout.--container-max-width'] = a.measured.containerMaxWidth;
+      if (a.measured.paddingCard) urlUpdates['defaults.layout.--padding-card'] = a.measured.paddingCard;
+      if (a.measured.paddingPage) urlUpdates['defaults.layout.--padding-page'] = a.measured.paddingPage;
       if (a.measured.controlHeight) urlUpdates['defaults.layout.--control-height'] = a.measured.controlHeight;
       if (a.measured.buttonHeight) urlUpdates['defaults.layout.--button-height'] = a.measured.buttonHeight;
       if (a.measured.toolbarHeight) urlUpdates['defaults.layout.--toolbar-height'] = a.measured.toolbarHeight;
@@ -2446,8 +2535,16 @@ async function onboardProduct(options = {}) {
       if (a.measured.textHeading) urlUpdates['defaults.layout.--text-heading'] = a.measured.textHeading;
       if (a.measured.textDisplay) urlUpdates['defaults.layout.--text-display'] = a.measured.textDisplay;
       if (a.measured.shadowLow) urlUpdates['defaults.layout.--shadow-low'] = a.measured.shadowLow;
+      if (a.measured.shadowMed) urlUpdates['defaults.layout.--shadow-med'] = a.measured.shadowMed;
+      if (a.measured.shadowHigh) urlUpdates['defaults.layout.--shadow-high'] = a.measured.shadowHigh;
+      if (a.measured.iconMd) urlUpdates['defaults.layout.--icon-md'] = a.measured.iconMd;
+      if (a.measured.iconStrokeWidth) urlUpdates['defaults.layout.--icon-stroke-width'] = a.measured.iconStrokeWidth;
+      if (a.measured.focusRingWidth) urlUpdates['defaults.layout.--focus-ring-width'] = a.measured.focusRingWidth;
+      if (a.measured.durationFast) urlUpdates['defaults.layout.--duration-fast'] = a.measured.durationFast;
+      if (a.measured.durationNormal) urlUpdates['defaults.layout.--duration-normal'] = a.measured.durationNormal;
       if (a.measured.durationPanel) urlUpdates['defaults.layout.--duration-panel'] = a.measured.durationPanel;
       if (a.measured.easeSmooth) urlUpdates['defaults.layout.--ease-smooth'] = a.measured.easeSmooth;
+      if (a.measured.activeScale) urlUpdates['defaults.layout.--active-scale'] = a.measured.activeScale;
       if (a.measured.fontSans) urlUpdates['required.fonts.--font-sans'] = a.measured.fontSans;
       if (a.measured.fontMono) urlUpdates['required.fonts.--font-mono'] = a.measured.fontMono;
       if (a.measured.fontSerif) urlUpdates['required.fonts.--font-serif'] = a.measured.fontSerif;

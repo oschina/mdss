@@ -100,6 +100,79 @@ export function CleanFinancePage({ isLoading, items }: { isLoading: boolean; ite
   const goodReport = verifyPageContent(goodPage, { filePath: 'clean-finance.tsx', productId: 'finledger' });
   assert(goodReport.verdict === 'PASS' && goodReport.p0Count === 0 && goodReport.p1Count === 0, '规范页面 0 P0 / 0 P1，判定为 PASS');
 
+  // 交互活性与浮层定位质检测试（静态死 Tab/按钮、非悬浮下拉菜单、缺失过渡/Hover）
+  const deadInteractionPage = `
+export function BrokenInteractionsPage() {
+  return (
+    <header className="sticky top-0">
+      <div role="menu" className="border-t border-border bg-background p-4">
+        <a href="/docs">Docs</a>
+      </div>
+      <nav role="tablist">
+        <button type="button" role="tab" aria-selected={true} className="rounded-full bg-primary px-4 py-2 text-primary-foreground">
+          Tab A
+        </button>
+        <button type="button" aria-pressed={false} className="rounded-full border border-border px-4 py-2">
+          Toggle B
+        </button>
+      </nav>
+    </header>
+  );
+}
+`;
+  const deadInteractionReport = verifyPageContent(deadInteractionPage, { filePath: 'broken-interactions.tsx', productId: 'finledger' });
+  const deadRuleIds = new Set(deadInteractionReport.findings.map((f) => f.rule));
+  assert(deadInteractionReport.verdict === 'BLOCKED', '静态死交互与非悬浮菜单页面被拦截为 BLOCKED');
+  assert(deadRuleIds.has('dead-interactive-control'), '拦截 P0: 无事件处理器的死 role="tab" / aria-pressed 按钮');
+  assert(deadRuleIds.has('non-floating-dropdown-menu'), '拦截 P0: 未脱离文档流（缺 absolute/fixed）的 role="menu" 下拉层');
+  assert(deadRuleIds.has('missing-interactive-transition'), '捕获 P1: 交互按钮/CTA 缺失 transition-* 或 hover:* 反馈');
+
+  const liveInteractionPage = `
+import * as React from "react";
+export function LiveInteractionsPage() {
+  const [tab, setTab] = React.useState(0);
+  return (
+    <header className="sticky top-0">
+      <div role="menu" className="absolute left-0 right-0 top-full z-50 border-b border-border bg-background p-4 transition-all duration-normal ease-smooth">
+        <a href="/docs">Docs</a>
+      </div>
+      <nav role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 0} onClick={() => setTab(0)} className="rounded-full bg-primary px-4 py-2 text-primary-foreground transition-colors duration-fast ease-smooth hover:bg-primary-hover">
+          Tab A
+        </button>
+      </nav>
+    </header>
+  );
+}
+`;
+  const liveInteractionReport = verifyPageContent(liveInteractionPage, { filePath: 'live-interactions.tsx', productId: 'finledger' });
+  assert(
+    liveInteractionReport.verdict === 'PASS' && liveInteractionReport.p0Count === 0 && liveInteractionReport.p1Count === 0,
+    '具备真实事件、悬浮定位与过渡动效的交互页面判定为 PASS'
+  );
+
+  // 边界测试：比较运算符 a<b 不应吞掉后续 JSX 标签；字符串字面量中的标签不应误报
+  const edgeScannerPage = `
+import * as React from "react";
+export function EdgeScannerPage({ a, b }: { a: number; b: number }) {
+  const hint = '<button role="tab" aria-selected="true">fake</button>';
+  if (a<b) {
+    return (
+      <div role="tablist">
+        <div role="tab" aria-selected={true} className="px-3 py-1">{hint}</div>
+      </div>
+    );
+  }
+  return <p>{hint}</p>;
+}
+`;
+  const edgeScannerReport = verifyPageContent(edgeScannerPage, { filePath: 'edge-scanner.tsx', productId: 'finledger' });
+  const edgeDeadFindings = edgeScannerReport.findings.filter((f) => f.rule === 'dead-interactive-control');
+  assert(
+    edgeDeadFindings.length === 1 && edgeDeadFindings[0].snippet.includes('<div role="tab"'),
+    'JSX 扫描器正确跳过比较运算符 a<b 与字符串字面量，仅精准拦截真实死 role="tab"'
+  );
+
   // CLI 退出码验证（P0 阻断应返回非 0）
   const badFilePath = path.join(tmpDir, 'bad-page.tsx');
   fs.writeFileSync(badFilePath, badPage, 'utf8');

@@ -697,6 +697,224 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
       const modeInputHeight = pickMode(inputHeightSamples);
       const modeCardRadius = pickMode(cardRadiusSamples);
 
+      // --- 1.1 Typography 全阶梯实测（h1/h2/h3/p/label/small 字号、字重、行高、字距）---
+      function measureTextRole(selector, { minPx = 10, maxPx = 96, limit = 40 } = {}) {
+        const sizeSamples = [];
+        const weightSamples = [];
+        const lhSamples = [];
+        const lsSamples = [];
+        const els = Array.from(document.querySelectorAll(selector)).slice(0, limit);
+        for (const el of els) {
+          if (!isVisible(el)) continue;
+          const txt = (el.textContent || '').trim();
+          if (txt.length < 2) continue;
+          const cs = getComputedStyle(el);
+          const fs = Math.round(parseFloat(cs.fontSize) || 0);
+          if (fs < minPx || fs > maxPx) continue;
+          sizeSamples.push(fs);
+          const fw = parseInt(cs.fontWeight, 10);
+          if (fw >= 300 && fw <= 900) weightSamples.push(fw);
+          const lh = parseFloat(cs.lineHeight);
+          if (lh > 0 && fs > 0) {
+            const ratio = Number((lh / fs).toFixed(2));
+            if (ratio >= 1.0 && ratio <= 2.2) lhSamples.push(ratio);
+          }
+          if (cs.letterSpacing && cs.letterSpacing !== 'normal') {
+            const ls = parseFloat(cs.letterSpacing);
+            if (!Number.isNaN(ls) && Math.abs(ls) <= 4) {
+              lsSamples.push(`${Number(ls.toFixed(2))}px`);
+            }
+          }
+        }
+        const sz = pickMode(sizeSamples);
+        const wt = pickMode(weightSamples);
+        const lh = pickMode(lhSamples);
+        const ls = pickMode(lsSamples);
+        return {
+          fontSize: sz !== null ? `${sz}px` : null,
+          fontWeight: wt !== null ? String(wt) : null,
+          lineHeight: lh !== null ? String(lh) : null,
+          letterSpacing: ls || null,
+          sampleCount: sizeSamples.length,
+        };
+      }
+
+      const typoH1 = measureTextRole('main h1, h1', { minPx: 24, maxPx: 96, limit: 12 });
+      const typoH2 = measureTextRole('main h2, h2', { minPx: 18, maxPx: 64, limit: 24 });
+      const typoH3 = measureTextRole('main h3, h3', { minPx: 15, maxPx: 40, limit: 32 });
+      const typoBody = measureTextRole('main p, p', { minPx: 13, maxPx: 22, limit: 60 });
+      const typoLabel = measureTextRole('button, nav a, label', { minPx: 11, maxPx: 18, limit: 60 });
+      const typoCaption = measureTextRole('small, figcaption, time, footer a', { minPx: 10, maxPx: 15, limit: 40 });
+      const bodyFontSizePx = Math.round(parseFloat(bodyCs.fontSize) || 0);
+      const typography = {
+        textDisplay: typoH1.fontSize,
+        textHeading: typoH2.fontSize,
+        textTitle: typoH3.fontSize,
+        textBody: typoBody.fontSize || (bodyFontSizePx >= 13 && bodyFontSizePx <= 20 ? `${bodyFontSizePx}px` : null),
+        textLabel: typoLabel.fontSize,
+        textCaption: typoCaption.fontSize,
+        emphasisWeight: typoH1.fontWeight || typoH2.fontWeight || typoH3.fontWeight || null,
+        mediumWeight: typoLabel.fontWeight || null,
+        bodyLineHeight: typoBody.lineHeight,
+        headingLineHeight: typoH1.lineHeight || typoH2.lineHeight || null,
+        headingLetterSpacing: typoH1.letterSpacing || typoH2.letterSpacing || null,
+        roles: { h1: typoH1, h2: typoH2, h3: typoH3, body: typoBody, label: typoLabel, caption: typoCaption },
+      };
+
+      // --- 1.2 Spacing & Size 实测（主容器最大宽 / 卡片内边距 / 区块留白）---
+      const containerWidthSamples = [];
+      const cardPaddingSamples = [];
+      const sectionPaddingSamples = [];
+      const borderWidthSamples = [];
+      const popoverRadiusSamples = [];
+
+      const containerCandidates = Array.from(document.querySelectorAll('main > div, main section > div, header > div')).slice(0, 120);
+      for (const el of containerCandidates) {
+        if (!isVisible(el)) continue;
+        const cs = getComputedStyle(el);
+        const mw = parseFloat(cs.maxWidth);
+        if (!Number.isNaN(mw) && mw >= 960 && mw <= 1600) {
+          containerWidthSamples.push(Math.round(mw));
+        } else {
+          const r = el.getBoundingClientRect();
+          if (r.width >= 960 && r.width <= 1440 && r.left >= 24 && Math.abs((vw - r.right) - r.left) <= 24) {
+            containerWidthSamples.push(Math.round(r.width / 8) * 8);
+          }
+        }
+      }
+
+      const cardCandidates = Array.from(document.querySelectorAll('main article, main [data-slot="card"], main section div')).slice(0, 260);
+      for (const el of cardCandidates) {
+        if (!isVisible(el)) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width < 180 || r.width > 640 || r.height < 80 || r.height > 1200) continue;
+        const cs = getComputedStyle(el);
+        const bw = parseFloat(cs.borderTopWidth) || 0;
+        const bgRgba = parseRgba(cs.backgroundColor);
+        const hasShadow = Boolean(cs.boxShadow && cs.boxShadow !== 'none');
+        const hasSurface = bw >= 0.5 || hasShadow || (bgRgba && bgRgba.a >= 0.85 && rgbToHex(bgRgba) !== bodyBgHex);
+        if (!hasSurface) continue;
+        const pad = Math.round(parseFloat(cs.paddingLeft) || parseFloat(cs.paddingTop) || 0);
+        if (pad >= 12 && pad <= 48) cardPaddingSamples.push(pad);
+        if (bw >= 0.5 && bw <= 3) borderWidthSamples.push(Number(bw.toFixed(1)));
+      }
+
+      const sectionCandidates = Array.from(document.querySelectorAll('main section, main > div')).slice(0, 40);
+      for (const el of sectionCandidates) {
+        if (!isVisible(el)) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width < vw * 0.6 || r.height < 100) continue;
+        const cs = getComputedStyle(el);
+        const pt = Math.round(parseFloat(cs.paddingTop) || 0);
+        if (pt >= 24 && pt <= 128) sectionPaddingSamples.push(pt);
+      }
+
+      const popoverCandidates = Array.from(document.querySelectorAll('[role="dialog"], [role="menu"], [data-slot="popover"], dialog, nav [class*="rounded"]')).slice(0, 40);
+      for (const el of popoverCandidates) {
+        const cs = getComputedStyle(el);
+        const rad = Math.round(parseFloat(cs.borderTopLeftRadius) || 0);
+        if (rad >= 4 && rad <= 24) popoverRadiusSamples.push(rad);
+      }
+
+      const modeContainerMaxWidth = pickMode(containerWidthSamples);
+      const modePaddingCard = pickMode(cardPaddingSamples);
+      const modePaddingPage = pickMode(sectionPaddingSamples);
+      const modeBorderWidth = pickMode(borderWidthSamples);
+      const modePopoverRadius = pickMode(popoverRadiusSamples);
+
+      // --- 1.3 Elevation 实测（扫描卡片/悬浮面板/吸顶栏/弹窗真实 boxShadow 分级，自动清洗全零透明占位层）---
+      function cleanBoxShadow(raw) {
+        if (!raw || raw === 'none') return '';
+        const layers = [];
+        let buf = '';
+        let depth = 0;
+        for (let i = 0; i < raw.length; i++) {
+          const ch = raw[i];
+          if (ch === '(') depth++;
+          else if (ch === ')') depth = Math.max(0, depth - 1);
+          if (ch === ',' && depth === 0) {
+            layers.push(buf.trim());
+            buf = '';
+          } else {
+            buf += ch;
+          }
+        }
+        if (buf.trim()) layers.push(buf.trim());
+        const kept = layers.filter((layer) => {
+          if (!layer || layer === 'none') return false;
+          // 剔除透明占位层（如 rgba(0, 0, 0, 0) / transparent）
+          if (/rgba\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*0(?:\.0+)?\s*\)|transparent/i.test(layer)) {
+            return false;
+          }
+          // 剔除全 0px 无偏移无模糊无扩展的无效层
+          const pxNums = Array.from(layer.matchAll(/(-?[\d.]+)px/g)).map((m) => Math.abs(parseFloat(m[1]) || 0));
+          if (pxNums.length > 0 && pxNums.every((n) => n === 0)) return false;
+          return true;
+        });
+        return kept.join(', ');
+      }
+
+      const shadowMap = new Map();
+      const shadowEls = Array.from(document.querySelectorAll('header, article, section, dialog, [role="dialog"], [role="menu"], button, div')).slice(0, 320);
+      for (const el of shadowEls) {
+        if (!isVisible(el)) continue;
+        const cs = getComputedStyle(el);
+        const sh = cleanBoxShadow(String(cs.boxShadow || '').trim());
+        if (!sh || sh === 'none') continue;
+        // 忽略纯 0px 模糊的描边环（inset 或 0px 0px 0px）
+        const blurMatches = Array.from(sh.matchAll(/(-?[\d.]+)px\s+(-?[\d.]+)px\s+([\d.]+)px/g));
+        if (blurMatches.length === 0) continue;
+        const maxBlur = Math.max(...blurMatches.map((m) => parseFloat(m[3]) || 0));
+        const maxY = Math.max(...blurMatches.map((m) => Math.abs(parseFloat(m[2]) || 0)));
+        if (maxBlur < 1 && maxY < 1) continue;
+        const score = maxBlur + maxY * 1.5;
+        const prev = shadowMap.get(sh);
+        shadowMap.set(sh, { count: (prev ? prev.count : 0) + 1, score });
+      }
+      const rankedShadows = Array.from(shadowMap.entries())
+        .map(([value, info]) => ({ value, count: info.count, score: info.score }))
+        .sort((a, b) => a.score - b.score);
+      const lowCandidates = rankedShadows.filter((s) => s.score <= 10);
+      const medCandidates = rankedShadows.filter((s) => s.score > 10 && s.score <= 28);
+      const highCandidates = rankedShadows.filter((s) => s.score > 28);
+      const pickBestShadow = (arr) => (arr.length > 0 ? [...arr].sort((a, b) => b.count - a.count)[0].value : null);
+      const elevation = {
+        shadowLow: pickBestShadow(lowCandidates),
+        shadowMed: pickBestShadow(medCandidates),
+        shadowHigh: pickBestShadow(highCandidates),
+        sampleCount: rankedShadows.length,
+      };
+
+      // --- 1.4 Icons 实测（页面可见小尺寸 SVG 图标默认尺寸与描边粗细）---
+      const iconSizeSamples = [];
+      const iconStrokeSamples = [];
+      let visibleIconCount = 0;
+      const svgEls = Array.from(document.querySelectorAll('svg')).slice(0, 240);
+      for (const svg of svgEls) {
+        if (!isVisible(svg)) continue;
+        const r = svg.getBoundingClientRect();
+        // 仅统计 12px–32px 的标准 UI 图标，排除 Logo 与大型插画
+        if (r.width < 12 || r.width > 32 || r.height < 12 || r.height > 32) continue;
+        if (Math.abs(r.width - r.height) > 6) continue;
+        visibleIconCount++;
+        iconSizeSamples.push(Math.round(r.width));
+        const strokeEl = svg.querySelector('[stroke-width]') || svg.querySelector('path, line, circle, polyline, rect');
+        if (strokeEl) {
+          const swAttr = strokeEl.getAttribute('stroke-width') || svg.getAttribute('stroke-width');
+          const swVal = parseFloat(swAttr || getComputedStyle(strokeEl).strokeWidth || '0');
+          if (swVal >= 0.75 && swVal <= 3) {
+            iconStrokeSamples.push(Number(swVal.toFixed(2)));
+          }
+        }
+      }
+      const modeIconMd = pickMode(iconSizeSamples);
+      const modeIconStroke = pickMode(iconStrokeSamples);
+      const icons = {
+        iconMd: modeIconMd !== null ? `${modeIconMd}px` : null,
+        iconStrokeWidth: modeIconStroke !== null ? String(modeIconStroke) : null,
+        visibleIconCount,
+      };
+
       // --- 真实语义 DOM 盘点（替代粗糙正文正则）---
       const visibleCount = (sel) => {
         try {
@@ -1058,12 +1276,20 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         radii: {
           control: modeButtonRadius !== null ? `${modeButtonRadius}px` : null,
           card: modeCardRadius !== null ? `${modeCardRadius}px` : null,
+          popover: modePopoverRadius !== null ? `${modePopoverRadius}px` : null,
+          borderWidth: modeBorderWidth !== null ? `${modeBorderWidth}px` : null,
           isPillButton: modeButtonRadius === 9999,
         },
         sizing: {
           buttonHeight: modeButtonHeight !== null ? `${modeButtonHeight}px` : null,
           controlHeight: modeInputHeight !== null ? `${modeInputHeight}px` : null,
+          containerMaxWidth: modeContainerMaxWidth !== null ? `${modeContainerMaxWidth}px` : null,
+          paddingCard: modePaddingCard !== null ? `${modePaddingCard}px` : null,
+          paddingPage: modePaddingPage !== null ? `${modePaddingPage}px` : null,
         },
+        typography,
+        elevation,
+        icons,
         layout: {
           hasGlobalHeader: Boolean(headerEl),
           hasSidebar: Boolean(sidebarEl),
@@ -1082,6 +1308,502 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         blockAudit,
       };
     });
+
+    // 1.5 主动交互态与动效实测（Motion Tokens / 顶栏 Hover 子菜单 / Hover & Active 样式差值 / Tab 键盘 Focus-visible / 滚动吸顶态）
+    const interactions = {
+      motion: { durationFast: null, durationNormal: null, durationPanel: null, easeSmooth: null, activeScale: null, samples: [] },
+      navSubmenus: [],
+      hoverStates: {
+        primaryButton: null,
+        secondaryButton: null,
+        card: null,
+        primaryHoverHex: null,
+        cardHoverBorderHex: null,
+        controlHoverBorderHex: null,
+      },
+      focusVisible: null,
+      stickyHeader: null,
+      stateMatrix: null,
+    };
+
+    try {
+      // (a) 全局真实 Motion Token 实测（含 durationFast / durationNormal / durationPanel / easeSmooth）
+      interactions.motion = await page.evaluate(() => {
+        const fastCounts = new Map();
+        const normalCounts = new Map();
+        const panelCounts = new Map();
+        const easeCounts = new Map();
+        const els = Array.from(document.querySelectorAll('button, a, [role="button"], [role="tab"], header nav a, article, [role="menu"], [role="dialog"], nav')).slice(0, 180);
+        for (const el of els) {
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+          const durs = String(cs.transitionDuration || '').split(',').map((s) => s.trim());
+          // 保留完整 cubic-bezier(...) 函数，不被逗号劈裂
+          const eases = String(cs.transitionTimingFunction || '').match(/cubic-bezier\([^)]+\)|ease-in-out|ease-out|ease-in/g) || [];
+          const isPanelLike = /NAV|DIALOG|ASIDE/.test(el.tagName) || /menu|dialog|panel|drawer|popover/i.test(String(el.getAttribute('role') || el.className || ''));
+          for (const d of durs) {
+            const m = d.match(/^([\d.]+)(m?s)$/);
+            if (!m) continue;
+            const ms = m[2] === 'ms' ? Math.round(parseFloat(m[1])) : Math.round(parseFloat(m[1]) * 1000);
+            if (ms >= 60 && ms <= 220) {
+              const key = `${ms}ms`;
+              fastCounts.set(key, (fastCounts.get(key) || 0) + 1);
+            }
+            if (ms >= 150 && ms <= 400) {
+              const key = `${ms}ms`;
+              normalCounts.set(key, (normalCounts.get(key) || 0) + 1);
+            }
+            if ((isPanelLike && ms >= 160 && ms <= 500) || (ms >= 220 && ms <= 500)) {
+              const key = `${ms}ms`;
+              panelCounts.set(key, (panelCounts.get(key) || 0) + (isPanelLike ? 3 : 1));
+            }
+          }
+          for (const ez of eases) {
+            easeCounts.set(ez, (easeCounts.get(ez) || 0) + 1);
+          }
+        }
+        const pickTop = (map) => (map.size > 0 ? Array.from(map.entries()).sort((a, b) => b[1] - a[1])[0][0] : null);
+        return {
+          durationFast: pickTop(fastCounts),
+          durationNormal: pickTop(normalCounts) || pickTop(fastCounts),
+          durationPanel: pickTop(panelCounts) || pickTop(normalCounts),
+          easeSmooth: pickTop(easeCounts),
+          activeScale: null,
+          samples: Array.from(easeCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, c]) => ({ easing: k, count: c })),
+        };
+      });
+
+      // (b) 顶栏导航 Hover / Click 子菜单（Mega Menu / Dropdown）实测
+      const navTriggerLabels = (lightMeasurement.layout.headerNavItems || []).slice(0, 6).map((n) => n.label);
+      if (navTriggerLabels.length > 0 && lightMeasurement.layout.hasGlobalHeader) {
+        for (const label of navTriggerLabels) {
+          try {
+            // 定位顶栏中对应文字的可见导航触发器坐标
+            const triggerInfo = await page.evaluate((targetLabel) => {
+              const header = document.querySelector('header, [role="banner"]');
+              if (!header) return null;
+              const hRect = header.getBoundingClientRect();
+              const controls = Array.from(header.querySelectorAll('a, button')).filter((el) => {
+                const cs = getComputedStyle(el);
+                if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) return false;
+                const r = el.getBoundingClientRect();
+                if (r.width < 10 || r.height < 10 || r.top > hRect.bottom + 10) return false;
+                const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+                return txt === targetLabel;
+              });
+              const el = controls[0];
+              if (!el) return null;
+              const r = el.getBoundingClientRect();
+              return {
+                cx: r.left + r.width / 2,
+                cy: r.top + r.height / 2,
+                headerBottom: hRect.bottom,
+                hasPopupHint: Boolean(
+                  el.getAttribute('aria-haspopup') ||
+                  el.hasAttribute('aria-expanded') ||
+                  el.querySelector('svg')
+                ),
+              };
+            }, label);
+
+            if (!triggerInfo || !triggerInfo.hasPopupHint) continue;
+
+            // 先记录 hover 前全局所有可见链接（用于精确计算 hover 后新展开的子菜单链接差集）
+            const beforeHrefSet = await page.evaluate(() => {
+              const s = [];
+              for (const a of Array.from(document.querySelectorAll('a[href]'))) {
+                const cs = getComputedStyle(a);
+                const r = a.getBoundingClientRect();
+                if (cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) > 0.1 && r.width > 10 && r.height > 10 && r.top >= 0 && r.top < window.innerHeight) {
+                  const txt = (a.textContent || '').replace(/\s+/g, ' ').trim();
+                  s.push(`${a.getAttribute('href')}|${txt.slice(0, 40)}`);
+                }
+              }
+              return s;
+            });
+
+            await page.mouse.move(triggerInfo.cx, triggerInfo.cy);
+            await page.waitForTimeout(420);
+
+            const extractOpenPanel = async (prevHrefs, headerBottom) =>
+              page.evaluate(({ prevList, hBottom }) => {
+                const prevSet = new Set(prevList);
+                const isVis = (el) => {
+                  const cs = getComputedStyle(el);
+                  if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.15) return false;
+                  const r = el.getBoundingClientRect();
+                  return r.width > 16 && r.height > 12 && r.top >= hBottom - 24 && r.top < window.innerHeight - 20;
+                };
+                const clean = (el) => {
+                  const c = el.cloneNode(true);
+                  c.querySelectorAll('script, style, svg').forEach((n) => n.remove());
+                  return (c.textContent || '').replace(/\s+/g, ' ').trim();
+                };
+
+                // 直接基于全局新增可见链接差集识别展开的子菜单项（不依赖特定 role/类名）
+                const newVisibleLinks = Array.from(document.querySelectorAll('a[href]')).filter((a) => {
+                  if (!isVis(a)) return false;
+                  const txt = (a.textContent || '').replace(/\s+/g, ' ').trim();
+                  const key = `${a.getAttribute('href')}|${txt.slice(0, 40)}`;
+                  return !prevSet.has(key);
+                });
+
+                if (newVisibleLinks.length < 2) return null;
+
+                const items = [];
+                const seen = new Set();
+                for (const a of newVisibleLinks) {
+                  const href = a.getAttribute('href') || '#';
+                  const fullTxt = clean(a);
+                  if (!fullTxt || fullTxt.length < 2 || fullTxt.length > 140) continue;
+                  const childTexts = Array.from(a.querySelectorAll('h3, h4, h5, strong, p, span, div'))
+                    .filter((el) => el.children.length === 0 && isVis(el))
+                    .map((el) => clean(el))
+                    .filter(Boolean);
+                  const uniqTexts = [...new Set(childTexts)];
+                  let itemLabel = uniqTexts[0] || fullTxt;
+                  let description = uniqTexts.length > 1 ? uniqTexts.slice(1).join(' ').slice(0, 96) : '';
+                  if (!itemLabel || itemLabel.length > 56 || seen.has(itemLabel.toLowerCase())) continue;
+                  seen.add(itemLabel.toLowerCase());
+
+                  let group = null;
+                  let p = a.parentElement;
+                  for (let depth = 0; depth < 4 && p && p !== document.body; depth++) {
+                    const gh = p.querySelector(':scope > h2, :scope > h3, :scope > h4, :scope > p, :scope > span');
+                    if (gh && !gh.contains(a) && !gh.querySelector('a')) {
+                      const gt = clean(gh);
+                      if (gt && gt.length >= 2 && gt.length <= 36 && gt !== itemLabel) {
+                        group = gt;
+                        break;
+                      }
+                    }
+                    p = p.parentElement;
+                  }
+
+                  items.push({
+                    ...(group ? { group } : {}),
+                    label: itemLabel,
+                    ...(description ? { description } : {}),
+                    href,
+                  });
+                  if (items.length >= 16) break;
+                }
+                return items.length >= 2 ? items : null;
+              }, { prevList: beforeHrefSet, hBottom: triggerInfo.headerBottom });
+
+            let children = await extractOpenPanel(beforeHrefSet, triggerInfo.headerBottom);
+            if (!children) {
+              // 若 hover 未展开，尝试点击展开（仅点击不跳转的按钮）
+              await page.mouse.click(triggerInfo.cx, triggerInfo.cy).catch(() => {});
+              await page.waitForTimeout(280);
+              children = await extractOpenPanel(beforeHrefSet, triggerInfo.headerBottom);
+            }
+
+            if (children && children.length >= 2) {
+              interactions.navSubmenus.push({ trigger: label, triggerMode: 'hover', itemCount: children.length, items: children });
+              const navEntry = (lightMeasurement.layout.headerNavItems || []).find((n) => n.label === label);
+              if (navEntry) {
+                navEntry.children = children;
+              }
+            }
+
+            // 收起面板
+            await page.mouse.move(8, 8);
+            await page.keyboard.press('Escape').catch(() => {});
+            await page.waitForTimeout(160);
+          } catch {
+            // 单项探测失败跳过
+          }
+        }
+      }
+
+      // (c) 核心控件 Rest vs Hover 样式差值实测（主按钮 / 次按钮 / 卡片，支持 CSS Color 4）
+      const hoverTargets = await page.evaluate((primaryHexHint) => {
+        const isVis = (el) => {
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.1) return false;
+          const r = el.getBoundingClientRect();
+          return r.width > 40 && r.height > 24 && r.top >= 10 && r.top < window.innerHeight - 10;
+        };
+        const c = document.createElement('canvas');
+        c.width = 1;
+        c.height = 1;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        const toHex = (str) => {
+          if (!str || str === 'transparent' || str === 'none') return null;
+          try {
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = 'rgba(0,0,0,0)';
+            ctx.fillStyle = str;
+            ctx.fillRect(0, 0, 1, 1);
+            const d = ctx.getImageData(0, 0, 1, 1).data;
+            if (d[3] < 200) return null;
+            const h = (n) => n.toString(16).padStart(2, '0');
+            return `#${h(d[0])}${h(d[1])}${h(d[2])}`;
+          } catch {
+            return null;
+          }
+        };
+        const tag = (el, key) => {
+          el.setAttribute('data-mdss-hover-probe', key);
+          const r = el.getBoundingClientRect();
+          return { key, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+        };
+        const out = [];
+        const btns = Array.from(document.querySelectorAll('button, a[href], [role="button"]')).filter((el) => {
+          if (!isVis(el)) return false;
+          const r = el.getBoundingClientRect();
+          return r.height >= 28 && r.height <= 64 && r.width >= 56 && r.width <= 420;
+        });
+        const primaryBtn = btns.find((el) => {
+          const hex = toHex(getComputedStyle(el).backgroundColor);
+          return hex && primaryHexHint && hex.toLowerCase() === primaryHexHint.toLowerCase();
+        });
+        if (primaryBtn) out.push(tag(primaryBtn, 'primaryButton'));
+        const secondaryBtn = btns.find((el) => {
+          if (el === primaryBtn) return false;
+          const cs = getComputedStyle(el);
+          return parseFloat(cs.borderTopWidth) >= 0.5 && parseFloat(cs.paddingLeft) >= 8;
+        });
+        if (secondaryBtn) out.push(tag(secondaryBtn, 'secondaryButton'));
+        const cardEl = Array.from(document.querySelectorAll('main article, main div[class*="rounded"]')).find((el) => {
+          if (!isVis(el)) return false;
+          const r = el.getBoundingClientRect();
+          return r.width >= 200 && r.width <= 520 && r.height >= 120 && r.height <= 500;
+        });
+        if (cardEl) out.push(tag(cardEl, 'card'));
+        return out;
+      }, lightMeasurement.colors.primaryHex);
+
+      for (const t of hoverTargets) {
+        try {
+          const readStyle = (key) =>
+            page.evaluate((k) => {
+              const el = document.querySelector(`[data-mdss-hover-probe="${k}"]`);
+              if (!el) return null;
+              const cs = getComputedStyle(el);
+              const c = document.createElement('canvas');
+              c.width = 1;
+              c.height = 1;
+              const ctx = c.getContext('2d', { willReadFrequently: true });
+              const toHex = (str) => {
+                if (!str || str === 'transparent' || str === 'none') return null;
+                try {
+                  ctx.clearRect(0, 0, 1, 1);
+                  ctx.fillStyle = 'rgba(0,0,0,0)';
+                  ctx.fillStyle = str;
+                  ctx.fillRect(0, 0, 1, 1);
+                  const d = ctx.getImageData(0, 0, 1, 1).data;
+                  if (d[3] < 60) return null;
+                  const h = (n) => n.toString(16).padStart(2, '0');
+                  return `#${h(d[0])}${h(d[1])}${h(d[2])}`;
+                } catch {
+                  return null;
+                }
+              };
+              return {
+                bg: cs.backgroundColor,
+                bgHex: toHex(cs.backgroundColor),
+                color: cs.color,
+                border: cs.borderTopColor,
+                borderHex: toHex(cs.borderTopColor),
+                shadow: cs.boxShadow,
+                transform: cs.transform,
+                opacity: cs.opacity,
+              };
+            }, key);
+          const rest = await readStyle(t.key);
+          await page.mouse.move(t.cx, t.cy);
+          await page.waitForTimeout(240);
+          const hovered = await readStyle(t.key);
+
+          // 对主按钮额外探测 :active 按压缩放反馈（不触发导航跳转，移开后再释放）
+          if (t.key === 'primaryButton') {
+            try {
+              await page.mouse.down();
+              await page.waitForTimeout(80);
+              const activeStyle = await readStyle(t.key);
+              await page.mouse.move(8, 8);
+              await page.mouse.up();
+              if (activeStyle && activeStyle.transform && activeStyle.transform !== 'none' && activeStyle.transform !== hovered?.transform) {
+                const mm = activeStyle.transform.match(/^matrix\(\s*([\d.]+)\s*,/);
+                if (mm) {
+                  const sc = Number(parseFloat(mm[1]).toFixed(3));
+                  if (sc >= 0.9 && sc <= 0.995) {
+                    interactions.motion.activeScale = String(sc);
+                  }
+                }
+              }
+            } catch {
+              await page.mouse.up().catch(() => {});
+            }
+          } else {
+            await page.mouse.move(8, 8);
+          }
+
+          await page.waitForTimeout(100);
+          if (rest && hovered) {
+            const changes = {};
+            for (const prop of ['bg', 'color', 'border', 'shadow', 'transform', 'opacity']) {
+              if (rest[prop] !== hovered[prop]) {
+                changes[prop] = { from: rest[prop], to: hovered[prop] };
+              }
+            }
+            interactions.hoverStates[t.key] = { changed: Object.keys(changes).length > 0, changes };
+            if (t.key === 'primaryButton' && changes.bg && hovered.bgHex) {
+              interactions.hoverStates.primaryHoverHex = hovered.bgHex;
+            }
+            if (t.key === 'card' && changes.border && hovered.borderHex) {
+              interactions.hoverStates.cardHoverBorderHex = hovered.borderHex;
+            }
+            if (t.key === 'secondaryButton' && changes.border && hovered.borderHex) {
+              interactions.hoverStates.controlHoverBorderHex = hovered.borderHex;
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      // (d) 滚动吸顶顶栏态实测
+      if (lightMeasurement.layout.hasGlobalHeader) {
+        const readHeaderState = () =>
+          page.evaluate(() => {
+            const h = document.querySelector('header, [role="banner"]');
+            if (!h) return null;
+            const cs = getComputedStyle(h);
+            const r = h.getBoundingClientRect();
+            return {
+              position: cs.position,
+              height: Math.round(r.height),
+              bg: cs.backgroundColor,
+              shadow: cs.boxShadow,
+              backdropFilter: cs.backdropFilter,
+              borderBottom: cs.borderBottomColor,
+            };
+          });
+        const atTop = await readHeaderState();
+        await page.evaluate(() => window.scrollTo(0, 420));
+        await page.waitForTimeout(260);
+        const scrolled = await readHeaderState();
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.waitForTimeout(120);
+        if (atTop && scrolled) {
+          interactions.stickyHeader = {
+            isSticky: atTop.position === 'fixed' || atTop.position === 'sticky' || scrolled.position === 'fixed' || scrolled.position === 'sticky',
+            changesOnScroll: atTop.bg !== scrolled.bg || atTop.shadow !== scrolled.shadow || atTop.height !== scrolled.height,
+            atTop,
+            scrolled,
+          };
+        }
+      }
+
+      // (e) 键盘无障碍焦点环实测（真实按 Tab 键触发 :focus-visible）
+      try {
+        await page.evaluate(() => {
+          if (document.activeElement && document.activeElement !== document.body) {
+            document.activeElement.blur();
+          }
+        });
+        for (let step = 0; step < 8; step++) {
+          await page.keyboard.press('Tab');
+          await page.waitForTimeout(60);
+          const focused = await page.evaluate(() => {
+            const el = document.activeElement;
+            if (!el || el === document.body || el === document.documentElement) return null;
+            const r = el.getBoundingClientRect();
+            if (r.width < 10 || r.height < 10) return null;
+            const cs = getComputedStyle(el);
+            const outlineW = parseFloat(cs.outlineWidth) || 0;
+            const outlineStyle = cs.outlineStyle || 'none';
+            const hasOutline = outlineStyle !== 'none' && outlineW >= 1;
+            const boxShadow = cs.boxShadow && cs.boxShadow !== 'none' ? cs.boxShadow : null;
+            if (!hasOutline && !boxShadow) return null;
+            const c = document.createElement('canvas');
+            c.width = 1;
+            c.height = 1;
+            const ctx = c.getContext('2d', { willReadFrequently: true });
+            const toHex = (str) => {
+              if (!str || str === 'transparent' || str === 'none') return null;
+              try {
+                ctx.clearRect(0, 0, 1, 1);
+                ctx.fillStyle = 'rgba(0,0,0,0)';
+                ctx.fillStyle = str;
+                ctx.fillRect(0, 0, 1, 1);
+                const d = ctx.getImageData(0, 0, 1, 1).data;
+                if (d[3] < 60) return null;
+                const h = (n) => n.toString(16).padStart(2, '0');
+                return `#${h(d[0])}${h(d[1])}${h(d[2])}`;
+              } catch {
+                return null;
+              }
+            };
+            let ringWidth = hasOutline ? `${Math.round(outlineW)}px` : null;
+            let ringHex = hasOutline ? toHex(cs.outlineColor) : null;
+            if (!ringWidth && boxShadow) {
+              const sm = boxShadow.match(/0px\s+0px\s+0px\s+([\d.]+)px/);
+              if (sm) ringWidth = `${Math.round(parseFloat(sm[1]))}px`;
+            }
+            return {
+              matchedTag: el.tagName.toLowerCase(),
+              outlineStyle,
+              outlineWidth: hasOutline ? `${Math.round(outlineW)}px` : '0px',
+              ringWidth,
+              ringHex,
+              boxShadow,
+            };
+          });
+          if (focused && (focused.ringWidth || focused.ringHex)) {
+            interactions.focusVisible = focused;
+            break;
+          }
+        }
+        await page.keyboard.press('Escape').catch(() => {});
+      } catch {
+        // ignore
+      }
+
+      // (f) 7 类交互事件与状态矩阵汇总（供 synthesis-brief.md 与 AI 阶段 2 参照）
+      const da = lightMeasurement.domAudit || {};
+      interactions.stateMatrix = {
+        pointer: {
+          measuredHoverControls: ['primaryButton', 'secondaryButton', 'card'].filter(
+            (k) => interactions.hoverStates[k] && interactions.hoverStates[k].changed
+          ),
+          activeScale: interactions.motion.activeScale || '0.98 (default)',
+        },
+        keyboardFocus: {
+          focusVisibleMeasured: Boolean(interactions.focusVisible),
+          ringWidth: interactions.focusVisible ? interactions.focusVisible.ringWidth : null,
+          ringHex: interactions.focusVisible ? interactions.focusVisible.ringHex : null,
+        },
+        selectionExpand: {
+          hasTabs: Boolean(da['tabs']),
+          hasToggleButton: Boolean(da['toggle-button']),
+          hasCollapsible: Boolean(da['collapsible'] || da['accordion']),
+        },
+        formValidation: {
+          hasTextInput: Boolean(da['text-input']),
+          hasSelect: Boolean(da['select']),
+          hasField: Boolean(da['field']),
+        },
+        scrollResponsive: {
+          isStickyHeader: Boolean(interactions.stickyHeader && interactions.stickyHeader.isSticky),
+          changesOnScroll: Boolean(interactions.stickyHeader && interactions.stickyHeader.changesOnScroll),
+        },
+        overlayFloating: {
+          navSubmenuCount: interactions.navSubmenus.length,
+          hasDialogOrPopover: Boolean(da['dialog'] || da['popover'] || da['dropdown-menu']),
+        },
+        asyncFeedback: {
+          hasSkeletonOrEmpty: Boolean(da['skeleton-and-empty']),
+          hasProgress: Boolean(da['progress-and-spinner']),
+          hasToastOrBanner: Boolean(da['toast'] || da['banner']),
+        },
+      };
+    } catch {
+      // 交互探针任何异常均不阻断主流程
+    }
 
     // 2. 暗色/另一主题渲染态实测（支持 prefers-color-scheme 与 html.dark / data-theme）
     async function measureThemeState(expectedMode, refBgHex) {
@@ -1382,6 +2104,7 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         ...lightMeasurement,
         lightSupported,
         fontAudit,
+        interactions,
         dark: darkMeasurement,
         screenshotSaved: Boolean(screenshotPath && fs.existsSync(screenshotPath)),
         fullPageScreenshotSaved: Boolean(fullPageScreenshotPath && fs.existsSync(fullPageScreenshotPath)),

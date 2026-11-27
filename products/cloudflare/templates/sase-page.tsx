@@ -1,0 +1,4 @@
+import * as React from "react";
+import { ProductAppShell } from "../blocks/app-shell";
+import { MarketingHero, FeatureGrid, StatBand, ClosingCta } from "../blocks/marketing-blocks";
+export function SasePage() { return <ProductAppShell><MarketingHero title="The agile SASE platform" actions={[{label:"Talk to an expert"},{label:"Try Cloudflare One"}]} /><FeatureGrid title="Why a new approach to SASE" columns={2} items={[{title:"Complexity is the enemy of security"},{title:"Deploy faster. Adapt instantly."}]} /><FeatureGrid title="Architectures, unified by design" columns={3} items={["Safe AI Adoption","Remote Access"].map(title=>({title}))} /><StatBand title="Proven outcomes at scale" stat="35%" /><FeatureGrid title="Explore Cloudflare One" items={["SASE solution packages","Read case study"].map(title=>({title}))} /><ClosingCta title="Build without boundaries" actions={["Start building for free","View docs"]} /></ProductAppShell>; }
