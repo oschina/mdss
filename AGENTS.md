@@ -28,6 +28,9 @@
 - **从 0 到 1 轻量极速建档**（用户意图是“参考某 URL 直接做一个新页面”）：在阶段 1 完整底座（`Foundations + BrandLogo + ProductIcons + Motion + AppShell + Footer`）基础上，阶段 2 仅按需抽象与目标页面强相关的区块，跳过无关营销长页区块，避免无谓消耗时间与上下文。
 所有新建/修改的 Blocks 与 Templates 除通过静态门禁 `verify-page.js --strict`（0 P0 / 0 P1）外，凡有对应 `source/snapshots/<id>/` 基准的，默认优先运行批量复用命令 `node scripts/verify-render.js <文件> --product <产品ID> --snapshot <id> --all-states --verify-motion`（多快照连续校验可用 `--batch <manifest.json>`），亲自读取生成的 `side-by-side.png` 三联对比图并结合 6 维全量节点审计与 3×3 分区热力报告执行 **Auto-Repair Loop（最多 3~5 轮）**，直至全量审计 0 P0 且三联图肉眼无明显视觉差异才算建档完成。
 
+**新生成页面的界面文案语言默认严格跟随产品档案 `manifest.json` 的 `defaultLocale`（即参考 URL 源站的语言），仅当用户在 Prompt 中明确指定其他语言时才覆盖。**
+若源站壳层（`ProductAppShell`）为英文而新页面正文顺着中文提问写成中文，会造成严重的中英割裂感；英文产品档案（`defaultLocale: "en"`）默认全页输出英文，中文档案默认输出中文。
+
 **日常使用 MDSS 生成的新页面必须输出到独立交付区（`output/<产品ID>/<page-slug>/page.tsx` 或用户指定的业务工程路径），严禁未经审核直接写入 `products/<产品ID>/templates/`、`stories/` 或擅自修改 `products/<产品ID>/blocks/` 官方积木。**
 `products/<产品ID>/` 是团队共享的官方设计系统资产库，而日常需求画出的页面是待验收交付物；只有用户在预览满意并明确同意沉淀时，才通过 `node scripts/evolve-pack.js promote-template|promote-block|promote-component` 经门禁正式入库（每次变更会自动递增 `manifest.json` 版本号并保存本地回退快照，随时可用 `history` / `rollback` 复原；团队多人协作时优先使用 `node scripts/evolve-pack.js ... --propose` 切出提案分支提 PR 经 Owner 审批合入）。
 

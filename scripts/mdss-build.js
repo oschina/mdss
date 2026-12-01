@@ -1046,7 +1046,7 @@ function formatDense(res) {
   const layoutMeta = res.product.layout
     ? `${res.product.layout.archetype} | navAlignment: ${res.product.layout.navAlignment || 'left'} | headerHeight: ${res.product.layout.headerHeight || '56px'}`
     : 'standard';
-  lines.push(`Pack: ${res.product.packDir}/ (Theme: ${res.product.defaultTheme || 'light'} | Locale: ${res.product.defaultLocale || 'zh-CN'} | Layout: ${layoutMeta})`);
+  lines.push(`Pack: ${res.product.packDir}/ (Theme: ${res.product.defaultTheme || 'light'} | Locale: ${res.product.defaultLocale || 'zh-CN'} [默认界面语言,除非用户指定] | Layout: ${layoutMeta})`);
   if (res.product.appShellPath || res.product.brandLogoPath) {
     lines.push(`Must Reuse: ${[res.product.appShellPath && `ProductAppShell (${res.product.appShellPath})`, res.product.brandLogoPath && `ProductBrandLogo (${res.product.brandLogoPath})`].filter(Boolean).join(' + ')}`);
   }

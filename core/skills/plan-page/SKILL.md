@@ -24,7 +24,8 @@ description: 在写任何业务页面代码之前，先检索产品档案与通�
    - 页面唯一主按钮（Primary）是什么、放在哪；
    - 核心业务区域与真实字段清单；
    - 四态与窄屏策略（正常 / 加载骨架屏 / 空状态 / 报错重试 / `< lg` 窄屏表现）。
-4. **用户确认后再生成代码（严格产出物隔离 + 复用官方壳层与图标资产 + 零门槛预览）**：
+4. **用户确认后再生成代码（严格产出物隔离 + 语言跟随源站 + 复用官方壳层与图标资产 + 零门槛预览）**：
+   - **默认界面语言跟随源站**：页面所有可见 UI 文案（标题、导航、按钮、表头、状态、提示）默认严格遵循 `products/<id>/manifest.json` 中的 `defaultLocale`（即参考 URL 源站语言，如 `en` 则全页英文），保持与 `ProductAppShell` 壳层 100% 一致；仅当用户明确要求其他语言（如“做成中文版”）时才覆盖（质检时可追加 `--locale zh-CN` 豁免）；
    - 若产品档案已提供 `products/<id>/blocks/app-shell.tsx`（`ProductAppShell`），页面必须直接复用 `<ProductAppShell navGroups={...} />`；需要新增左侧导航入口时直接通过 `navGroups` 传参注入，**严禁为了加菜单项而绕过 `ProductAppShell` 手拼 `<aside>` 或自行添加原站不存在的分隔线**；
    - 页面主容器宽度优先使用 `max-w-container`（绑定 `--container-max-width`），品牌与业务矢量图标优先复用 `products/<id>/components/product-icons.tsx` 中的 `<ProductIcon name="..." />`，避免硬编码 `max-w-6xl` 或用通用图标替代源站专属图标；
    - 新生成的页面必须写入 `output/<product-id>/<page-slug>/page.tsx`（或用户指定的业务工程目录），**严禁未经用户审核直接写入 `products/<id>/templates/`、`stories/` 或修改 `products/<id>/blocks/`**；

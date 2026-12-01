@@ -1580,15 +1580,61 @@ async function run() {
       `verify-page.js 对合规 ProductSelect + ring-offset-0 输入框 + ring-offset-2 动作按钮零误报 (P0=${vGoodForm.p0Count}, P1=${vGoodForm.p1Count})`
     );
 
-    // preview-page.js nativeSelectCount 检查与 accessibility-basics.md 规范沉淀校验
+    // preview-page.js nativeSelectCount 检查、Escape 弹窗复位与 accessibility-basics.md 规范沉淀校验
     const previewSrc = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'preview-page.js'), 'utf8');
     assert(
       previewSrc.includes('nativeSelectCount') &&
         previewSrc.includes('nativeSelect:') &&
+        previewSrc.includes("keyboard.press('Escape')") &&
         a11ySrc.includes('CONTROL_FOCUS_RING') &&
         a11ySrc.includes('ACTION_FOCUS_RING') &&
         a11ySrc.includes('OVERLAY_SURFACE_CLASS'),
-      'preview-page.js 已接入 nativeSelectCount 渲染巡检且 accessibility-basics.md 已沉淀分层 Focus 与自绘浮层规范'
+      'preview-page.js 已接入 nativeSelectCount 渲染巡检与 Escape 弹窗复位，且 accessibility-basics.md 已沉淀分层 Focus 与自绘浮层规范'
+    );
+
+    // 默认语言一致性检查：英文档案混入中文报 P1 locale-mismatch，显式 --locale zh-CN 可豁免，纯英文通过
+    const cnInEnPage = `
+      export default function MixedLocalePage() {
+        return <main><h1>服务运行状态监控</h1><p>查看边缘服务的可用性与响应表现</p></main>;
+      }
+    `;
+    const vLocaleWarn = verifyPageContent(cnInEnPage, {
+      filePath: 'MixedLocalePage.tsx',
+      productId: 'moark',
+      allowedTokens,
+      locale: 'en',
+    });
+    assert(
+      vLocaleWarn.findings.some((f) => f.severity === 'P1' && f.rule === 'locale-mismatch'),
+      'verify-page.js 在默认语言为 en 时精准拦截混入的中文界面文案 (P1: locale-mismatch)'
+    );
+
+    const vLocaleOverride = verifyPageContent(cnInEnPage, {
+      filePath: 'MixedLocalePage.tsx',
+      productId: 'moark',
+      allowedTokens,
+      locale: 'zh-CN',
+    });
+    assert(
+      !vLocaleOverride.findings.some((f) => f.rule === 'locale-mismatch'),
+      'verify-page.js 在显式指定 locale="zh-CN" 时正确豁免中文界面文案'
+    );
+
+    const pureEnPage = `
+      // 中文注释不应触发 locale-mismatch
+      export default function PureEnPage() {
+        return <main><h1>Edge AI Service Status</h1><p>Monitor global availability and p95 latency.</p></main>;
+      }
+    `;
+    const vPureEn = verifyPageContent(pureEnPage, {
+      filePath: 'PureEnPage.tsx',
+      productId: 'moark',
+      allowedTokens,
+      locale: 'en',
+    });
+    assert(
+      vPureEn.p0Count === 0 && vPureEn.p1Count === 0,
+      'verify-page.js 对纯英文页面（含中文注释）零误报 (P0=0, P1=0)'
     );
   }
 

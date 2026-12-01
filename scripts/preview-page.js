@@ -425,6 +425,9 @@ async function verifyPageStates(opts) {
         const label = ((await el.textContent({ timeout: 2500 })) || '').replace(/\s+/g, ' ').trim().slice(0, 40);
         await el.click({ timeout: 2500 });
         await desktopPage.waitForTimeout(80);
+        // 若点击弹出模态框/抽屉，按 Escape 复位，避免遮挡后续按钮探活导致 2.5s 超时
+        await desktopPage.keyboard.press('Escape').catch(() => {});
+        await desktopPage.waitForTimeout(40);
         interactionProbe.buttonsClicked += 1;
         interactionProbe.samples.push({ kind: 'button', label: label || `button-${i + 1}`, ok: true });
       } catch (e) {

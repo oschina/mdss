@@ -67,6 +67,17 @@ function loadAllowedTokens(productId = 'moark', repoRoot = REPO_ROOT) {
   return pool;
 }
 
+function loadProductDefaultLocale(productId = 'moark', repoRoot = REPO_ROOT) {
+  const manifestPath = path.join(repoRoot, 'products', productId, 'manifest.json');
+  if (!fs.existsSync(manifestPath)) return null;
+  try {
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    return manifest && typeof manifest.defaultLocale === 'string' ? manifest.defaultLocale.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
 function loadProductInteractionExpectations(productId = 'moark', repoRoot = REPO_ROOT) {
   const empty = {
     hasContainerChildLinkage: false,
@@ -236,9 +247,10 @@ function extractJsxOpeningTags(content) {
 /**
  * 校验单个页面文件内容
  */
-function verifyPageContent(content, { filePath = '<inline>', productId = 'moark', allowedTokens = null, interactionExpectations = null } = {}) {
+function verifyPageContent(content, { filePath = '<inline>', productId = 'moark', allowedTokens = null, interactionExpectations = null, locale = null } = {}) {
   const tokenPool = allowedTokens || loadAllowedTokens(productId);
   const interactionsExp = interactionExpectations || loadProductInteractionExpectations(productId);
+  const effectiveLocale = locale || loadProductDefaultLocale(productId);
   const findings = [];
   const lines = content.split(/\r?\n/);
   const commentState = { inComment: false };
@@ -247,6 +259,7 @@ function verifyPageContent(content, { filePath = '<inline>', productId = 'moark'
   const primaryButtonLines = [];
   const hardcodedColorHits = [];
   const rawHexHits = [];
+  const cjkUiHits = [];
 
   lines.forEach((rawLine, idx) => {
     const lineNo = idx + 1;
@@ -254,6 +267,15 @@ function verifyPageContent(content, { filePath = '<inline>', productId = 'moark'
     if (!line.trim()) return;
 
     if (/<svg\b/i.test(line)) inSvg = true;
+
+    // 收集非注释、非 import/console 行中的中文界面文案，供英文产品档案做 P1 语言一致性校验
+    if (!/^\s*import\b/.test(line) && !/\bconsole\.(?:log|warn|error|info)\b/.test(line)) {
+      const cjkMatches = line.match(/[\u4e00-\u9fff]+/g);
+      if (cjkMatches) {
+        const count = cjkMatches.reduce((sum, seg) => sum + seg.length, 0);
+        if (count > 0) cjkUiHits.push({ lineNo, count, snippet: rawLine.trim().slice(0, 120) });
+      }
+    }
 
     // P0-1: AI 廉价感双色渐变
     const gradMatch = line.match(SLOP_GRADIENT_RE);
@@ -636,6 +658,22 @@ function verifyPageContent(content, { filePath = '<inline>', productId = 'moark'
     }
   }
 
+  // P1-4：默认语言一致性检查（英文产品档案默认输出英文文案，除非显式传 --locale 覆盖）
+  if (effectiveLocale && /^en\b/i.test(effectiveLocale)) {
+    const totalCjkChars = cjkUiHits.reduce((sum, h) => sum + h.count, 0);
+    if (totalCjkChars >= 6 && cjkUiHits.length > 0) {
+      findings.push({
+        severity: 'P1',
+        rule: 'locale-mismatch',
+        file: filePath,
+        line: cjkUiHits[0].lineNo,
+        message: `产品档案「${productId}」默认语言为 ${effectiveLocale}，但检测到页面包含 ${totalCjkChars} 个中文字符（易与英文壳层产生中英割裂）`,
+        fix: '新生成页面默认应跟随源站语言使用英文界面文案；若用户明确指定生成中文页面，可在质检时传入 --locale zh-CN 显式豁免。',
+        snippet: cjkUiHits[0].snippet,
+      });
+    }
+  }
+
   const p0Count = findings.filter((f) => f.severity === 'P0').length;
   const p1Count = findings.filter((f) => f.severity === 'P1').length;
 
@@ -670,10 +708,11 @@ function collectTargetFiles(targetPath) {
   return files.sort();
 }
 
-function verifyTarget(targetPath, { productId = 'moark', repoRoot = REPO_ROOT } = {}) {
+function verifyTarget(targetPath, { productId = 'moark', repoRoot = REPO_ROOT, locale = null } = {}) {
   const files = collectTargetFiles(targetPath);
   const allowedTokens = loadAllowedTokens(productId, repoRoot);
   const interactionExpectations = loadProductInteractionExpectations(productId, repoRoot);
+  const effectiveLocale = locale || loadProductDefaultLocale(productId, repoRoot);
   const results = files.map((f) => {
     const content = fs.readFileSync(f, 'utf8');
     return verifyPageContent(content, {
@@ -681,6 +720,7 @@ function verifyTarget(targetPath, { productId = 'moark', repoRoot = REPO_ROOT } 
       productId,
       allowedTokens,
       interactionExpectations,
+      locale: effectiveLocale,
     });
   });
 
@@ -714,6 +754,7 @@ if (require.main === module) {
     }
 
     let productId = 'moark';
+    let localeOverride = null;
     let asJson = false;
     let strict = false;
     let renderCheck = false;
@@ -725,6 +766,8 @@ if (require.main === module) {
     for (let i = 0; i < args.length; i++) {
       if (args[i] === '--product' || args[i] === '-p') {
         productId = args[++i];
+      } else if (args[i] === '--locale') {
+        localeOverride = args[++i];
       } else if (args[i] === '--json') {
         asJson = true;
       } else if (args[i] === '--strict') {
@@ -746,7 +789,7 @@ if (require.main === module) {
       throw new Error('请指定待质检的页面文件或目录路径');
     }
 
-    const report = verifyTarget(target, { productId });
+    const report = verifyTarget(target, { productId, locale: localeOverride });
     if (asJson && !renderCheck) {
       console.log(JSON.stringify(report, null, 2));
     } else if (!asJson) {
