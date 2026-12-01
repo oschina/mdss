@@ -42,8 +42,8 @@ function parseArgs(argv) {
     if (a === '--build') opts.build = true;
     else if (a === '--bare') opts.bare = true;
     else if (a === '--verify-states') {
+      // 仅开启多态自检，不污染 --build 交付物的 opts.bare（verifyPageStates 内部独立启用 bare: true 截图）
       opts.verifyStates = true;
-      opts.bare = true;
     } else if (a === '--qa-out') opts.qaOutDir = argv[++i];
     else if (a === '--export') opts.exportName = argv[++i];
     else if (a === '--product' || a === '-p') opts.product = argv[++i];

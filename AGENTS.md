@@ -5,6 +5,7 @@
 > - **产品档案包 (`products/<产品名>/`)**：每个产品独立存放品牌色/字体（`tokens.json`）、业务词典（`domain.md`）和专属规矩（`rules.md`）。默认 0 号样板产品为 `products/moark/`。
 >
 > 每条规则 = 一句话 + 紧跟的理由。理由帮助你处理没被明确写到的边界情况。
+> **首次运行或环境自愈**：执行任何建档、预览或渲染验证前，若发现 `workbench/node_modules` 缺失，**必须先自动运行 `node scripts/doctor.js --fix` 完成环境初始化与体检**，绝不要把依赖缺失或命令行报错甩给非程序员用户自己处理。
 > 构建/修改任何页面前，先运行 `node scripts/mdss-build.js "<需求>" --product <产品ID> --dense`，再按需读取对应 `core/craft/` 卡片与 `products/<产品ID>/rules.md`。
 
 ## 一、通用底座规则（所有 B 端产品适用，详见 `core/craft/`）

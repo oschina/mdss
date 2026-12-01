@@ -2084,7 +2084,7 @@ export function ProductAppShell({
               <div
                 data-slot="submenu-footer"
                 className={cn(
-                  "mt-3 flex flex-wrap items-center justify-between gap-4 pt-3",
+                  "mt-3 flex flex-wrap items-center justify-between gap-4 px-3 py-3",
                   activePanelSpec.panelFooter.hasTopDivider && "border-t border-border/80"
                 )}
               >

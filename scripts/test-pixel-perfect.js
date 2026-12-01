@@ -1423,12 +1423,26 @@ async function run() {
     ]);
     assert(
       parsedVerify.verifyStates === true &&
-        parsedVerify.bare === true &&
+        parsedVerify.bare === false &&
         parsedVerify.build === true &&
         parsedVerify.qaOutDir === '/tmp/qa-out' &&
         parsedPlain.verifyStates === false &&
         parsedPlain.bare === false,
-      'preview-page.js --verify-states 正确自动联动 --bare 并支持 --qa-out 输出目录'
+      'preview-page.js --build --verify-states 保持 opts.bare=false（不杀死交付 HTML 动效），并支持 --qa-out 输出目录'
+    );
+
+    // 校验防贴边 P0 审计与 submenu-footer 自包含 py-3 留白
+    const flushExp = [{ kind: 'text', text: 'See Upcoming Events', role: 'footer-cta', relBox: { x: 20, y: 300, w: 120, h: 18 }, insets: { top: 12, right: 12, bottom: 12, left: 20 }, styles: { colorHex: '#d63c01', fontSize: '14px', lineCount: 1 } }];
+    const flushAct = [{ kind: 'text', text: 'See Upcoming Events', role: 'footer-cta', relBox: { x: 20, y: 312, w: 120, h: 18 }, insets: { top: 12, right: 12, bottom: 0, left: 20 }, styles: { colorHex: '#d63c01', fontSize: '14px', lineCount: 1 } }];
+    const flushAudit = evaluateFullNodeAudit(flushExp, flushAct, [], []);
+    assert(
+      !flushAudit.passed && flushAudit.checks.some((c) => c.id === 'audit-edge-flush' && c.severity === 'P0' && !c.passed),
+      'evaluateFullNodeAudit 精准将底栏文本紧贴容器底边 (bottomInset: 12px -> 0px) 拦截为 P0 (audit-edge-flush)'
+    );
+    const scaffoldSrc = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'scaffold-product-layers.js'), 'utf8');
+    assert(
+      scaffoldSrc.includes('data-slot="submenu-footer"') && scaffoldSrc.includes('px-3 py-3'),
+      'scaffold-product-layers.js 生成的 submenu-footer 自包含 px-3 py-3 上下左右留白，不再贴边'
     );
   }
 

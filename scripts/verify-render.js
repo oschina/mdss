@@ -1123,6 +1123,35 @@ function evaluateFullNodeAudit(
     );
   }
 
+  // 5c. 文本防贴边净距校验（P0：源站明确留有底部呼吸间距 insets.bottom >= 8px，本地却 <= 2px 紧贴容器底边）
+  const edgeFlushIssues = [];
+  for (const { exp, act } of matchedPairs) {
+    const expBot = exp.insets && typeof exp.insets.bottom === 'number' ? exp.insets.bottom : null;
+    const actBot = act.insets && typeof act.insets.bottom === 'number' ? act.insets.bottom : null;
+    if (expBot !== null && actBot !== null && expBot >= 8 && actBot <= 2) {
+      edgeFlushIssues.push({
+        text: exp.text,
+        role: exp.role || 'text',
+        expectedBottomInset: expBot,
+        actualBottomInset: actBot,
+      });
+    }
+  }
+  if (edgeFlushIssues.length > 0) {
+    addCheck(
+      'audit-edge-flush',
+      'P0',
+      false,
+      'bottom inset preserved (>= 4px when source >= 8px)',
+      `${edgeFlushIssues.length} node(s) flush against bottom edge`,
+      `发现 ${edgeFlushIssues.length} 个文本节点紧贴容器底边线（缺底边距）：${edgeFlushIssues
+        .slice(0, 6)
+        .map((m) => `"${m.text}"(源 ${m.expectedBottomInset}px → 本地 ${m.actualBottomInset}px)`)
+        .join('；')}`,
+      edgeFlushIssues.slice(0, 12)
+    );
+  }
+
   // 6. 严重折行行数偏移（P1）
   const lineDrifts = [];
   for (const { exp, act } of matchedPairs) {
