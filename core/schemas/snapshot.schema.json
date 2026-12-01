@@ -1,0 +1,389 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mdss.local/core/schemas/snapshot.schema.json",
+  "title": "MDSS Component / Block Pixel-Perfect Snapshot",
+  "description": "面向所有 Component 与 Block 的通用渲染态快照契约，供采集、代码生成、渲染校验三端共享。",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "id",
+    "kind",
+    "viewport",
+    "states"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0",
+      "description": "Snapshot 格式版本号"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "description": "快照唯一标识（kebab-case，如 app-shell、footer、hero）"
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["component", "block", "section", "page"],
+      "description": "快照所属层级"
+    },
+    "sourceUrl": {
+      "type": "string",
+      "description": "采集来源 URL"
+    },
+    "capturedAt": {
+      "type": "string",
+      "description": "采集时间戳（ISO 8601）"
+    },
+    "viewport": {
+      "type": "object",
+      "required": ["width", "height", "deviceScaleFactor"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 320 },
+        "height": { "type": "integer", "minimum": 240 },
+        "deviceScaleFactor": { "type": "number", "minimum": 1 }
+      }
+    },
+    "svgRefs": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "本快照引用的去重 SVG 图标 ID 清单（对应 source/icons/）"
+    },
+    "fontAudit": {
+      "type": "object",
+      "description": "本快照涉及的字体使用与商业回退情况",
+      "properties": {
+        "usedFamilies": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "hasCommercialFallback": { "type": "boolean" },
+        "fallbackFamilies": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "states": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "多交互状态快照映射（如 rest、open:Solutions、hover:primary-cta）",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["boundingBox"],
+        "properties": {
+          "screenshot": {
+            "type": "string",
+            "description": "相对产品目录的局部裁剪截图路径（如 source/snapshots/app-shell/rest.png）"
+          },
+          "trigger": {
+            "type": "object",
+            "description": "复现该交互状态的触发动作",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": ["rest", "hover", "click", "focus"]
+              },
+              "selectorHint": { "type": "string" },
+              "text": { "type": "string" },
+              "ariaLabel": { "type": "string" }
+            }
+          },
+          "boundingBox": {
+            "type": "object",
+            "required": ["x", "y", "width", "height"],
+            "properties": {
+              "x": { "type": "number" },
+              "y": { "type": "number" },
+              "width": { "type": "number", "minimum": 0 },
+              "height": { "type": "number", "minimum": 0 }
+            }
+          },
+          "surfaceLayers": {
+            "$ref": "#/$defs/surfaceLayers"
+          },
+          "interactionDiffs": {
+            "$ref": "#/$defs/interactionDiffs"
+          },
+          "typography": {
+            "$ref": "#/$defs/typography"
+          },
+          "pseudoDiffs": {
+            "type": "object",
+            "description": "通过 CDP CSS.forcePseudoState 采集的关键元素伪类（:hover/:focus-visible）样式差值",
+            "additionalProperties": {
+              "type": "object"
+            }
+          },
+          "dom": {
+            "type": "object",
+            "description": "规范化 DOM + 几何 + ComputedStyle 白名单树"
+          },
+          "auditNodes": {
+            "$ref": "#/$defs/auditNodes"
+          },
+          "siblingGroups": {
+            "$ref": "#/$defs/siblingGroups"
+          }
+        }
+      }
+    },
+    "surfaceLayers": {
+      "$ref": "#/$defs/surfaceLayers"
+    },
+    "interactionDiffs": {
+      "$ref": "#/$defs/interactionDiffs"
+    },
+    "transitions": {
+      "$ref": "#/$defs/transitions"
+    },
+    "typography": {
+      "$ref": "#/$defs/typography"
+    },
+    "slots": {
+      "type": "object",
+      "description": "语义化槽位结构（供代码生成与 L1/L2 校验直接消费）",
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "surfaceLayers": {
+      "type": "array",
+      "description": "有序视觉壳层栈（从外层容器到内容锚点，包含 element / ::before / ::after / inset-shadow）",
+      "items": {
+        "type": "object",
+        "required": ["depth", "source"],
+        "properties": {
+          "depth": { "type": "integer", "minimum": 0 },
+          "source": {
+            "type": "string",
+            "enum": ["element", "::before", "::after", "inset-shadow"]
+          },
+          "tag": { "type": "string" },
+          "padding": { "type": "string" },
+          "borderRadius": { "type": "string" },
+          "backgroundColor": { "type": "string" },
+          "border": { "type": "string" },
+          "outline": { "type": "string" },
+          "boxShadow": { "type": "string" },
+          "backdropFilter": { "type": "string" },
+          "insetPx": {
+            "type": "object",
+            "properties": {
+              "top": { "type": "number" },
+              "right": { "type": "number" },
+              "bottom": { "type": "number" },
+              "left": { "type": "number" }
+            }
+          }
+        }
+      }
+    },
+    "interactionDiffs": {
+      "type": "object",
+      "description": "真实指针悬停/激活的子树样式差分与局部截图（如 menuItemHover）",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "method": { "type": "string" },
+          "screenshotRest": { "type": "string" },
+          "screenshotHover": { "type": "string" },
+          "changedNodeRole": {
+            "type": "string",
+            "enum": ["self", "parent", "child", "::before", "::after", "none"]
+          },
+          "restBackgroundColor": { "type": "string" },
+          "backgroundColor": { "type": "string" },
+          "backgroundColorHex": { "type": "string" },
+          "borderRadius": { "type": "string" },
+          "borderColor": { "type": "string" },
+          "boxShadow": { "type": "string" },
+          "titleColorChanged": { "type": "boolean" },
+          "deltaE": { "type": "number", "minimum": 0 }
+        }
+      }
+    },
+    "transitions": {
+      "type": "object",
+      "description": "通用状态迁移动效规格（enter / exit / switch）",
+      "properties": {
+        "enter": {
+          "type": "object",
+          "properties": {
+            "durationMs": { "type": "number", "minimum": 0 },
+            "easing": { "type": "string" },
+            "properties": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "from": { "type": "object", "additionalProperties": true },
+            "to": { "type": "object", "additionalProperties": true },
+            "detected": { "type": "boolean" }
+          }
+        },
+        "exit": {
+          "type": "object",
+          "properties": {
+            "durationMs": { "type": "number", "minimum": 0 },
+            "easing": { "type": "string" },
+            "properties": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "detected": { "type": "boolean" }
+          }
+        },
+        "switch": {
+          "type": "object",
+          "properties": {
+            "sharedViewportMorph": { "type": "boolean" },
+            "morphProperties": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "directionalSlide": { "type": "boolean" },
+            "slideDistancePx": { "type": "number", "minimum": 0 },
+            "durationMs": { "type": "number", "minimum": 0 },
+            "easing": { "type": "string" },
+            "detected": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "typography": {
+      "type": "object",
+      "description": "槽位级排版与图标实测尺寸规格（适用于菜单项、卡片、按钮等任意 Component / Block）",
+      "properties": {
+        "titleFontSize": { "type": "string" },
+        "titleLineHeight": { "type": "string" },
+        "titleFontWeight": { "type": "string" },
+        "titleColorHex": { "type": "string" },
+        "descFontSize": { "type": "string" },
+        "descLineHeight": { "type": "string" },
+        "descColorHex": { "type": "string" },
+        "headingFontSize": { "type": "string" },
+        "headingFontWeight": { "type": "string" },
+        "headingColorHex": { "type": "string" },
+        "iconSize": { "type": "number", "minimum": 0 },
+        "fontSize": { "type": "string" },
+        "lineHeight": { "type": "string" },
+        "fontWeight": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "auditNodes": {
+      "type": "array",
+      "description": "目标区域内所有可见文本叶子节点与 SVG 图标节点的 6 维全量快照数组",
+      "items": {
+        "type": "object",
+        "required": ["kind", "relBox", "styles"],
+        "properties": {
+          "kind": { "type": "string", "enum": ["text", "svg"] },
+          "text": { "type": "string" },
+          "role": { "type": "string" },
+          "relBox": {
+            "type": "object",
+            "required": ["x", "y", "w", "h"],
+            "properties": {
+              "x": { "type": "number" },
+              "y": { "type": "number" },
+              "w": { "type": "number", "minimum": 0 },
+              "h": { "type": "number", "minimum": 0 }
+            }
+          },
+          "insets": {
+            "type": "object",
+            "properties": {
+              "top": { "type": "number" },
+              "right": { "type": "number" },
+              "bottom": { "type": "number" },
+              "left": { "type": "number" }
+            }
+          },
+          "styles": {
+            "type": "object",
+            "properties": {
+              "color": { "type": "string" },
+              "colorHex": { "type": "string" },
+              "backgroundColor": { "type": "string" },
+              "fontSize": { "type": "string" },
+              "fontWeight": { "type": "string" },
+              "lineHeight": { "type": "string" },
+              "lineCount": { "type": "integer", "minimum": 1 },
+              "borderTop": { "type": "string" },
+              "borderRight": { "type": "string" },
+              "borderBottom": { "type": "string" },
+              "borderLeft": { "type": "string" },
+              "borderRadius": { "type": "string" },
+              "boxShadow": { "type": "string" }
+            },
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "siblingGroups": {
+      "type": "array",
+      "description": "自动识别的同 Y 水平平级行组（如底栏横向链接组）",
+      "items": {
+        "type": "object",
+        "required": ["y", "items"],
+        "properties": {
+          "y": { "type": "number" },
+          "spanWidth": { "type": "number", "minimum": 0 },
+          "spanRatio": { "type": "number", "minimum": 0 },
+          "hasTopDivider": { "type": "boolean" },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": { "type": "string" },
+                "x": { "type": "number" },
+                "y": { "type": "number" },
+                "w": { "type": "number" },
+                "h": { "type": "number" },
+                "colorHex": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "panelFooter": {
+      "type": "object",
+      "description": "下拉面板底部独立横向栏结构（含顶部分割线与左右分区链接）",
+      "properties": {
+        "hasTopDivider": { "type": "boolean" },
+        "leftItems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["label"],
+            "properties": {
+              "label": { "type": "string" },
+              "href": { "type": "string" },
+              "iconRef": { "type": "string" },
+              "colorRole": { "type": "string", "enum": ["primary", "foreground", "muted"] },
+              "colorHex": { "type": "string" }
+            }
+          }
+        },
+        "rightItems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["label"],
+            "properties": {
+              "label": { "type": "string" },
+              "href": { "type": "string" },
+              "iconRef": { "type": "string" },
+              "colorRole": { "type": "string", "enum": ["primary", "foreground", "muted"] },
+              "colorHex": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

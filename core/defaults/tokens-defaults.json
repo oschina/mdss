@@ -43,7 +43,7 @@
       "--status-success-bg": "var(--green-950)",
       "--status-success-border": "var(--green-600)",
       "--status-warning-fg": "var(--amber-100)",
-      "--status-warning-bg": "var(--slate-800)",
+      "--status-warning-bg": "var(--amber-950)",
       "--status-warning-border": "var(--amber-600)",
       "--status-info-fg": "var(--sky-50)",
       "--status-info-bg": "var(--blue-950)",

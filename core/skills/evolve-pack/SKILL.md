@@ -8,7 +8,7 @@ description: 在日常画页面、验收纠错、沉淀好模块与定期维护�
 ## 五条日常正循环（新增与更新三层资产均带防误覆盖保护）
 1. **满意页面 / 区块 / 组件审核入库（支持新增与 `--update` 更新现有）**：
    - 日常出页先落在 `output/<productId>/<slug>/page.tsx` 并生成静态预览 `preview/index.html`，**绝不未经审核直接改官方库**；
-   - 用户预览或微调满意并明确同意沉淀时，按颗粒度执行对应晋升命令（同名文件已存在时需显式传 `--update` 防误覆盖，模板晋升前自动过 `verify-page.js --strict` 门禁）：
+   - 用户预览或微调满意并明确同意沉淀时，按颗粒度执行对应晋升命令（同名文件已存在时需显式传 `--update` 防误覆盖，模板晋升前自动过 `verify-page.js --strict` 门禁；若该组件/区块存在 `source/snapshots/<id>/` 基准，沉淀前应同步运行 `verify-render.js` 核验并在描述中关联 Snapshot ID）：
      ```bash
      # 整页新增/更新为官方模板（自动重写路径 + 生成 Story + 登记 README）
      node scripts/evolve-pack.js promote-template --product <id> --name <slug> --file output/<id>/<slug>/page.tsx --desc "<用途>" [--update]

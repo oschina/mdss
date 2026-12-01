@@ -63,6 +63,12 @@
       "default": ["light"],
       "description": "支持的主题模式"
     },
+    "defaultTheme": {
+      "type": "string",
+      "enum": ["light", "dark"],
+      "default": "light",
+      "description": "默认主题模式"
+    },
     "layout": {
       "type": "object",
       "description": "产品壳层骨架与视觉密度特征（决定第一眼布局与节奏）",
@@ -81,9 +87,34 @@
           "type": "string",
           "description": "侧边栏默认宽度（如 196px / 224px）"
         },
+        "headerHeight": {
+          "type": "string",
+          "description": "顶部导航栏高度（如 64px / 72px）"
+        },
+        "headerContainerMaxWidth": {
+          "type": "string",
+          "description": "顶栏内部容器最大宽度（如 1480px）"
+        },
+        "navAlignment": {
+          "type": "string",
+          "enum": ["left", "center", "right"],
+          "description": "顶部主导航水平对齐方式"
+        },
         "hasCommandSearch": {
           "type": "boolean",
           "description": "侧边栏顶部是否内嵌 ⌘K 快捷搜索触发条"
+        },
+        "hasHeaderSearch": {
+          "type": "boolean",
+          "description": "顶栏是否包含搜索触发器（含图标按钮或输入框）"
+        },
+        "hasHeaderCta": {
+          "type": "boolean",
+          "description": "顶栏右侧是否包含主行动按钮或操作链接区"
+        },
+        "hasFooter": {
+          "type": "boolean",
+          "description": "是否包含页脚区域"
         },
         "shellSurface": {
           "type": "string",
@@ -118,7 +149,7 @@
         "properties": {
           "type": {
             "type": "string",
-            "enum": ["human", "figma", "repo", "url", "doc", "screenshot"]
+            "enum": ["human", "figma", "repo", "url", "doc", "screenshot", "preset"]
           },
           "trustLevel": {
             "type": "string",
@@ -143,12 +174,14 @@
     },
     "assets": {
       "type": "object",
-      "description": "产品专属视觉资产指针（Logo、业务图标、专属区块）",
+      "description": "产品专属视觉资产指针（Logo、业务图标、字体样式、快照索引、专属区块）",
       "properties": {
         "brandLogoDir": { "type": "string" },
         "brandLogoComponent": { "type": "string" },
         "iconsDir": { "type": "string" },
         "iconsComponent": { "type": "string" },
+        "fontsCss": { "type": "string" },
+        "snapshotsIndex": { "type": "string" },
         "blocksIndex": { "type": "string" }
       }
     },
@@ -163,6 +196,8 @@
         "blocks": { "type": "string", "default": "blocks/README.md" },
         "templates": { "type": "string", "default": "templates/README.md" },
         "siteMap": { "type": "string", "default": "source/site-map.json" },
+        "snapshots": { "type": "string", "default": "source/snapshots/index.json" },
+        "fonts": { "type": "string", "default": "source/fonts/fonts.json" },
         "storybook": { "type": "string", "default": ".storybook" }
       }
     },

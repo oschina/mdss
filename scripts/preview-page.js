@@ -20,16 +20,36 @@ const { pathToFileURL } = require('url');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const WORKBENCH_DIR = path.join(REPO_ROOT, 'workbench');
-const PRODUCTS_DIR = path.join(REPO_ROOT, 'products');
+const PRODUCTS_DIR = process.env.MDSS_PRODUCTS_DIR
+  ? path.resolve(process.env.MDSS_PRODUCTS_DIR)
+  : path.join(REPO_ROOT, 'products');
 
 function parseArgs(argv) {
-  const opts = { file: null, product: null, build: false, port: 5178, outDir: null };
+  const opts = {
+    file: null,
+    product: null,
+    build: false,
+    bare: false,
+    verifyStates: false,
+    qaOutDir: null,
+    exportName: null,
+    port: 5178,
+    outDir: null,
+    json: false,
+  };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--build') opts.build = true;
-    else if (a === '--product') opts.product = argv[++i];
+    else if (a === '--bare') opts.bare = true;
+    else if (a === '--verify-states') {
+      opts.verifyStates = true;
+      opts.bare = true;
+    } else if (a === '--qa-out') opts.qaOutDir = argv[++i];
+    else if (a === '--export') opts.exportName = argv[++i];
+    else if (a === '--product' || a === '-p') opts.product = argv[++i];
     else if (a === '--port') opts.port = parseInt(argv[++i], 10) || 5178;
     else if (a === '--out' || a === '-o') opts.outDir = argv[++i];
+    else if (a === '--json') opts.json = true;
     else if (!a.startsWith('-') && !opts.file) opts.file = a;
   }
   return opts;
@@ -39,28 +59,24 @@ function toPosix(p) {
   return p.split(path.sep).join('/');
 }
 
-async function main() {
-  const opts = parseArgs(process.argv);
-  if (!opts.file || !opts.product) {
-    console.error('用法: node MDSS/scripts/preview-page.js <tsx文件路径> --product <产品ID> [--build] [--port 5178] [--out <输出目录>]');
-    process.exit(1);
-  }
-
+async function createPreviewContext(opts) {
   const absPageFile = path.resolve(process.cwd(), opts.file);
   if (!fs.existsSync(absPageFile)) {
-    console.error(`❌ 找不到目标页面文件: ${absPageFile}`);
-    process.exit(1);
+    throw new Error(`找不到目标页面文件: ${absPageFile}`);
   }
 
-  const semanticCss = path.join(PRODUCTS_DIR, opts.product, 'generated', 'semantic.css');
+  const resolvedProductsDir = opts.productsDir || PRODUCTS_DIR;
+  const semanticCss = path.join(resolvedProductsDir, opts.product, 'generated', 'semantic.css');
   if (!fs.existsSync(semanticCss)) {
-    console.error(`❌ 找不到产品 "${opts.product}" 的编译样式: ${semanticCss}`);
-    process.exit(1);
+    throw new Error(`找不到产品 "${opts.product}" 的编译样式: ${semanticCss}`);
   }
+
+  const fontsCss = path.join(resolvedProductsDir, opts.product, 'generated', 'fonts.css');
+  const hasFontsCss = fs.existsSync(fontsCss);
 
   // 读取产品档案中的默认主题、语言与字体配置，确保预览首屏与源站保持一致
-  const manifestPath = path.join(PRODUCTS_DIR, opts.product, 'manifest.json');
-  const tokensPath = path.join(PRODUCTS_DIR, opts.product, 'tokens.json');
+  const manifestPath = path.join(resolvedProductsDir, opts.product, 'manifest.json');
+  const tokensPath = path.join(resolvedProductsDir, opts.product, 'tokens.json');
   const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : {};
   const tokens = fs.existsSync(tokensPath) ? JSON.parse(fs.readFileSync(tokensPath, 'utf8')) : {};
   const defaultDark = manifest.defaultTheme === 'dark';
@@ -83,6 +99,10 @@ async function main() {
       ? `\n    <link rel="preconnect" href="https://fonts.googleapis.com" />\n    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />\n    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?${fontQueries.join('&')}&display=swap" />`
       : '';
 
+  const bareStyleTag = opts.bare
+    ? `\n    <style id="mdss-bare-disable-motion">*, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; }</style>`
+    : '';
+
   const baseTailwindCss = path.join(WORKBENCH_DIR, 'src', 'styles', 'base-tailwind.css');
   const tmpRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `mdss-preview-${opts.product}-`)));
   const outDir = opts.outDir
@@ -90,8 +110,9 @@ async function main() {
     : path.join(path.dirname(absPageFile), 'preview');
 
   const pageName = path.basename(absPageFile, path.extname(absPageFile));
+  const fontsImportLine = hasFontsCss ? `import "${toPosix(fontsCss)}";\n` : '';
+  const requestedExport = opts.exportName ? JSON.stringify(opts.exportName) : 'null';
 
-  // 生成临时 Vite 入口（默认主题与语言跟随产品档案 manifest.json，左下角保留浅/深色切换条）
   fs.writeFileSync(
     path.join(tmpRoot, 'index.html'),
     `<!DOCTYPE html>
@@ -99,7 +120,8 @@ async function main() {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>${opts.product} · ${pageName} ${isEnglish ? 'Preview' : '预览'}</title>${googleFontsLink}
+    <link rel="icon" href="data:," />
+    <title>${opts.product} · ${pageName} ${isEnglish ? 'Preview' : '预览'}</title>${googleFontsLink}${bareStyleTag}
   </head>
   <body>
     <div id="root"></div>
@@ -110,17 +132,51 @@ async function main() {
     'utf8'
   );
 
+  const toolbarBlock = opts.bare
+    ? ''
+    : `
+      <div className="fixed bottom-3 left-3 z-50 flex items-center gap-1.5 rounded-full border border-border bg-popover/95 px-2.5 py-1 text-caption text-popover-foreground shadow-med backdrop-blur">
+        <span className="font-mono text-micro text-muted-foreground">${opts.product}</span>
+        <span className="h-3 w-px bg-border" />
+        <button
+          type="button"
+          onClick={() => setDark((d) => !d)}
+          className="rounded-chip px-1.5 py-0.5 text-caption font-emphasis text-foreground transition-colors hover:bg-surface-panel"
+        >
+          {dark ? "${isEnglish ? 'Light' : '切换浅色'}" : "${isEnglish ? 'Dark' : '切换深色'}"}
+        </button>
+      </div>`;
+
   fs.writeFileSync(
     path.join(tmpRoot, 'entry.tsx'),
     `import * as React from "react";
 import { createRoot } from "react-dom/client";
 import "${toPosix(baseTailwindCss)}";
 import "${toPosix(semanticCss)}";
-import * as PageMod from "${toPosix(absPageFile)}";
+${fontsImportLine}import * as PageMod from "${toPosix(absPageFile)}";
 
-const ResolvedPage: React.ComponentType =
-  (PageMod as Record<string, unknown>).default as React.ComponentType ||
-  (Object.values(PageMod).find((v) => typeof v === "function") as React.ComponentType);
+const modObj = PageMod as Record<string, unknown>;
+const requestedExportName: string | null = ${requestedExport};
+
+function resolveComponent(): React.ComponentType | null {
+  if (requestedExportName && modObj[requestedExportName]) {
+    const exp = modObj[requestedExportName] as any;
+    if (typeof exp === "function") return exp;
+    if (exp && typeof exp.render === "function") {
+      const StoryComp = () => exp.render(exp.args || {}, {} as any);
+      return StoryComp;
+    }
+  }
+  if (typeof modObj.default === "function") return modObj.default as React.ComponentType;
+  if (modObj.Default && typeof (modObj.Default as any).render === "function") {
+    const StoryComp = () => (modObj.Default as any).render((modObj.Default as any).args || {}, {} as any);
+    return StoryComp;
+  }
+  const firstFn = Object.values(modObj).find((v) => typeof v === "function") as React.ComponentType | undefined;
+  return firstFn || null;
+}
+
+const ResolvedPage = resolveComponent();
 
 function PreviewHost() {
   const [dark, setDark] = React.useState(${defaultDark});
@@ -134,18 +190,7 @@ function PreviewHost() {
 
   return (
     <div className="relative min-h-screen w-full">
-      <ResolvedPage />
-      <div className="fixed bottom-3 left-3 z-50 flex items-center gap-1.5 rounded-full border border-border bg-popover/95 px-2.5 py-1 text-caption text-popover-foreground shadow-med backdrop-blur">
-        <span className="font-mono text-micro text-muted-foreground">${opts.product}</span>
-        <span className="h-3 w-px bg-border" />
-        <button
-          type="button"
-          onClick={() => setDark((d) => !d)}
-          className="rounded-chip px-1.5 py-0.5 text-caption font-emphasis text-foreground transition-colors hover:bg-surface-panel"
-        >
-          {dark ? "${isEnglish ? 'Light' : '切换浅色'}" : "${isEnglish ? 'Dark' : '切换深色'}"}
-        </button>
-      </div>
+      <ResolvedPage />${toolbarBlock}
     </div>
   );
 }
@@ -167,13 +212,25 @@ createRoot(document.getElementById("root")!).render(<PreviewHost />);
     content: [
       path.join(tmpRoot, '*.{html,tsx}'),
       path.join(WORKBENCH_DIR, 'src/**/*.{ts,tsx}'),
-      path.join(PRODUCTS_DIR, opts.product, '**/*.{ts,tsx}'),
+      path.join(REPO_ROOT, 'core', 'components-kit', '**/*.{ts,tsx}'),
+      path.join(resolvedProductsDir, opts.product, '**/*.{ts,tsx}'),
       absPageFile,
     ],
   };
 
+  const fsAllowDirs = Array.from(
+    new Set([
+      REPO_ROOT,
+      tmpRoot,
+      resolvedProductsDir,
+      path.dirname(absPageFile),
+      path.resolve(path.dirname(absPageFile), '..'),
+    ])
+  );
+
   const inlineConfig = {
     configFile: false,
+    logLevel: opts.silent ? 'error' : 'info',
     root: tmpRoot,
     base: './',
     plugins: [reactPlugin()],
@@ -191,11 +248,16 @@ createRoot(document.getElementById("root")!).render(<PreviewHost />);
         react: path.join(WORKBENCH_DIR, 'node_modules/react'),
         'react-dom': path.join(WORKBENCH_DIR, 'node_modules/react-dom'),
         'lucide-react': path.join(WORKBENCH_DIR, 'node_modules/lucide-react'),
+        '@radix-ui/react-select': path.join(WORKBENCH_DIR, 'node_modules/@radix-ui/react-select'),
+        'clsx': path.join(WORKBENCH_DIR, 'node_modules/clsx'),
+        'tailwind-merge': path.join(WORKBENCH_DIR, 'node_modules/tailwind-merge'),
       },
     },
     server: {
-      port: opts.port,
-      fs: { allow: [REPO_ROOT, tmpRoot] },
+      host: '127.0.0.1',
+      port: opts.port || 0,
+      strictPort: false,
+      fs: { allow: fsAllowDirs },
     },
     build: {
       outDir,
@@ -203,17 +265,321 @@ createRoot(document.getElementById("root")!).render(<PreviewHost />);
     },
   };
 
-  console.log(`\n🚀 [${opts.product}] ${opts.build ? '正在编译独立静态预览网页...' : `正在启动单页预览 (http://localhost:${opts.port})...`}\n`);
+  return { viteMod, inlineConfig, tmpRoot, outDir };
+}
+
+async function startBarePreviewServer(opts) {
+  const { viteMod, inlineConfig, tmpRoot } = await createPreviewContext({
+    ...opts,
+    bare: true,
+    silent: true,
+    port: opts.port || 0,
+  });
+  const server = await viteMod.createServer(inlineConfig);
+  await server.listen();
+  const addr = server.httpServer.address();
+  const port = typeof addr === 'object' && addr ? addr.port : opts.port || 5178;
+  return {
+    url: `http://127.0.0.1:${port}`,
+    port,
+    close: async () => {
+      await server.close().catch(() => {});
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
+    },
+  };
+}
+
+/**
+ * 一键单页多态自检（--verify-states）：
+ * 复用 1 次 Bare Vite + 1 次 Playwright Chromium，自动完成：
+ *   1. 零 console.error / pageerror 检查；
+ *   2. 桌面端 (1440×900) 与移动端 (390×844) 全页截图 (desktop.png / mobile.png) 与水平防溢出检查；
+ *   3. 常见交互控件（Tab / 按钮 / 搜索框）无报错探活；
+ *   4. 输出结构化 qa-report.json。
+ */
+async function verifyPageStates(opts) {
+  const { loadPlaywrightCore, findChromeExecutable } = require('./browser-probe');
+  const pw = loadPlaywrightCore();
+  const executablePath = findChromeExecutable();
+  if (!pw || !executablePath) {
+    throw new Error('未检测到 playwright-core 或本机 Chrome，无法执行 --verify-states 自检');
+  }
+
+  const absPageFile = path.resolve(process.cwd(), opts.file);
+  const qaOutDir = opts.qaOutDir
+    ? path.resolve(process.cwd(), opts.qaOutDir)
+    : path.dirname(absPageFile);
+  fs.mkdirSync(qaOutDir, { recursive: true });
+
+  const startMs = Date.now();
+  const server = await startBarePreviewServer({
+    ...opts,
+    bare: true,
+    silent: true,
+    port: 0,
+  });
+
+  const consoleErrors = [];
+  const pageErrors = [];
+  let browser = null;
+
+  try {
+    browser = await pw.chromium.launch({
+      headless: true,
+      executablePath,
+      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
+    });
+
+    // 1. 桌面端 (1440×900) 渲染、防溢出与全页截图
+    const desktopCtx = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      deviceScaleFactor: 1,
+      colorScheme: 'light',
+    });
+    const desktopPage = await desktopCtx.newPage();
+    desktopPage.setDefaultTimeout(15000);
+    desktopPage.on('dialog', (dialog) => {
+      dialog.dismiss().catch(() => {});
+    });
+    desktopPage.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push({ viewport: 'desktop', text: msg.text() });
+    });
+    desktopPage.on('pageerror', (err) => {
+      pageErrors.push({ viewport: 'desktop', message: err && err.message ? err.message : String(err) });
+    });
+
+    await desktopPage.goto(server.url, { waitUntil: 'networkidle' });
+    await desktopPage.evaluate(() => (document.fonts ? document.fonts.ready : Promise.resolve())).catch(() => {});
+    await desktopPage.waitForTimeout(200);
+
+    const desktopMetrics = await desktopPage.evaluate(() => {
+      const visibleNativeSelects = Array.from(document.querySelectorAll('select')).filter((el) => {
+        if (el.getAttribute('aria-hidden') === 'true') return false;
+        const style = window.getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity || '1') === 0) return false;
+        const rect = el.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+      });
+      return {
+        innerWidth: window.innerWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+        scrollHeight: document.documentElement.scrollHeight,
+        overflowPx: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+        nativeSelectCount: visibleNativeSelects.length,
+      };
+    });
+    const desktopPngPath = path.join(qaOutDir, 'desktop.png');
+    await desktopPage.screenshot({ path: desktopPngPath, fullPage: true });
+
+    // 2. 常见交互控件无报错探活（Tab / 按钮 / 搜索框）
+    const errorsBeforeProbe = consoleErrors.length + pageErrors.length;
+    const interactionProbe = {
+      tabsClicked: 0,
+      buttonsClicked: 0,
+      inputsTyped: 0,
+      samples: [],
+    };
+
+    const tabLocators = desktopPage.locator('[role="tab"]:visible');
+    const tabCount = Math.min(await tabLocators.count().catch(() => 0), 3);
+    for (let i = 0; i < tabCount; i++) {
+      try {
+        const label = ((await tabLocators.nth(i).textContent({ timeout: 2500 })) || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+        await tabLocators.nth(i).click({ timeout: 2500 });
+        await desktopPage.waitForTimeout(80);
+        interactionProbe.tabsClicked += 1;
+        interactionProbe.samples.push({ kind: 'tab', label: label || `tab-${i + 1}`, ok: true });
+      } catch (e) {
+        interactionProbe.samples.push({ kind: 'tab', label: `tab-${i + 1}`, ok: false, error: e.message });
+      }
+    }
+
+    let inputLocators = desktopPage.locator(
+      'main input[type="search"]:visible, main input[type="text"]:visible, main input:not([type]):visible, input[type="search"]:visible'
+    );
+    if ((await inputLocators.count().catch(() => 0)) === 0) {
+      inputLocators = desktopPage.locator('input[type="text"]:visible, input:not([type]):visible');
+    }
+    const inputCount = Math.min(await inputLocators.count().catch(() => 0), 1);
+    for (let i = 0; i < inputCount; i++) {
+      try {
+        const el = inputLocators.nth(i);
+        await el.fill('probe', { timeout: 2500 });
+        await desktopPage.waitForTimeout(80);
+        await el.fill('', { timeout: 2500 });
+        interactionProbe.inputsTyped += 1;
+        interactionProbe.samples.push({ kind: 'input', label: `input-${i + 1}`, ok: true });
+      } catch (e) {
+        interactionProbe.samples.push({ kind: 'input', label: `input-${i + 1}`, ok: false, error: e.message });
+      }
+    }
+
+    let btnLocators = desktopPage.locator('main button:visible:not([disabled]):not([role="tab"])');
+    if ((await btnLocators.count().catch(() => 0)) === 0) {
+      btnLocators = desktopPage.locator('button:visible:not([disabled]):not([role="tab"])');
+    }
+    const btnCount = Math.min(await btnLocators.count().catch(() => 0), 3);
+    for (let i = 0; i < btnCount; i++) {
+      try {
+        const el = btnLocators.nth(i);
+        const label = ((await el.textContent({ timeout: 2500 })) || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+        await el.click({ timeout: 2500 });
+        await desktopPage.waitForTimeout(80);
+        interactionProbe.buttonsClicked += 1;
+        interactionProbe.samples.push({ kind: 'button', label: label || `button-${i + 1}`, ok: true });
+      } catch (e) {
+        interactionProbe.samples.push({ kind: 'button', label: `button-${i + 1}`, ok: false, error: e.message });
+      }
+    }
+    const probeTriggeredErrors = consoleErrors.length + pageErrors.length - errorsBeforeProbe;
+    await desktopCtx.close();
+
+    // 3. 移动端 (390×844) 干净态渲染、防溢出与全页截图
+    const mobileCtx = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 1,
+      colorScheme: 'light',
+    });
+    const mobilePage = await mobileCtx.newPage();
+    mobilePage.setDefaultTimeout(15000);
+    mobilePage.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push({ viewport: 'mobile', text: msg.text() });
+    });
+    mobilePage.on('pageerror', (err) => {
+      pageErrors.push({ viewport: 'mobile', message: err && err.message ? err.message : String(err) });
+    });
+
+    await mobilePage.goto(server.url, { waitUntil: 'networkidle' });
+    await mobilePage.evaluate(() => (document.fonts ? document.fonts.ready : Promise.resolve())).catch(() => {});
+    await mobilePage.waitForTimeout(200);
+
+    const mobileMetrics = await mobilePage.evaluate(() => ({
+      innerWidth: window.innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+      scrollHeight: document.documentElement.scrollHeight,
+      overflowPx: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+    }));
+    const mobilePngPath = path.join(qaOutDir, 'mobile.png');
+    await mobilePage.screenshot({ path: mobilePngPath, fullPage: true });
+    await mobileCtx.close();
+
+    const zeroErrorsPassed = consoleErrors.length === 0 && pageErrors.length === 0;
+    const desktopNoOverflow = desktopMetrics.scrollWidth <= desktopMetrics.innerWidth + 2;
+    const mobileNoOverflow = mobileMetrics.scrollWidth <= mobileMetrics.innerWidth + 2;
+    const interactionPassed = probeTriggeredErrors === 0;
+    const nativeSelectCount = desktopMetrics.nativeSelectCount || 0;
+    const noNativeSelectPassed = nativeSelectCount === 0;
+    const passed = zeroErrorsPassed && desktopNoOverflow && mobileNoOverflow && interactionPassed && noNativeSelectPassed;
+
+    const report = {
+      product: opts.product,
+      file: path.relative(process.cwd(), absPageFile),
+      bare: true,
+      verdict: passed ? 'PASS' : 'FAIL',
+      passed,
+      elapsedMs: Date.now() - startMs,
+      checks: {
+        zeroErrors: {
+          passed: zeroErrorsPassed,
+          consoleErrorCount: consoleErrors.length,
+          pageErrorCount: pageErrors.length,
+          consoleErrors,
+          pageErrors,
+        },
+        desktopViewport: {
+          passed: desktopNoOverflow,
+          ...desktopMetrics,
+        },
+        mobileViewport: {
+          passed: mobileNoOverflow,
+          ...mobileMetrics,
+        },
+        nativeSelect: {
+          passed: noNativeSelectPassed,
+          nativeSelectCount,
+        },
+        interactionProbe: {
+          passed: interactionPassed,
+          triggeredErrors: probeTriggeredErrors,
+          ...interactionProbe,
+        },
+      },
+      artifacts: {
+        qaOutDir,
+        qaReportJson: path.join(qaOutDir, 'qa-report.json'),
+        desktopPng: desktopPngPath,
+        mobilePng: mobilePngPath,
+      },
+    };
+
+    fs.writeFileSync(report.artifacts.qaReportJson, JSON.stringify(report, null, 2) + '\n', 'utf8');
+    return report;
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+    await server.close().catch(() => {});
+  }
+}
+
+async function main() {
+  const opts = parseArgs(process.argv);
+  if (!opts.file || !opts.product) {
+    console.error(
+      '用法: node MDSS/scripts/preview-page.js <tsx文件路径> --product <产品ID> [--build] [--bare] [--verify-states] [--qa-out <目录>] [--export <名称>] [--port 5178] [--out <输出目录>] [--json]'
+    );
+    process.exit(1);
+  }
 
   if (opts.build) {
+    const { viteMod, inlineConfig, tmpRoot, outDir } = await createPreviewContext(opts);
+    if (!opts.json) {
+      console.log(`\n🚀 [${opts.product}] 正在编译独立静态预览网页...\n`);
+    }
     try {
       await viteMod.build(inlineConfig);
-      console.log(`\n✅ 独立静态预览网页已生成: ${path.relative(process.cwd(), path.join(outDir, 'index.html'))}`);
-      console.log(`💡 非程序员可直接用浏览器打开该文件或运行静态服务查看完整交互效果。\n`);
+      if (!opts.json) {
+        console.log(`\n✅ 独立静态预览网页已生成: ${path.relative(process.cwd(), path.join(outDir, 'index.html'))}`);
+        console.log(`💡 非程序员可直接用浏览器打开该文件或运行静态服务查看完整交互效果。\n`);
+      }
     } finally {
       fs.rmSync(tmpRoot, { recursive: true, force: true });
     }
-  } else {
+  }
+
+  if (opts.verifyStates) {
+    const report = await verifyPageStates(opts);
+    if (opts.json) {
+      console.log(JSON.stringify(report, null, 2));
+    } else {
+      const icon = report.passed ? '✅' : '❌';
+      console.log(`\n🧪 MDSS 单页多态自检 | 产品: ${report.product} | 耗时: ${(report.elapsedMs / 1000).toFixed(2)}s`);
+      console.log('====================================================');
+      console.log(
+        `  ${report.checks.zeroErrors.passed ? '✅' : '❌'} 零运行报错: console.error=${report.checks.zeroErrors.consoleErrorCount}, pageerror=${report.checks.zeroErrors.pageErrorCount}`
+      );
+      console.log(
+        `  ${report.checks.desktopViewport.passed ? '✅' : '❌'} 桌面端 (1440×900): scrollWidth=${report.checks.desktopViewport.scrollWidth}px (overflow=${report.checks.desktopViewport.overflowPx}px)`
+      );
+      console.log(
+        `  ${report.checks.mobileViewport.passed ? '✅' : '❌'} 移动端 (390×844): scrollWidth=${report.checks.mobileViewport.scrollWidth}px (overflow=${report.checks.mobileViewport.overflowPx}px)`
+      );
+      console.log(
+        `  ${report.checks.nativeSelect.passed ? '✅' : '❌'} 自绘选择器巡检: nativeSelectCount=${report.checks.nativeSelect.nativeSelectCount}`
+      );
+      console.log(
+        `  ${report.checks.interactionProbe.passed ? '✅' : '❌'} 交互探活: tabs=${report.checks.interactionProbe.tabsClicked}, buttons=${report.checks.interactionProbe.buttonsClicked}, inputs=${report.checks.interactionProbe.inputsTyped}, errors=${report.checks.interactionProbe.triggeredErrors}`
+      );
+      console.log(`  🖼️ 桌面截图: ${report.artifacts.desktopPng}`);
+      console.log(`  📱 移动截图: ${report.artifacts.mobilePng}`);
+      console.log(`  📄 自检报告: ${report.artifacts.qaReportJson}`);
+      console.log('====================================================');
+      console.log(`${icon} 总评: ${report.verdict}\n`);
+    }
+    process.exit(report.passed ? 0 : 1);
+  }
+
+  if (!opts.build) {
+    const { viteMod, inlineConfig, tmpRoot } = await createPreviewContext(opts);
+    console.log(`\n🚀 [${opts.product}] 正在启动单页预览 (http://localhost:${opts.port})...\n`);
     const server = await viteMod.createServer(inlineConfig);
     await server.listen();
     server.printUrls();
@@ -223,6 +589,13 @@ createRoot(document.getElementById("root")!).render(<PreviewHost />);
     });
   }
 }
+
+module.exports = {
+  parseArgs,
+  createPreviewContext,
+  startBarePreviewServer,
+  verifyPageStates,
+};
 
 if (require.main === module) {
   main().catch((err) => {

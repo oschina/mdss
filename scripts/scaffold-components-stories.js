@@ -35,7 +35,7 @@ function makeProvenanceBanner(auditItem, isEn = false) {
   }</div>`;
 }
 
-function makeStory(group, name, id, auditMap, imports, bodyJsx, stateHook = '', isEn = false) {
+function makeStory(group, name, id, auditMap, imports, bodyJsx, stateHook = '', isEn = false, extraStories = '') {
   const banner = makeProvenanceBanner(auditMap[id], isEn);
   return `import * as React from "react";
 import type { Meta, StoryObj } from "@storybook/react";
@@ -59,7 +59,7 @@ export const Default: StoryObj = {
     );
   },
 };
-`;
+${extraStories}`;
 }
 
 function generateAllComponentStories(catalogAudit, manifest = {}) {
@@ -70,9 +70,9 @@ function generateAllComponentStories(catalogAudit, manifest = {}) {
   const isEn = /^en\b/i.test(manifest.defaultLocale || '');
   const slug = escapeTs((manifest.id || 'workspace').replace(/[^a-z0-9-]/gi, ''));
 
-  const S = (group, name, id, imports, body, state = '') => [
+  const S = (group, name, id, imports, body, state = '', extraStories = '') => [
     `stories/components/${name}.stories.tsx`,
-    makeStory(group, name, id, auditMap, imports, body, state, isEn),
+    makeStory(group, name, id, auditMap, imports, body, state, isEn, extraStories),
   ];
 
   const t = isEn
@@ -88,9 +88,11 @@ function generateAllComponentStories(catalogAudit, manifest = {}) {
         step1: 'Configure', step2: 'Verify', step3: 'Publish',
         viewDocs: 'View documentation', extDocs: 'External guide',
         out1: '1. Overview', out2: '2. Usage details', out3: '3. Compliance',
-        inpDefault: 'Default · smooth hover & focus transition', inpError: 'Invalid value (Error)', inpDisabled: 'Disabled state',
-        taPlaceholder: 'Add notes or workflow instructions...', taDisabled: 'Read-only disabled text area',
-        annual: 'Annual', quarterly: 'Quarterly', lockedCycle: 'Locked cycle (Disabled)',
+        inpDefault: 'Default · smooth hover & focus transition', inpFocus: 'Focus · 0-offset tight ring', inpError: 'Invalid value (Error)', inpDisabled: 'Disabled state',
+        taPlaceholder: 'Add notes or workflow instructions...', taFocus: 'Focus · 0-offset tight ring', taError: 'Description exceeds 500 characters', taDisabled: 'Read-only disabled text area',
+        annual: 'Annual', quarterly: 'Quarterly', monthly: 'Monthly', lockedCycle: 'Locked cycle (Disabled)',
+        btnFocusPrimary: 'Focus (Keyboard)', btnFocusSecondary: 'Secondary Focus',
+        fldFocus: 'Workspace Slug (Focus)', fldFocusHint: 'Zero-offset control focus ring', fldDisabled: 'Organization ID (Disabled)',
         chkLabel: 'Enable scheduled reminders', chkDisOn: 'Disabled Checked', chkDisOff: 'Disabled Unchecked',
         swLabel: 'Enable automated sync', swDisOn: 'Disabled On', swDisOff: 'Disabled Off',
         radModern: 'Floating rounded canvas', radClassic: 'Edge-to-edge layout',
@@ -137,9 +139,11 @@ function generateAllComponentStories(catalogAudit, manifest = {}) {
         step1: '基础配置', step2: '核验确认', step3: '正式发布',
         viewDocs: '查看规范文档', extDocs: '打开外部指南',
         out1: '1. 概览', out2: '2. 用量明细', out3: '3. 合规附件',
-        inpDefault: 'Default · 悬停与聚焦平滑过渡', inpError: '非法格式输入 (Error)', inpDisabled: 'Disabled 禁用态',
-        taPlaceholder: '输入补充说明或工作流指令...', taDisabled: '只读禁用多行文本',
-        annual: '年付 (Annual)', quarterly: '季付 (Quarterly)', lockedCycle: '已锁定周期 (Disabled)',
+        inpDefault: 'Default · 悬停与聚焦平滑过渡', inpFocus: 'Focus · 0 间距紧贴焦点环', inpError: '非法格式输入 (Error)', inpDisabled: 'Disabled 禁用态',
+        taPlaceholder: '输入补充说明或工作流指令...', taFocus: 'Focus · 0 间距紧贴焦点环', taError: '备注长度超过限制 (Error)', taDisabled: '只读禁用多行文本',
+        annual: '年付 (Annual)', quarterly: '季付 (Quarterly)', monthly: '月付 (Monthly)', lockedCycle: '已锁定周期 (Disabled)',
+        btnFocusPrimary: 'Focus (Keyboard)', btnFocusSecondary: '次按钮键盘焦点',
+        fldFocus: '工作区标识 (Focus)', fldFocusHint: '0 间距紧贴柔和焦点环', fldDisabled: '组织编号 (Disabled)',
         chkLabel: '开启定时提醒', chkDisOn: '禁用已选中', chkDisOff: '禁用未选中',
         swLabel: '启用自动同步', swDisOn: '禁用开启态', swDisOff: '禁用关闭态',
         radModern: '悬浮圆角白画布', radClassic: '传统贴边平铺',
@@ -178,7 +182,7 @@ function generateAllComponentStories(catalogAudit, manifest = {}) {
   const entries = [
     // 1. Actions (5)
     S('Actions', 'Button', 'button', `import { Plus, Download } from "lucide-react";\nimport { ProductButton } from "../../components/actions";`,
-      `<div className="space-y-3"><div className="flex flex-wrap gap-2"><ProductButton variant="primary"><Plus className="h-3.5 w-3.5" />${t.primaryBtn}</ProductButton><ProductButton variant="secondary"><Download className="h-3.5 w-3.5" />${t.secondaryBtn}</ProductButton><ProductButton variant="ghost">${t.ghostBtn}</ProductButton><ProductButton variant="destructive">${t.deleteBtn}</ProductButton></div><div className="flex flex-wrap gap-2"><ProductButton variant="primary" disabled>${t.disabledPrimary}</ProductButton><ProductButton variant="secondary" disabled>${t.disabledSecondary}</ProductButton><ProductButton variant="primary" loading>${t.submitting}</ProductButton></div></div>`),
+      `<div className="space-y-3"><div className="flex flex-wrap gap-2"><ProductButton variant="primary"><Plus className="h-3.5 w-3.5" />${t.primaryBtn}</ProductButton><ProductButton variant="secondary"><Download className="h-3.5 w-3.5" />${t.secondaryBtn}</ProductButton><ProductButton variant="ghost">${t.ghostBtn}</ProductButton><ProductButton variant="destructive">${t.deleteBtn}</ProductButton></div><div className="flex flex-wrap gap-2"><ProductButton variant="primary" data-force-focus="true">${t.btnFocusPrimary}</ProductButton><ProductButton variant="secondary" data-force-focus="true">${t.btnFocusSecondary}</ProductButton></div><div className="flex flex-wrap gap-2"><ProductButton variant="primary" disabled>${t.disabledPrimary}</ProductButton><ProductButton variant="secondary" disabled>${t.disabledSecondary}</ProductButton><ProductButton variant="primary" loading>${t.submitting}</ProductButton></div></div>`),
     S('Actions', 'IconButton', 'icon-button', `import { Search, Settings, Plus } from "lucide-react";\nimport { ProductIconButton } from "../../components/actions";`,
       `<div className="flex items-center gap-2"><ProductIconButton label="${t.search}" variant="secondary"><Search className="h-3.5 w-3.5" /></ProductIconButton><ProductIconButton label="${t.create}" variant="secondary"><Plus className="h-3.5 w-3.5" /></ProductIconButton><ProductIconButton label="${t.settings}"><Settings className="h-3.5 w-3.5" /></ProductIconButton><ProductIconButton label="${t.disabled}" variant="secondary" disabled><Settings className="h-3.5 w-3.5" /></ProductIconButton></div>`),
     S('Actions', 'ButtonGroup', 'button-group', `import { ProductButtonGroup } from "../../components/actions";`,
@@ -216,23 +220,68 @@ function generateAllComponentStories(catalogAudit, manifest = {}) {
 
     // 3. Forms (14)
     S('Forms', 'TextInput', 'text-input', `import { ProductTextInput } from "../../components/forms";`,
-      `<div className="space-y-2"><ProductTextInput placeholder="${t.inpDefault}" /><ProductTextInput aria-invalid="true" defaultValue="${t.inpError}" /><ProductTextInput disabled defaultValue="${t.inpDisabled}" /></div>`),
+      `<div className="space-y-2.5"><ProductTextInput placeholder="${t.inpDefault}" /><ProductTextInput data-force-focus="true" defaultValue="${t.inpFocus}" /><ProductTextInput aria-invalid="true" defaultValue="${t.inpError}" /><ProductTextInput disabled defaultValue="${t.inpDisabled}" /></div>`),
     S('Forms', 'TextArea', 'text-area', `import { ProductTextArea } from "../../components/forms";`,
-      `<div className="space-y-2"><ProductTextArea placeholder="${t.taPlaceholder}" /><ProductTextArea disabled defaultValue="${t.taDisabled}" /></div>`),
+      `<div className="space-y-2.5"><ProductTextArea placeholder="${t.taPlaceholder}" /><ProductTextArea data-force-focus="true" defaultValue="${t.taFocus}" /><ProductTextArea aria-invalid="true" defaultValue="${t.taError}" /><ProductTextArea disabled defaultValue="${t.taDisabled}" /></div>`),
     S('Forms', 'NumberInput', 'number-input', `import { ProductNumberInput } from "../../components/forms";`,
       `<div className="flex items-center gap-3"><ProductNumberInput value={n} onChange={setN} /><ProductNumberInput value={10} onChange={() => {}} disabled /></div>`,
       `const [n, setN] = React.useState(25);`),
     S('Forms', 'InputGroup', 'input-group', `import { ProductInputGroup, ProductTextInput } from "../../components/forms";`,
       `<ProductInputGroup prefix="https://" suffix=".app"><ProductTextInput defaultValue="${slug}" className="border-0 focus:ring-0" /></ProductInputGroup>`),
     S('Forms', 'Select', 'select', `import { ProductSelect } from "../../components/forms";`,
-      `<div className="space-y-2"><ProductSelect value={v} onChange={setV} options={[{ value: "annual", label: "${t.annual}" }, { value: "quarterly", label: "${t.quarterly}" }]} /><ProductSelect value="annual" onChange={() => {}} disabled options={[{ value: "annual", label: "${t.lockedCycle}" }]} /></div>`,
-      `const [v, setV] = React.useState("annual");`),
+      `<div className="space-y-2.5"><ProductSelect value={v} onChange={setV} options={[{ value: "annual", label: "${t.annual}" }, { value: "quarterly", label: "${t.quarterly}" }, { value: "monthly", label: "${t.monthly}" }]} /><ProductSelect value={v} onChange={setV} data-force-focus="true" options={[{ value: "annual", label: "${t.annual}" }, { value: "quarterly", label: "${t.quarterly}" }, { value: "monthly", label: "${t.monthly}" }]} /><ProductSelect value="annual" onChange={() => {}} disabled options={[{ value: "annual", label: "${t.lockedCycle}" }]} /></div>`,
+      `const [v, setV] = React.useState("annual");`,
+      `
+export const OpenMenu: StoryObj = {
+  render: () => {
+    const [v, setV] = React.useState("annual");
+    return (
+      <div className="min-h-[240px] w-[460px] rounded-card border border-border bg-background p-5 text-label text-foreground">
+        ${makeProvenanceBanner(auditMap['select'], isEn)}
+        <ProductSelect
+          defaultOpen
+          value={v}
+          onChange={setV}
+          options={[
+            { value: "annual", label: "${t.annual}" },
+            { value: "quarterly", label: "${t.quarterly}" },
+            { value: "monthly", label: "${t.monthly}" },
+          ]}
+        />
+      </div>
+    );
+  },
+};
+`),
     S('Forms', 'MultiSelector', 'multi-selector', `import { ProductMultiSelector } from "../../components/forms";`,
       `<ProductMultiSelector values={vals} onChange={setVals} options={[{ value: "core", label: "Core" }, { value: "billing", label: "Billing" }, { value: "ai", label: "AI" }, { value: "security", label: "Security" }]} />`,
       `const [vals, setVals] = React.useState(["core", "ai"]);`),
     S('Forms', 'Combobox', 'combobox', `import { ProductCombobox } from "../../components/forms";`,
-      `<ProductCombobox value={v} onChange={setV} options={[{ value: "ns", label: "Northstar Logistics Inc." }, { value: "vr", label: "Vanguard Robotics GmbH" }, { value: "hb", label: "Helios BioLabs" }]} />`,
-      `const [v, setV] = React.useState("ns");`),
+      `<div className="space-y-2.5"><ProductCombobox value={v} onChange={setV} options={[{ value: "ns", label: "Northstar Logistics Inc." }, { value: "vr", label: "Vanguard Robotics GmbH" }, { value: "hb", label: "Helios BioLabs" }]} /><ProductCombobox value={v} onChange={setV} data-force-focus="true" options={[{ value: "ns", label: "Northstar Logistics Inc." }, { value: "vr", label: "Vanguard Robotics GmbH" }, { value: "hb", label: "Helios BioLabs" }]} /><ProductCombobox value="ns" onChange={() => {}} disabled options={[{ value: "ns", label: "Northstar Logistics Inc." }]} /></div>`,
+      `const [v, setV] = React.useState("ns");`,
+      `
+export const OpenMenu: StoryObj = {
+  render: () => {
+    const [v, setV] = React.useState("ns");
+    return (
+      <div className="min-h-[240px] w-[460px] rounded-card border border-border bg-background p-5 text-label text-foreground">
+        ${makeProvenanceBanner(auditMap['combobox'], isEn)}
+        <ProductCombobox
+          defaultOpen
+          data-force-focus="true"
+          value={v}
+          onChange={setV}
+          options={[
+            { value: "ns", label: "Northstar Logistics Inc." },
+            { value: "vr", label: "Vanguard Robotics GmbH" },
+            { value: "hb", label: "Helios BioLabs" },
+          ]}
+        />
+      </div>
+    );
+  },
+};
+`),
     S('Forms', 'Checkbox', 'checkbox', `import { ProductCheckbox } from "../../components/forms";`,
       `<div className="flex flex-col gap-2.5"><ProductCheckbox checked={c} onChange={setC} label="${t.chkLabel}" /><ProductCheckbox checked={true} onChange={() => {}} disabled label="${t.chkDisOn}" /><ProductCheckbox checked={false} onChange={() => {}} disabled label="${t.chkDisOff}" /></div>`,
       `const [c, setC] = React.useState(true);`),
@@ -248,7 +297,7 @@ function generateAllComponentStories(catalogAudit, manifest = {}) {
     S('Forms', 'FileInput', 'file-input', `import { ProductFileInput } from "../../components/forms";`,
       `<ProductFileInput accept=".pdf,.csv" />`),
     S('Forms', 'Field', 'field', `import { ProductField, ProductTextInput } from "../../components/forms";`,
-      `<div className="space-y-3"><ProductField label="${t.fld1}" hint="${t.fld1Hint}"><ProductTextInput defaultValue="Northstar Logistics Inc." /></ProductField><ProductField label="${t.fld2}" error="${t.fld2Err}"><ProductTextInput aria-invalid="true" placeholder="PRJ-Q4-001" /></ProductField></div>`),
+      `<div className="space-y-3"><ProductField label="${t.fld1}" hint="${t.fld1Hint}"><ProductTextInput defaultValue="Northstar Logistics Inc." /></ProductField><ProductField label="${t.fldFocus}" hint="${t.fldFocusHint}"><ProductTextInput data-force-focus="true" defaultValue="${slug}" /></ProductField><ProductField label="${t.fld2}" error="${t.fld2Err}"><ProductTextInput aria-invalid="true" placeholder="PRJ-Q4-001" /></ProductField><ProductField label="${t.fldDisabled}"><ProductTextInput disabled defaultValue="ORG-2026-001" /></ProductField></div>`),
     S('Forms', 'CommandSearch', 'command-search', `import { ProductCommandTrigger } from "../../components/forms";`,
       `<div className="w-60"><ProductCommandTrigger /></div>`),
 

@@ -1019,10 +1019,308 @@ export function ProductBrandLogo({
 `;
 }
 
+function loadSvgAssetsForProduct(analysis = null, packDir = null) {
+  if (analysis && Array.isArray(analysis.svgAssets) && analysis.svgAssets.length > 0) {
+    return analysis.svgAssets;
+  }
+  if (packDir) {
+    const idxPath = path.join(packDir, 'source', 'icons', 'index.json');
+    if (fs.existsSync(idxPath)) {
+      try {
+        const idx = JSON.parse(fs.readFileSync(idxPath, 'utf8'));
+        const items = [];
+        for (const entry of idx.icons || []) {
+          const svgPath = path.join(packDir, entry.file || `source/icons/${entry.id}.svg`);
+          if (!fs.existsSync(svgPath)) continue;
+          items.push({
+            id: entry.id,
+            slug: entry.slug || entry.id,
+            viewBox: entry.viewBox || '0 0 20 20',
+            width: entry.width || 20,
+            height: entry.height || 20,
+            svgHtml: fs.readFileSync(svgPath, 'utf8').trim(),
+          });
+        }
+        return items;
+      } catch {
+        return [];
+      }
+    }
+  }
+  return [];
+}
+
+function extractSvgInnerHtml(svgHtml) {
+  const raw = String(svgHtml || '').trim();
+  const openEnd = raw.indexOf('>');
+  const closeStart = raw.lastIndexOf('</svg>');
+  if (openEnd === -1 || closeStart === -1 || closeStart <= openEnd) return '';
+  return raw.slice(openEnd + 1, closeStart).trim();
+}
+
+function extractSvgRootAttrs(svgHtml) {
+  const raw = String(svgHtml || '').trim();
+  const openEnd = raw.indexOf('>');
+  if (openEnd === -1) return {};
+  const openTag = raw.slice(0, openEnd + 1);
+  const attrs = {};
+  const readAttr = (name) => {
+    const m = openTag.match(new RegExp(`\\b${name}="([^"]+)"`, 'i'));
+    return m ? m[1] : null;
+  };
+  const fill = readAttr('fill');
+  const stroke = readAttr('stroke');
+  const strokeWidth = readAttr('stroke-width');
+  const strokeLinecap = readAttr('stroke-linecap');
+  const strokeLinejoin = readAttr('stroke-linejoin');
+  if (fill) attrs.fill = fill;
+  if (stroke) attrs.stroke = stroke;
+  if (strokeWidth) attrs.strokeWidth = strokeWidth;
+  if (strokeLinecap) attrs.strokeLinecap = strokeLinecap;
+  if (strokeLinejoin) attrs.strokeLinejoin = strokeLinejoin;
+  return attrs;
+}
+
+/**
+ * 将 source/icons/ 去重 SVG 资产编译为高复用 React 图标组件 components/product-icons.tsx。
+ */
+function generateProductIconsTsx(manifest, analysis = null, packDir = null) {
+  const safeName = escapeTs((manifest && (manifest.name || manifest.id)) || 'Product');
+  const assets = loadSvgAssetsForProduct(analysis, packDir);
+  const iconMap = {};
+  for (const asset of assets) {
+    if (!asset || !asset.id || !asset.svgHtml) continue;
+    const innerHtml = extractSvgInnerHtml(asset.svgHtml);
+    if (!innerHtml) continue;
+    const rootAttrs = extractSvgRootAttrs(asset.svgHtml);
+    iconMap[asset.id] = {
+      viewBox: asset.viewBox || `0 0 ${asset.width || 20} ${asset.height || 20}`,
+      width: asset.width || 20,
+      height: asset.height || 20,
+      ...rootAttrs,
+      innerHtml,
+    };
+  }
+  const iconsJson = JSON.stringify(iconMap, null, 2);
+
+  return `import * as React from "react";
+import { cn } from "../../../workbench/src/lib/utils";
+
+export interface ProductIconAsset {
+  viewBox: string;
+  width: number;
+  height: number;
+  fill?: string;
+  stroke?: string;
+  strokeWidth?: string;
+  strokeLinecap?: React.SVGAttributes<SVGSVGElement>["strokeLinecap"];
+  strokeLinejoin?: React.SVGAttributes<SVGSVGElement>["strokeLinejoin"];
+  innerHtml: string;
+}
+
+/**
+ * ${safeName} 源站实测去重 SVG 图标库（已按内容 hash 重写内部 defs/gradient/clipPath ID，杜绝同页冲突）
+ */
+export const PRODUCT_ICONS: Record<string, ProductIconAsset> = ${iconsJson};
+
+export type ProductIconName = keyof typeof PRODUCT_ICONS | (string & {});
+
+export interface ProductIconProps extends Omit<React.SVGProps<SVGSVGElement>, "name"> {
+  name?: ProductIconName | null;
+  size?: number | string;
+}
+
+export function ProductIcon({
+  name,
+  size,
+  className,
+  ...props
+}: ProductIconProps) {
+  if (!name) return null;
+  const asset = PRODUCT_ICONS[String(name)];
+  if (!asset) return null;
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox={asset.viewBox}
+      width={size ?? asset.width}
+      height={size ?? asset.height}
+      fill={asset.fill}
+      stroke={asset.stroke}
+      strokeWidth={asset.strokeWidth}
+      strokeLinecap={asset.strokeLinecap}
+      strokeLinejoin={asset.strokeLinejoin}
+      aria-hidden={props["aria-label"] ? undefined : true}
+      className={cn("inline-block shrink-0", className)}
+      {...props}
+      dangerouslySetInnerHTML={{ __html: asset.innerHtml }}
+    />
+  );
+}
+`;
+}
+
+const TOKENS_DEFAULTS_PATH = path.resolve(__dirname, '..', 'core', 'defaults', 'tokens-defaults.json');
+
+function parseCssLengthToPx(val) {
+  if (typeof val === 'number') {
+    return Number.isFinite(val) && val > 0 ? val : null;
+  }
+  if (!val || typeof val !== 'string') return null;
+  const s = val.trim().toLowerCase();
+  if (!s || s === 'normal' || s === 'auto' || s === 'inherit') return null;
+  const remMatch = s.match(/^([\d.]+)\s*rem$/);
+  if (remMatch) {
+    const n = parseFloat(remMatch[1]) * 16;
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+  const pxMatch = s.match(/^([\d.]+)\s*(?:px)?$/);
+  if (pxMatch) {
+    const n = parseFloat(pxMatch[1]);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+  return null;
+}
+
+/**
+ * 读取当前产品生效的语义字号 Token 像素值映射（micro / caption / label / body / title）。
+ */
+function resolveTokenFontSizes(packDir = null, analysis = null) {
+  const sizes = { micro: 10, caption: 12, label: 13, body: 14, title: 16 };
+  const keys = ['micro', 'caption', 'label', 'body', 'title'];
+  const applyLayoutMap = (layoutMap) => {
+    if (!layoutMap || typeof layoutMap !== 'object') return;
+    for (const k of keys) {
+      const raw = layoutMap[`--text-${k}`] ?? layoutMap[k];
+      const px = parseCssLengthToPx(raw);
+      if (px !== null) sizes[k] = px;
+    }
+  };
+
+  if (fs.existsSync(TOKENS_DEFAULTS_PATH)) {
+    try {
+      const def = JSON.parse(fs.readFileSync(TOKENS_DEFAULTS_PATH, 'utf8'));
+      applyLayoutMap(def && def.defaults && def.defaults.layout);
+    } catch {
+      // ignore malformed defaults
+    }
+  }
+
+  if (packDir) {
+    const tokensPath = path.join(packDir, 'tokens.json');
+    if (fs.existsSync(tokensPath)) {
+      try {
+        const tok = JSON.parse(fs.readFileSync(tokensPath, 'utf8'));
+        applyLayoutMap(tok && tok.defaults && tok.defaults.layout);
+        applyLayoutMap(tok && tok.optional && tok.optional.layout);
+        applyLayoutMap(tok && tok.extensions && tok.extensions.layout);
+      } catch {
+        // ignore malformed tokens.json
+      }
+    }
+  }
+
+  if (analysis && analysis.tokenSizes) {
+    applyLayoutMap(analysis.tokenSizes);
+  }
+  return sizes;
+}
+
+/**
+ * 通用槽位排版类名解析器：
+ * - 根据实测 fontSize（如 "14px" / 13）在当前产品的语义字号 Token 中匹配误差 <= 0.5px 的精确语义类名；
+ * - 若无误差 <= 0.5px 的精确语义 Token，则使用精确 Tailwind 静态字号类名（text-xs / text-sm / text-base / text-[13px] 等）；
+ * - 若提供了实测 lineHeight，则附带精确行高类名（leading-4 / leading-5 / leading-6 / leading-[18px] 等）。
+ */
+function resolveTypographyClass(measuredPx, tokenSizes = {}, options = {}) {
+  const opts = typeof options === 'string' ? { lineHeight: options } : options || {};
+  const fallback = opts.fallback !== undefined ? opts.fallback : '';
+  const px = parseCssLengthToPx(measuredPx);
+  if (px === null) return fallback;
+
+  const semanticKeys = ['micro', 'caption', 'label', 'body', 'title'];
+  let bestKey = null;
+  let bestDiff = Infinity;
+  for (const k of semanticKeys) {
+    const raw = tokenSizes && (tokenSizes[k] ?? tokenSizes[`--text-${k}`]);
+    const tPx = parseCssLengthToPx(raw);
+    if (tPx === null) continue;
+    const diff = Math.abs(tPx - px);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestKey = k;
+    }
+  }
+
+  let fontSizeClass = '';
+  if (bestKey && bestDiff <= 0.5) {
+    fontSizeClass = `text-${bestKey}`;
+  } else if (Math.abs(px - 12) <= 0.25) {
+    fontSizeClass = 'text-xs';
+  } else if (Math.abs(px - 14) <= 0.25) {
+    fontSizeClass = 'text-sm';
+  } else if (Math.abs(px - 16) <= 0.25) {
+    fontSizeClass = 'text-base';
+  } else if (Math.abs(px - 18) <= 0.25) {
+    fontSizeClass = 'text-lg';
+  } else if (Math.abs(px - 20) <= 0.25) {
+    fontSizeClass = 'text-xl';
+  } else {
+    const rounded = Math.round(px * 2) / 2;
+    fontSizeClass = `text-[${rounded}px]`;
+  }
+
+  const lhPx = parseCssLengthToPx(opts.lineHeight);
+  let lineHeightClass = '';
+  if (lhPx !== null && lhPx >= 8 && lhPx <= 64) {
+    const roundedLh = Math.round(lhPx);
+    if (roundedLh === 16) lineHeightClass = 'leading-4';
+    else if (roundedLh === 20) lineHeightClass = 'leading-5';
+    else if (roundedLh === 24) lineHeightClass = 'leading-6';
+    else lineHeightClass = `leading-[${roundedLh}px]`;
+  }
+
+  return lineHeightClass ? `${fontSizeClass} ${lineHeightClass}` : fontSizeClass;
+}
+
+/**
+ * 通用槽位图标尺寸类名解析器：将实测图标像素尺寸映射为精确 Tailwind 静态宽高类。
+ */
+function resolveIconSizeClass(iconSizePx, fallback = 'h-4 w-4') {
+  const px = parseCssLengthToPx(iconSizePx);
+  if (px === null) return fallback;
+  const rounded = Math.round(px);
+  if (rounded <= 12) return 'h-3 w-3';
+  if (Math.abs(px - 14) <= 0.5) return 'h-3.5 w-3.5';
+  if (Math.abs(px - 16) <= 0.5) return 'h-4 w-4';
+  if (Math.abs(px - 18) <= 0.5) return 'h-[18px] w-[18px]';
+  if (Math.abs(px - 20) <= 0.5) return 'h-5 w-5';
+  if (Math.abs(px - 24) <= 0.5) return 'h-6 w-6';
+  return `h-[${rounded}px] w-[${rounded}px]`;
+}
+
+function resolveAppShellSnapshot(analysis = null, packDir = null) {
+  if (analysis && Array.isArray(analysis.snapshots)) {
+    const found = analysis.snapshots.find((s) => s && s.id === 'app-shell');
+    if (found) return found;
+  }
+  if (packDir) {
+    const specPath = path.join(packDir, 'source', 'snapshots', 'app-shell', 'spec.json');
+    if (fs.existsSync(specPath)) {
+      try {
+        return JSON.parse(fs.readFileSync(specPath, 'utf8'));
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
 // ============================================================
 // 2. BLOCKS 层（含精准 top-only / sidebar-only / inset-framed AppShell + 9 个核心业务区块）
 // ============================================================
-function generateAppShellTsx(manifest, navItems, navGroups, analysis = null) {
+function generateAppShellTsx(manifest, navItems, navGroups, analysis = null, packDir = null) {
   const layout = manifest.layout || {
     archetype: 'top-and-side',
     density: 'comfortable',
@@ -1039,12 +1337,165 @@ function generateAppShellTsx(manifest, navItems, navGroups, analysis = null) {
   const isTopOnly = layout.archetype === 'top-only';
   const isSidebarOnly = layout.archetype === 'sidebar-only-compact';
   const isInsetFramed = layout.shellSurface === 'inset-framed';
-  const showCmd = Boolean(layout.hasCommandSearch || layout.hasHeaderSearch);
-  const headerHeight = escapeTs(layout.headerHeight || '56px');
+  const appShellSnapshot = resolveAppShellSnapshot(analysis, packDir);
+  const tokenSizes = resolveTokenFontSizes(packDir, analysis);
+  const snapSlots = (appShellSnapshot && appShellSnapshot.slots) || {};
+  const snapHeaderActions = Array.isArray(snapSlots.headerActions) ? snapSlots.headerActions : [];
+  const snapNavTrigger = snapSlots.navTrigger || null;
+  const snapSubmenuPanels = (snapSlots.submenuPanels && typeof snapSlots.submenuPanels === 'object') ? snapSlots.submenuPanels : {};
+  const snapContainer = snapSlots.container || {};
+  const hasSnapshotActions = snapHeaderActions.length > 0;
+  const showCmd = Boolean(layout.hasCommandSearch || (layout.hasHeaderSearch && !hasSnapshotActions));
+  const headerHeight = escapeTs(snapContainer.height || layout.headerHeight || '56px');
+  const headerBorderless = snapContainer.borderBottom === 'none';
   const navAlignment = layout.navAlignment || 'left';
   const safeName = escapeTs(manifest.name || manifest.id);
   const navJson = JSON.stringify(navItems, null, 2);
   const groupsJson = JSON.stringify(navGroups, null, 2);
+
+  // 归一化 Snapshot 下拉面板配置，供 TSX 静态渲染
+  const normalizedSubmenuPanels = {};
+  for (const [label, panel] of Object.entries(snapSubmenuPanels)) {
+    if (!panel || !Array.isArray(panel.columns) || panel.columns.length === 0) continue;
+    const ps = panel.panelStyles || {};
+    const ihs = panel.itemHoverStyles || {};
+    const typo = panel.itemTypography || {};
+    const surfaceLayers = Array.isArray(panel.surfaceLayers) ? panel.surfaceLayers : [];
+    const surfaceLayerCount = surfaceLayers.length > 0 ? surfaceLayers.length : ps.hasInnerFrame ? 2 : 1;
+    const parsedW = ps.width ? parseFloat(ps.width) : NaN;
+    const parsedMw = ps.maxWidth ? parseFloat(ps.maxWidth) : NaN;
+    let resolvedMaxWidth = '780px';
+    if (!Number.isNaN(parsedW) && !Number.isNaN(parsedMw)) {
+      resolvedMaxWidth = `${Math.round(Math.min(parsedW, parsedMw))}px`;
+    } else if (!Number.isNaN(parsedW)) {
+      resolvedMaxWidth = `${Math.round(parsedW)}px`;
+    } else if (!Number.isNaN(parsedMw)) {
+      resolvedMaxWidth = `${Math.round(parsedMw)}px`;
+    }
+    const itemRadiusPx = ihs.borderRadius ? parseFloat(ihs.borderRadius) : NaN;
+    let itemRadiusClass = 'rounded-popover';
+    if (!Number.isNaN(itemRadiusPx)) {
+      if (itemRadiusPx >= 999) itemRadiusClass = 'rounded-control';
+      else if (itemRadiusPx >= 10) itemRadiusClass = 'rounded-card';
+      else itemRadiusClass = 'rounded-popover';
+    }
+    const itemTitleClass = resolveTypographyClass(typo.titleFontSize, tokenSizes, {
+      lineHeight: typo.titleLineHeight,
+      fallback: 'text-sm leading-5',
+    });
+    const itemDescClass = resolveTypographyClass(typo.descFontSize, tokenSizes, {
+      lineHeight: typo.descLineHeight,
+      fallback: 'text-xs leading-4',
+    });
+    const itemIconClass = resolveIconSizeClass(typo.iconSize, 'h-4 w-4');
+    const headingClass = resolveTypographyClass(typo.headingFontSize || typo.descFontSize, tokenSizes, {
+      fallback: itemDescClass,
+    });
+    const parsedHeadingWeight = typo.headingFontWeight ? parseInt(String(typo.headingFontWeight), 10) : NaN;
+    let headingWeightClass = 'font-normal';
+    if (!Number.isNaN(parsedHeadingWeight)) {
+      if (parsedHeadingWeight >= 600) headingWeightClass = 'font-semibold';
+      else if (parsedHeadingWeight >= 500) headingWeightClass = 'font-medium';
+      else headingWeightClass = 'font-normal';
+    }
+    const parsedTitleWeight = typo.titleFontWeight ? parseInt(String(typo.titleFontWeight), 10) : NaN;
+    let itemTitleWeightClass = 'font-emphasis';
+    if (!Number.isNaN(parsedTitleWeight)) {
+      if (parsedTitleWeight >= 600) itemTitleWeightClass = 'font-semibold';
+      else if (parsedTitleWeight >= 500) itemTitleWeightClass = 'font-medium';
+      else itemTitleWeightClass = 'font-normal';
+    }
+    const rawFooter = panel.panelFooter || null;
+    const normalizedFooter =
+      rawFooter &&
+      ((Array.isArray(rawFooter.leftItems) && rawFooter.leftItems.length > 0) ||
+        (Array.isArray(rawFooter.rightItems) && rawFooter.rightItems.length > 0))
+        ? {
+            hasTopDivider: rawFooter.hasTopDivider !== false,
+            leftItems: (rawFooter.leftItems || []).map((fi) => ({
+              label: fi.label,
+              href: fi.href || '#',
+              ...(fi.iconRef ? { iconRef: fi.iconRef } : {}),
+              colorRole: fi.colorRole === 'primary' || fi.colorRole === 'foreground' ? fi.colorRole : 'muted',
+            })),
+            rightItems: (rawFooter.rightItems || []).map((fi) => ({
+              label: fi.label,
+              href: fi.href || '#',
+              ...(fi.iconRef ? { iconRef: fi.iconRef } : {}),
+              colorRole: fi.colorRole === 'primary' || fi.colorRole === 'foreground' ? fi.colorRole : 'muted',
+            })),
+          }
+        : null;
+    normalizedSubmenuPanels[label] = {
+      mode: panel.mode === 'floating-card' ? 'floating-card' : 'full-width',
+      maxWidth: resolvedMaxWidth,
+      surfaceLayerCount,
+      hasInnerFrame: surfaceLayerCount >= 2 || Boolean(ps.hasInnerFrame),
+      itemRadiusClass,
+      itemTitleClass,
+      itemTitleWeightClass,
+      itemDescClass,
+      itemIconClass,
+      headingClass,
+      headingWeightClass,
+      titleColorChangedOnHover: ihs.titleColorChanged === true,
+      ...(normalizedFooter ? { panelFooter: normalizedFooter } : {}),
+      columns: panel.columns.map((col) => ({
+        ...(col.heading ? { heading: col.heading } : {}),
+        ...(col.headingHref ? { headingHref: col.headingHref } : {}),
+        hasDividerRight: Boolean(col.hasDividerRight),
+        items: (col.items || []).map((it) => ({
+          label: it.label,
+          ...(it.description ? { description: it.description } : {}),
+          href: it.href || '#',
+          ...(it.iconRef ? { iconRef: it.iconRef } : {}),
+        })),
+      })),
+    };
+  }
+  const snapTransitions = (appShellSnapshot && appShellSnapshot.transitions) || {};
+  const motionSpec = {
+    enterDurationMs: (snapTransitions.enter && snapTransitions.enter.durationMs) || 200,
+    exitDurationMs: (snapTransitions.exit && snapTransitions.exit.durationMs) || 150,
+    easing: (snapTransitions.enter && snapTransitions.enter.easing) || 'cubic-bezier(0.19, 1, 0.22, 1)',
+    exitEasing: (snapTransitions.exit && snapTransitions.exit.easing) || 'ease-out',
+    switchDurationMs: (snapTransitions.switch && snapTransitions.switch.durationMs) || 220,
+    switchEasing: (snapTransitions.switch && snapTransitions.switch.easing) || 'cubic-bezier(0.19, 1, 0.22, 1)',
+    slideDistancePx: (snapTransitions.switch && snapTransitions.switch.slideDistancePx) || 24,
+  };
+  const motionSpecJson = JSON.stringify(motionSpec, null, 2);
+  const normalizedHeaderActions = snapHeaderActions.map((act) => {
+    const st = act.styles || {};
+    const hasBorder = Boolean(st.borderWidth && parseFloat(st.borderWidth) >= 0.5 && st.borderColor && st.borderColor !== 'rgba(0, 0, 0, 0)');
+    const isPill = Boolean(st.borderRadius && parseFloat(st.borderRadius) >= 18);
+    const fontClass =
+      act.kind !== 'icon-button' && act.variant !== 'icon' && st.fontSize
+        ? resolveTypographyClass(st.fontSize, tokenSizes, { fallback: 'text-label' })
+        : undefined;
+    return {
+      kind: act.kind || 'link',
+      label: act.label || 'Action',
+      ...(act.ariaLabel ? { ariaLabel: act.ariaLabel } : {}),
+      ...(act.href ? { href: act.href } : {}),
+      variant: act.variant || 'ghost',
+      ...(hasBorder ? { hasBorder: true } : {}),
+      ...(isPill ? { isPill: true } : {}),
+      ...(fontClass ? { fontClass } : {}),
+      ...(act.iconRef ? { iconRef: act.iconRef } : {}),
+    };
+  });
+  const navTriggerFontClass = escapeTs(
+    snapNavTrigger && snapNavTrigger.restStyles && snapNavTrigger.restStyles.fontSize
+      ? resolveTypographyClass(snapNavTrigger.restStyles.fontSize, tokenSizes, { fallback: 'text-sm' })
+      : 'text-sm'
+  );
+  const triggerIconRef = (snapNavTrigger && snapNavTrigger.iconRef) ? escapeTs(snapNavTrigger.iconRef) : '';
+  const triggerActiveHasBorder = Boolean(
+    snapNavTrigger &&
+    snapNavTrigger.activeStyles &&
+    snapNavTrigger.activeStyles.borderWidth &&
+    parseFloat(snapNavTrigger.activeStyles.borderWidth) > 0
+  );
 
   if (isTopOnly) {
     const isRightAligned = navAlignment === 'right';
@@ -1060,6 +1511,8 @@ function generateAppShellTsx(manifest, navItems, navGroups, analysis = null) {
     const footerFlatJson = JSON.stringify(footerFlatLinks, null, 2);
     const footerLegalJson = JSON.stringify(footerLegalLinks, null, 2);
     const footerCopyrightSafe = escapeTs(footerCopyright);
+    const headerActionsJson = JSON.stringify(normalizedHeaderActions, null, 2);
+    const submenuPanelsJson = JSON.stringify(normalizedSubmenuPanels, null, 2);
     const footerTsxBlock = hasMeasuredFooter ? `
 export interface FooterLinkItem {
   label: string;
@@ -1090,7 +1543,7 @@ export function ProductFooter({
 }) {
   return (
     <footer className={cn("border-t border-border bg-surface-subtle text-foreground", className)}>
-      <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6">
+      <div className="mx-auto w-full max-w-container px-4 py-12 sm:px-6">
         {groups.length > 0 ? (
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:grid-cols-6">
             {groups.map((group) => (
@@ -1148,9 +1601,11 @@ export function ProductFooter({
     const showFooterPropDecl = hasMeasuredFooter ? '\n  showFooter?: boolean;' : '';
     const showFooterParam = hasMeasuredFooter ? '\n  showFooter = true,' : '';
     return `import * as React from "react";
-import { ChevronDown, Menu, X } from "lucide-react";
+import { ChevronDown, Menu, Search, X } from "lucide-react";
 import { cn } from "../../../workbench/src/lib/utils";
 import { ProductBrandLogo } from "../components/brand-logo";
+import { ProductIcon } from "../components/product-icons";
+import { AnimatedPresenceSurface, SharedViewportMorph } from "../components/motion";
 ${cmdImport}
 
 export interface ShellNavSubItem {
@@ -1158,6 +1613,7 @@ export interface ShellNavSubItem {
   label: string;
   description?: string;
   href: string;
+  iconRef?: string;
 }
 
 export interface ShellNavItem {
@@ -1175,8 +1631,73 @@ export interface ShellNavGroup {
   items: ShellNavItem[];
 }
 
+export interface ShellHeaderAction {
+  kind: "link" | "button" | "icon-button";
+  label: string;
+  ariaLabel?: string;
+  href?: string;
+  variant: "primary" | "outline" | "ghost" | "icon";
+  hasBorder?: boolean;
+  isPill?: boolean;
+  fontClass?: string;
+  iconRef?: string;
+}
+
+export interface ShellSubmenuColumn {
+  heading?: string;
+  headingHref?: string;
+  hasDividerRight?: boolean;
+  items: ShellNavSubItem[];
+}
+
+export interface ShellSubmenuFooterItem {
+  label: string;
+  href: string;
+  iconRef?: string;
+  colorRole?: "primary" | "foreground" | "muted";
+}
+
+export interface ShellSubmenuFooter {
+  hasTopDivider?: boolean;
+  leftItems: ShellSubmenuFooterItem[];
+  rightItems: ShellSubmenuFooterItem[];
+}
+
+export interface ShellSubmenuPanelSpec {
+  mode: "floating-card" | "full-width";
+  maxWidth?: string;
+  surfaceLayerCount?: number;
+  hasInnerFrame?: boolean;
+  itemRadiusClass?: string;
+  itemTitleClass?: string;
+  itemTitleWeightClass?: string;
+  itemDescClass?: string;
+  itemIconClass?: string;
+  headingClass?: string;
+  headingWeightClass?: string;
+  titleColorChangedOnHover?: boolean;
+  panelFooter?: ShellSubmenuFooter;
+  columns: ShellSubmenuColumn[];
+}
+
+const PANEL_GRID_COLS: Record<number, string> = {
+  1: "grid-cols-1",
+  2: "grid-cols-1 md:grid-cols-2",
+  3: "grid-cols-1 md:grid-cols-3",
+  4: "grid-cols-1 md:grid-cols-4",
+  5: "grid-cols-1 md:grid-cols-3 lg:grid-cols-5",
+  6: "grid-cols-1 md:grid-cols-3 lg:grid-cols-6",
+};
+
+const NAV_TRIGGER_ICON_REF = "${triggerIconRef}";
+const NAV_TRIGGER_ACTIVE_BORDER = ${triggerActiveHasBorder ? 'true' : 'false'};
+const HEADER_BORDERLESS_REST = ${headerBorderless ? 'true' : 'false'};
+const MOTION_SPEC = ${motionSpecJson};
+
 export const DEFAULT_NAV_ITEMS: ShellNavItem[] = ${navJson};
 export const DEFAULT_NAV_GROUPS: ShellNavGroup[] = ${groupsJson};
+export const DEFAULT_HEADER_ACTIONS: ShellHeaderAction[] = ${headerActionsJson};
+export const DEFAULT_SUBMENU_PANELS: Record<string, ShellSubmenuPanelSpec> = ${submenuPanelsJson};
 
 export function ProductSideNav({
   groups = DEFAULT_NAV_GROUPS,
@@ -1216,8 +1737,10 @@ export interface ProductAppShellProps {
   navItems?: ShellNavItem[];
   navGroups?: ShellNavGroup[];
   activeNavId?: string;
+  defaultOpenMenuId?: string;
   onSelectNav?: (id: string) => void;
-  headerActions?: React.ReactNode;${showFooterPropDecl}
+  headerActions?: React.ReactNode;
+  defaultActions?: ShellHeaderAction[];${showFooterPropDecl}
   children: React.ReactNode;
 }
 
@@ -1229,16 +1752,21 @@ export function ProductAppShell({
   navItems,
   navGroups = DEFAULT_NAV_GROUPS,
   activeNavId,
+  defaultOpenMenuId,
   onSelectNav,
-  headerActions,${showFooterParam}
+  headerActions,
+  defaultActions = DEFAULT_HEADER_ACTIONS,${showFooterParam}
   children,
 }: ProductAppShellProps) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
-  const [openMenuId, setOpenMenuId] = React.useState<string | null>(null);
-  const [lastOpenMenuId, setLastOpenMenuId] = React.useState<string | null>(null);
+  const [openMenuId, setOpenMenuId] = React.useState<string | null>(defaultOpenMenuId || null);
+  const [lastOpenMenuId, setLastOpenMenuId] = React.useState<string | null>(defaultOpenMenuId || null);
+  const [switchDirection, setSwitchDirection] = React.useState<1 | -1>(1);
   const [mobileSubId, setMobileSubId] = React.useState<string | null>(null);
   const [scrolled, setScrolled] = React.useState(false);
   const closeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const openMenuIdRef = React.useRef<string | null>(openMenuId);
+  openMenuIdRef.current = openMenuId;
 
   const resolvedItems = React.useMemo(
     () => navItems || navGroups.flatMap((g) => g.items),
@@ -1249,6 +1777,20 @@ export function ProductAppShell({
   React.useEffect(() => {
     if (openMenuId) setLastOpenMenuId(openMenuId);
   }, [openMenuId]);
+
+  const activateMenu = (nextId: string) => {
+    cancelClose();
+    const prev = openMenuIdRef.current;
+    if (prev && prev !== nextId) {
+      const prevIdx = resolvedItems.findIndex((it) => it.id === prev);
+      const nextIdx = resolvedItems.findIndex((it) => it.id === nextId);
+      if (prevIdx >= 0 && nextIdx >= 0 && prevIdx !== nextIdx) {
+        setSwitchDirection(nextIdx > prevIdx ? 1 : -1);
+      }
+    }
+    openMenuIdRef.current = nextId;
+    setOpenMenuId(nextId);
+  };
 
   React.useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -1285,16 +1827,91 @@ export function ProductAppShell({
     if (onSelectNav) onSelectNav(id);
   };
 
-  const firstMenuItem = resolvedItems.find((it) => it.children && it.children.length > 0) || null;
+  const firstMenuItem = resolvedItems.find((it) => (it.children && it.children.length > 0) || Boolean(DEFAULT_SUBMENU_PANELS[it.label])) || null;
   const activeMenuItem =
-    resolvedItems.find((it) => it.id === (openMenuId || lastOpenMenuId) && it.children && it.children.length > 0) || firstMenuItem;
+    resolvedItems.find(
+      (it) =>
+        it.id === (openMenuId || lastOpenMenuId) &&
+        ((it.children && it.children.length > 0) || Boolean(DEFAULT_SUBMENU_PANELS[it.label]))
+    ) || firstMenuItem;
   const isMenuVisible = Boolean(openMenuId && activeMenuItem && activeMenuItem.id === openMenuId);
+  const activePanelSpec = activeMenuItem ? DEFAULT_SUBMENU_PANELS[activeMenuItem.label] || null : null;
+
+  const renderHeaderActions = () => {
+    if (headerActions !== undefined) return headerActions;
+    if (!defaultActions || defaultActions.length === 0) return null;
+    return (
+      <div className="hidden items-center gap-2 lg:flex" data-slot="header-actions">
+        {defaultActions.map((act, idx) => {
+          if (act.kind === "icon-button" || act.variant === "icon") {
+            return (
+              <button
+                key={act.label + idx}
+                type="button"
+                aria-label={act.ariaLabel || act.label}
+                onClick={() => handleSelect(act.href || "#search")}
+                className={cn(
+                  "inline-flex h-9 w-9 shrink-0 items-center justify-center text-foreground transition-colors duration-fast ease-smooth hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  act.isPill ? "rounded-full" : "rounded-control",
+                  act.hasBorder && "border border-border bg-background"
+                )}
+              >
+                {act.iconRef ? (
+                  <ProductIcon name={act.iconRef} className="h-4 w-4" />
+                ) : (
+                  <Search className="h-4 w-4 shrink-0" />
+                )}
+              </button>
+            );
+          }
+          const actionClass = cn(
+            "inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-control px-3.5 font-medium transition-colors duration-fast ease-smooth active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            act.fontClass || "text-label",
+            act.variant === "primary"
+              ? "bg-primary text-primary-foreground hover:bg-primary-hover"
+              : act.variant === "outline"
+                ? "border border-border bg-background text-foreground hover:bg-surface-subtle"
+                : "text-foreground hover:bg-surface-subtle"
+          );
+          if (act.href) {
+            return (
+              <a
+                key={act.label + idx}
+                href={act.href}
+                onClick={(e) => {
+                  if (onSelectNav && act.href && act.href.startsWith("/")) {
+                    e.preventDefault();
+                    handleSelect(act.href);
+                  }
+                }}
+                className={actionClass}
+              >
+                {act.iconRef && <ProductIcon name={act.iconRef} className="h-4 w-4" />}
+                <span>{act.label}</span>
+              </a>
+            );
+          }
+          return (
+            <button
+              key={act.label + idx}
+              type="button"
+              onClick={() => handleSelect(act.label)}
+              className={actionClass}
+            >
+              {act.iconRef && <ProductIcon name={act.iconRef} className="h-4 w-4" />}
+              <span>{act.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
 
   const renderDesktopNav = (navClassName: string) => (
     <nav aria-label="Primary navigation" className={navClassName}>
       {resolvedItems.map((item) => {
         const active = item.id === currentId;
-        const hasChildren = Boolean(item.children && item.children.length > 0);
+        const hasChildren = Boolean((item.children && item.children.length > 0) || DEFAULT_SUBMENU_PANELS[item.label]);
         const isOpen = openMenuId === item.id;
         return (
           <div
@@ -1302,8 +1919,7 @@ export function ProductAppShell({
             className="relative flex items-center"
             onMouseEnter={() => {
               if (hasChildren) {
-                cancelClose();
-                setOpenMenuId(item.id);
+                activateMenu(item.id);
               } else {
                 scheduleClose();
               }
@@ -1319,27 +1935,41 @@ export function ProductAppShell({
               aria-expanded={hasChildren ? isOpen : undefined}
               onClick={() => {
                 if (hasChildren) {
-                  setOpenMenuId((prev) => (prev === item.id ? null : item.id));
+                  if (openMenuId === item.id) {
+                    setOpenMenuId(null);
+                  } else {
+                    activateMenu(item.id);
+                  }
                 } else {
                   handleSelect(item.id);
                 }
               }}
               className={cn(
-                "inline-flex items-center gap-1 whitespace-nowrap rounded-control px-2.5 py-1.5 text-sm transition-all duration-fast ease-smooth active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
-                active || isOpen
-                  ? "bg-surface-panel/80 font-medium text-foreground"
-                  : "text-muted-foreground hover:bg-surface-panel/60 hover:text-foreground"
+                "inline-flex items-center gap-1 whitespace-nowrap rounded-control border px-2.5 py-1.5 ${navTriggerFontClass} transition-all duration-fast ease-smooth active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+                isOpen
+                  ? NAV_TRIGGER_ACTIVE_BORDER
+                    ? "border-border bg-surface-subtle font-medium text-foreground"
+                    : "border-transparent bg-surface-panel/80 font-medium text-foreground"
+                  : active
+                    ? "border-transparent font-medium text-foreground"
+                    : "border-transparent text-foreground hover:bg-surface-subtle hover:text-foreground"
               )}
             >
               <span>{item.label}</span>
-              {hasChildren && (
-                <ChevronDown
-                  className={cn(
-                    "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-fast ease-smooth",
-                    isOpen && "rotate-180 text-primary"
-                  )}
-                />
-              )}
+              {hasChildren &&
+                (NAV_TRIGGER_ICON_REF ? (
+                  <ProductIcon
+                    name={NAV_TRIGGER_ICON_REF}
+                    className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors duration-fast ease-smooth"
+                  />
+                ) : (
+                  <ChevronDown
+                    className={cn(
+                      "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-fast ease-smooth",
+                      isOpen && "rotate-180"
+                    )}
+                  />
+                ))}
             </button>
           </div>
         );
@@ -1347,17 +1977,263 @@ export function ProductAppShell({
     </nav>
   );
 
+  const renderPanelContent = () => {
+    if (!activeMenuItem) return null;
+    if (activePanelSpec && activePanelSpec.columns.length > 0) {
+      const colCount = Math.min(6, Math.max(1, activePanelSpec.columns.length));
+      const gridColsClass = PANEL_GRID_COLS[colCount] || "grid-cols-1 md:grid-cols-3";
+      const itemRadiusClass = activePanelSpec.itemRadiusClass || "rounded-popover";
+      const itemTitleClass = activePanelSpec.itemTitleClass || "text-sm leading-5";
+      const itemTitleWeightClass = activePanelSpec.itemTitleWeightClass || "font-emphasis";
+      const itemDescClass = activePanelSpec.itemDescClass || "text-xs leading-4";
+      const itemIconClass = activePanelSpec.itemIconClass || "h-4 w-4";
+      const headingClass = activePanelSpec.headingClass || itemDescClass;
+      const headingWeightClass = activePanelSpec.headingWeightClass || "font-normal";
+      const renderFooterItemClass = (role?: "primary" | "foreground" | "muted", isCta?: boolean) =>
+        cn(
+          "inline-flex items-center gap-1.5 rounded-popover px-2 py-1 transition-colors duration-fast ease-smooth hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          itemDescClass,
+          isCta ? "font-medium" : "font-normal",
+          role === "primary"
+            ? "text-primary hover:text-primary-hover"
+            : role === "foreground"
+              ? "text-foreground"
+              : "text-muted-foreground hover:text-foreground"
+        );
+      const gridBody = (
+        <>
+          <div className={cn("grid gap-4", gridColsClass)} data-slot="submenu-columns">
+            {activePanelSpec.columns.map((col, colIdx) => (
+              <div
+                key={colIdx}
+                className={cn(
+                  "flex flex-col gap-1",
+                  col.hasDividerRight && "md:border-r md:border-border/80 md:pr-4"
+                )}
+              >
+                {col.heading &&
+                  (col.headingHref ? (
+                    <a
+                      href={col.headingHref}
+                      tabIndex={isMenuVisible ? 0 : -1}
+                      onClick={(e) => {
+                        if (onSelectNav && col.headingHref && col.headingHref.startsWith("/")) {
+                          e.preventDefault();
+                          handleSelect(col.headingHref);
+                        }
+                      }}
+                      className={cn(
+                        "inline-block px-2.5 pb-1 pt-0.5 text-muted-foreground transition-colors duration-fast hover:text-foreground",
+                        headingClass,
+                        headingWeightClass
+                      )}
+                    >
+                      {col.heading}
+                    </a>
+                  ) : (
+                    <div className={cn("px-2.5 pb-1 pt-0.5 text-muted-foreground", headingClass, headingWeightClass)}>
+                      {col.heading}
+                    </div>
+                  ))}
+                {col.items.map((sub) => (
+                  <a
+                    key={sub.label + sub.href}
+                    href={sub.href}
+                    role="menuitem"
+                    tabIndex={isMenuVisible ? 0 : -1}
+                    onClick={(e) => {
+                      if (onSelectNav && sub.href.startsWith("/")) {
+                        e.preventDefault();
+                        handleSelect(sub.href);
+                      }
+                    }}
+                    className={cn(
+                      "group flex items-start gap-2.5 p-2.5 transition-colors duration-fast ease-smooth hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      itemRadiusClass
+                    )}
+                  >
+                    {sub.iconRef && (
+                      <span className="mt-0.5 flex shrink-0 items-center justify-center text-foreground">
+                        <ProductIcon name={sub.iconRef} className={itemIconClass} />
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={cn(
+                          "block text-foreground transition-colors duration-fast",
+                          itemTitleClass,
+                          itemTitleWeightClass,
+                          activePanelSpec.titleColorChangedOnHover && "group-hover:text-primary"
+                        )}
+                      >
+                        {sub.label}
+                      </span>
+                      {sub.description && (
+                        <span className={cn("mt-0.5 block text-muted-foreground", itemDescClass)}>
+                          {sub.description}
+                        </span>
+                      )}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            ))}
+          </div>
+          {activePanelSpec.panelFooter &&
+            (activePanelSpec.panelFooter.leftItems.length > 0 || activePanelSpec.panelFooter.rightItems.length > 0) && (
+              <div
+                data-slot="submenu-footer"
+                className={cn(
+                  "mt-3 flex flex-wrap items-center justify-between gap-4 pt-3",
+                  activePanelSpec.panelFooter.hasTopDivider && "border-t border-border/80"
+                )}
+              >
+                <div className="flex flex-wrap items-center gap-4">
+                  {activePanelSpec.panelFooter.leftItems.map((fi) => (
+                    <a
+                      key={fi.label + fi.href}
+                      href={fi.href}
+                      role="menuitem"
+                      tabIndex={isMenuVisible ? 0 : -1}
+                      onClick={(e) => {
+                        if (onSelectNav && fi.href.startsWith("/")) {
+                          e.preventDefault();
+                          handleSelect(fi.href);
+                        }
+                      }}
+                      className={renderFooterItemClass(fi.colorRole, fi.colorRole === "primary")}
+                    >
+                      <span>{fi.label}</span>
+                      {fi.iconRef && <ProductIcon name={fi.iconRef} className="h-3.5 w-3.5 shrink-0" />}
+                    </a>
+                  ))}
+                </div>
+                {activePanelSpec.panelFooter.rightItems.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-4">
+                    {activePanelSpec.panelFooter.rightItems.map((fi) => (
+                      <a
+                        key={fi.label + fi.href}
+                        href={fi.href}
+                        role="menuitem"
+                        tabIndex={isMenuVisible ? 0 : -1}
+                        onClick={(e) => {
+                          if (onSelectNav && fi.href.startsWith("/")) {
+                            e.preventDefault();
+                            handleSelect(fi.href);
+                          }
+                        }}
+                        className={renderFooterItemClass(fi.colorRole, false)}
+                      >
+                        <span>{fi.label}</span>
+                        {fi.iconRef && <ProductIcon name={fi.iconRef} className="h-3.5 w-3.5 shrink-0" />}
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+        </>
+      );
+
+      if (activePanelSpec.mode === "floating-card") {
+        const panelWidth = activePanelSpec.maxWidth || "780px";
+        return (
+          <div className="mx-auto flex w-full max-w-container justify-center px-4 pt-2 sm:px-6">
+            <div
+              data-slot="submenu-card"
+              data-surface-layers={activePanelSpec.hasInnerFrame ? "2" : "1"}
+              className={cn(
+                "inline-block max-w-[calc(100vw-32px)] rounded-panel border border-border shadow-high",
+                activePanelSpec.hasInnerFrame ? "bg-surface-subtle p-2" : "bg-popover p-2"
+              )}
+            >
+              <SharedViewportMorph
+                activeKey={activeMenuItem.id}
+                direction={switchDirection}
+                durationMs={MOTION_SPEC.switchDurationMs}
+                easing={MOTION_SPEC.switchEasing}
+                slideDistancePx={MOTION_SPEC.slideDistancePx}
+                className={cn(
+                  activePanelSpec.hasInnerFrame
+                    ? "rounded-card border border-border/80 bg-background"
+                    : "rounded-card"
+                )}
+              >
+                <div
+                  style={{ width: panelWidth }}
+                  className={cn(
+                    "max-w-[calc(100vw-48px)]",
+                    activePanelSpec.hasInnerFrame ? "p-3" : "p-2"
+                  )}
+                >
+                  {gridBody}
+                </div>
+              </SharedViewportMorph>
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div className="mx-auto w-full max-w-container px-6 py-5">
+          {gridBody}
+        </div>
+      );
+    }
+
+    // 无 Snapshot 时的安全降级渲染
+    return (
+      <div className="mx-auto grid w-full max-w-container grid-cols-2 gap-3 px-6 py-5 xl:grid-cols-3">
+        {(activeMenuItem.children || []).map((sub) => (
+          <a
+            key={sub.label + sub.href}
+            href={sub.href}
+            role="menuitem"
+            tabIndex={isMenuVisible ? 0 : -1}
+            onClick={(e) => {
+              if (onSelectNav && sub.href.startsWith("/")) {
+                e.preventDefault();
+                handleSelect(sub.href);
+              }
+            }}
+            className="group rounded-popover border border-transparent p-3 transition-all duration-fast ease-smooth hover:border-border hover:bg-surface-hover active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {sub.group && (
+              <div className="mb-0.5 font-mono text-micro uppercase tracking-wider text-muted-foreground">
+                {sub.group}
+              </div>
+            )}
+            <div className="text-label font-emphasis text-foreground transition-colors duration-fast group-hover:text-primary">
+              {sub.label}
+            </div>
+            {sub.description && (
+              <p className="mt-1 line-clamp-2 text-caption text-muted-foreground">
+                {sub.description}
+              </p>
+            )}
+          </a>
+        ))}
+      </div>
+    );
+  };
+
+  const isFloatingPanel = Boolean(activePanelSpec && activePanelSpec.mode === "floating-card");
+
   return (
     <div className="flex min-h-screen w-full flex-col bg-background text-foreground font-sans text-label">
       <header
         className={cn(
-          "sticky top-0 z-40 border-b bg-background/95 backdrop-blur-sm transition-all duration-normal ease-smooth",
-          scrolled ? "border-border shadow-low backdrop-blur-md" : "border-border/60"
+          "sticky top-0 z-40 bg-background/95 backdrop-blur-sm transition-all duration-normal ease-smooth",
+          scrolled
+            ? "border-b border-border shadow-low backdrop-blur-md"
+            : HEADER_BORDERLESS_REST
+              ? "border-b border-transparent"
+              : "border-b border-border/60"
         )}
       >
         <div
           style={{ height: "${headerHeight}" }}
-          className="relative mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6"
+          className="relative mx-auto flex w-full max-w-container items-center justify-between gap-4 px-4 sm:px-6"
         >
           <div className="flex min-w-0 items-center gap-6">
             <a
@@ -1375,10 +2251,10 @@ export function ProductAppShell({
             ${!isRightAligned && !isCenterAligned ? '{renderDesktopNav("hidden items-center gap-2 lg:flex")}' : ''}
           </div>
           ${isCenterAligned ? '{renderDesktopNav("absolute left-1/2 hidden -translate-x-1/2 items-center gap-2 lg:flex")}' : ''}
-          <div className="flex items-center gap-4 lg:gap-6">
+          <div className="flex items-center gap-3 lg:gap-4">
             ${isRightAligned ? '{renderDesktopNav("hidden items-center gap-2 lg:flex")}' : ''}
             ${showCmd ? '<div className="hidden w-52 sm:block"><ProductCommandTrigger /></div>' : ''}
-            {headerActions}
+            {renderHeaderActions()}
             <button
               type="button"
               aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
@@ -1390,52 +2266,24 @@ export function ProductAppShell({
             </button>
           </div>
         </div>
-        {activeMenuItem && activeMenuItem.children && (
-          <div
+        {activeMenuItem && ((activeMenuItem.children && activeMenuItem.children.length > 0) || Boolean(activePanelSpec)) && (
+          <AnimatedPresenceSurface
+            open={isMenuVisible}
+            durationEnterMs={MOTION_SPEC.enterDurationMs}
+            durationExitMs={MOTION_SPEC.exitDurationMs}
+            easing={MOTION_SPEC.easing}
+            exitEasing={MOTION_SPEC.exitEasing}
             role="menu"
             aria-label={activeMenuItem.label}
-            aria-hidden={!isMenuVisible}
             onMouseEnter={cancelClose}
             onMouseLeave={scheduleClose}
             className={cn(
-              "absolute left-0 right-0 top-full z-50 hidden border-b border-border bg-background/95 shadow-med backdrop-blur-md transition-all duration-normal ease-smooth lg:block",
-              isMenuVisible
-                ? "pointer-events-auto translate-y-0 opacity-100"
-                : "pointer-events-none -translate-y-1.5 opacity-0"
+              "absolute left-0 right-0 top-full z-50 hidden lg:block",
+              !isFloatingPanel && "border-b border-border bg-background shadow-med"
             )}
           >
-            <div className="mx-auto grid w-full max-w-6xl grid-cols-2 gap-3 px-6 py-5 xl:grid-cols-3">
-              {activeMenuItem.children.map((sub) => (
-                <a
-                  key={sub.label + sub.href}
-                  href={sub.href}
-                  role="menuitem"
-                  tabIndex={isMenuVisible ? 0 : -1}
-                  onClick={(e) => {
-                    if (onSelectNav && sub.href.startsWith("/")) {
-                      e.preventDefault();
-                      handleSelect(sub.href);
-                    }
-                  }}
-                  className="group rounded-card border border-transparent p-3 transition-all duration-fast ease-smooth hover:border-border hover:bg-surface-subtle active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {sub.group && (
-                    <div className="mb-0.5 font-mono text-micro uppercase tracking-wider text-muted-foreground">
-                      {sub.group}
-                    </div>
-                  )}
-                  <div className="text-label font-emphasis text-foreground transition-colors duration-fast group-hover:text-primary">
-                    {sub.label}
-                  </div>
-                  {sub.description && (
-                    <p className="mt-1 line-clamp-2 text-caption text-muted-foreground">
-                      {sub.description}
-                    </p>
-                  )}
-                </a>
-              ))}
-            </div>
-          </div>
+            {renderPanelContent()}
+          </AnimatedPresenceSurface>
         )}
         {mobileOpen && (
           <nav
@@ -2921,13 +3769,13 @@ export const Default: StoryObj = {
 `,
     'stories/blocks/AppShell.stories.tsx': `import * as React from "react";
 import type { Meta, StoryObj } from "@storybook/react";
-import { ProductAppShell } from "../../blocks/app-shell";
+import { ProductAppShell, DEFAULT_NAV_ITEMS } from "../../blocks/app-shell";
 const meta: Meta = { title: "Blocks/AppShell", parameters: { layout: "fullscreen" } };
 export default meta;
 export const Default: StoryObj = {
   render: () => (
     <ProductAppShell>
-      <div className="mx-auto w-full max-w-6xl px-6 py-8">
+      <div className="mx-auto w-full max-w-container px-6 py-8">
         <div className="rounded-card border border-border bg-surface-subtle p-6">
           <h1 className="text-heading font-emphasis text-foreground">${bt.shellPreview}</h1>
           <p className="mt-2 text-label text-muted-foreground">${bt.shellBody}</p>
@@ -2935,6 +3783,21 @@ export const Default: StoryObj = {
       </div>
     </ProductAppShell>
   ),
+};
+export const MenuOpen: StoryObj = {
+  render: () => {
+    const firstMenu = DEFAULT_NAV_ITEMS.find((it) => it.children && it.children.length > 0);
+    return (
+      <ProductAppShell defaultOpenMenuId={firstMenu ? firstMenu.id : undefined}>
+        <div className="mx-auto w-full max-w-container px-6 py-8">
+          <div className="rounded-card border border-border bg-surface-subtle p-6">
+            <h1 className="text-heading font-emphasis text-foreground">${bt.shellPreview}</h1>
+            <p className="mt-2 text-label text-muted-foreground">${bt.shellBody}</p>
+          </div>
+        </div>
+      </ProductAppShell>
+    );
+  },
 };
 `,
     'stories/blocks/PageToolbar.stories.tsx': `import * as React from "react";
@@ -3110,6 +3973,7 @@ function localizeComponentKitSource(code, defaultLocale = 'zh-CN') {
     ['aria-label="关闭"', 'aria-label="Close"'],
     ['confirmLabel = "确认删除"', 'confirmLabel = "Confirm delete"'],
     ['>取消<', '>Cancel<'],
+    ['placeholder = "请选择..."', 'placeholder = "Select..."'],
     ['请选择一项或多项...', 'Select options...'],
     ['placeholder = "输入关键词筛选..."', 'placeholder = "Filter..."'],
     ['>无匹配项<', '>No matches<'],
@@ -3184,7 +4048,8 @@ export const Default: StoryObj = {
   const files = {
     ...kitFiles,
     'components/brand-logo.tsx': generateBrandLogoTsx(manifest, analysis),
-    'blocks/app-shell.tsx': generateAppShellTsx(manifest, navItems, navGroups, analysis),
+    'components/product-icons.tsx': generateProductIconsTsx(manifest, analysis, packDir),
+    'blocks/app-shell.tsx': generateAppShellTsx(manifest, navItems, navGroups, analysis, packDir),
     ...(includeGenericBlocksAndTemplates ? { 'blocks/core-blocks.tsx': generateCoreBlocksTsx(manifest) } : {}),
     ...(includeGenericBlocksAndTemplates ? generateTemplatesFiles(manifest, routeRows) : {}),
     ...generateFoundationsStories(manifest, analysis),
@@ -3207,4 +4072,11 @@ export const Default: StoryObj = {
   };
 }
 
-module.exports = { scaffoldProductLayers };
+module.exports = {
+  scaffoldProductLayers,
+  generateProductIconsTsx,
+  generateAppShellTsx,
+  resolveTokenFontSizes,
+  resolveTypographyClass,
+  resolveIconSizeClass,
+};

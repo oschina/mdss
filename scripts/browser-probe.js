@@ -18,8 +18,3643 @@
 
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
+
+const OPEN_SOURCE_FONT_FAMILIES = new Set([
+  'inter', 'geist', 'geist sans', 'geist mono', 'roboto', 'roboto mono',
+  'plus jakarta sans', 'dm sans', 'dm mono', 'ibm plex sans', 'ibm plex mono',
+  'jetbrains mono', 'source sans 3', 'source sans pro', 'source code pro',
+  'space grotesk', 'space mono', 'manrope', 'outfit', 'work sans', 'open sans',
+  'lato', 'montserrat', 'poppins', 'noto sans', 'noto sans sc', 'noto serif',
+  'fira code', 'fira sans', 'lora', 'merriweather', 'playfair display',
+  'public sans', 'figtree', 'instrument sans', 'bricolage grotesque', 'sora',
+  'archivo', 'rubik', 'nunito', 'raleway', 'ubuntu', 'barlow', 'karla',
+]);
+
+const SYSTEM_FONT_FAMILIES = new Set([
+  'system-ui', '-apple-system', 'blinkmacsystemfont', 'segoe ui',
+  'helvetica neue', 'helvetica', 'arial', 'sans-serif', 'serif', 'monospace',
+  'ui-sans-serif', 'ui-serif', 'ui-monospace', 'sfmono-regular', 'menlo',
+  'monaco', 'consolas', 'georgia', 'times new roman', 'pingfang sc',
+  'microsoft yahei', 'apple color emoji', 'segoe ui emoji',
+]);
+
+function slugifyId(text, fallback = 'icon') {
+  const s = String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32);
+  return s || fallback;
+}
+
+/**
+ * 重写 SVG 内部所有 id="..." 与 url(#...) / href="#..."，按内容短 hash 隔离命名空间，
+ * 避免多个 SVG 图标共存于同一文档时出现 gradient/clipPath/mask ID 冲突。
+ */
+function rewriteSvgIds(svgHtml, hashHint = null) {
+  const raw = String(svgHtml || '').trim();
+  if (!raw) return { svgHtml: '', hash: '' };
+  const hash = hashHint || crypto.createHash('sha1').update(raw).digest('hex').slice(0, 8);
+  const idMap = new Map();
+
+  // 1. 收集所有内部 id 属性
+  const idRegex = /\bid="([^"]+)"/g;
+  let match;
+  while ((match = idRegex.exec(raw)) !== null) {
+    const origId = match[1];
+    if (!origId || origId.startsWith(`svg_${hash}_`)) continue;
+    idMap.set(origId, `svg_${hash}_${origId}`);
+  }
+
+  if (idMap.size === 0) {
+    return { svgHtml: raw, hash };
+  }
+
+  let rewritten = raw;
+  for (const [origId, nextId] of idMap.entries()) {
+    const esc = origId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    rewritten = rewritten
+      .replace(new RegExp(`\\bid="${esc}"`, 'g'), `id="${nextId}"`)
+      .replace(new RegExp(`url\\(\\s*['"]?#${esc}['"]?\\s*\\)`, 'g'), `url(#${nextId})`)
+      .replace(new RegExp(`\\b(xlink:href|href)="#${esc}"`, 'g'), `$1="#${nextId}"`)
+      .replace(new RegExp(`\\baria-labelledby="([^"]*\\b)${esc}(\\b[^"]*)"`, 'g'), `aria-labelledby="$1${nextId}$2"`);
+  }
+
+  return { svgHtml: rewritten, hash };
+}
+
+/**
+ * 清洗并规范化单个 SVG 资产：提取 viewBox/width/height，按内容去重并重写内部 ID。
+ */
+function extractCleanSvgAsset(svgHtml, meta = {}) {
+  const raw = String(svgHtml || '').trim();
+  if (!raw || !raw.startsWith('<svg')) return null;
+
+  // 移除 script/foreignObject 等不安全或多余节点
+  const sanitized = raw
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '')
+    .replace(/\s+on[a-z]+="[^"]*"/gi, '')
+    .trim();
+
+  const { svgHtml: cleanHtml, hash } = rewriteSvgIds(sanitized);
+  const vbMatch = cleanHtml.match(/\bviewBox="([^"]+)"/i);
+  const wMatch = cleanHtml.match(/\bwidth="([\d.]+)(?:px)?"/i);
+  const hMatch = cleanHtml.match(/\bheight="([\d.]+)(?:px)?"/i);
+
+  const width = meta.width || (wMatch ? Math.round(parseFloat(wMatch[1])) : 20);
+  const height = meta.height || (hMatch ? Math.round(parseFloat(hMatch[1])) : 20);
+  const viewBox = vbMatch ? vbMatch[1] : `0 0 ${width || 20} ${height || 20}`;
+  const slugBase = slugifyId(meta.nameHint || meta.ariaLabel || meta.label || 'icon', 'icon');
+  const id = `icon-${slugBase}-${hash.slice(0, 6)}`;
+
+  return {
+    id,
+    hash,
+    slug: slugBase,
+    viewBox,
+    width,
+    height,
+    svgHtml: cleanHtml,
+  };
+}
+
+/**
+ * 隐藏常见 Cookie Consent / 隐私弹窗，防止污染基准截图与交互探测。
+ */
+async function dismissCookieBanners(page) {
+  await page
+    .evaluate(() => {
+      const selectors = [
+        '#onetrust-banner-sdk',
+        '#onetrust-consent-sdk',
+        '.ot-sdk-container',
+        '#CybotCookiebotDialog',
+        '#cookie-banner',
+        '[id*="cookie-banner" i]',
+        '[id*="cookie-consent" i]',
+        '[class*="cookie-banner" i]',
+        '[class*="cookie-consent" i]',
+        '[role="dialog"][aria-label*="cookie" i]',
+        '[aria-label*="cookie consent" i]',
+        '[aria-label*="privacy preference" i]',
+      ];
+      for (const sel of selectors) {
+        try {
+          document.querySelectorAll(sel).forEach((el) => {
+            el.style.setProperty('display', 'none', 'important');
+            el.style.setProperty('visibility', 'hidden', 'important');
+            el.style.setProperty('pointer-events', 'none', 'important');
+          });
+        } catch {
+          // ignore invalid selector
+        }
+      }
+    })
+    .catch(() => {});
+}
+
+/**
+ * 采集页面生效的 @font-face 元数据与加载状态，区分 open-source / system / commercial-or-custom。
+ */
+async function probeFontFaces(page) {
+  const raw = await page
+    .evaluate(() => {
+      const rules = [];
+      const seenRuleKey = new Set();
+      for (const sheet of Array.from(document.styleSheets || [])) {
+        let cssRules;
+        try {
+          cssRules = sheet.cssRules;
+        } catch {
+          continue; // 跨域 stylesheet 忽略 SecurityError
+        }
+        if (!cssRules) continue;
+        for (const rule of Array.from(cssRules)) {
+          if (rule.type !== CSSRule.FONT_FACE_RULE) continue;
+          const style = rule.style;
+          const family = String(style.getPropertyValue('font-family') || '')
+            .replace(/^["']|["']$/g, '')
+            .trim();
+          if (!family) continue;
+          const weight = String(style.getPropertyValue('font-weight') || '400').trim();
+          const fontStyle = String(style.getPropertyValue('font-style') || 'normal').trim();
+          const src = String(style.getPropertyValue('src') || '').trim();
+          const unicodeRange = String(style.getPropertyValue('unicode-range') || '').trim() || null;
+          const key = `${family.toLowerCase()}|${weight}|${fontStyle}|${src.slice(0, 80)}`;
+          if (seenRuleKey.has(key)) continue;
+          seenRuleKey.add(key);
+
+          // 解析 src 中的 URL
+          const urls = [];
+          const urlRe = /url\((['"]?)([^'")]+)\1\)(?:\s*format\((['"]?)([^'")]+)\3\))?/gi;
+          let m;
+          while ((m = urlRe.exec(src)) !== null) {
+            let resolved = m[2];
+            try {
+              resolved = new URL(m[2], sheet.href || window.location.href).href;
+            } catch {
+              // keep original
+            }
+            urls.push({ url: resolved, format: m[4] || null });
+          }
+          rules.push({
+            family,
+            weight,
+            style: fontStyle,
+            srcUrls: urls.slice(0, 4),
+            unicodeRange,
+          });
+        }
+      }
+
+      const loaded = [];
+      const seenLoaded = new Set();
+      if (document.fonts) {
+        for (const f of document.fonts) {
+          if (f.status !== 'loaded') continue;
+          const fam = String(f.family || '').replace(/^["']|["']$/g, '').trim();
+          const key = `${fam.toLowerCase()}|${f.weight}|${f.style}`;
+          if (!fam || seenLoaded.has(key)) continue;
+          seenLoaded.add(key);
+          loaded.push({ family: fam, weight: f.weight, style: f.style });
+        }
+      }
+
+      const bodyFamily = getComputedStyle(document.body).fontFamily || '';
+      const h1 = document.querySelector('h1');
+      const headingFamily = h1 ? getComputedStyle(h1).fontFamily || '' : bodyFamily;
+      const codeEl = document.querySelector('code, pre');
+      const monoFamily = codeEl ? getComputedStyle(codeEl).fontFamily || '' : '';
+
+      return { rules, loaded, bodyFamily, headingFamily, monoFamily };
+    })
+    .catch(() => ({ rules: [], loaded: [], bodyFamily: '', headingFamily: '', monoFamily: '' }));
+
+  const classifyFamily = (familyName, srcUrls = []) => {
+    const low = String(familyName || '').toLowerCase().trim();
+    if (!low) return 'system';
+    if (SYSTEM_FONT_FAMILIES.has(low)) return 'system';
+    if (OPEN_SOURCE_FONT_FAMILIES.has(low)) return 'open-source';
+    const hasPublicCdn = (srcUrls || []).some((u) =>
+      /fonts\.gstatic\.com|fonts\.googleapis\.com|cdn\.jsdelivr\.net|unpkg\.com/i.test(String(u.url || ''))
+    );
+    if (hasPublicCdn) return 'open-source';
+    return 'commercial-or-custom';
+  };
+
+  const familiesMap = new Map();
+  for (const r of raw.rules || []) {
+    const key = r.family.toLowerCase();
+    const tier = classifyFamily(r.family, r.srcUrls);
+    if (!familiesMap.has(key)) {
+      familiesMap.set(key, {
+        family: r.family,
+        licenseTier: tier,
+        weights: new Set(),
+        styles: new Set(),
+        faces: [],
+      });
+    }
+    const entry = familiesMap.get(key);
+    entry.weights.add(r.weight);
+    entry.styles.add(r.style);
+    if (entry.faces.length < 12) {
+      entry.faces.push({
+        weight: r.weight,
+        style: r.style,
+        srcUrls: r.srcUrls,
+        ...(r.unicodeRange ? { unicodeRange: r.unicodeRange } : {}),
+      });
+    }
+  }
+
+  for (const l of raw.loaded || []) {
+    const key = l.family.toLowerCase();
+    if (!familiesMap.has(key)) {
+      familiesMap.set(key, {
+        family: l.family,
+        licenseTier: classifyFamily(l.family, []),
+        weights: new Set([l.weight]),
+        styles: new Set([l.style]),
+        faces: [],
+      });
+    } else {
+      familiesMap.get(key).weights.add(l.weight);
+      familiesMap.get(key).styles.add(l.style);
+    }
+  }
+
+  const families = Array.from(familiesMap.values()).map((f) => ({
+    family: f.family,
+    licenseTier: f.licenseTier,
+    weights: Array.from(f.weights),
+    styles: Array.from(f.styles),
+    faces: f.faces,
+  }));
+
+  const hasCommercialFallback = families.some((f) => f.licenseTier === 'commercial-or-custom');
+  return {
+    schemaVersion: '1.0.0',
+    capturedAt: new Date().toISOString(),
+    bodyFamily: raw.bodyFamily,
+    headingFamily: raw.headingFamily,
+    monoFamily: raw.monoFamily,
+    hasCommercialFallback,
+    families,
+  };
+}
+
+function registerSvgAsset(svgRegistry, svgHtml, meta = {}) {
+  const asset = extractCleanSvgAsset(svgHtml, meta);
+  if (!asset) return null;
+  if (svgRegistry.has(asset.hash)) {
+    return svgRegistry.get(asset.hash).id;
+  }
+  svgRegistry.set(asset.hash, asset);
+  return asset.id;
+}
+
+/**
+ * 通过 CDP CSS.forcePseudoState 精准测量单个元素的伪类（:hover / :focus-visible）样式差值。
+ */
+async function measurePseudoDiffWithCdp(page, cdp, selector, pseudoClasses = ['hover']) {
+  if (!cdp || !selector) return null;
+  const readProps = () =>
+    page.evaluate((sel) => {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      const cs = getComputedStyle(el);
+      const titleEl = el.querySelector('h1, h2, h3, h4, strong, span, p');
+      const titleCs = titleEl ? getComputedStyle(titleEl) : null;
+      return {
+        backgroundColor: cs.backgroundColor,
+        color: cs.color,
+        borderColor: cs.borderTopColor,
+        borderWidth: cs.borderTopWidth,
+        borderRadius: cs.borderRadius,
+        boxShadow: cs.boxShadow,
+        opacity: cs.opacity,
+        titleColor: titleCs ? titleCs.color : cs.color,
+      };
+    }, selector);
+
+  try {
+    const rest = await readProps();
+    if (!rest) return null;
+    const doc = await cdp.send('DOM.getDocument', { depth: 0 });
+    const q = await cdp.send('DOM.querySelector', { nodeId: doc.root.nodeId, selector });
+    if (!q || !q.nodeId) return { rest, forced: rest, diff: {} };
+
+    await cdp.send('CSS.forcePseudoState', {
+      nodeId: q.nodeId,
+      forcedPseudoClasses: pseudoClasses,
+    });
+    await page.waitForTimeout(40);
+    const forced = await readProps();
+    await cdp.send('CSS.forcePseudoState', {
+      nodeId: q.nodeId,
+      forcedPseudoClasses: [],
+    }).catch(() => {});
+
+    const diff = {};
+    if (forced) {
+      for (const key of Object.keys(rest)) {
+        if (rest[key] !== forced[key]) {
+          diff[key] = { from: rest[key], to: forced[key] };
+        }
+      }
+    }
+    return { rest, forced: forced || rest, diff };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 解析 CSS rgb()/rgba()/#hex 颜色为 { r, g, b, a }。
+ */
+function parseCssColorToRgba(input) {
+  if (!input || typeof input !== 'string') return null;
+  const s = input.trim().toLowerCase();
+  if (s === 'transparent') return { r: 0, g: 0, b: 0, a: 0 };
+  const rgbMatch = s.match(/^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/);
+  if (rgbMatch) {
+    let a = 1;
+    if (rgbMatch[4] !== undefined) {
+      a = rgbMatch[4].endsWith('%') ? parseFloat(rgbMatch[4]) / 100 : parseFloat(rgbMatch[4]);
+    }
+    return {
+      r: Math.max(0, Math.min(255, Math.round(parseFloat(rgbMatch[1])))),
+      g: Math.max(0, Math.min(255, Math.round(parseFloat(rgbMatch[2])))),
+      b: Math.max(0, Math.min(255, Math.round(parseFloat(rgbMatch[3])))),
+      a: Number.isFinite(a) ? Math.max(0, Math.min(1, a)) : 1,
+    };
+  }
+  const hexMatch = s.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/);
+  if (hexMatch) {
+    const h = hexMatch[1];
+    if (h.length === 3) {
+      return {
+        r: parseInt(h[0] + h[0], 16),
+        g: parseInt(h[1] + h[1], 16),
+        b: parseInt(h[2] + h[2], 16),
+        a: 1,
+      };
+    }
+    return {
+      r: parseInt(h.slice(0, 2), 16),
+      g: parseInt(h.slice(2, 4), 16),
+      b: parseInt(h.slice(4, 6), 16),
+      a: 1,
+    };
+  }
+  return null;
+}
+
+/**
+ * 将带透明度的前景色合成到不透明背景色上。
+ */
+function blendRgbaOverRgb(fg, bg = { r: 255, g: 255, b: 255 }) {
+  if (!fg) return { r: bg.r, g: bg.g, b: bg.b };
+  const a = fg.a === undefined ? 1 : fg.a;
+  if (a >= 0.999) return { r: fg.r, g: fg.g, b: fg.b };
+  if (a <= 0.001) return { r: bg.r, g: bg.g, b: bg.b };
+  return {
+    r: Math.round(fg.r * a + bg.r * (1 - a)),
+    g: Math.round(fg.g * a + bg.g * (1 - a)),
+    b: Math.round(fg.b * a + bg.b * (1 - a)),
+  };
+}
+
+function rgbToHex(rgb) {
+  if (!rgb) return null;
+  const to2 = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+  return `#${to2(rgb.r)}${to2(rgb.g)}${to2(rgb.b)}`;
+}
+
+/**
+ * 计算两个 RGB 颜色之间的 CIE76 Lab ΔE 色差（肉眼可辨阈值约 >= 1.5~2.0）。
+ */
+function computeColorDeltaE(c1, c2) {
+  const rgb1 = typeof c1 === 'string' ? parseCssColorToRgba(c1) : c1;
+  const rgb2 = typeof c2 === 'string' ? parseCssColorToRgba(c2) : c2;
+  if (!rgb1 || !rgb2) return 0;
+
+  const toLab = ({ r, g, b }) => {
+    const lin = (v) => {
+      const n = v / 255;
+      return n <= 0.04045 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4);
+    };
+    const R = lin(r);
+    const G = lin(g);
+    const B = lin(b);
+    const X = (R * 0.4124564 + G * 0.3575761 + B * 0.1804375) / 0.95047;
+    const Y = (R * 0.2126729 + G * 0.7151522 + B * 0.072175) / 1.0;
+    const Z = (R * 0.0193339 + G * 0.119192 + B * 0.9503041) / 1.08883;
+    const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+    const fx = f(X);
+    const fy = f(Y);
+    const fz = f(Z);
+    return { L: 116 * fy - 16, a: 500 * (fx - fy), b: 200 * (fy - fz) };
+  };
+
+  const l1 = toLab(rgb1);
+  const l2 = toLab(rgb2);
+  const dL = l1.L - l2.L;
+  const da = l1.a - l2.a;
+  const db = l1.b - l2.b;
+  return Number(Math.sqrt(dL * dL + da * da + db * db).toFixed(2));
+}
+
+/**
+ * 通用视觉壳层栈提取器（自包含纯函数，可直接在浏览器 page.evaluate 或 Node 离线测试中复用）。
+ * 沿容器根到内容锚点的整条 DOM 路径遍历，检查元素自身、inset box-shadow 及 ::before/::after 伪元素。
+ */
+function extractSurfaceLayerStack(rootEl, contentAnchorEl, getStyleFn) {
+  if (!rootEl) return [];
+  const readStyle =
+    typeof getStyleFn === 'function'
+      ? getStyleFn
+      : typeof window !== 'undefined' && typeof window.getComputedStyle === 'function'
+        ? (el, pseudo) => window.getComputedStyle(el, pseudo || null)
+        : () => ({});
+
+  const isTransparent = (colorStr) => {
+    if (!colorStr) return true;
+    const s = String(colorStr).trim().toLowerCase();
+    if (s === 'transparent' || s === 'none' || s === '') return true;
+    const m = s.match(/^rgba\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*([\d.]+)\s*\)$/);
+    if (m && parseFloat(m[1]) <= 0.02) return true;
+    return false;
+  };
+
+  const getVisibleBorder = (cs) => {
+    const sides = [
+      ['borderTopWidth', 'borderTopStyle', 'borderTopColor'],
+      ['borderRightWidth', 'borderRightStyle', 'borderRightColor'],
+      ['borderBottomWidth', 'borderBottomStyle', 'borderBottomColor'],
+      ['borderLeftWidth', 'borderLeftStyle', 'borderLeftColor'],
+    ];
+    for (const [wK, sK, cK] of sides) {
+      const w = parseFloat(cs[wK] || '0');
+      const st = cs[sK] || 'none';
+      const col = cs[cK] || '';
+      if (w >= 0.5 && st !== 'none' && !isTransparent(col)) {
+        return `${cs[wK]} ${st} ${col}`;
+      }
+    }
+    return 'none';
+  };
+
+  const getVisibleOutline = (cs) => {
+    const w = parseFloat(cs.outlineWidth || '0');
+    const st = cs.outlineStyle || 'none';
+    const col = cs.outlineColor || '';
+    if (w >= 0.5 && st !== 'none' && !isTransparent(col)) {
+      return `${cs.outlineWidth} ${st} ${col}`;
+    }
+    return 'none';
+  };
+
+  const getRect = (el) => {
+    if (el && typeof el.getBoundingClientRect === 'function') {
+      return el.getBoundingClientRect();
+    }
+    return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+  };
+
+  const rootRect = getRect(rootEl);
+
+  // 构建从 rootEl 到 contentAnchorEl 的完整主干路径
+  const pathNodes = [];
+  if (contentAnchorEl && contentAnchorEl !== rootEl) {
+    const rev = [];
+    let cur = contentAnchorEl;
+    let guard = 0;
+    while (cur && guard < 24) {
+      rev.push(cur);
+      if (cur === rootEl) break;
+      cur = cur.parentElement;
+      guard++;
+    }
+    if (rev[rev.length - 1] === rootEl) {
+      rev.reverse();
+      for (const n of rev) pathNodes.push(n);
+    }
+  }
+
+  // 若未提供 contentAnchorEl 或不在子树内，则沿主包裹子容器向下自动深入（最多 8 层）
+  if (pathNodes.length === 0) {
+    pathNodes.push(rootEl);
+    let cur = rootEl;
+    for (let step = 0; step < 8; step++) {
+      const children = Array.from(cur.children || []);
+      if (children.length === 0) break;
+      const curRect = getRect(cur);
+      // 寻找面积覆盖 >= 65% 的唯一/主包裹子容器
+      let bestChild = null;
+      let bestArea = 0;
+      for (const ch of children) {
+        const cr = getRect(ch);
+        if (cr.width >= curRect.width * 0.65 && cr.height >= curRect.height * 0.55) {
+          const area = cr.width * cr.height;
+          if (area > bestArea) {
+            bestArea = area;
+            bestChild = ch;
+          }
+        }
+      }
+      if (!bestChild) break;
+      pathNodes.push(bestChild);
+      cur = bestChild;
+    }
+  } else {
+    // 即使已有 contentAnchorEl，也向下再探测 1~2 层占主体面积的直接子容器（防止内框在 contentAnchorEl 内部）
+    let cur = pathNodes[pathNodes.length - 1];
+    for (let step = 0; step < 2; step++) {
+      const children = Array.from(cur.children || []);
+      if (children.length !== 1) break;
+      const ch = children[0];
+      const cr = getRect(ch);
+      const curRect = getRect(cur);
+      if (cr.width >= curRect.width * 0.7 && cr.height >= curRect.height * 0.6) {
+        pathNodes.push(ch);
+        cur = ch;
+      } else {
+        break;
+      }
+    }
+  }
+
+  const layers = [];
+  let prevLayer = null;
+  let prevRect = null;
+
+  for (let i = 0; i < pathNodes.length; i++) {
+    const el = pathNodes[i];
+    const cs = readStyle(el, null) || {};
+    const rect = getRect(el);
+    const bg = cs.backgroundColor || 'rgba(0, 0, 0, 0)';
+    const border = getVisibleBorder(cs);
+    const outline = getVisibleOutline(cs);
+    const boxShadow = cs.boxShadow && cs.boxShadow !== 'none' ? cs.boxShadow : 'none';
+    const backdropFilter = cs.backdropFilter && cs.backdropFilter !== 'none' ? cs.backdropFilter : 'none';
+    const borderRadius = cs.borderRadius || '0px';
+    const padding = cs.padding || '0px';
+    const hasBg = !isTransparent(bg);
+    const hasBorder = border !== 'none';
+    const hasOutline = outline !== 'none';
+    const hasShadow = boxShadow !== 'none';
+    const hasBackdrop = backdropFilter !== 'none';
+    const hasAnyVisual = hasBg || hasBorder || hasOutline || hasShadow || hasBackdrop;
+
+    if (hasAnyVisual) {
+      let shouldPush = false;
+      if (layers.length === 0) {
+        shouldPush = true;
+      } else {
+        const insetTop = prevRect ? Math.round(rect.top - prevRect.top) : 0;
+        const insetLeft = prevRect ? Math.round(rect.left - prevRect.left) : 0;
+        const insetRight = prevRect ? Math.round(prevRect.right - rect.right) : 0;
+        const insetBottom = prevRect ? Math.round(prevRect.bottom - rect.bottom) : 0;
+        const hasPhysicalInset =
+          Math.max(insetTop, insetLeft, insetRight, insetBottom) >= 2 ||
+          (prevRect && prevRect.width - rect.width >= 4);
+        const bgChanged = hasBg && bg !== prevLayer.backgroundColor;
+        const distinctChrome = hasBorder || hasOutline || hasShadow || hasBackdrop;
+        // 只要存在独立边框/阴影/描边，或者（有不同背景且存在缩进/独立圆角），均视为独立视觉层
+        if (distinctChrome && (hasPhysicalInset || border !== prevLayer.border || boxShadow !== prevLayer.boxShadow)) {
+          shouldPush = true;
+        } else if (bgChanged && (hasPhysicalInset || parseFloat(borderRadius) >= 2)) {
+          shouldPush = true;
+        }
+      }
+
+      if (shouldPush) {
+        const insetPx = prevRect
+          ? {
+              top: Math.max(0, Math.round(rect.top - prevRect.top)),
+              right: Math.max(0, Math.round(prevRect.right - rect.right)),
+              bottom: Math.max(0, Math.round(prevRect.bottom - rect.bottom)),
+              left: Math.max(0, Math.round(rect.left - prevRect.left)),
+            }
+          : { top: 0, right: 0, bottom: 0, left: 0 };
+
+        const layer = {
+          depth: layers.length,
+          source: 'element',
+          tag: el.tagName ? el.tagName.toLowerCase() : 'div',
+          padding,
+          borderRadius,
+          backgroundColor: bg,
+          border,
+          ...(hasOutline ? { outline } : {}),
+          boxShadow,
+          backdropFilter,
+          ...(layers.length > 0 ? { insetPx } : {}),
+        };
+        layers.push(layer);
+        prevLayer = layer;
+        prevRect = rect;
+
+        // 检查同一元素上是否带有 inset box-shadow 形成视觉双层描边环
+        if (hasShadow && /\binset\b/i.test(boxShadow) && (hasBorder || !/^\s*inset\b/i.test(boxShadow))) {
+          layers.push({
+            depth: layers.length,
+            source: 'inset-shadow',
+            tag: layer.tag,
+            padding: '0px',
+            borderRadius,
+            backgroundColor: 'rgba(0, 0, 0, 0)',
+            border: 'none',
+            boxShadow,
+            backdropFilter: 'none',
+          });
+        }
+      }
+    }
+
+    // 检查该节点的 ::before / ::after 伪元素是否承担独立视觉装饰框
+    for (const pseudo of ['::before', '::after']) {
+      let pcs = null;
+      try {
+        pcs = readStyle(el, pseudo);
+      } catch {
+        pcs = null;
+      }
+      if (!pcs) continue;
+      const content = pcs.content;
+      if (!content || content === 'none' || content === 'normal') continue;
+      if (pcs.display === 'none' || pcs.visibility === 'hidden' || parseFloat(pcs.opacity || '1') < 0.05) continue;
+      const pw = parseFloat(pcs.width || '0');
+      const ph = parseFloat(pcs.height || '0');
+      if (rootRect.width > 0 && (pw < rootRect.width * 0.55 || ph < rootRect.height * 0.55)) continue;
+
+      const pBg = pcs.backgroundColor || 'rgba(0, 0, 0, 0)';
+      const pBorder = getVisibleBorder(pcs);
+      const pShadow = pcs.boxShadow && pcs.boxShadow !== 'none' ? pcs.boxShadow : 'none';
+      const pBackdrop = pcs.backdropFilter && pcs.backdropFilter !== 'none' ? pcs.backdropFilter : 'none';
+      if (!isTransparent(pBg) || pBorder !== 'none' || pShadow !== 'none' || pBackdrop !== 'none') {
+        layers.push({
+          depth: layers.length,
+          source: pseudo,
+          tag: el.tagName ? el.tagName.toLowerCase() : 'div',
+          padding: pcs.padding || '0px',
+          borderRadius: pcs.borderRadius || '0px',
+          backgroundColor: pBg,
+          border: pBorder,
+          boxShadow: pShadow,
+          backdropFilter: pBackdrop,
+        });
+      }
+    }
+  }
+
+  return layers;
+}
+
+/**
+ * 纯函数：按稳定 nodeKey 对齐 restSnap 与 hoverSnap 的子树样式，计算真实背景色变化 ΔE 与最佳变化节点。
+ * 支持 hover 态新出现的 ::before / ::after 伪元素（以透明背景作为 rest 基线），彻底避免数组下标错位。
+ */
+function diffHoverSubtreeSnapshots(restSnap, hoverSnap) {
+  if (!restSnap || !hoverSnap) return null;
+  const backdropRgb = parseCssColorToRgba(restSnap.opaqueBackdrop) || { r: 255, g: 255, b: 255, a: 1 };
+  const restMap = new Map();
+  for (let i = 0; i < (restSnap.entries || []).length; i++) {
+    const r = restSnap.entries[i];
+    if (!r) continue;
+    const key = r.nodeKey || `${r.role}:${r.pseudo || ''}:${r.childIdx != null ? r.childIdx : i}`;
+    restMap.set(key, r);
+  }
+
+  let bestCandidate = null;
+  for (let i = 0; i < (hoverSnap.entries || []).length; i++) {
+    const hNode = hoverSnap.entries[i];
+    if (!hNode) continue;
+    const key = hNode.nodeKey || `${hNode.role}:${hNode.pseudo || ''}:${hNode.childIdx != null ? hNode.childIdx : i}`;
+    let rNode = restMap.get(key);
+    // 若 ::before / ::after 仅在 hover 时出现（rest 态不可见），将 rest 基线视为透明背景
+    if (!rNode && (hNode.pseudo === '::before' || hNode.pseudo === '::after')) {
+      rNode = {
+        ...hNode,
+        backgroundColor: 'rgba(0, 0, 0, 0)',
+        borderColor: 'rgba(0, 0, 0, 0)',
+        borderWidth: '0px',
+        boxShadow: 'none',
+        opacity: '0',
+      };
+    }
+    if (!rNode) continue;
+
+    const rRgba = parseCssColorToRgba(rNode.backgroundColor);
+    const hRgba = parseCssColorToRgba(hNode.backgroundColor);
+    const rBlended = blendRgbaOverRgb(rRgba, backdropRgb);
+    const hBlended = blendRgbaOverRgb(hRgba, backdropRgb);
+    const bgDeltaE = computeColorDeltaE(rBlended, hBlended);
+
+    const borderChanged = rNode.borderColor !== hNode.borderColor || rNode.borderWidth !== hNode.borderWidth;
+    const shadowChanged = rNode.boxShadow !== hNode.boxShadow;
+    const hasVisibleBgChange = bgDeltaE >= 1.0 && hRgba && hRgba.a > 0.02;
+
+    if (hasVisibleBgChange || borderChanged || shadowChanged) {
+      const score = (hasVisibleBgChange ? bgDeltaE * 10 : 0) + (hNode.role === 'self' ? 5 : 0) + (borderChanged ? 2 : 0);
+      if (!bestCandidate || score > bestCandidate.score) {
+        bestCandidate = {
+          score,
+          changedNodeRole: hNode.role,
+          restBackgroundColor: `rgb(${rBlended.r}, ${rBlended.g}, ${rBlended.b})`,
+          backgroundColor: `rgb(${hBlended.r}, ${hBlended.g}, ${hBlended.b})`,
+          backgroundColorHex: rgbToHex(hBlended),
+          borderRadius:
+            hNode.borderRadius && hNode.borderRadius !== '0px'
+              ? hNode.borderRadius
+              : (restSnap.entries && restSnap.entries[0] && restSnap.entries[0].borderRadius) || '0px',
+          borderColor: hNode.borderColor,
+          boxShadow: hNode.boxShadow,
+          deltaE: bgDeltaE,
+        };
+      }
+    }
+  }
+
+  const selfHover = (hoverSnap.entries && hoverSnap.entries[0]) || {};
+  const selfRest = (restSnap.entries && restSnap.entries[0]) || {};
+  const titleColorChanged = restSnap.titleColor !== hoverSnap.titleColor;
+
+  return {
+    changedNodeRole: bestCandidate ? bestCandidate.changedNodeRole : 'none',
+    restBackgroundColor: bestCandidate ? bestCandidate.restBackgroundColor : restSnap.opaqueBackdrop,
+    backgroundColor: bestCandidate ? bestCandidate.backgroundColor : selfHover.backgroundColor || restSnap.opaqueBackdrop,
+    backgroundColorHex: bestCandidate
+      ? bestCandidate.backgroundColorHex
+      : rgbToHex(blendRgbaOverRgb(parseCssColorToRgba(selfHover.backgroundColor), backdropRgb)),
+    borderRadius: bestCandidate ? bestCandidate.borderRadius : selfHover.borderRadius || selfRest.borderRadius || '0px',
+    borderColor: bestCandidate ? bestCandidate.borderColor : selfHover.borderColor || 'rgba(0, 0, 0, 0)',
+    boxShadow: bestCandidate ? bestCandidate.boxShadow : selfHover.boxShadow || 'none',
+    titleColorChanged,
+    deltaE: bestCandidate ? bestCandidate.deltaE : 0,
+    color: selfHover.color || selfRest.color || '',
+    titleColor: hoverSnap.titleColor || restSnap.titleColor || '',
+  };
+}
+
+/**
+ * 通用真实指针子树差分探针：
+ * 通过真实 page.mouse.move(cx, cy) 悬停并等待 CSS 过渡稳定，对目标元素及其父/子/伪元素做全量样式差分，
+ * 返回真正变色的背景色 Hex、ΔE 色差、真实 borderRadius 及局部 rest/hover 截图路径。
+ */
+async function measureRealHoverDiff(page, selector, options = {}) {
+  const {
+    waitMs = 260,
+    screenshotRestPath = null,
+    screenshotHoverPath = null,
+    screenshotRestRel = null,
+    screenshotHoverRel = null,
+  } = options;
+
+  if (!page || !selector) return null;
+
+  const captureSubtreeSnapshot = async () =>
+    page
+      .evaluate((sel) => {
+        const el = document.querySelector(sel);
+        if (!el) return null;
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 4 || rect.height < 4) return null;
+
+        // 向上寻找最近的不透明背景色作为合成基线（避免 rgba(0,0,0,0) 误算 ΔE）
+        let opaqueBackdrop = 'rgb(255, 255, 255)';
+        let anc = el.parentElement;
+        while (anc && anc !== document.documentElement) {
+          const acs = getComputedStyle(anc);
+          const bg = acs.backgroundColor || '';
+          if (bg && bg !== 'transparent' && bg !== 'rgba(0, 0, 0, 0)') {
+            const m = bg.match(/^rgba\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*([\d.]+)\s*\)$/);
+            if (!m || parseFloat(m[1]) >= 0.85) {
+              opaqueBackdrop = bg;
+              break;
+            }
+          }
+          anc = anc.parentElement;
+        }
+
+        const readNode = (node, role, pseudo = null, nodeKey = role) => {
+          const cs = getComputedStyle(node, pseudo);
+          if (pseudo) {
+            const content = cs.content;
+            if (!content || content === 'none' || content === 'normal') return null;
+            if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') < 0.05) return null;
+          }
+          return {
+            nodeKey,
+            role,
+            pseudo: pseudo || null,
+            tag: node.tagName ? node.tagName.toLowerCase() : 'div',
+            backgroundColor: cs.backgroundColor,
+            color: cs.color,
+            borderColor: cs.borderTopColor,
+            borderWidth: cs.borderTopWidth,
+            borderRadius: cs.borderRadius,
+            boxShadow: cs.boxShadow,
+            transform: cs.transform,
+            opacity: cs.opacity,
+          };
+        };
+
+        const entries = [];
+        const pushWithPseudos = (node, role, keyPrefix) => {
+          if (!node || node.nodeType !== 1) return;
+          const base = readNode(node, role, null, keyPrefix);
+          if (base) entries.push(base);
+          const before = readNode(node, '::before', '::before', `${keyPrefix}::before`);
+          if (before) entries.push(before);
+          const after = readNode(node, '::after', '::after', `${keyPrefix}::after`);
+          if (after) entries.push(after);
+        };
+
+        pushWithPseudos(el, 'self', 'self');
+        if (el.parentElement && el.parentElement !== document.body) {
+          pushWithPseudos(el.parentElement, 'parent', 'parent');
+        }
+        const children = Array.from(el.querySelectorAll('*')).slice(0, 18);
+        for (let i = 0; i < children.length; i++) {
+          const ch = children[i];
+          const tag = ch.tagName.toLowerCase();
+          if (tag === 'svg' || tag === 'path' || tag === 'g' || tag === 'script' || tag === 'style') continue;
+          const cr = ch.getBoundingClientRect();
+          if (cr.width < 4 || cr.height < 4) continue;
+          const snap = readNode(ch, 'child', null, `child:${i}`);
+          if (snap) entries.push({ ...snap, childIdx: i });
+        }
+
+        const titleEl = el.querySelector('h1, h2, h3, h4, strong, p, span');
+        const titleColor = titleEl ? getComputedStyle(titleEl).color : getComputedStyle(el).color;
+
+        return {
+          rect: {
+            x: Math.round(rect.x),
+            y: Math.round(rect.y),
+            width: Math.round(rect.width),
+            height: Math.round(rect.height),
+            cx: Math.round(rect.left + rect.width / 2),
+            cy: Math.round(rect.top + rect.height / 2),
+          },
+          opaqueBackdrop,
+          titleColor,
+          entries,
+        };
+      }, selector)
+      .catch(() => null);
+
+  const restSnap = await captureSubtreeSnapshot();
+  if (!restSnap) return null;
+
+  let savedRestRel = null;
+  if (screenshotRestPath) {
+    const saved = await takeClippedScreenshot(page, restSnap.rect, screenshotRestPath, 4);
+    if (saved) savedRestRel = screenshotRestRel;
+  }
+
+  // 执行真实鼠标移动悬停并等待过渡稳定
+  await page.mouse.move(restSnap.rect.cx, restSnap.rect.cy, { steps: 4 });
+  await page.waitForTimeout(waitMs);
+
+  const hoverSnap = await captureSubtreeSnapshot();
+  if (!hoverSnap) return null;
+
+  let savedHoverRel = null;
+  if (screenshotHoverPath) {
+    const saved = await takeClippedScreenshot(page, hoverSnap.rect, screenshotHoverPath, 4);
+    if (saved) savedHoverRel = screenshotHoverRel;
+  }
+
+  const diff = diffHoverSubtreeSnapshots(restSnap, hoverSnap);
+  if (!diff) return null;
+
+  return {
+    method: 'real-mouse-move',
+    ...(savedRestRel ? { screenshotRest: savedRestRel } : {}),
+    ...(savedHoverRel ? { screenshotHover: savedHoverRel } : {}),
+    ...diff,
+  };
+}
+
+/**
+ * 通用状态迁移动效探针：
+ * 在不禁用动画的前提下，触发 enter（关→开）、switch（横向切换如 Products→Solutions）与 exit（开→关），
+ * 通过 transitionrun/animationstart + document.getAnimations({ subtree: true }) + 逐帧几何监测抓取真实动效参数。
+ */
+async function probeStateTransitions(page, triggers = []) {
+  if (!page || !Array.isArray(triggers) || triggers.length === 0) return null;
+
+  const findTriggerPos = async (label) =>
+    page
+      .evaluate((targetLabel) => {
+        const header = document.querySelector('header, [role="banner"]');
+        if (!header) return null;
+        const hRect = header.getBoundingClientRect();
+        const el = Array.from(header.querySelectorAll('a, button')).find((c) => {
+          const cs = getComputedStyle(c);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) return false;
+          const r = c.getBoundingClientRect();
+          if (r.top > hRect.bottom + 10) return false;
+          return (c.textContent || '').replace(/\s+/g, ' ').trim() === targetLabel;
+        });
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, headerBottom: hRect.bottom };
+      }, label)
+      .catch(() => null);
+
+  // 在页面内启动一次动画与几何帧录制
+  const startMotionRecorder = async (headerBottom, sampleLimitMs = 460) =>
+    page
+      .evaluate(({ hBottom, maxMs }) => {
+        const records = {
+          events: [],
+          animations: [],
+          frames: [],
+          done: false,
+        };
+        const seenAnim = new Set();
+        const onTrans = (e) => {
+          const el = e.target;
+          if (!el || el.nodeType !== 1) return;
+          const r = el.getBoundingClientRect();
+          if (r.top < hBottom - 80 && r.bottom < hBottom) return;
+          const cs = getComputedStyle(el);
+          records.events.push({
+            type: e.type,
+            property: e.propertyName || '',
+            durationMs: Math.round((parseFloat(e.elapsedTime) || 0) * 1000) || Math.round((parseFloat(cs.transitionDuration) || 0) * 1000),
+            easing: cs.transitionTimingFunction || 'ease',
+            tag: el.tagName.toLowerCase(),
+            width: Math.round(r.width),
+            height: Math.round(r.height),
+          });
+        };
+        const onAnim = (e) => {
+          const el = e.target;
+          if (!el || el.nodeType !== 1) return;
+          const cs = getComputedStyle(el);
+          records.events.push({
+            type: e.type,
+            property: e.animationName || 'animation',
+            durationMs: Math.round((parseFloat(cs.animationDuration) || 0) * 1000),
+            easing: cs.animationTimingFunction || 'ease',
+            tag: el.tagName.toLowerCase(),
+          });
+        };
+        document.addEventListener('transitionrun', onTrans, true);
+        document.addEventListener('transitionstart', onTrans, true);
+        document.addEventListener('animationstart', onAnim, true);
+
+        const startTs = performance.now();
+        const sample = () => {
+          if (records.done) return;
+          const anims = typeof document.getAnimations === 'function' ? document.getAnimations({ subtree: true }) : [];
+          for (const anim of anims) {
+            try {
+              const target = anim.effect && anim.effect.target;
+              if (!target || target.nodeType !== 1) continue;
+              const r = target.getBoundingClientRect();
+              if (r.top < hBottom - 80 && r.bottom < hBottom) continue;
+              const timing = anim.effect.getTiming ? anim.effect.getTiming() : {};
+              const kf = anim.effect.getKeyframes ? anim.effect.getKeyframes() : [];
+              const props = new Set();
+              if (anim.transitionProperty) props.add(anim.transitionProperty);
+              for (const f of kf) {
+                for (const k of Object.keys(f)) {
+                  if (!['offset', 'computedOffset', 'easing', 'composite'].includes(k)) {
+                    props.add(k);
+                  }
+                }
+              }
+              const key = `${target.tagName}|${Array.from(props).sort().join(',')}|${timing.duration}`;
+              if (!seenAnim.has(key)) {
+                seenAnim.add(key);
+                const transforms = kf.map((f) => f.transform).filter(Boolean);
+                records.animations.push({
+                  tag: target.tagName.toLowerCase(),
+                  properties: Array.from(props),
+                  durationMs: typeof timing.duration === 'number' ? Math.round(timing.duration) : 0,
+                  easing: timing.easing || 'ease',
+                  transforms,
+                  width: Math.round(r.width),
+                  height: Math.round(r.height),
+                });
+              }
+            } catch {
+              // ignore
+            }
+          }
+
+          // 采样当前位于 header 下方的最大可见浮层面板宽高
+          const candidates = Array.from(document.querySelectorAll('header div, nav div, [role="menu"], [data-state="open"]'));
+          let bestBox = null;
+          for (const el of candidates) {
+            const cs = getComputedStyle(el);
+            if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) continue;
+            const r = el.getBoundingClientRect();
+            if (r.top >= hBottom - 24 && r.width >= 200 && r.height >= 120 && r.width <= window.innerWidth && r.height < window.innerHeight * 0.85) {
+              if ((cs.boxShadow && cs.boxShadow !== 'none') || parseFloat(cs.borderRadius) >= 4) {
+                if (!bestBox || r.width * r.height > bestBox.width * bestBox.height) {
+                  bestBox = { width: Math.round(r.width), height: Math.round(r.height), x: Math.round(r.x), y: Math.round(r.y) };
+                }
+              }
+            }
+          }
+          if (bestBox) {
+            records.frames.push({ t: Math.round(performance.now() - startTs), ...bestBox });
+          }
+
+          if (performance.now() - startTs < maxMs) {
+            requestAnimationFrame(sample);
+          }
+        };
+        requestAnimationFrame(sample);
+
+        window.__mdssStopMotionRecorder = () => {
+          records.done = true;
+          document.removeEventListener('transitionrun', onTrans, true);
+          document.removeEventListener('transitionstart', onTrans, true);
+          document.removeEventListener('animationstart', onAnim, true);
+          return records;
+        };
+      }, { hBottom: headerBottom, maxMs: sampleLimitMs })
+      .catch(() => {});
+
+  const stopMotionRecorder = async () =>
+    page
+      .evaluate(() => {
+        if (typeof window.__mdssStopMotionRecorder === 'function') {
+          const out = window.__mdssStopMotionRecorder();
+          delete window.__mdssStopMotionRecorder;
+          return out;
+        }
+        return null;
+      })
+      .catch(() => null);
+
+  const summarizePhase = (rec) => {
+    if (!rec) return { detected: false, durationMs: 0, easing: 'ease', properties: [] };
+    const propSet = new Set();
+    let maxDur = 0;
+    let easing = 'ease';
+    for (const a of rec.animations || []) {
+      for (const p of a.properties || []) propSet.add(p);
+      if (a.durationMs > maxDur && a.durationMs <= 1200) {
+        maxDur = a.durationMs;
+        if (a.easing && a.easing !== 'linear') easing = a.easing;
+      }
+    }
+    for (const e of rec.events || []) {
+      if (e.property) propSet.add(e.property);
+      if (e.durationMs > maxDur && e.durationMs <= 1200) {
+        maxDur = e.durationMs;
+        if (e.easing && e.easing !== 'linear') easing = e.easing;
+      }
+    }
+    const properties = Array.from(propSet);
+    const detected = properties.length > 0 && maxDur > 0;
+    return {
+      detected,
+      durationMs: maxDur || 200,
+      easing,
+      properties,
+    };
+  };
+
+  try {
+    // 先确保所有菜单收起
+    await page.mouse.move(4, 4);
+    await page.keyboard.press('Escape').catch(() => {});
+    await page.waitForTimeout(260);
+
+    const t0 = triggers[0];
+    const pos0 = await findTriggerPos(t0.label);
+    if (!pos0) return null;
+
+    // 1. 探测 Enter（关 → 开）
+    await startMotionRecorder(pos0.headerBottom);
+    if (t0.triggerMode === 'click') {
+      await page.mouse.click(pos0.cx, pos0.cy);
+    } else {
+      await page.mouse.move(pos0.cx, pos0.cy);
+    }
+    await page.waitForTimeout(360);
+    const enterRec = await stopMotionRecorder();
+    const enterSummary = summarizePhase(enterRec);
+
+    // 2. 探测 Switch（横向切换，如 Products → Solutions）
+    let switchSummary = {
+      detected: false,
+      sharedViewportMorph: false,
+      morphProperties: [],
+      directionalSlide: false,
+      slideDistancePx: 24,
+      durationMs: 220,
+      easing: enterSummary.easing || 'cubic-bezier(0.19, 1, 0.22, 1)',
+    };
+
+    if (triggers.length >= 2) {
+      const t1 = triggers[1];
+      const pos1 = await findTriggerPos(t1.label);
+      if (pos1) {
+        await startMotionRecorder(pos1.headerBottom);
+        if (t1.triggerMode === 'click') {
+          await page.mouse.click(pos1.cx, pos1.cy);
+        } else {
+          await page.mouse.move(pos1.cx, pos1.cy, { steps: 6 });
+        }
+        await page.waitForTimeout(380);
+        const switchRec = await stopMotionRecorder();
+        const swBase = summarizePhase(switchRec);
+
+        const hasSizeProp = swBase.properties.some((p) => p === 'width' || p === 'height' || p === 'max-height' || p === 'max-width');
+        const uniqueWidths = new Set((switchRec && switchRec.frames ? switchRec.frames : []).map((f) => f.width));
+        const uniqueHeights = new Set((switchRec && switchRec.frames ? switchRec.frames : []).map((f) => f.height));
+        const hasFrameSizeMorph = uniqueWidths.size >= 3 || uniqueHeights.size >= 3;
+
+        const hasTransformAnim = swBase.properties.some((p) => p === 'transform' || p === 'translate');
+        let slideDist = 24;
+        for (const a of (switchRec && switchRec.animations) || []) {
+          for (const tr of a.transforms || []) {
+            const m = String(tr).match(/translateX\(\s*(-?[\d.]+)px/i);
+            if (m && Math.abs(parseFloat(m[1])) >= 4) {
+              slideDist = Math.round(Math.abs(parseFloat(m[1])));
+            }
+          }
+        }
+
+        const sharedViewportMorph = hasSizeProp || hasFrameSizeMorph || (uniqueWidths.size >= 2 && uniqueHeights.size >= 2);
+        const directionalSlide = hasTransformAnim;
+        switchSummary = {
+          detected: swBase.detected || sharedViewportMorph || directionalSlide,
+          sharedViewportMorph,
+          morphProperties: sharedViewportMorph ? ['width', 'height'] : [],
+          directionalSlide,
+          slideDistancePx: slideDist,
+          durationMs: swBase.durationMs || 220,
+          easing: swBase.easing || enterSummary.easing || 'cubic-bezier(0.19, 1, 0.22, 1)',
+        };
+      }
+    }
+
+    // 3. 探测 Exit（开 → 关，留足站点防抖延迟 + 退场动画窗口）
+    await startMotionRecorder(pos0.headerBottom, 580);
+    await page.mouse.move(4, 4);
+    if (t0.triggerMode === 'click') {
+      await page.keyboard.press('Escape').catch(() => {});
+    }
+    await page.waitForTimeout(520);
+    const exitRec = await stopMotionRecorder();
+    const exitSummary = summarizePhase(exitRec);
+
+    return {
+      enter: {
+        durationMs: enterSummary.durationMs,
+        easing: enterSummary.easing,
+        properties: enterSummary.properties.length > 0 ? enterSummary.properties : ['opacity', 'transform'],
+        from: { opacity: 0, transform: 'translateY(-4px) scale(0.98)' },
+        to: { opacity: 1, transform: 'translateY(0) scale(1)' },
+        detected: enterSummary.detected,
+      },
+      exit: {
+        durationMs: exitSummary.durationMs || 150,
+        easing: exitSummary.easing || 'ease-out',
+        properties: exitSummary.properties.length > 0 ? exitSummary.properties : ['opacity', 'transform'],
+        detected: exitSummary.detected,
+      },
+      switch: switchSummary,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 采集指定根元素下的规范化 DOM + 几何 + ComputedStyle 白名单树。
+ */
+async function captureElementDomTree(page, selector, options = {}) {
+  const { maxDepth = 5, maxNodes = 120 } = options;
+  return page
+    .evaluate(
+      ({ sel, maxD, maxN }) => {
+        const root = document.querySelector(sel);
+        if (!root) return null;
+        let count = 0;
+
+        function isVis(el) {
+          if (!el || el.nodeType !== 1) return false;
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) return false;
+          const r = el.getBoundingClientRect();
+          return r.width > 0.5 && r.height > 0.5;
+        }
+
+        function serialize(el, depth) {
+          if (!el || count >= maxN || depth > maxD) return null;
+          if (!isVis(el)) return null;
+          count++;
+          const cs = getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          const tag = el.tagName.toLowerCase();
+          const directText = Array.from(el.childNodes)
+            .filter((n) => n.nodeType === 3)
+            .map((n) => (n.nodeValue || '').replace(/\s+/g, ' ').trim())
+            .filter(Boolean)
+            .join(' ')
+            .slice(0, 80);
+
+          const node = {
+            tag,
+            ...(el.getAttribute('role') ? { role: el.getAttribute('role') } : {}),
+            ...(el.getAttribute('aria-label') ? { ariaLabel: el.getAttribute('aria-label').slice(0, 60) } : {}),
+            ...(directText ? { text: directText } : {}),
+            box: {
+              x: Math.round(r.x),
+              y: Math.round(r.y),
+              width: Math.round(r.width),
+              height: Math.round(r.height),
+            },
+            styles: {
+              display: cs.display,
+              ...(cs.display.includes('grid') ? { gridTemplateColumns: cs.gridTemplateColumns } : {}),
+              ...(cs.display.includes('flex') ? { flexDirection: cs.flexDirection } : {}),
+              ...(cs.gap && cs.gap !== 'normal' && cs.gap !== '0px' ? { gap: cs.gap } : {}),
+              padding: cs.padding,
+              border: cs.borderTopWidth !== '0px' ? `${cs.borderTopWidth} ${cs.borderTopStyle} ${cs.borderTopColor}` : 'none',
+              borderRadius: cs.borderRadius,
+              ...(cs.boxShadow && cs.boxShadow !== 'none' ? { boxShadow: cs.boxShadow } : {}),
+              backgroundColor: cs.backgroundColor,
+              color: cs.color,
+              fontFamily: cs.fontFamily,
+              fontSize: cs.fontSize,
+              fontWeight: cs.fontWeight,
+              lineHeight: cs.lineHeight,
+              ...(cs.letterSpacing && cs.letterSpacing !== 'normal' ? { letterSpacing: cs.letterSpacing } : {}),
+            },
+          };
+
+          if (tag === 'svg') {
+            node.isSvg = true;
+            return node;
+          }
+
+          const children = [];
+          for (const ch of Array.from(el.children)) {
+            if (count >= maxN) break;
+            const cTag = ch.tagName.toLowerCase();
+            if (cTag === 'script' || cTag === 'style' || cTag === 'noscript') continue;
+            const serialized = serialize(ch, depth + 1);
+            if (serialized) children.push(serialized);
+          }
+          if (children.length > 0) node.children = children;
+          return node;
+        }
+
+        return serialize(root, 0);
+      },
+      { sel: selector, maxD: maxDepth, maxN: maxNodes }
+    )
+    .catch(() => null);
+}
+
+/**
+ * 通用局部裁剪截图辅助（安全限制在页面视口/文档合法范围内）。
+ */
+async function takeClippedScreenshot(page, rect, outPath, padding = 0) {
+  if (!rect || !outPath) return null;
+  const vp = page.viewportSize() || { width: 1440, height: 900 };
+  const x = Math.max(0, Math.floor(rect.x - padding));
+  const y = Math.max(0, Math.floor(rect.y - padding));
+  const maxW = Math.max(1, vp.width - x);
+  const width = Math.min(maxW, Math.max(1, Math.ceil(rect.width + padding * 2)));
+  const height = Math.max(1, Math.min(Math.ceil(rect.height + padding * 2), 1800));
+  if (width < 4 || height < 4) return null;
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  await page.screenshot({ path: outPath, clip: { x, y, width, height } }).catch(() => {});
+  return fs.existsSync(outPath) ? { x, y, width, height } : null;
+}
+
+/**
+ * 通用 6 维全量审计节点采集器（自包含纯函数，可直接通过 toString() 在浏览器 page.evaluate 中执行）。
+ * 遍历目标容器内所有可见文本叶子节点与可见 SVG 节点，采集：
+ *   - 相对容器归一化坐标 relBox
+ *   - 到直接视觉父容器的四向净距 insets
+ *   - 有效合成文本色 colorHex、背景色、字号/字重/行高/真实渲染行数 lineCount
+ *   - 四向边框、圆角、阴影
+ *   - 自动识别同 Y 水平平级行组 siblingGroups[]（|Δy| <= 10px 且横向跨度 >= 容器宽度 40%）
+ */
+function extractFullAuditNodesInDom(containerEl, options = {}) {
+  if (!containerEl) return { auditNodes: [], siblingGroups: [], containerBox: null };
+  const cRect = containerEl.getBoundingClientRect();
+  if (!cRect || cRect.width < 4 || cRect.height < 4) {
+    return { auditNodes: [], siblingGroups: [], containerBox: null };
+  }
+
+  const maxNodes = options.maxNodes || 260;
+  const originX = cRect.left;
+  const originY = cRect.top;
+
+  let colorCanvasCtx = null;
+  const parseRgba = (str) => {
+    if (!str || typeof str !== 'string') return null;
+    const s = str.trim().toLowerCase();
+    if (s === 'transparent' || s === 'none') return { r: 0, g: 0, b: 0, a: 0 };
+    const m = s.match(/^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/);
+    if (!m) {
+      // 回退至 1x1 Canvas 由 Chromium 原生解析 CSS Color 4（oklch / oklab / color(srgb ...)）并保留真实 Alpha
+      try {
+        if (!colorCanvasCtx) {
+          const canvas = document.createElement('canvas');
+          canvas.width = 1;
+          canvas.height = 1;
+          colorCanvasCtx = canvas.getContext('2d', { willReadFrequently: true });
+        }
+        if (!colorCanvasCtx) return null;
+        colorCanvasCtx.clearRect(0, 0, 1, 1);
+        colorCanvasCtx.fillStyle = 'rgba(0, 0, 0, 0)';
+        colorCanvasCtx.fillStyle = s;
+        colorCanvasCtx.fillRect(0, 0, 1, 1);
+        const px = colorCanvasCtx.getImageData(0, 0, 1, 1).data;
+        return { r: px[0], g: px[1], b: px[2], a: px[3] / 255 };
+      } catch {
+        return null;
+      }
+    }
+    let a = 1;
+    if (m[4] !== undefined) {
+      a = m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+    }
+    return {
+      r: Math.max(0, Math.min(255, Math.round(parseFloat(m[1])))),
+      g: Math.max(0, Math.min(255, Math.round(parseFloat(m[2])))),
+      b: Math.max(0, Math.min(255, Math.round(parseFloat(m[3])))),
+      a: Number.isFinite(a) ? Math.max(0, Math.min(1, a)) : 1,
+    };
+  };
+
+  const toHex = (rgb) => {
+    if (!rgb) return null;
+    const h = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+    return `#${h(rgb.r)}${h(rgb.g)}${h(rgb.b)}`;
+  };
+
+  const blend = (fg, bg) => {
+    if (!fg) return bg;
+    const a = fg.a === undefined ? 1 : fg.a;
+    if (a >= 0.999) return { r: fg.r, g: fg.g, b: fg.b };
+    if (a <= 0.001) return bg;
+    return {
+      r: Math.round(fg.r * a + bg.r * (1 - a)),
+      g: Math.round(fg.g * a + bg.g * (1 - a)),
+      b: Math.round(fg.b * a + bg.b * (1 - a)),
+    };
+  };
+
+  const getOpaqueBackdrop = (el) => {
+    let cur = el;
+    let guard = 0;
+    while (cur && cur.nodeType === 1 && guard < 16) {
+      const bg = parseRgba(getComputedStyle(cur).backgroundColor);
+      if (bg && bg.a >= 0.95) return { r: bg.r, g: bg.g, b: bg.b };
+      cur = cur.parentElement;
+      guard++;
+    }
+    return { r: 255, g: 255, b: 255 };
+  };
+
+  const formatBorderSide = (cs, side) => {
+    const w = parseFloat(cs[`border${side}Width`] || '0');
+    const st = cs[`border${side}Style`] || 'none';
+    const col = cs[`border${side}Color`] || '';
+    const rgba = parseRgba(col);
+    if (w >= 0.5 && st !== 'none' && rgba && rgba.a > 0.02) {
+      return `${cs[`border${side}Width`]} ${st} ${col}`;
+    }
+    return 'none';
+  };
+
+  const isClippedHidden = (el) => {
+    let cur = el;
+    let guard = 0;
+    while (cur && cur !== containerEl && cur !== document.body && guard < 6) {
+      const ccs = getComputedStyle(cur);
+      const clipped =
+        ccs.overflow === 'hidden' ||
+        ccs.overflow === 'clip' ||
+        ccs.overflowY === 'hidden' ||
+        ccs.overflowY === 'clip' ||
+        (ccs.clip && ccs.clip !== 'auto') ||
+        (ccs.clipPath && ccs.clipPath !== 'none');
+      if (clipped) {
+        const cr = cur.getBoundingClientRect();
+        if (cr.width <= 1 || cr.height <= 1) return true;
+      }
+      cur = cur.parentElement;
+      guard++;
+    }
+    return false;
+  };
+
+  const isVisibleEl = (el, textNode = null) => {
+    if (!el || el.nodeType !== 1) return false;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') < 0.05) return false;
+    let ancestor = el.parentElement;
+    while (ancestor && ancestor !== document.body && ancestor !== document.documentElement) {
+      const acs = getComputedStyle(ancestor);
+      if (acs.display === 'none' || acs.visibility === 'hidden' || parseFloat(acs.opacity || '1') < 0.05) return false;
+      ancestor = ancestor.parentElement;
+    }
+    const r = el.getBoundingClientRect();
+    if (r.width > 0.5 && r.height > 0.5) return true;
+    // 兼容 height: 0 / line-height: 0 但 overflow: visible 的真实可见内联文本链接（如底栏 CTA）
+    if (isClippedHidden(el)) return false;
+    try {
+      const range = document.createRange();
+      range.selectNodeContents(textNode || el);
+      const tr = range.getBoundingClientRect();
+      return tr.width > 0.5 && tr.height > 0.5;
+    } catch {
+      return false;
+    }
+  };
+
+  const findVisualParent = (el) => {
+    let cur = el ? el.parentElement : null;
+    while (cur && cur !== containerEl && cur !== document.body) {
+      const tag = cur.tagName ? cur.tagName.toLowerCase() : '';
+      const cs = getComputedStyle(cur);
+      const bg = parseRgba(cs.backgroundColor);
+      const hasVisual =
+        tag === 'a' ||
+        tag === 'button' ||
+        (bg && bg.a > 0.05) ||
+        formatBorderSide(cs, 'Top') !== 'none' ||
+        formatBorderSide(cs, 'Right') !== 'none' ||
+        formatBorderSide(cs, 'Bottom') !== 'none' ||
+        formatBorderSide(cs, 'Left') !== 'none' ||
+        (cs.boxShadow && cs.boxShadow !== 'none');
+      if (hasVisual) return cur;
+      cur = cur.parentElement;
+    }
+    return containerEl;
+  };
+
+  const getBorderWithAncestorFallback = (el) => {
+    const cs = getComputedStyle(el);
+    let bTop = formatBorderSide(cs, 'Top');
+    let bRight = formatBorderSide(cs, 'Right');
+    let bBottom = formatBorderSide(cs, 'Bottom');
+    let bLeft = formatBorderSide(cs, 'Left');
+    const interactive = el.closest('a, button');
+    if (interactive && interactive !== el && containerEl.contains(interactive)) {
+      const ics = getComputedStyle(interactive);
+      if (bTop === 'none') bTop = formatBorderSide(ics, 'Top');
+      if (bRight === 'none') bRight = formatBorderSide(ics, 'Right');
+      if (bBottom === 'none') bBottom = formatBorderSide(ics, 'Bottom');
+      if (bLeft === 'none') bLeft = formatBorderSide(ics, 'Left');
+    }
+    return { borderTop: bTop, borderRight: bRight, borderBottom: bBottom, borderLeft: bLeft };
+  };
+
+  // 临时为纯文本叶子启用 pointer-events: auto，使受 clip-path 裁剪的重叠选中态文字层可被 elementFromPoint 精准判定真实绘制层
+  const pointerOverrides = new Map();
+  const leafWalker = document.createTreeWalker(containerEl, NodeFilter.SHOW_TEXT, null);
+  let leafNode;
+  while ((leafNode = leafWalker.nextNode())) {
+    const el = leafNode.parentElement;
+    if (!el || !String(leafNode.nodeValue || '').trim() || el.closest('script, style, svg, noscript') || pointerOverrides.has(el)) continue;
+    pointerOverrides.set(el, [el.style.getPropertyValue('pointer-events'), el.style.getPropertyPriority('pointer-events')]);
+    el.style.setProperty('pointer-events', 'auto', 'important');
+  }
+
+  const restorePointerOverrides = () => {
+    for (const [el, prev] of pointerOverrides) {
+      if (prev[0]) el.style.setProperty('pointer-events', prev[0], prev[1]);
+      else el.style.removeProperty('pointer-events');
+    }
+    pointerOverrides.clear();
+  };
+
+  try {
+  const auditNodes = [];
+  const processedEls = new Set();
+  const walker = document.createTreeWalker(containerEl, NodeFilter.SHOW_TEXT, null);
+  let tn;
+  while ((tn = walker.nextNode()) && auditNodes.length < maxNodes) {
+    const pe = tn.parentElement;
+    if (!pe || pe.closest('script, style, svg, noscript')) continue;
+    const rawText = (tn.nodeValue || '').replace(/\s+/g, ' ').trim();
+    if (!rawText) continue;
+    if (!isVisibleEl(pe, tn)) continue;
+
+    // 聚合同一纯文本叶子元素（避免 React 插值把一段文案拆成多个碎片 textNode）
+    const hasElementChildren = Array.from(pe.children || []).some((ch) => ch.tagName && ch.tagName.toLowerCase() !== 'br');
+    let text = rawText;
+    let targetRect = null;
+    let lineCount = 1;
+
+    if (!hasElementChildren) {
+      if (processedEls.has(pe)) continue;
+      processedEls.add(pe);
+      text = (pe.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!text) continue;
+      const range = document.createRange();
+      try {
+        range.selectNodeContents(pe);
+        const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0.5 && r.height > 0.5);
+        if (rects.length > 0) {
+          const lineYs = [];
+          for (const rr of rects) {
+            if (!lineYs.some((ly) => Math.abs(ly - rr.top) <= 3)) lineYs.push(rr.top);
+          }
+          lineCount = Math.max(1, lineYs.length);
+          targetRect = range.getBoundingClientRect();
+        }
+      } catch {
+        // fallback below
+      }
+    } else {
+      const range = document.createRange();
+      try {
+        range.selectNodeContents(tn);
+        const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0.5 && r.height > 0.5);
+        if (rects.length > 0) {
+          const lineYs = [];
+          for (const rr of rects) {
+            if (!lineYs.some((ly) => Math.abs(ly - rr.top) <= 3)) lineYs.push(rr.top);
+          }
+          lineCount = Math.max(1, lineYs.length);
+          targetRect = range.getBoundingClientRect();
+        }
+      } catch {
+        // fallback below
+      }
+    }
+
+    if (!targetRect || targetRect.width < 0.5 || targetRect.height < 0.5) {
+      targetRect = pe.getBoundingClientRect();
+    }
+    if (!targetRect || targetRect.width < 0.5 || targetRect.height < 0.5) continue;
+
+    // 若祖先带有 clip-path（如滑动高亮选中的双层重叠文字），用 elementFromPoint 剔除被裁切遮蔽的文字层
+    const cx = targetRect.left + targetRect.width / 2;
+    const cy = targetRect.top + targetRect.height / 2;
+    let clippedAncestor = pe;
+    let hasClipPath = false;
+    while (clippedAncestor && clippedAncestor !== containerEl) {
+      const clipping = getComputedStyle(clippedAncestor).clipPath;
+      if (clipping && clipping !== 'none') {
+        hasClipPath = true;
+        break;
+      }
+      clippedAncestor = clippedAncestor.parentElement;
+    }
+    if (hasClipPath && typeof document.elementFromPoint === 'function' && cx >= 0 && cx < window.innerWidth && cy >= 0 && cy < window.innerHeight) {
+      const painted = document.elementFromPoint(cx, cy);
+      if (painted && painted !== pe && !pe.contains(painted) && !(painted.contains(pe) && pe.getBoundingClientRect().height <= 0.5)) {
+        continue;
+      }
+    }
+
+    const cs = getComputedStyle(pe);
+    const backdrop = getOpaqueBackdrop(pe);
+    const fgRgba = parseRgba(cs.color);
+    const blendedFg = blend(fgRgba, backdrop);
+    const colorHex = toHex(blendedFg) || '#000000';
+    const vp = findVisualParent(pe);
+    const vpRect = vp ? vp.getBoundingClientRect() : cRect;
+    const borders = getBorderWithAncestorFallback(pe);
+
+    // 推断基础语义角色
+    let role = 'text';
+    if (pe.closest('[data-slot="submenu-footer"]')) {
+      role = 'footer-link';
+    } else if (pe.closest('header nav, [role="banner"] nav')) {
+      role = 'nav-trigger';
+    } else if (pe.closest('[data-slot="header-actions"]')) {
+      role = 'action';
+    } else if (pe.closest('h1, h2, h3, h4, h5, h6')) {
+      role = 'group-heading';
+    }
+
+    auditNodes.push({
+      kind: 'text',
+      text,
+      role,
+      relBox: {
+        x: Math.round(targetRect.left - originX),
+        y: Math.round(targetRect.top - originY),
+        w: Math.round(targetRect.width),
+        h: Math.round(targetRect.height),
+      },
+      insets: {
+        top: Math.max(0, Math.round(targetRect.top - vpRect.top)),
+        right: Math.max(0, Math.round(vpRect.right - targetRect.right)),
+        bottom: Math.max(0, Math.round(vpRect.bottom - targetRect.bottom)),
+        left: Math.max(0, Math.round(targetRect.left - vpRect.left)),
+      },
+      styles: {
+        color: cs.color,
+        colorHex,
+        backgroundColor: cs.backgroundColor,
+        fontSize: cs.fontSize,
+        fontWeight: cs.fontWeight,
+        lineHeight: cs.lineHeight,
+        lineCount,
+        borderTop: borders.borderTop,
+        borderRight: borders.borderRight,
+        borderBottom: borders.borderBottom,
+        borderLeft: borders.borderLeft,
+        borderRadius: cs.borderRadius,
+        boxShadow: cs.boxShadow && cs.boxShadow !== 'none' ? cs.boxShadow : 'none',
+      },
+      _elRef: pe,
+    });
+  }
+
+  // 采集可见 SVG 图标节点
+  const svgs = Array.from(containerEl.querySelectorAll('svg'));
+  for (const svg of svgs) {
+    if (auditNodes.length >= maxNodes + 60) break;
+    if (!isVisibleEl(svg)) continue;
+    const sr = svg.getBoundingClientRect();
+    const cs = getComputedStyle(svg);
+    const backdrop = getOpaqueBackdrop(svg);
+    const fgRgba = parseRgba(cs.color);
+    const colorHex = toHex(blend(fgRgba, backdrop)) || '#000000';
+    const vp = findVisualParent(svg);
+    const vpRect = vp ? vp.getBoundingClientRect() : cRect;
+    auditNodes.push({
+      kind: 'svg',
+      text: (svg.getAttribute('aria-label') || '').trim(),
+      role: 'icon',
+      relBox: {
+        x: Math.round(sr.left - originX),
+        y: Math.round(sr.top - originY),
+        w: Math.round(sr.width),
+        h: Math.round(sr.height),
+      },
+      insets: {
+        top: Math.max(0, Math.round(sr.top - vpRect.top)),
+        right: Math.max(0, Math.round(vpRect.right - sr.right)),
+        bottom: Math.max(0, Math.round(vpRect.bottom - sr.bottom)),
+        left: Math.max(0, Math.round(sr.left - vpRect.left)),
+      },
+      styles: {
+        color: cs.color,
+        colorHex,
+        backgroundColor: cs.backgroundColor,
+        fontSize: cs.fontSize,
+        fontWeight: cs.fontWeight,
+        lineHeight: cs.lineHeight,
+        lineCount: 1,
+        borderTop: 'none',
+        borderRight: 'none',
+        borderBottom: 'none',
+        borderLeft: 'none',
+        borderRadius: cs.borderRadius,
+        boxShadow: 'none',
+      },
+    });
+  }
+
+  // 同文本同坐标（|Δx| <= 2 && |Δy| <= 2）的重叠文字层去重：仅保留最后绘制层
+  for (let i = auditNodes.length - 1; i >= 0; i--) {
+    const later = auditNodes[i];
+    if (later.kind !== 'text') continue;
+    for (let j = i - 1; j >= 0; j--) {
+      const earlier = auditNodes[j];
+      if (
+        earlier.kind === 'text' &&
+        earlier.text === later.text &&
+        Math.abs(earlier.relBox.x - later.relBox.x) <= 2 &&
+        Math.abs(earlier.relBox.y - later.relBox.y) <= 2
+      ) {
+        auditNodes.splice(j, 1);
+        i--;
+      }
+    }
+  }
+
+  // 自动识别同 Y 水平平级行组（|Δy| <= 10px 且横向跨度 >= 容器宽度 40%，至少 3 项单行短文本）
+  const rowCandidates = auditNodes.filter(
+    (n) => n.kind === 'text' && n.text.length <= 42 && n.styles.lineCount === 1
+  );
+  const rowClusters = [];
+  for (const node of rowCandidates) {
+    const cy = node.relBox.y + node.relBox.h / 2;
+    let group = rowClusters.find((g) => Math.abs(g.centerY - cy) <= 10);
+    if (!group) {
+      group = { centerY: cy, nodes: [] };
+      rowClusters.push(group);
+    }
+    group.nodes.push(node);
+  }
+
+  const detectTopDividerForNodes = (nodes) => {
+    const els = nodes.map((n) => n._elRef).filter(Boolean);
+    if (els.length < 2) return false;
+    // 寻找这些节点的最小公共祖先（不超过 containerEl）
+    const getAncs = (el) => {
+      const arr = [];
+      let cur = el;
+      while (cur && cur !== document.body) {
+        arr.push(cur);
+        if (cur === containerEl) break;
+        cur = cur.parentElement;
+      }
+      return arr;
+    };
+    let common = getAncs(els[0]);
+    for (let i = 1; i < els.length; i++) {
+      const set = new Set(getAncs(els[i]));
+      common = common.filter((a) => set.has(a));
+    }
+    const groupTop = Math.min(...nodes.map((n) => originY + n.relBox.y));
+    // 1. 检查公共祖先自身（非 containerEl）是否带 borderTop
+    for (const anc of common) {
+      if (anc === containerEl) break;
+      const acs = getComputedStyle(anc);
+      if (formatBorderSide(acs, 'Top') !== 'none') return true;
+      // 检查紧邻的前一个兄弟元素是否有 borderBottom 或是一条独立细横线
+      const prev = anc.previousElementSibling;
+      if (prev) {
+        const pcs = getComputedStyle(prev);
+        if (formatBorderSide(pcs, 'Bottom') !== 'none') return true;
+        const pr = prev.getBoundingClientRect();
+        if (pr.height > 0 && pr.height <= 3 && pr.width >= cRect.width * 0.4) return true;
+      }
+    }
+    // 2. 检查容器内是否有紧贴在该行组上方 36px 内的可见横向分割线或带 borderBottom 的主体块
+    const allEls = Array.from(containerEl.querySelectorAll('div, hr, ul, section'));
+    for (const el of allEls) {
+      if (el === containerEl) continue;
+      const er = el.getBoundingClientRect();
+      if (er.width < cRect.width * 0.45) continue;
+      const ecs = getComputedStyle(el);
+      const distBottom = groupTop - er.bottom;
+      if (distBottom >= -4 && distBottom <= 36) {
+        if (formatBorderSide(ecs, 'Bottom') !== 'none') return true;
+        if (er.height > 0 && er.height <= 3 && parseRgba(ecs.backgroundColor)?.a > 0.05) return true;
+      }
+      const distTop = groupTop - er.top;
+      if (distTop >= 0 && distTop <= 28 && er.bottom > groupTop) {
+        if (formatBorderSide(ecs, 'Top') !== 'none') return true;
+      }
+    }
+    return false;
+  };
+
+  const getCommonAncestorInContainer = (nodes) => {
+    const els = nodes.map((n) => n._elRef).filter(Boolean);
+    if (els.length < 2) return containerEl;
+    const getAncs = (el) => {
+      const arr = [];
+      let cur = el;
+      while (cur && cur !== document.body) {
+        arr.push(cur);
+        if (cur === containerEl) break;
+        cur = cur.parentElement;
+      }
+      return arr;
+    };
+    let common = getAncs(els[0]);
+    for (let i = 1; i < els.length; i++) {
+      const set = new Set(getAncs(els[i]));
+      common = common.filter((a) => set.has(a));
+    }
+    return common[0] || containerEl;
+  };
+
+  const siblingGroups = [];
+  for (const g of rowClusters) {
+    if (g.nodes.length < 3) continue;
+    const sorted = g.nodes.slice().sort((a, b) => a.relBox.x - b.relBox.x);
+    const minX = sorted[0].relBox.x;
+    const maxRight = Math.max(...sorted.map((n) => n.relBox.x + n.relBox.w));
+    const spanWidth = Math.max(0, maxRight - minX);
+    const spanRatio = cRect.width > 0 ? Number((spanWidth / cRect.width).toFixed(3)) : 0;
+    if (spanRatio >= 0.4) {
+      // 过滤多列网格中偶然同 Y 的普通行：真正的水平平级行组，其最小公共祖先内的文本节点应主要属于该行（占比 >= 0.65）
+      const commonAnc = getCommonAncestorInContainer(sorted);
+      const ancTextNodesCount = auditNodes.filter(
+        (n) => n.kind === 'text' && n._elRef && commonAnc.contains(n._elRef)
+      ).length;
+      if (ancTextNodesCount > 0 && sorted.length / ancTextNodesCount < 0.65) {
+        continue;
+      }
+
+      const avgY = Math.round(sorted.reduce((s, n) => s + n.relBox.y, 0) / sorted.length);
+      siblingGroups.push({
+        y: avgY,
+        spanWidth,
+        spanRatio,
+        hasTopDivider: detectTopDividerForNodes(sorted),
+        items: sorted.map((n) => ({
+          text: n.text,
+          x: n.relBox.x,
+          y: n.relBox.y,
+          w: n.relBox.w,
+          h: n.relBox.h,
+          colorHex: n.styles.colorHex,
+        })),
+      });
+    }
+  }
+  siblingGroups.sort((a, b) => a.y - b.y);
+
+  // 清除临时 DOM 引用属性
+  const cleanNodes = auditNodes.map((n) => {
+    const copy = { ...n };
+    delete copy._elRef;
+    return copy;
+  });
+
+  return {
+    auditNodes: cleanNodes,
+    siblingGroups,
+    containerBox: {
+      x: Math.round(cRect.left),
+      y: Math.round(cRect.top),
+      width: Math.round(cRect.width),
+      height: Math.round(cRect.height),
+    },
+  };
+  } finally {
+    restorePointerOverrides();
+  }
+}
+
+/**
+ * 在 Playwright Page 中对指定容器执行全量 6 维审计节点采集。
+ */
+async function captureFullAuditNodes(page, containerSelector, options = {}) {
+  return page
+    .evaluate(
+      ({ sel, opts, fnSrc }) => {
+        const el = document.querySelector(sel);
+        if (!el) return { auditNodes: [], siblingGroups: [], containerBox: null };
+        const fn = new Function(`return (${fnSrc});`)();
+        return fn(el, opts || {});
+      },
+      { sel: containerSelector, opts: options, fnSrc: extractFullAuditNodesInDom.toString() }
+    )
+    .catch(() => ({ auditNodes: [], siblingGroups: [], containerBox: null }));
+}
+
+/**
+ * 依据实测 hex 颜色与产品主色/前景色/次级色，判定语义色角色（primary / foreground / muted）。
+ */
+function classifyColorRole(colorHex, palette = {}) {
+  const rgb = parseCssColorToRgba(colorHex);
+  if (!rgb) return 'foreground';
+  const r = rgb.r / 255;
+  const g = rgb.g / 255;
+  const b = rgb.b / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+  const l = (max + min) / 2;
+  const s = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
+
+  // 1. 高饱和彩色或接近品牌主色 -> primary
+  if (palette.primaryHex) {
+    const dPrimary = computeColorDeltaE(colorHex, palette.primaryHex);
+    if (dPrimary <= 22 && s >= 0.35) return 'primary';
+  }
+  if (s >= 0.48 && l >= 0.25 && l <= 0.72) return 'primary';
+
+  // 2. 与标题深色对比，若明显偏浅灰则判定为 muted
+  const fgRef = palette.foregroundHex || '#262626';
+  const dFg = computeColorDeltaE(colorHex, fgRef);
+  if (dFg >= 16 && l >= 0.32) return 'muted';
+  if (l >= 0.36 && s < 0.25) return 'muted';
+
+  return 'foreground';
+}
+
+/**
+ * 通用 Component / Block Snapshot 采集器（适用于任意选择器对应的区块或组件）。
+ */
+async function captureComponentSnapshot(page, context, config) {
+  const {
+    id,
+    kind = 'section',
+    selector,
+    sourceUrl = '',
+    viewport = { width: 1440, height: 900, deviceScaleFactor: 1 },
+    snapshotsDir = null,
+    fontAudit = null,
+    scrollIntoView = false,
+  } = config;
+
+  const box = await page
+    .evaluate(
+      ({ sel, doScroll }) => {
+        const el = document.querySelector(sel);
+        if (!el) return null;
+        if (doScroll) el.scrollIntoView({ behavior: 'instant', block: 'start' });
+        const r = el.getBoundingClientRect();
+        if (r.width < 10 || r.height < 10) return null;
+        return {
+          x: Math.round(r.x),
+          y: Math.round(r.y),
+          width: Math.round(r.width),
+          height: Math.round(r.height),
+        };
+      },
+      { sel: selector, doScroll: scrollIntoView }
+    )
+    .catch(() => null);
+
+  if (!box) return null;
+  if (scrollIntoView) await page.waitForTimeout(180);
+
+  // 重新获取滚动后的视口内坐标
+  const finalBox = await page
+    .evaluate((sel) => {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.round(r.x)),
+        y: Math.max(0, Math.round(r.y)),
+        width: Math.round(r.width),
+        height: Math.round(r.height),
+      };
+    }, selector)
+    .catch(() => box);
+
+  const dom = await captureElementDomTree(page, selector, { maxDepth: 5, maxNodes: 100 });
+  const fullAudit = await captureFullAuditNodes(page, selector, { maxNodes: 240 });
+  let screenshotRel = null;
+  if (snapshotsDir && finalBox) {
+    const outPath = path.join(snapshotsDir, id, 'rest.png');
+    const saved = await takeClippedScreenshot(page, finalBox, outPath, 0);
+    if (saved) screenshotRel = `source/snapshots/${id}/rest.png`;
+  }
+
+  return {
+    schemaVersion: '1.0.0',
+    id,
+    kind,
+    sourceUrl,
+    capturedAt: new Date().toISOString(),
+    viewport,
+    svgRefs: [],
+    ...(fontAudit ? { fontAudit } : {}),
+    states: {
+      rest: {
+        ...(screenshotRel ? { screenshot: screenshotRel } : {}),
+        trigger: { action: 'rest' },
+        boundingBox: finalBox || box,
+        ...(dom ? { dom } : {}),
+        ...(fullAudit && fullAudit.auditNodes && fullAudit.auditNodes.length > 0 ? { auditNodes: fullAudit.auditNodes } : {}),
+        ...(fullAudit && fullAudit.siblingGroups && fullAudit.siblingGroups.length > 0 ? { siblingGroups: fullAudit.siblingGroups } : {}),
+      },
+    },
+    slots: {},
+  };
+}
+
+/**
+ * 采集 AppShell 完整渲染态快照（rest 含容器/触发器/右侧动作区 + 每个下拉菜单 open:<trigger> 态）。
+ */
+async function captureAppShellSnapshot(page, context, cdp, options = {}) {
+  const {
+    sourceUrl = '',
+    viewport = { width: 1440, height: 900, deviceScaleFactor: 1 },
+    snapshotsDir = null,
+    svgRegistry = new Map(),
+    fontAudit = null,
+    navSubmenus = [],
+    headerNavItems = [],
+    palette = {},
+  } = options;
+
+  // 确保页面位于顶部
+  await page.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+  await page.waitForTimeout(150);
+
+  // 1. 采集 header rest 态几何、内部容器、导航触发器图标、右侧动作区
+  const restExtract = await page
+    .evaluate(async (navLabels) => {
+      const header = document.querySelector('header, [role="banner"]');
+      if (!header) return null;
+      const hRect = header.getBoundingClientRect();
+      if (hRect.width < 200 || hRect.height < 24) return null;
+      const hCs = getComputedStyle(header);
+
+      const isVis = (el) => {
+        if (!el || el.nodeType !== 1) return false;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 4 && r.height > 4;
+      };
+
+      const spriteCache = (window.__mdssSpriteCache = window.__mdssSpriteCache || new Map());
+      async function fetchSpriteDoc(spriteUrl) {
+        const absUrl = new URL(spriteUrl, window.location.href).href;
+        if (spriteCache.has(absUrl)) return spriteCache.get(absUrl);
+        try {
+          const resp = await fetch(absUrl, { credentials: 'same-origin' });
+          if (!resp.ok) {
+            spriteCache.set(absUrl, null);
+            return null;
+          }
+          const txt = await resp.text();
+          const parsed = new DOMParser().parseFromString(txt, 'image/svg+xml');
+          spriteCache.set(absUrl, parsed);
+          return parsed;
+        } catch {
+          spriteCache.set(absUrl, null);
+          return null;
+        }
+      }
+
+      async function serializeSvgInPage(origSvg) {
+        if (!origSvg) return null;
+        const clone = origSvg.cloneNode(true);
+        const origNodes = [origSvg, ...origSvg.querySelectorAll('*')];
+        const cloneNodes = [clone, ...clone.querySelectorAll('*')];
+        const toRemove = [];
+        for (let i = 1; i < origNodes.length; i++) {
+          const o = origNodes[i];
+          const c = cloneNodes[i];
+          if (!o || !c) continue;
+          const cs = getComputedStyle(o);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) {
+            toRemove.push(c);
+            continue;
+          }
+          c.removeAttribute('class');
+          c.removeAttribute('style');
+        }
+        for (const n of toRemove) {
+          if (n.parentNode) n.parentNode.removeChild(n);
+        }
+
+        // 内联解析同页与外部 SVG Sprite 的 <use href="...">
+        const useNodes = Array.from(clone.querySelectorAll('use'));
+        for (const useEl of useNodes) {
+          const href = useEl.getAttribute('href') || useEl.getAttribute('xlink:href') || '';
+          if (!href) continue;
+          let targetSym = null;
+          if (href.startsWith('#')) {
+            targetSym = document.getElementById(href.slice(1));
+          } else if (href.includes('#')) {
+            const hashIdx = href.indexOf('#');
+            const spriteUrl = href.slice(0, hashIdx);
+            const symId = href.slice(hashIdx + 1);
+            const spriteDoc = await fetchSpriteDoc(spriteUrl);
+            if (spriteDoc && symId) {
+              targetSym = spriteDoc.getElementById(symId);
+            }
+          }
+          if (targetSym) {
+            const symVb = targetSym.getAttribute('viewBox');
+            if (symVb && !clone.getAttribute('viewBox')) {
+              clone.setAttribute('viewBox', symVb);
+            }
+            const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+            for (const attr of ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin']) {
+              const v = targetSym.getAttribute(attr) || useEl.getAttribute(attr);
+              if (v) g.setAttribute(attr, v);
+            }
+            const tag = targetSym.tagName ? targetSym.tagName.toLowerCase() : '';
+            if (tag === 'symbol' || tag === 'svg') {
+              Array.from(targetSym.childNodes).forEach((child) => {
+                g.appendChild(document.importNode(child, true));
+              });
+            } else {
+              const symClone = document.importNode(targetSym, true);
+              if (symClone.removeAttribute) symClone.removeAttribute('id');
+              g.appendChild(symClone);
+            }
+            if (useEl.parentNode) useEl.parentNode.replaceChild(g, useEl);
+          }
+        }
+
+        // 保留根 <svg> 来自 CSS/Tailwind 的关键描边与填充属性，防止移除 class 后退化为实心黑块
+        const rootCs = getComputedStyle(origSvg);
+        if (!clone.getAttribute('fill') && rootCs.fill === 'none') {
+          clone.setAttribute('fill', 'none');
+        }
+        if (!clone.getAttribute('stroke') && rootCs.stroke && rootCs.stroke !== 'none' && rootCs.stroke !== 'rgba(0, 0, 0, 0)') {
+          clone.setAttribute('stroke', rootCs.stroke === rootCs.color ? 'currentColor' : rootCs.stroke);
+          if (!clone.getAttribute('stroke-width') && rootCs.strokeWidth) {
+            clone.setAttribute('stroke-width', rootCs.strokeWidth);
+          }
+          if (!clone.getAttribute('stroke-linecap') && rootCs.strokeLinecap && rootCs.strokeLinecap !== 'butt') {
+            clone.setAttribute('stroke-linecap', rootCs.strokeLinecap);
+          }
+          if (!clone.getAttribute('stroke-linejoin') && rootCs.strokeLinejoin && rootCs.strokeLinejoin !== 'miter') {
+            clone.setAttribute('stroke-linejoin', rootCs.strokeLinejoin);
+          }
+        }
+
+        const r = origSvg.getBoundingClientRect();
+        clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        const w = Math.max(8, Math.round(r.width) || 16);
+        const h = Math.max(8, Math.round(r.height) || 16);
+        if (!clone.getAttribute('viewBox')) {
+          clone.setAttribute('viewBox', `0 0 ${w} ${h}`);
+        }
+        clone.setAttribute('width', String(w));
+        clone.setAttribute('height', String(h));
+        clone.removeAttribute('class');
+        clone.removeAttribute('style');
+        return { html: clone.outerHTML, width: w, height: h };
+      }
+
+      // 寻找内部内容容器（带 max-width 或水平 padding 的直接/次级包裹层）
+      let containerInfo = {
+        maxWidth: hCs.maxWidth && hCs.maxWidth !== 'none' ? hCs.maxWidth : `${Math.round(hRect.width)}px`,
+        height: `${Math.round(hRect.height)}px`,
+        paddingX: hCs.paddingLeft || '24px',
+        backgroundColor: hCs.backgroundColor,
+        borderBottom:
+          parseFloat(hCs.borderBottomWidth) > 0
+            ? `${hCs.borderBottomWidth} ${hCs.borderBottomStyle} ${hCs.borderBottomColor}`
+            : 'none',
+      };
+      const containerCandidates = Array.from(header.querySelectorAll(':scope > div, :scope > nav, :scope > div > div')).filter(isVis);
+      for (const el of containerCandidates) {
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        if (r.width >= hRect.width * 0.65 && r.height >= hRect.height * 0.5) {
+          const mw = cs.maxWidth && cs.maxWidth !== 'none' ? cs.maxWidth : null;
+          if (mw || parseFloat(cs.paddingLeft) >= 12) {
+            containerInfo = {
+              maxWidth: mw || `${Math.round(r.width)}px`,
+              height: `${Math.round(hRect.height)}px`,
+              paddingX: cs.paddingLeft || '24px',
+              backgroundColor: hCs.backgroundColor,
+              borderBottom: containerInfo.borderBottom,
+            };
+            break;
+          }
+        }
+      }
+
+      const navLabelSet = new Set((navLabels || []).map((s) => s.toLowerCase()));
+
+      // 辅助函数：精准读取元素内部首个可见文本节点父元素的排版样式（避免外层 button 与内层 span 字号不一致）
+      const getVisibleTextCs = (rootEl) => {
+        const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, null);
+        let tn;
+        while ((tn = walker.nextNode())) {
+          const pe = tn.parentElement;
+          if (!pe || pe.closest('script, style, svg, noscript')) continue;
+          const pcs = getComputedStyle(pe);
+          if (pcs.display === 'none' || pcs.visibility === 'hidden' || parseFloat(pcs.opacity) < 0.05) continue;
+          const s = (tn.nodeValue || '').replace(/\s+/g, ' ').trim();
+          if (s) return pcs;
+        }
+        return getComputedStyle(rootEl);
+      };
+
+      // 寻找代表性导航触发器（带下拉图标或首个主导航按钮）
+      let navTrigger = null;
+      const allHeaderControls = Array.from(header.querySelectorAll('a, button, [role="button"]')).filter((el) => {
+        if (!isVis(el)) return false;
+        const r = el.getBoundingClientRect();
+        return r.top >= hRect.top - 8 && r.bottom <= hRect.bottom + 8 && r.width >= 16 && r.height >= 16;
+      });
+
+      let navMaxRight = hRect.left + hRect.width * 0.45;
+      for (const el of allHeaderControls) {
+        const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (navLabelSet.has(txt.toLowerCase())) {
+          const r = el.getBoundingClientRect();
+          if (r.right > navMaxRight) navMaxRight = r.right;
+          if (!navTrigger && (el.querySelector('svg') || el.hasAttribute('aria-expanded') || el.getAttribute('aria-haspopup'))) {
+            el.setAttribute('data-mdss-nav-trigger-sample', '1');
+            const cs = getComputedStyle(el);
+            const textCs = getVisibleTextCs(el);
+            const svg = el.querySelector('svg');
+            navTrigger = {
+              label: txt,
+              hasIcon: Boolean(svg),
+              svg: svg ? await serializeSvgInPage(svg) : null,
+              restStyles: {
+                color: textCs.color || cs.color,
+                backgroundColor: cs.backgroundColor,
+                borderColor: cs.borderTopColor,
+                borderWidth: cs.borderTopWidth,
+                borderRadius: cs.borderRadius,
+                fontSize: textCs.fontSize || cs.fontSize,
+                lineHeight: textCs.lineHeight || cs.lineHeight,
+                fontWeight: textCs.fontWeight || cs.fontWeight,
+                padding: cs.padding,
+              },
+            };
+          }
+        }
+      }
+
+      // 提取顶栏右侧所有可见动作元素（Login / Contact sales / Search icon button / Start building 等）
+      const headerActions = [];
+      const seenActionKey = new Set();
+      let actionIdx = 0;
+      const rightStartX = Math.max(hRect.left + hRect.width * 0.55, navMaxRight + 8);
+      for (const el of allHeaderControls) {
+        const r = el.getBoundingClientRect();
+        if (r.left < rightStartX) continue;
+        // 避免把外层容器里的嵌套子按钮重复录入
+        if (el.parentElement && el.parentElement.closest('a, button, [role="button"]')) continue;
+        const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (navLabelSet.has(txt.toLowerCase())) continue;
+        const ariaLabel = (el.getAttribute('aria-label') || el.getAttribute('title') || '').trim();
+        const svg = el.querySelector('svg');
+        const key = `${txt.toLowerCase()}|${ariaLabel.toLowerCase()}|${Math.round(r.left / 10)}`;
+        if (seenActionKey.has(key)) continue;
+        seenActionKey.add(key);
+
+        const cs = getComputedStyle(el);
+        const textCs = getVisibleTextCs(el);
+        const isIconOnly = !txt && Boolean(svg);
+        if (!txt && !isIconOnly) continue;
+        if (txt.length > 36) continue;
+
+        const hasBorder = parseFloat(cs.borderTopWidth) >= 0.5 && cs.borderTopStyle !== 'none' && cs.borderTopColor !== 'rgba(0, 0, 0, 0)';
+        const bgNonTransparent = cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent';
+        let variant = 'ghost';
+        if (isIconOnly) variant = 'icon';
+        else if (bgNonTransparent && !/^rgb\(255,\s*255,\s*255\)$/.test(cs.backgroundColor)) variant = 'primary';
+        else if (hasBorder) variant = 'outline';
+
+        const probeAttr = `action-${actionIdx++}`;
+        el.setAttribute('data-mdss-header-action', probeAttr);
+        headerActions.push({
+          probeAttr,
+          kind: isIconOnly ? 'icon-button' : el.tagName === 'A' ? 'link' : 'button',
+          label: txt || ariaLabel || 'Action',
+          ...(ariaLabel ? { ariaLabel } : {}),
+          ...(el.getAttribute('href') ? { href: el.getAttribute('href') } : {}),
+          variant,
+          svg: svg ? await serializeSvgInPage(svg) : null,
+          box: { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) },
+          styles: {
+            color: textCs.color || cs.color,
+            backgroundColor: cs.backgroundColor,
+            borderColor: cs.borderTopColor,
+            borderWidth: cs.borderTopWidth,
+            borderRadius: cs.borderRadius,
+            fontSize: textCs.fontSize || cs.fontSize,
+            lineHeight: textCs.lineHeight || cs.lineHeight,
+            fontWeight: textCs.fontWeight || cs.fontWeight,
+            padding: cs.padding,
+            height: `${Math.round(r.height)}px`,
+          },
+        });
+      }
+
+      headerActions.sort((a, b) => a.box.x - b.box.x);
+
+      return {
+        headerBox: {
+          x: Math.max(0, Math.round(hRect.x)),
+          y: Math.max(0, Math.round(hRect.y)),
+          width: Math.round(hRect.width),
+          height: Math.round(hRect.height),
+        },
+        container: containerInfo,
+        navTrigger,
+        headerActions,
+      };
+    }, (headerNavItems || []).map((n) => n.label))
+    .catch(() => null);
+
+  if (!restExtract) return null;
+
+  const snapshotSvgRefs = new Set();
+  // 注册导航触发器 SVG
+  let navTriggerSlot = null;
+  if (restExtract.navTrigger) {
+    let triggerIconRef = null;
+    if (restExtract.navTrigger.svg) {
+      triggerIconRef = registerSvgAsset(svgRegistry, restExtract.navTrigger.svg.html, {
+        nameHint: 'nav-chevron',
+        width: restExtract.navTrigger.svg.width,
+        height: restExtract.navTrigger.svg.height,
+      });
+      if (triggerIconRef) snapshotSvgRefs.add(triggerIconRef);
+    }
+    const triggerHover = await measurePseudoDiffWithCdp(page, cdp, '[data-mdss-nav-trigger-sample="1"]', ['hover']);
+    navTriggerSlot = {
+      label: restExtract.navTrigger.label,
+      hasIcon: restExtract.navTrigger.hasIcon,
+      ...(triggerIconRef ? { iconRef: triggerIconRef } : {}),
+      restStyles: restExtract.navTrigger.restStyles,
+      ...(triggerHover && triggerHover.forced ? { hoverStyles: triggerHover.forced, hoverDiff: triggerHover.diff } : {}),
+      activeStyles: null,
+    };
+  }
+
+  // 注册右侧动作区 SVG 与 CDP hover 差值
+  const headerActionsSlot = [];
+  for (const act of restExtract.headerActions || []) {
+    let iconRef = null;
+    if (act.svg) {
+      iconRef = registerSvgAsset(svgRegistry, act.svg.html, {
+        nameHint: act.ariaLabel || act.label || 'header-action',
+        width: act.svg.width,
+        height: act.svg.height,
+      });
+      if (iconRef) snapshotSvgRefs.add(iconRef);
+    }
+    const hoverRes = await measurePseudoDiffWithCdp(page, cdp, `[data-mdss-header-action="${act.probeAttr}"]`, ['hover']);
+    headerActionsSlot.push({
+      kind: act.kind,
+      label: act.label,
+      ...(act.ariaLabel ? { ariaLabel: act.ariaLabel } : {}),
+      ...(act.href ? { href: act.href } : {}),
+      variant: act.variant,
+      ...(iconRef ? { iconRef } : {}),
+      styles: act.styles,
+      ...(hoverRes && hoverRes.diff && Object.keys(hoverRes.diff).length > 0 ? { hoverStyles: hoverRes.forced, hoverDiff: hoverRes.diff } : {}),
+    });
+  }
+
+  // 采集 rest 态截图、DOM 树与 6 维全量审计节点
+  const restDom = await captureElementDomTree(page, 'header, [role="banner"]', { maxDepth: 5, maxNodes: 110 });
+  const restFullAudit = await captureFullAuditNodes(page, 'header, [role="banner"]', { maxNodes: 160 });
+  let restScreenshotRel = null;
+  if (snapshotsDir) {
+    const restPath = path.join(snapshotsDir, 'app-shell', 'rest.png');
+    const saved = await takeClippedScreenshot(page, restExtract.headerBox, restPath, 0);
+    if (saved) restScreenshotRel = 'source/snapshots/app-shell/rest.png';
+  }
+
+  const states = {
+    rest: {
+      ...(restScreenshotRel ? { screenshot: restScreenshotRel } : {}),
+      trigger: { action: 'rest' },
+      boundingBox: restExtract.headerBox,
+      ...(restDom ? { dom: restDom } : {}),
+      ...(restFullAudit && restFullAudit.auditNodes && restFullAudit.auditNodes.length > 0 ? { auditNodes: restFullAudit.auditNodes } : {}),
+      ...(restFullAudit && restFullAudit.siblingGroups && restFullAudit.siblingGroups.length > 0 ? { siblingGroups: restFullAudit.siblingGroups } : {}),
+    },
+  };
+
+  // 2. 逐个展开下拉菜单，采集 open:<trigger> 态快照 + 面板几何/双层框/多列聚类/SVG 图标/Hover 差值
+  const submenuPanels = {};
+  const menusToCapture = (navSubmenus || []).slice(0, 6);
+
+  for (const menu of menusToCapture) {
+    const triggerLabel = menu.trigger;
+    const triggerMode = menu.triggerMode || 'hover';
+    try {
+      // 记录展开前可见链接
+      const beforeKeys = await page.evaluate(() => {
+        const list = [];
+        for (const a of Array.from(document.querySelectorAll('a[href]'))) {
+          const cs = getComputedStyle(a);
+          const r = a.getBoundingClientRect();
+          if (cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) > 0.1 && r.width > 10 && r.height > 10 && r.top >= 0 && r.top < window.innerHeight) {
+            list.push(`${a.getAttribute('href')}|${(a.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40)}`);
+          }
+        }
+        return list;
+      });
+
+      const trigPos = await page.evaluate((targetLabel) => {
+        const header = document.querySelector('header, [role="banner"]');
+        if (!header) return null;
+        const hRect = header.getBoundingClientRect();
+        const el = Array.from(header.querySelectorAll('a, button')).find((c) => {
+          const cs = getComputedStyle(c);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) return false;
+          const r = c.getBoundingClientRect();
+          if (r.top > hRect.bottom + 10) return false;
+          return (c.textContent || '').replace(/\s+/g, ' ').trim() === targetLabel;
+        });
+        if (!el) return null;
+        el.setAttribute('data-mdss-active-trigger', '1');
+        const r = el.getBoundingClientRect();
+        return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, headerBottom: hRect.bottom };
+      }, triggerLabel);
+
+      if (!trigPos) continue;
+
+      if (triggerMode === 'click') {
+        await page.mouse.click(trigPos.cx, trigPos.cy);
+      } else {
+        await page.mouse.move(trigPos.cx, trigPos.cy);
+      }
+      await page.waitForTimeout(380);
+
+      // 在页面内解析展开的下拉面板结构、多层视觉壳层栈、多列聚类、列间分割线及菜单项 SVG 图标
+      const panelData = await page
+        .evaluate(async ({ prevList, hBottom, vpWidth, extractSurfaceFnSrc }) => {
+          const extractLayers = new Function(`return (${extractSurfaceFnSrc});`)();
+          const prevSet = new Set(prevList);
+          const getEffectiveRect = (el) => {
+            const r = el.getBoundingClientRect();
+            if (r.width >= 6 && r.height >= 4) return r;
+            const cs = getComputedStyle(el);
+            const clipped =
+              cs.overflow === 'hidden' ||
+              cs.overflow === 'clip' ||
+              cs.overflowY === 'hidden' ||
+              cs.overflowY === 'clip';
+            if (clipped) return r;
+            try {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              const tr = range.getBoundingClientRect();
+              if (tr.width >= 6 && tr.height >= 4) return tr;
+            } catch {
+              // ignore
+            }
+            return r;
+          };
+          const isVis = (el) => {
+            if (!el || el.nodeType !== 1) return false;
+            const cs = getComputedStyle(el);
+            if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.15) return false;
+            const r = getEffectiveRect(el);
+            return r.width >= 6 && r.height >= 4 && r.top >= hBottom - 24 && r.top < window.innerHeight - 10;
+          };
+
+          const spriteCache = (window.__mdssSpriteCache = window.__mdssSpriteCache || new Map());
+          async function fetchSpriteDoc(spriteUrl) {
+            const absUrl = new URL(spriteUrl, window.location.href).href;
+            if (spriteCache.has(absUrl)) return spriteCache.get(absUrl);
+            try {
+              const resp = await fetch(absUrl, { credentials: 'same-origin' });
+              if (!resp.ok) {
+                spriteCache.set(absUrl, null);
+                return null;
+              }
+              const txt = await resp.text();
+              const parsed = new DOMParser().parseFromString(txt, 'image/svg+xml');
+              spriteCache.set(absUrl, parsed);
+              return parsed;
+            } catch {
+              spriteCache.set(absUrl, null);
+              return null;
+            }
+          }
+
+          async function serializeSvgInPage(origSvg) {
+            if (!origSvg) return null;
+            const clone = origSvg.cloneNode(true);
+            const origNodes = [origSvg, ...origSvg.querySelectorAll('*')];
+            const cloneNodes = [clone, ...clone.querySelectorAll('*')];
+            const toRemove = [];
+            for (let i = 1; i < origNodes.length; i++) {
+              const o = origNodes[i];
+              const c = cloneNodes[i];
+              if (!o || !c) continue;
+              const cs = getComputedStyle(o);
+              if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) {
+                toRemove.push(c);
+                continue;
+              }
+              c.removeAttribute('class');
+              c.removeAttribute('style');
+            }
+            for (const n of toRemove) {
+              if (n.parentNode) n.parentNode.removeChild(n);
+            }
+
+            // 内联解析同页与外部 SVG Sprite 的 <use href="...">
+            const useNodes = Array.from(clone.querySelectorAll('use'));
+            for (const useEl of useNodes) {
+              const href = useEl.getAttribute('href') || useEl.getAttribute('xlink:href') || '';
+              if (!href) continue;
+              let targetSym = null;
+              if (href.startsWith('#')) {
+                targetSym = document.getElementById(href.slice(1));
+              } else if (href.includes('#')) {
+                const hashIdx = href.indexOf('#');
+                const spriteUrl = href.slice(0, hashIdx);
+                const symId = href.slice(hashIdx + 1);
+                const spriteDoc = await fetchSpriteDoc(spriteUrl);
+                if (spriteDoc && symId) {
+                  targetSym = spriteDoc.getElementById(symId);
+                }
+              }
+              if (targetSym) {
+                const symVb = targetSym.getAttribute('viewBox');
+                if (symVb && !clone.getAttribute('viewBox')) {
+                  clone.setAttribute('viewBox', symVb);
+                }
+                const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                for (const attr of ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin']) {
+                  const v = targetSym.getAttribute(attr) || useEl.getAttribute(attr);
+                  if (v) g.setAttribute(attr, v);
+                }
+                const tag = targetSym.tagName ? targetSym.tagName.toLowerCase() : '';
+                if (tag === 'symbol' || tag === 'svg') {
+                  Array.from(targetSym.childNodes).forEach((child) => {
+                    g.appendChild(document.importNode(child, true));
+                  });
+                } else {
+                  const symClone = document.importNode(targetSym, true);
+                  if (symClone.removeAttribute) symClone.removeAttribute('id');
+                  g.appendChild(symClone);
+                }
+                if (useEl.parentNode) useEl.parentNode.replaceChild(g, useEl);
+              }
+            }
+
+            const rootCs = getComputedStyle(origSvg);
+            if (!clone.getAttribute('fill') && rootCs.fill === 'none') {
+              clone.setAttribute('fill', 'none');
+            }
+            if (!clone.getAttribute('stroke') && rootCs.stroke && rootCs.stroke !== 'none' && rootCs.stroke !== 'rgba(0, 0, 0, 0)') {
+              clone.setAttribute('stroke', rootCs.stroke === rootCs.color ? 'currentColor' : rootCs.stroke);
+              if (!clone.getAttribute('stroke-width') && rootCs.strokeWidth) {
+                clone.setAttribute('stroke-width', rootCs.strokeWidth);
+              }
+              if (!clone.getAttribute('stroke-linecap') && rootCs.strokeLinecap && rootCs.strokeLinecap !== 'butt') {
+                clone.setAttribute('stroke-linecap', rootCs.strokeLinecap);
+              }
+              if (!clone.getAttribute('stroke-linejoin') && rootCs.strokeLinejoin && rootCs.strokeLinejoin !== 'miter') {
+                clone.setAttribute('stroke-linejoin', rootCs.strokeLinejoin);
+              }
+            }
+
+            const r = origSvg.getBoundingClientRect();
+            clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+            const w = Math.max(8, Math.round(r.width) || 20);
+            const h = Math.max(8, Math.round(r.height) || 20);
+            if (!clone.getAttribute('viewBox')) clone.setAttribute('viewBox', `0 0 ${w} ${h}`);
+            clone.setAttribute('width', String(w));
+            clone.setAttribute('height', String(h));
+            clone.removeAttribute('class');
+            clone.removeAttribute('style');
+            return { html: clone.outerHTML, width: w, height: h };
+          }
+
+          const newLinks = Array.from(document.querySelectorAll('a[href]')).filter((a) => {
+            if (!isVis(a)) return false;
+            const txt = (a.textContent || '').replace(/\s+/g, ' ').trim();
+            return !prevSet.has(`${a.getAttribute('href')}|${txt.slice(0, 40)}`);
+          });
+          if (newLinks.length < 2) return null;
+
+          // 读取触发器展开后的激活样式（兼容 border / ring boxShadow / outline）
+          const activeTriggerEl = document.querySelector('[data-mdss-active-trigger="1"]');
+          let activeTriggerStyles = null;
+          if (activeTriggerEl) {
+            const acs = getComputedStyle(activeTriggerEl);
+            const hasRingShadow = Boolean(acs.boxShadow && acs.boxShadow !== 'none' && /0px 0px 0px [12]px/i.test(acs.boxShadow));
+            activeTriggerStyles = {
+              color: acs.color,
+              backgroundColor: acs.backgroundColor,
+              borderColor: acs.borderTopColor,
+              borderWidth: parseFloat(acs.borderTopWidth) > 0 ? acs.borderTopWidth : hasRingShadow ? '1px' : '0px',
+              borderRadius: acs.borderRadius,
+              boxShadow: acs.boxShadow,
+            };
+          }
+
+          // 找所有新链接的最小公共祖先面板
+          function getAncestors(el) {
+            const arr = [];
+            let cur = el;
+            while (cur && cur !== document.body) {
+              arr.push(cur);
+              cur = cur.parentElement;
+            }
+            return arr;
+          }
+          let common = getAncestors(newLinks[0]);
+          for (let i = 1; i < newLinks.length; i++) {
+            const set = new Set(getAncestors(newLinks[i]));
+            common = common.filter((a) => set.has(a));
+          }
+          let innerPanel = common[0] || newLinks[0].parentElement;
+          let outerPanel = innerPanel;
+
+          // 向上最多 6 层寻找具有可见背景/阴影/圆角的最外层面板（支持中间动画包装层与多层嵌套框）
+          let cur = innerPanel;
+          for (let step = 0; step < 6 && cur && cur.parentElement && cur.parentElement !== document.body; step++) {
+            const parent = cur.parentElement;
+            const pr = parent.getBoundingClientRect();
+            const cr = cur.getBoundingClientRect();
+            const pcs = getComputedStyle(parent);
+            if (pr.height > window.innerHeight * 0.9 || pr.top < hBottom - 80) break;
+            const parentHasChrome =
+              (pcs.boxShadow && pcs.boxShadow !== 'none') ||
+              (parseFloat(pcs.borderRadius) >= 4 && pcs.backgroundColor !== 'rgba(0, 0, 0, 0)') ||
+              parseFloat(pcs.borderTopWidth) >= 0.5 ||
+              (pcs.backdropFilter && pcs.backdropFilter !== 'none');
+            if (parentHasChrome && pr.width <= vpWidth && pr.height <= cr.height + 140) {
+              outerPanel = parent;
+            }
+            cur = parent;
+          }
+
+          outerPanel.setAttribute('data-mdss-open-panel', '1');
+          const oRect = outerPanel.getBoundingClientRect();
+          const oCs = getComputedStyle(outerPanel);
+
+          // 使用通用视觉壳层栈提取器沿 outerPanel → innerPanel 完整提取 surfaceLayers（含伪元素与 inset-shadow）
+          const surfaceLayers = extractLayers(outerPanel, innerPanel);
+          const hasInnerFrame = surfaceLayers.length >= 2;
+          const innerLayer = hasInnerFrame ? surfaceLayers[1] : null;
+
+          const isFloatingCard =
+            oRect.width <= vpWidth - 32 &&
+            (parseFloat(oCs.borderRadius) >= 4 || (oCs.boxShadow && oCs.boxShadow !== 'none') || oRect.left >= 16);
+          const mode = isFloatingCard ? 'floating-card' : 'full-width';
+
+          const parseRgbaInPage = (str) => {
+            if (!str || typeof str !== 'string') return null;
+            const s = str.trim().toLowerCase();
+            if (s === 'transparent' || s === 'none') return { r: 0, g: 0, b: 0, a: 0 };
+            const m = s.match(/^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/);
+            if (!m) return null;
+            let a = 1;
+            if (m[4] !== undefined) a = m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+            return {
+              r: Math.max(0, Math.min(255, Math.round(parseFloat(m[1])))),
+              g: Math.max(0, Math.min(255, Math.round(parseFloat(m[2])))),
+              b: Math.max(0, Math.min(255, Math.round(parseFloat(m[3])))),
+              a: Number.isFinite(a) ? Math.max(0, Math.min(1, a)) : 1,
+            };
+          };
+          const toHexInPage = (rgb) => {
+            if (!rgb) return null;
+            const h = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+            return `#${h(rgb.r)}${h(rgb.g)}${h(rgb.b)}`;
+          };
+          const blendInPage = (fg, bg) => {
+            if (!fg) return bg;
+            const a = fg.a === undefined ? 1 : fg.a;
+            if (a >= 0.999) return { r: fg.r, g: fg.g, b: fg.b };
+            if (a <= 0.001) return bg;
+            return {
+              r: Math.round(fg.r * a + bg.r * (1 - a)),
+              g: Math.round(fg.g * a + bg.g * (1 - a)),
+              b: Math.round(fg.b * a + bg.b * (1 - a)),
+            };
+          };
+          const getOpaqueBackdropInPage = (el) => {
+            let curEl = el;
+            let guard = 0;
+            while (curEl && curEl.nodeType === 1 && guard < 16) {
+              const bg = parseRgbaInPage(getComputedStyle(curEl).backgroundColor);
+              if (bg && bg.a >= 0.95) return { r: bg.r, g: bg.g, b: bg.b };
+              curEl = curEl.parentElement;
+              guard++;
+            }
+            return { r: 255, g: 255, b: 255 };
+          };
+          const getElColorHex = (el) => {
+            if (!el) return null;
+            const fg = parseRgbaInPage(getComputedStyle(el).color);
+            const bg = getOpaqueBackdropInPage(el);
+            return toHexInPage(blendInPage(fg, bg));
+          };
+          const hasVisibleBorderSide = (cs, side) => {
+            const w = parseFloat(cs[`border${side}Width`] || '0');
+            const st = cs[`border${side}Style`] || 'none';
+            const rgba = parseRgbaInPage(cs[`border${side}Color`] || '');
+            return w >= 0.5 && st !== 'none' && Boolean(rgba && rgba.a > 0.02);
+          };
+
+          // 使用 outerPanel 内所有可见链接（而不仅限于 newLinks），避免与页面 Footer 同名的底栏链接被 prevSet 过滤丢失
+          const panelLinks = Array.from(outerPanel.querySelectorAll('a[href]')).filter((a) => isVis(a));
+          const linksToExtract = panelLinks.length >= newLinks.length ? panelLinks : newLinks;
+
+          // 提取每个菜单项的坐标、文案、描述、实测排版字号/颜色与 SVG 图标
+          const rawItems = [];
+          const sampleCandidates = [];
+          const typographySamples = [];
+          const seenItem = new Set();
+          for (let idx = 0; idx < linksToExtract.length; idx++) {
+            const a = linksToExtract[idx];
+            const r = getEffectiveRect(a);
+            const walker = document.createTreeWalker(a, NodeFilter.SHOW_TEXT, null);
+            const segEntries = [];
+            const seenSegText = new Set();
+            let tn;
+            while ((tn = walker.nextNode())) {
+              const pe = tn.parentElement;
+              if (!pe || pe.closest('script, style, svg, noscript')) continue;
+              const pcs = getComputedStyle(pe);
+              if (pcs.display === 'none' || pcs.visibility === 'hidden' || parseFloat(pcs.opacity) < 0.05) continue;
+              const s = (tn.nodeValue || '').replace(/\s+/g, ' ').trim();
+              if (s && !seenSegText.has(s)) {
+                seenSegText.add(s);
+                segEntries.push({ text: s, el: pe });
+              }
+            }
+            const label = segEntries[0] ? segEntries[0].text : '';
+            const description = segEntries.length > 1 ? segEntries.slice(1).map((e) => e.text).join(' ').slice(0, 120) : '';
+            if (!label || label.length > 60 || seenItem.has(label.toLowerCase())) continue;
+            seenItem.add(label.toLowerCase());
+
+            const titleEl = segEntries[0] ? segEntries[0].el : a;
+            const descEl = segEntries.length > 1 ? segEntries[1].el : null;
+            const titleRect = titleEl ? titleEl.getBoundingClientRect() : null;
+            const visibleSvgs = Array.from(a.querySelectorAll('svg')).filter((el) => {
+              const sr = el.getBoundingClientRect();
+              return sr.width > 0 && sr.height > 0;
+            });
+            // 区分主图标（位于标题左侧/上方）与尾随小箭头（位于标题右侧且 <= 16px）
+            const leadingSvgEl =
+              visibleSvgs.find((el) => {
+                const sr = el.getBoundingClientRect();
+                const maxDim = Math.max(sr.width, sr.height);
+                const isTrailingArrow =
+                  titleRect &&
+                  titleRect.width > 0 &&
+                  sr.left >= titleRect.right - 4 &&
+                  maxDim <= 16;
+                return !isTrailingArrow;
+              }) || null;
+            const trailingSvgEl =
+              visibleSvgs.find((el) => {
+                if (el === leadingSvgEl) return false;
+                const sr = el.getBoundingClientRect();
+                const maxDim = Math.max(sr.width, sr.height);
+                return titleRect && titleRect.width > 0 && sr.left >= titleRect.right - 4 && maxDim <= 18;
+              }) || null;
+            const svgEl = leadingSvgEl || visibleSvgs[0] || null;
+            const cs = getComputedStyle(a);
+            // 优先挑选带描述/主图标或高度 >= 36px 的真实卡片菜单项，跳过纯分组标题短链接
+            const candidateScore = (description ? 10 : 0) + (leadingSvgEl ? 6 : 0) + (r.height >= 36 ? 4 : 0);
+            sampleCandidates.push({ el: a, score: candidateScore, idx });
+
+            // 采集真实菜单项的标题/描述计算样式、实测色值与主图标尺寸（排除尾随小箭头污染）
+            const titleCs = getComputedStyle(titleEl);
+            const descCs = descEl ? getComputedStyle(descEl) : null;
+            const titleColorHex = getElColorHex(titleEl);
+            const descColorHex = descEl ? getElColorHex(descEl) : null;
+            const svgRect = leadingSvgEl ? leadingSvgEl.getBoundingClientRect() : null;
+            const measuredIconSize =
+              svgRect && svgRect.width > 0 && svgRect.height > 0
+                ? Math.round(Math.max(svgRect.width, svgRect.height))
+                : null;
+            typographySamples.push({
+              score: candidateScore,
+              titleFontSize: titleCs.fontSize,
+              titleLineHeight: titleCs.lineHeight,
+              titleFontWeight: titleCs.fontWeight,
+              ...(titleColorHex ? { titleColorHex } : {}),
+              ...(descCs ? { descFontSize: descCs.fontSize, descLineHeight: descCs.lineHeight } : {}),
+              ...(descColorHex ? { descColorHex } : {}),
+              ...(measuredIconSize ? { iconSize: measuredIconSize } : {}),
+            });
+
+            // 检查列分组标题（非链接元素）
+            let group = null;
+            let groupStyle = null;
+            let p = a.parentElement;
+            for (let d = 0; d < 4 && p && p !== outerPanel; d++) {
+              const gh = p.querySelector(':scope > h2, :scope > h3, :scope > h4, :scope > p, :scope > span');
+              if (gh && !gh.contains(a) && !gh.querySelector('a')) {
+                const gt = (gh.textContent || '').replace(/\s+/g, ' ').trim();
+                if (gt && gt.length >= 2 && gt.length <= 36 && gt !== label) {
+                  const gcs = getComputedStyle(gh);
+                  group = gt;
+                  groupStyle = {
+                    colorHex: getElColorHex(gh),
+                    fontSize: gcs.fontSize,
+                    fontWeight: gcs.fontWeight,
+                  };
+                  break;
+                }
+              }
+              p = p.parentElement;
+            }
+
+            rawItems.push({
+              label,
+              ...(description ? { description } : {}),
+              ...(group ? { group, groupStyle } : {}),
+              href: a.getAttribute('href') || '#',
+              svg: svgEl ? await serializeSvgInPage(svgEl) : null,
+              hasLeadingSvg: Boolean(leadingSvgEl),
+              trailingSvg: trailingSvgEl ? await serializeSvgInPage(trailingSvgEl) : null,
+              x: Math.round(r.left),
+              y: Math.round(r.top),
+              width: Math.round(r.width),
+              height: Math.round(r.height),
+              borderRadius: cs.borderRadius,
+              titleColorHex,
+              titleFontSize: titleCs.fontSize,
+              titleFontWeight: titleCs.fontWeight,
+              descColorHex,
+              _el: a,
+            });
+          }
+
+          // 按候选评分降序（同分按原始顺序）标记前 4 个代表性菜单项，避免第 0 项为无 Hover 的分组标题链接
+          sampleCandidates
+            .sort((a, b) => b.score - a.score || a.idx - b.idx)
+            .slice(0, 4)
+            .forEach((cand, cIdx) => {
+              cand.el.setAttribute('data-mdss-panel-item-sample', String(cIdx));
+            });
+
+          // 二维区域切分 Step 1：先识别并分离面板底部独立横向栏（panelFooter），防止混入多列主网格
+          let panelFooterRaw = null;
+          let mainRawItems = rawItems;
+          if (rawItems.length >= 4) {
+            const maxY = Math.max(...rawItems.map((it) => it.y));
+            const bottomRow = rawItems.filter((it) => Math.abs(it.y - maxY) <= 14);
+            const upperItems = rawItems.filter((it) => Math.abs(it.y - maxY) > 14);
+            const upperHasDesc = upperItems.some((it) => Boolean(it.description));
+            const bottomAllNoDesc = bottomRow.length >= 2 && bottomRow.every((it) => !it.description);
+            const sortedBottom = bottomRow.slice().sort((a, b) => a.x - b.x);
+            const bottomMinX = sortedBottom.length > 0 ? sortedBottom[0].x : 0;
+            const bottomMaxRight = sortedBottom.length > 0 ? Math.max(...sortedBottom.map((it) => it.x + it.width)) : 0;
+            const bottomSpanRatio = oRect.width > 0 ? (bottomMaxRight - bottomMinX) / oRect.width : 0;
+            const maxUpperBottom = upperItems.length > 0 ? Math.max(...upperItems.map((it) => it.y + it.height)) : 0;
+            const verticallySeparated = upperItems.length > 0 && maxY >= maxUpperBottom - 6;
+
+            if (bottomAllNoDesc && upperHasDesc && bottomSpanRatio >= 0.35 && verticallySeparated) {
+              // 检测底栏顶部分割线（底栏公共祖先 borderTop、或上方主网格块 borderBottom / 内框底边 / 细横线）
+              let hasTopDivider = false;
+              const bottomEls = sortedBottom.map((it) => it._el).filter(Boolean);
+              if (bottomEls.length >= 2) {
+                let commonFoot = getAncestors(bottomEls[0]);
+                for (let i = 1; i < bottomEls.length; i++) {
+                  const s = new Set(getAncestors(bottomEls[i]));
+                  commonFoot = commonFoot.filter((anc) => s.has(anc));
+                }
+                for (const anc of commonFoot) {
+                  if (anc === outerPanel) break;
+                  const acs = getComputedStyle(anc);
+                  if (hasVisibleBorderSide(acs, 'Top')) {
+                    hasTopDivider = true;
+                    break;
+                  }
+                  const prevSib = anc.previousElementSibling;
+                  if (prevSib) {
+                    const pcs = getComputedStyle(prevSib);
+                    if (hasVisibleBorderSide(pcs, 'Bottom')) {
+                      hasTopDivider = true;
+                      break;
+                    }
+                    const pr = prevSib.getBoundingClientRect();
+                    if (pr.height > 0 && pr.height <= 3 && pr.width >= oRect.width * 0.45) {
+                      hasTopDivider = true;
+                      break;
+                    }
+                  }
+                }
+              }
+              if (!hasTopDivider) {
+                // 兜底检查 outerPanel 内部位于底栏上方 40px 内的横线或带 borderBottom 的主体容器
+                const candDivs = Array.from(outerPanel.querySelectorAll('div, hr, ul, section'));
+                for (const el of candDivs) {
+                  if (el === outerPanel) continue;
+                  const er = el.getBoundingClientRect();
+                  if (er.width < oRect.width * 0.45) continue;
+                  const ecs = getComputedStyle(el);
+                  const dist = maxY - er.bottom;
+                  if (dist >= -4 && dist <= 40 && (hasVisibleBorderSide(ecs, 'Bottom') || (er.height <= 3 && er.height > 0))) {
+                    hasTopDivider = true;
+                    break;
+                  }
+                }
+              }
+
+              // 按相邻项最大水平间隙（>= 60px）切分 leftItems 与 rightItems，否则按面板水平中线切分
+              let splitIdx = -1;
+              let maxGap = 0;
+              for (let i = 0; i < sortedBottom.length - 1; i++) {
+                const gap = sortedBottom[i + 1].x - (sortedBottom[i].x + sortedBottom[i].width);
+                if (gap > maxGap) {
+                  maxGap = gap;
+                  splitIdx = i + 1;
+                }
+              }
+              let leftRaw = [];
+              let rightRaw = [];
+              if (maxGap >= 60 && splitIdx > 0) {
+                leftRaw = sortedBottom.slice(0, splitIdx);
+                rightRaw = sortedBottom.slice(splitIdx);
+              } else if (sortedBottom.length > 0 && sortedBottom[0].x >= oRect.left + oRect.width * 0.35) {
+                leftRaw = [];
+                rightRaw = sortedBottom;
+              } else {
+                const centerX = oRect.left + oRect.width / 2;
+                leftRaw = sortedBottom.filter((it) => it.x + it.width / 2 < centerX);
+                rightRaw = sortedBottom.filter((it) => it.x + it.width / 2 >= centerX);
+              }
+
+              const mapFooterRaw = (it) => ({
+                label: it.label,
+                href: it.href,
+                svg: it.trailingSvg || it.svg || null,
+                colorHex: it.titleColorHex || null,
+                fontSize: it.titleFontSize || null,
+                fontWeight: it.titleFontWeight || null,
+              });
+
+              panelFooterRaw = {
+                hasTopDivider,
+                leftItems: leftRaw.map(mapFooterRaw),
+                rightItems: rightRaw.map(mapFooterRaw),
+              };
+              const bottomSet = new Set(sortedBottom);
+              mainRawItems = rawItems.filter((it) => !bottomSet.has(it));
+            }
+          }
+
+          // 二维区域切分 Step 2：对主内容项按 X 坐标聚类分列（容差 40px），列按 X 升序，列内按 Y 升序
+          const colClusters = [];
+          for (const item of mainRawItems) {
+            let targetCol = colClusters.find((c) => Math.abs(c.anchorX - item.x) <= 40);
+            if (!targetCol) {
+              targetCol = { anchorX: item.x, items: [] };
+              colClusters.push(targetCol);
+            }
+            targetCol.items.push(item);
+          }
+          colClusters.sort((a, b) => a.anchorX - b.anchorX);
+          for (const col of colClusters) {
+            col.items.sort((a, b) => a.y - b.y);
+          }
+
+          // 检测列间纵向分割线（border-right / border-left 或列间竖线元素）
+          const dividerEls = Array.from(outerPanel.querySelectorAll('div, span, hr, li, ul')).filter((el) => {
+            const cs = getComputedStyle(el);
+            if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+            const r = el.getBoundingClientRect();
+            const hasVerticalBorder =
+              (parseFloat(cs.borderRightWidth) >= 0.5 && cs.borderRightStyle !== 'none' && cs.borderRightColor !== 'rgba(0, 0, 0, 0)') ||
+              (parseFloat(cs.borderLeftWidth) >= 0.5 && cs.borderLeftStyle !== 'none' && cs.borderLeftColor !== 'rgba(0, 0, 0, 0)');
+            const isThinVerticalLine = r.width > 0 && r.width <= 3 && r.height >= 40 && cs.backgroundColor !== 'rgba(0, 0, 0, 0)';
+            return hasVerticalBorder || isThinVerticalLine;
+          });
+
+          const headingSamples = [];
+          const columns = colClusters.map((col, idx) => {
+            let hasDividerRight = false;
+            if (idx < colClusters.length - 1) {
+              const colRight = Math.max(...col.items.map((it) => it.x + it.width));
+              const nextLeft = Math.min(...colClusters[idx + 1].items.map((it) => it.x));
+              hasDividerRight = dividerEls.some((el) => {
+                const r = el.getBoundingClientRect();
+                const cs = getComputedStyle(el);
+                if (r.width <= 3 && r.x >= colRight - 20 && r.x <= nextLeft + 20) return true;
+                if (parseFloat(cs.borderRightWidth) >= 0.5 && Math.abs(r.right - colRight) <= 32) return true;
+                if (parseFloat(cs.borderLeftWidth) >= 0.5 && Math.abs(r.left - nextLeft) <= 32) return true;
+                return false;
+              });
+            }
+
+            // 识别首项列头：若首项无描述、无主图标，且同列其余项带描述（或首项颜色与其余项不同）
+            let heading = null;
+            let headingHref = null;
+            let headingColorHex = null;
+            let headingFontSize = null;
+            let headingFontWeight = null;
+            let colItems = col.items.slice();
+
+            if (colItems.length >= 2) {
+              const first = colItems[0];
+              const rest = colItems.slice(1);
+              const restHasDesc = rest.some((it) => Boolean(it.description));
+              const restColor = rest.find((it) => it.titleColorHex)?.titleColorHex || null;
+              const colorDiffers = Boolean(first.titleColorHex && restColor && first.titleColorHex.toLowerCase() !== restColor.toLowerCase());
+              const weightDiffers = Boolean(first.titleFontWeight && rest[0] && first.titleFontWeight !== rest[0].titleFontWeight);
+              if (!first.description && !first.hasLeadingSvg && (restHasDesc || colorDiffers || weightDiffers)) {
+                heading = first.label;
+                headingHref = first.href && first.href !== '#' ? first.href : null;
+                headingColorHex = first.titleColorHex || null;
+                headingFontSize = first.titleFontSize || null;
+                headingFontWeight = first.titleFontWeight || null;
+                colItems = rest;
+              }
+            }
+
+            if (!heading) {
+              const groupItem = colItems.find((it) => it.group);
+              if (groupItem) {
+                heading = groupItem.group;
+                if (groupItem.groupStyle) {
+                  headingColorHex = groupItem.groupStyle.colorHex || null;
+                  headingFontSize = groupItem.groupStyle.fontSize || null;
+                  headingFontWeight = groupItem.groupStyle.fontWeight || null;
+                }
+              }
+            }
+
+            if (heading) {
+              headingSamples.push({
+                colorHex: headingColorHex,
+                fontSize: headingFontSize,
+                fontWeight: headingFontWeight,
+              });
+            }
+
+            // 清理临时 DOM 引用
+            const cleanColItems = colItems.map((it) => {
+              const c = { ...it };
+              delete c._el;
+              delete c.groupStyle;
+              return c;
+            });
+
+            return {
+              ...(heading ? { heading } : {}),
+              ...(headingHref ? { headingHref } : {}),
+              ...(headingColorHex ? { headingColorHex } : {}),
+              hasDividerRight,
+              items: cleanColItems,
+            };
+          });
+
+          // 汇总该面板高质量菜单项的实测排版字号、色彩与图标尺寸（按众数聚合，排除个别异类项干扰）
+          const pickMode = (arr) => {
+            const counts = new Map();
+            let best = null;
+            let bestCnt = 0;
+            for (const v of arr) {
+              if (v === null || v === undefined || v === '') continue;
+              const key = String(v);
+              const next = (counts.get(key) || 0) + 1;
+              counts.set(key, next);
+              if (next > bestCnt) {
+                bestCnt = next;
+                best = v;
+              }
+            }
+            return best;
+          };
+          const richTypoSamples = typographySamples.filter((s) => s.descFontSize && s.iconSize);
+          const descTypoSamples = typographySamples.filter((s) => s.descFontSize);
+          const typoPool =
+            richTypoSamples.length > 0
+              ? richTypoSamples
+              : descTypoSamples.length > 0
+                ? descTypoSamples
+                : typographySamples;
+          let itemTypography = null;
+          if (typoPool.length > 0) {
+            const titleFontSize = pickMode(typoPool.map((s) => s.titleFontSize));
+            const titleLineHeight = pickMode(typoPool.map((s) => s.titleLineHeight));
+            const titleFontWeight = pickMode(typoPool.map((s) => s.titleFontWeight));
+            const titleColorHex = pickMode(typoPool.map((s) => s.titleColorHex).filter(Boolean));
+            const descFontSize = pickMode(typoPool.map((s) => s.descFontSize).filter(Boolean));
+            const descLineHeight = pickMode(typoPool.map((s) => s.descLineHeight).filter(Boolean));
+            const descColorHex = pickMode(typoPool.map((s) => s.descColorHex).filter(Boolean));
+            const headingColorHex = pickMode(headingSamples.map((s) => s.colorHex).filter(Boolean));
+            const headingFontSize = pickMode(headingSamples.map((s) => s.fontSize).filter(Boolean));
+            const headingFontWeight = pickMode(headingSamples.map((s) => s.fontWeight).filter(Boolean));
+            const iconSize = pickMode(typoPool.map((s) => s.iconSize).filter((v) => typeof v === 'number'));
+            itemTypography = {
+              ...(titleFontSize ? { titleFontSize } : {}),
+              ...(titleLineHeight ? { titleLineHeight } : {}),
+              ...(titleFontWeight ? { titleFontWeight } : {}),
+              ...(titleColorHex ? { titleColorHex } : {}),
+              ...(descFontSize ? { descFontSize } : {}),
+              ...(descLineHeight ? { descLineHeight } : {}),
+              ...(descColorHex ? { descColorHex } : {}),
+              ...(headingFontSize ? { headingFontSize } : {}),
+              ...(headingFontWeight ? { headingFontWeight } : {}),
+              ...(headingColorHex ? { headingColorHex } : {}),
+              ...(typeof iconSize === 'number' ? { iconSize } : {}),
+            };
+          }
+
+          return {
+            mode,
+            activeTriggerStyles,
+            ...(itemTypography ? { itemTypography } : {}),
+            ...(panelFooterRaw ? { panelFooterRaw } : {}),
+            panelBox: {
+              x: Math.max(0, Math.round(oRect.x)),
+              y: Math.max(0, Math.round(oRect.y)),
+              width: Math.round(oRect.width),
+              height: Math.round(oRect.height),
+            },
+            panelStyles: {
+              width: `${Math.round(oRect.width)}px`,
+              maxWidth: oCs.maxWidth && oCs.maxWidth !== 'none' ? oCs.maxWidth : `${Math.round(oRect.width)}px`,
+              borderRadius: oCs.borderRadius,
+              boxShadow: oCs.boxShadow,
+              backgroundColor: oCs.backgroundColor,
+              borderColor: oCs.borderTopColor,
+              borderWidth: oCs.borderTopWidth,
+              padding: oCs.padding,
+              hasInnerFrame,
+              ...(hasInnerFrame && innerLayer
+                ? {
+                    innerFrameStyles: {
+                      borderRadius: innerLayer.borderRadius,
+                      border: innerLayer.border,
+                      backgroundColor: innerLayer.backgroundColor,
+                      padding: innerLayer.padding,
+                      boxShadow: innerLayer.boxShadow,
+                      source: innerLayer.source,
+                    },
+                  }
+                : {}),
+            },
+            surfaceLayers,
+            columns,
+          };
+        }, { prevList: beforeKeys, hBottom: trigPos.headerBottom, vpWidth: viewport.width, extractSurfaceFnSrc: extractSurfaceLayerStack.toString() })
+        .catch(() => null);
+
+      if (panelData && panelData.columns && panelData.columns.length > 0) {
+        if (navTriggerSlot && !navTriggerSlot.activeStyles && panelData.activeTriggerStyles) {
+          navTriggerSlot.activeStyles = panelData.activeTriggerStyles;
+        }
+
+        // 先截取包含顶栏 + 下拉面板的联合区域截图（在鼠标移入菜单项之前，保持 open 态纯净）
+        const unionTop = Math.min(restExtract.headerBox.y, panelData.panelBox.y);
+        const unionBottom = Math.max(
+          restExtract.headerBox.y + restExtract.headerBox.height,
+          panelData.panelBox.y + panelData.panelBox.height
+        );
+        const unionBox = {
+          x: 0,
+          y: Math.max(0, unionTop),
+          width: viewport.width,
+          height: Math.min(viewport.height - Math.max(0, unionTop), unionBottom - unionTop + 16),
+        };
+        const stateSlug = `open-${slugifyId(triggerLabel, 'menu')}`;
+        let openShotRel = null;
+        if (snapshotsDir) {
+          const shotPath = path.join(snapshotsDir, 'app-shell', `${stateSlug}.png`);
+          const saved = await takeClippedScreenshot(page, unionBox, shotPath, 0);
+          if (saved) openShotRel = `source/snapshots/app-shell/${stateSlug}.png`;
+        }
+        const panelDom = await captureElementDomTree(page, '[data-mdss-open-panel="1"]', { maxDepth: 5, maxNodes: 110 });
+        const panelFullAudit = await captureFullAuditNodes(page, '[data-mdss-open-panel="1"]', { maxNodes: 260 });
+
+        // 通过真实指针 page.mouse.move 依次探测候选代表性菜单项（最多 4 个），遇到首个可见 Hover 变化 (ΔE >= 1.0) 即采纳；
+        // 且仅在尚未有面板产出「真实可见 Hover (ΔE >= 1.0)」局部截图时写入/覆盖 source/snapshots/app-shell/item-{rest,hover}.png。
+        const hasVisibleHoverShotAlready = Object.values(submenuPanels).some(
+          (p) =>
+            p &&
+            p.interactionDiffs &&
+            p.interactionDiffs.menuItemHover &&
+            p.interactionDiffs.menuItemHover.screenshotHover &&
+            typeof p.interactionDiffs.menuItemHover.deltaE === 'number' &&
+            p.interactionDiffs.menuItemHover.deltaE >= 1.0
+        );
+        const itemRestPath =
+          snapshotsDir && !hasVisibleHoverShotAlready ? path.join(snapshotsDir, 'app-shell', 'item-rest.png') : null;
+        const itemHoverPath =
+          snapshotsDir && !hasVisibleHoverShotAlready ? path.join(snapshotsDir, 'app-shell', 'item-hover.png') : null;
+        let realItemHover = null;
+        for (let sampleIdx = 0; sampleIdx < 4; sampleIdx++) {
+          const sampleSel = `[data-mdss-panel-item-sample="${sampleIdx}"]`;
+          const res = await measureRealHoverDiff(page, sampleSel, {
+            waitMs: 260,
+            screenshotRestPath: itemRestPath,
+            screenshotHoverPath: itemHoverPath,
+            screenshotRestRel: itemRestPath ? 'source/snapshots/app-shell/item-rest.png' : null,
+            screenshotHoverRel: itemHoverPath ? 'source/snapshots/app-shell/item-hover.png' : null,
+          });
+          if (!res) break;
+          if (!realItemHover || (typeof res.deltaE === 'number' && res.deltaE > (realItemHover.deltaE || 0))) {
+            realItemHover = res;
+          }
+          if (typeof res.deltaE === 'number' && res.deltaE >= 1.0) break;
+        }
+
+        // 注册每项 SVG 图标
+        const normalizedColumns = panelData.columns.map((col) => ({
+          ...(col.heading ? { heading: col.heading } : {}),
+          ...(col.headingHref ? { headingHref: col.headingHref } : {}),
+          ...(col.headingColorHex ? { headingColorHex: col.headingColorHex } : {}),
+          hasDividerRight: Boolean(col.hasDividerRight),
+          items: col.items.map((it) => {
+            let iconRef = null;
+            if (it.svg) {
+              iconRef = registerSvgAsset(svgRegistry, it.svg.html, {
+                nameHint: it.label,
+                width: it.svg.width,
+                height: it.svg.height,
+              });
+              if (iconRef) snapshotSvgRefs.add(iconRef);
+            }
+            return {
+              label: it.label,
+              ...(it.description ? { description: it.description } : {}),
+              href: it.href,
+              ...(iconRef ? { iconRef } : {}),
+            };
+          }),
+        }));
+
+        // 归一化面板底部独立横向栏 panelFooter（注册图标并计算 colorRole）
+        let normalizedPanelFooter = null;
+        if (panelData.panelFooterRaw) {
+          const normalizeFooterItem = (fi) => {
+            let iconRef = null;
+            if (fi.svg) {
+              iconRef = registerSvgAsset(svgRegistry, fi.svg.html, {
+                nameHint: fi.label,
+                width: fi.svg.width,
+                height: fi.svg.height,
+              });
+              if (iconRef) snapshotSvgRefs.add(iconRef);
+            }
+            const colorRole = classifyColorRole(fi.colorHex, {
+              ...palette,
+              foregroundHex: (panelData.itemTypography && panelData.itemTypography.titleColorHex) || palette.foregroundHex,
+            });
+            return {
+              label: fi.label,
+              href: fi.href || '#',
+              ...(iconRef ? { iconRef } : {}),
+              colorRole,
+              ...(fi.colorHex ? { colorHex: fi.colorHex } : {}),
+            };
+          };
+          normalizedPanelFooter = {
+            hasTopDivider: Boolean(panelData.panelFooterRaw.hasTopDivider),
+            leftItems: (panelData.panelFooterRaw.leftItems || []).map(normalizeFooterItem),
+            rightItems: (panelData.panelFooterRaw.rightItems || []).map(normalizeFooterItem),
+          };
+        }
+
+        // 根据识别出的列头/菜单项/底栏语义，细化 auditNodes 中各文本节点的 role
+        const headingSet = new Set(normalizedColumns.map((c) => c.heading).filter(Boolean));
+        const titleSet = new Set(normalizedColumns.flatMap((c) => c.items.map((i) => i.label)).filter(Boolean));
+        const descSet = new Set(normalizedColumns.flatMap((c) => c.items.map((i) => i.description)).filter(Boolean));
+        const footerLeftSet = new Set(
+          ((normalizedPanelFooter && normalizedPanelFooter.leftItems) || []).map((i) => i.label).filter(Boolean)
+        );
+        const footerRightSet = new Set(
+          ((normalizedPanelFooter && normalizedPanelFooter.rightItems) || []).map((i) => i.label).filter(Boolean)
+        );
+        const refinedAuditNodes = ((panelFullAudit && panelFullAudit.auditNodes) || []).map((n) => {
+          if (n.kind !== 'text') return n;
+          let role = n.role;
+          if (footerLeftSet.has(n.text)) role = 'footer-cta';
+          else if (footerRightSet.has(n.text)) role = 'footer-link';
+          else if (headingSet.has(n.text)) role = 'group-heading';
+          else if (titleSet.has(n.text)) role = 'item-title';
+          else if (descSet.has(n.text)) role = 'item-desc';
+          return { ...n, role };
+        });
+
+        submenuPanels[triggerLabel] = {
+          mode: panelData.mode,
+          triggerMode,
+          panelStyles: panelData.panelStyles,
+          surfaceLayers: panelData.surfaceLayers || [],
+          ...(panelData.itemTypography ? { itemTypography: panelData.itemTypography } : {}),
+          ...(normalizedPanelFooter ? { panelFooter: normalizedPanelFooter } : {}),
+          ...(realItemHover
+            ? {
+                itemHoverStyles: {
+                  backgroundColor: realItemHover.backgroundColor,
+                  backgroundColorHex: realItemHover.backgroundColorHex,
+                  restBackgroundColor: realItemHover.restBackgroundColor,
+                  color: realItemHover.color,
+                  titleColor: realItemHover.titleColor,
+                  borderColor: realItemHover.borderColor,
+                  borderRadius: realItemHover.borderRadius,
+                  titleColorChanged: realItemHover.titleColorChanged,
+                  changedNodeRole: realItemHover.changedNodeRole,
+                  deltaE: realItemHover.deltaE,
+                },
+                interactionDiffs: {
+                  menuItemHover: {
+                    method: realItemHover.method,
+                    ...(realItemHover.screenshotRest ? { screenshotRest: realItemHover.screenshotRest } : {}),
+                    ...(realItemHover.screenshotHover ? { screenshotHover: realItemHover.screenshotHover } : {}),
+                    changedNodeRole: realItemHover.changedNodeRole,
+                    restBackgroundColor: realItemHover.restBackgroundColor,
+                    backgroundColor: realItemHover.backgroundColor,
+                    backgroundColorHex: realItemHover.backgroundColorHex,
+                    borderRadius: realItemHover.borderRadius,
+                    borderColor: realItemHover.borderColor,
+                    boxShadow: realItemHover.boxShadow,
+                    titleColorChanged: realItemHover.titleColorChanged,
+                    deltaE: realItemHover.deltaE,
+                  },
+                },
+              }
+            : {}),
+          columns: normalizedColumns,
+        };
+
+        states[`open:${triggerLabel}`] = {
+          ...(openShotRel ? { screenshot: openShotRel } : {}),
+          trigger: { action: triggerMode, selectorHint: 'header nav button, header nav a', text: triggerLabel },
+          boundingBox: unionBox,
+          ...(panelData.surfaceLayers && panelData.surfaceLayers.length > 0 ? { surfaceLayers: panelData.surfaceLayers } : {}),
+          ...(panelData.itemTypography ? { typography: panelData.itemTypography } : {}),
+          ...(submenuPanels[triggerLabel].interactionDiffs ? { interactionDiffs: submenuPanels[triggerLabel].interactionDiffs } : {}),
+          ...(panelDom ? { dom: panelDom } : {}),
+          ...(refinedAuditNodes.length > 0 ? { auditNodes: refinedAuditNodes } : {}),
+          ...(panelFullAudit && panelFullAudit.siblingGroups && panelFullAudit.siblingGroups.length > 0
+            ? { siblingGroups: panelFullAudit.siblingGroups }
+            : {}),
+        };
+      }
+
+      // 清理临时属性并收起菜单
+      await page
+        .evaluate(() => {
+          document.querySelectorAll('[data-mdss-active-trigger],[data-mdss-open-panel],[data-mdss-panel-item-sample]').forEach((n) => {
+            n.removeAttribute('data-mdss-active-trigger');
+            n.removeAttribute('data-mdss-open-panel');
+            n.removeAttribute('data-mdss-panel-item-sample');
+          });
+        })
+        .catch(() => {});
+      await page.mouse.move(4, 4);
+      await page.keyboard.press('Escape').catch(() => {});
+      await page.waitForTimeout(160);
+    } catch {
+      // 单个菜单失败跳过，不影响其余菜单
+    }
+  }
+
+  // 3. 探测状态迁移动效（enter / exit / switch）
+  let transitions = null;
+  const capturedTriggers = Object.keys(submenuPanels).map((label) => ({
+    label,
+    triggerMode: submenuPanels[label].triggerMode || 'hover',
+  }));
+  if (capturedTriggers.length > 0) {
+    transitions = await probeStateTransitions(page, capturedTriggers).catch(() => null);
+  }
+
+  return {
+    schemaVersion: '1.0.0',
+    id: 'app-shell',
+    kind: 'block',
+    sourceUrl,
+    capturedAt: new Date().toISOString(),
+    viewport,
+    svgRefs: Array.from(snapshotSvgRefs),
+    ...(fontAudit ? { fontAudit } : {}),
+    ...(transitions ? { transitions } : {}),
+    states,
+    slots: {
+      container: restExtract.container,
+      ...(navTriggerSlot ? { navTrigger: navTriggerSlot } : {}),
+      headerActions: headerActionsSlot,
+      submenuPanels,
+    },
+  };
+}
+
+/**
+ * 静态区块快照采集（hero / comparison-table / footer 等）：
+ * 必须在会改变页面状态的交互探针之前执行，避免脏状态污染默认基准图；
+ * 并对 footer、hero、comparison-table 做精准容器收敛。
+ */
+async function captureStaticSectionSnapshots(page, context, options = {}) {
+  const {
+    sourceUrl = '',
+    viewport = { width: 1440, height: 900, deviceScaleFactor: 1 },
+    snapshotsDir = null,
+    lightMeasurement = {},
+    fontAudit = null,
+  } = options;
+
+  const snapshots = [];
+
+  // 1. 入口页代表性 section（最多前 2 个高优先级区块：hero / comparison-table / pricing-grid / feature-grid）
+  const repSections = (lightMeasurement.pageSections || []).slice(0, 2);
+  for (let i = 0; i < repSections.length; i++) {
+    const sec = repSections[i];
+    const secId = slugifyId(sec.kind || `section-${i + 1}`, `section-${i + 1}`);
+    const marked = await page
+      .evaluate(
+        ({ idx, secIdx, secKind, headingHint }) => {
+          const isVis = (el) => {
+            if (!el || el.nodeType !== 1) return false;
+            const cs = getComputedStyle(el);
+            if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') < 0.05) return false;
+            const r = el.getBoundingClientRect();
+            return r.width >= 200 && r.height >= 40;
+          };
+
+          // 优先使用静态测量阶段已打标的精确区块节点
+          let target = secIdx ? document.querySelector(`[data-mdss-section-idx="${secIdx}"]`) : null;
+          if (!target) {
+            const mainRoot = document.querySelector('main') || document.body;
+            const candidates = Array.from(mainRoot.querySelectorAll('section, article, :scope > div')).filter((el) => {
+              const r = el.getBoundingClientRect();
+              return r.width >= 320 && r.height >= 80;
+            });
+            if (headingHint) {
+              // 优先选包含标题且面积最紧致的候选，避免框进整页外框
+              const matched = candidates.filter((el) => (el.textContent || '').includes(headingHint.slice(0, 24)));
+              if (matched.length > 0) {
+                matched.sort((a, b) => {
+                  const ar = a.getBoundingClientRect();
+                  const br = b.getBoundingClientRect();
+                  return ar.width * ar.height - br.width * br.height;
+                });
+                target = matched[0];
+              }
+            }
+            if (!target) target = candidates[idx] || null;
+          }
+          if (!target) return false;
+
+          // 语义内层容器收敛：避免 hero / comparison-table 把整页外框或相邻无关区块一并框入
+          if (secKind === 'comparison-table') {
+            const tableEl = target.querySelector('table, [role="table"]');
+            if (tableEl && isVis(tableEl)) {
+              let best = tableEl;
+              let cur = tableEl.parentElement;
+              const tRect = tableEl.getBoundingClientRect();
+              while (cur && cur !== target && cur !== document.body) {
+                const cr = cur.getBoundingClientRect();
+                // 若紧邻外层容器包含表格标题但没有扩张到整页其它区块，则收敛至该语义内层容器
+                const hasHeading = Boolean(cur.querySelector('h2, h3, [role="tablist"]'));
+                const reasonableHeight = cr.height <= Math.max(tRect.height + 360, tRect.height * 1.45);
+                if (hasHeading && reasonableHeight && cr.width >= 320) {
+                  best = cur;
+                  break;
+                }
+                cur = cur.parentElement;
+              }
+              target = best;
+            }
+          } else if (secKind === 'hero') {
+            const tr = target.getBoundingClientRect();
+            const nestedSections = target.querySelectorAll('section').length;
+            if (tr.height > 1100 || nestedSections >= 2) {
+              const h1 = target.querySelector('h1');
+              if (h1 && isVis(h1)) {
+                let best = null;
+                let cur = h1.parentElement;
+                while (cur && cur !== target && cur !== document.body) {
+                  const cr = cur.getBoundingClientRect();
+                  if (cr.width >= 320 && cr.height >= 120 && cr.height <= 980 && cur.querySelectorAll('section').length <= 1) {
+                    best = cur;
+                  }
+                  if (cur.tagName === 'SECTION' && best) break;
+                  cur = cur.parentElement;
+                }
+                if (best) target = best;
+              }
+            }
+          }
+
+          target.setAttribute('data-mdss-sec-snap', String(idx));
+          return true;
+        },
+        { idx: i, secIdx: sec.index || null, secKind: sec.kind || '', headingHint: sec.heading || '' }
+      )
+      .catch(() => false);
+    if (marked) {
+      const snap = await captureComponentSnapshot(page, context, {
+        id: snapshots.some((s) => s.id === secId) ? `${secId}-${i + 1}` : secId,
+        kind: 'section',
+        selector: `[data-mdss-sec-snap="${i}"]`,
+        sourceUrl,
+        viewport,
+        snapshotsDir,
+        fontAudit,
+        scrollIntoView: i > 0,
+      });
+      if (snap) snapshots.push(snap);
+    }
+  }
+
+  // 2. 全局 footer 快照（优先页面最底部、不在 <article>/<section> 内部的全局 <footer> / [role="contentinfo"]）
+  if (lightMeasurement.layout && lightMeasurement.layout.hasFooter) {
+    const footerMarked = await page
+      .evaluate(() => {
+        document.querySelectorAll('[data-mdss-footer-snap]').forEach((el) => el.removeAttribute('data-mdss-footer-snap'));
+        let target = document.querySelector('[data-mdss-global-footer="1"]');
+        if (!target) {
+          const vw = window.innerWidth || 1440;
+          const all = Array.from(document.querySelectorAll('footer, [role="contentinfo"]')).filter((el) => {
+            const cs = getComputedStyle(el);
+            if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') < 0.05) return false;
+            const r = el.getBoundingClientRect();
+            return r.height >= 48 && r.width >= vw * 0.45;
+          });
+          const topLevel = all.filter((el) => !el.closest('article, section'));
+          const pool = topLevel.length > 0 ? topLevel : all;
+          pool.sort((a, b) => {
+            const aBottom = a.getBoundingClientRect().bottom + window.scrollY;
+            const bBottom = b.getBoundingClientRect().bottom + window.scrollY;
+            if (Math.abs(bBottom - aBottom) > 80) return bBottom - aBottom;
+            return b.querySelectorAll('a').length - a.querySelectorAll('a').length;
+          });
+          target = pool[0] || null;
+        }
+        if (!target) return false;
+        target.setAttribute('data-mdss-footer-snap', '1');
+        return true;
+      })
+      .catch(() => false);
+
+    const footerSnap = await captureComponentSnapshot(page, context, {
+      id: 'footer',
+      kind: 'block',
+      selector: footerMarked ? '[data-mdss-footer-snap="1"]' : 'footer, [role="contentinfo"]',
+      sourceUrl,
+      viewport,
+      snapshotsDir,
+      fontAudit,
+      scrollIntoView: true,
+    });
+    if (footerSnap) snapshots.push(footerSnap);
+  }
+
+  await page.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+  return snapshots;
+}
+
+/**
+ * 默认通用快照采集入口：采集 app-shell、footer 及代表性 section，并返回去重 SVG 资产列表。
+ */
+async function captureDefaultSnapshots(page, context, options = {}) {
+  const {
+    sourceUrl = '',
+    viewport = { width: 1440, height: 900, deviceScaleFactor: 1 },
+    snapshotsDir = null,
+    lightMeasurement = {},
+    interactions = {},
+    fontFaces = null,
+    skipStaticSections = false,
+  } = options;
+
+  const svgRegistry = new Map();
+  const snapshots = [];
+  const fontAudit = fontFaces
+    ? {
+        usedFamilies: (fontFaces.families || []).map((f) => f.family),
+        hasCommercialFallback: Boolean(fontFaces.hasCommercialFallback),
+      }
+    : null;
+
+  let cdp = null;
+  try {
+    cdp = await context.newCDPSession(page);
+    await cdp.send('DOM.enable').catch(() => {});
+    await cdp.send('CSS.enable').catch(() => {});
+  } catch {
+    cdp = null;
+  }
+
+  try {
+    // 1. app-shell 快照
+    if (lightMeasurement.layout && lightMeasurement.layout.hasGlobalHeader) {
+      const appShellSnap = await captureAppShellSnapshot(page, context, cdp, {
+        sourceUrl,
+        viewport,
+        snapshotsDir,
+        svgRegistry,
+        fontAudit,
+        navSubmenus: (interactions && interactions.navSubmenus) || [],
+        headerNavItems: (lightMeasurement.layout && lightMeasurement.layout.headerNavItems) || [],
+        palette: {
+          primaryHex: lightMeasurement.primaryHex || null,
+          foregroundHex: lightMeasurement.foregroundHex || null,
+          mutedFgHex: lightMeasurement.mutedFgHex || null,
+        },
+      });
+      if (appShellSnap) snapshots.push(appShellSnap);
+    }
+
+    // 2. 静态区块快照（若未在交互探针前提前采集，则在此补采）
+    if (!skipStaticSections) {
+      const staticSnaps = await captureStaticSectionSnapshots(page, context, {
+        sourceUrl,
+        viewport,
+        snapshotsDir,
+        lightMeasurement,
+        fontAudit,
+      });
+      for (const s of staticSnaps) {
+        if (!snapshots.some((x) => x.id === s.id)) snapshots.push(s);
+      }
+    }
+
+    // 恢复滚动到顶部
+    await page.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+  } finally {
+    if (cdp) await cdp.detach().catch(() => {});
+  }
+
+  return {
+    snapshots,
+    svgAssets: Array.from(svgRegistry.values()),
+  };
+}
 
 const CHROME_CANDIDATES = [
   process.env.MDSS_CHROME_PATH,
@@ -77,6 +3712,7 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
     timeoutMs = 20000,
     screenshotPath = null,
     fullPageScreenshotPath = null,
+    snapshotsDir = null,
     viewport = { width: 1440, height: 900 },
   } = options;
 
@@ -145,6 +3781,10 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
 
     // 轻微滚动再回到顶部，触发首屏懒渲染样式（不破坏首屏截图）
     await page.waitForTimeout(300);
+
+    // 隐藏常见 Cookie Consent / 隐私浮层，防止污染基准截图与交互探测
+    await dismissCookieBanners(page);
+    await page.waitForTimeout(120);
 
     // 采集桌面端首屏与整页参考截图
     if (screenshotPath) {
@@ -394,13 +4034,18 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
           }));
         }
 
-        // 真实可见搜索框判定（仅限顶栏内可见且面积合理的搜索输入框/显式搜索触发器）
+        // 真实可见搜索框判定（支持顶栏内搜索输入框及搜索图标触发按钮）
         const searchInputs = Array.from(
-          headerEl.querySelectorAll('input[type="search"], input[placeholder*="search" i], input[aria-label*="search" i]')
-        ).filter((inp) => {
-          if (!isVisible(inp)) return false;
-          const r = inp.getBoundingClientRect();
-          return r.width >= 60 && r.height >= 20 && r.top >= hRect.top - 4 && r.bottom <= hRect.bottom + 4;
+          headerEl.querySelectorAll(
+            'input[type="search"], input[placeholder*="search" i], input[aria-label*="search" i], button[aria-label*="search" i], a[aria-label*="search" i], [role="button"][aria-label*="search" i]'
+          )
+        ).filter((el) => {
+          if (!isVisible(el)) return false;
+          const r = el.getBoundingClientRect();
+          const isInput = el.tagName === 'INPUT';
+          const minW = isInput ? 60 : 16;
+          const minH = isInput ? 20 : 16;
+          return r.width >= minW && r.height >= minH && r.top >= hRect.top - 6 && r.bottom <= hRect.bottom + 6;
         });
         hasHeaderSearch = searchInputs.length > 0;
 
@@ -746,9 +4391,19 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
       const typoLabel = measureTextRole('button, nav a, label', { minPx: 11, maxPx: 18, limit: 60 });
       const typoCaption = measureTextRole('small, figcaption, time, footer a', { minPx: 10, maxPx: 15, limit: 40 });
       const bodyFontSizePx = Math.round(parseFloat(bodyCs.fontSize) || 0);
+      const dispPx = typoH1.fontSize ? parseInt(typoH1.fontSize, 10) : 0;
+      const headPx = typoH2.fontSize ? parseInt(typoH2.fontSize, 10) : 0;
+      const titlePx = typoH3.fontSize ? parseInt(typoH3.fontSize, 10) : 0;
+      // 防止营销页巨型 h2 与 h1 撞车（同为 56px）导致常规页面 text-heading 过大
+      let resolvedHeading = typoH2.fontSize;
+      if (dispPx >= 40 && headPx >= dispPx - 4) {
+        const midHeading = measureTextRole('main h2, h2, main h3, h3', { minPx: 22, maxPx: 38, limit: 24 });
+        const fallbackPx = Math.max(24, Math.min(36, Math.round(dispPx * 0.56)));
+        resolvedHeading = midHeading.fontSize || `${Math.max(fallbackPx, titlePx ? titlePx + 6 : 28)}px`;
+      }
       const typography = {
         textDisplay: typoH1.fontSize,
-        textHeading: typoH2.fontSize,
+        textHeading: resolvedHeading,
         textTitle: typoH3.fontSize,
         textBody: typoBody.fontSize || (bodyFontSizePx >= 13 && bodyFontSizePx <= 20 ? `${bodyFontSizePx}px` : null),
         textLabel: typoLabel.fontSize,
@@ -1129,8 +4784,10 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
 
         if (!heading && !subheading && ctaTexts.length === 0 && !hasTable) continue;
 
+        const secIdx = pageSections.length + 1;
+        sec.setAttribute('data-mdss-section-idx', String(secIdx));
         pageSections.push({
-          index: pageSections.length + 1,
+          index: secIdx,
           tag: sec.tagName.toLowerCase(),
           kind,
           heading,
@@ -1149,21 +4806,26 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         });
       }
 
-      // --- 真实页脚 Footer 专项实测（取页面最底部、链接数/面积最大的全站页脚，避免误命中卡片内小 <footer>）---
+      // --- 真实页脚 Footer 专项实测（优先页面最底部、不在 <article>/<section> 内部的全局页脚，避免误命中卡片内小 <footer>）---
       let footerData = null;
-      const footerCandidates = Array.from(document.querySelectorAll('footer, [role="contentinfo"]')).filter((el) => {
+      const allFooterCandidates = Array.from(document.querySelectorAll('footer, [role="contentinfo"]')).filter((el) => {
         if (!isVisible(el)) return false;
         const r = el.getBoundingClientRect();
         return r.height >= 48 && r.width >= vw * 0.5;
       });
+      const globalFooters = allFooterCandidates.filter((el) => !el.closest('article, section'));
+      const footerCandidates = globalFooters.length > 0 ? globalFooters : allFooterCandidates;
       footerCandidates.sort((a, b) => {
+        const aBottom = a.getBoundingClientRect().bottom + window.scrollY;
+        const bBottom = b.getBoundingClientRect().bottom + window.scrollY;
+        if (Math.abs(bBottom - aBottom) > 80) return bBottom - aBottom;
         const aLinks = a.querySelectorAll('a').length;
         const bLinks = b.querySelectorAll('a').length;
-        if (bLinks !== aLinks) return bLinks - aLinks;
-        return b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom;
+        return bLinks - aLinks;
       });
       const footerEl = footerCandidates[0] || null;
       if (footerEl) {
+        footerEl.setAttribute('data-mdss-global-footer', '1');
         const fRect = footerEl.getBoundingClientRect();
         const fCs = getComputedStyle(footerEl);
         const fBgRgba = parseRgba(fCs.backgroundColor);
@@ -1186,8 +4848,9 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
           if (!title && col.tagName === 'UL' && col.previousElementSibling) {
             title = getCleanText(col.previousElementSibling);
           }
-          title = title.slice(0, 40);
-          if (!title || seenGroupTitles.has(title.toLowerCase())) continue;
+          title = title.slice(0, 40).trim();
+          // 过滤纯符号分隔符（如 "|" / "/" / "•"）以及过短的无效列标题
+          if (!title || title.length < 2 || !/[a-zA-Z0-9\u4e00-\u9fa5]/.test(title) || seenGroupTitles.has(title.toLowerCase())) continue;
 
           const linkEls = Array.from(col.querySelectorAll('a')).filter(isVisible);
           const links = [];
@@ -1309,6 +4972,27 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
       };
     });
 
+    // 1.45 干净采集前置：在会改变页面状态的交互探针之前，优先采集 @font-face 与静态区块快照（hero / comparison-table / footer）
+    const fontFaces = await probeFontFaces(page).catch(() => null);
+    const fontAuditPre = fontFaces
+      ? {
+          usedFamilies: (fontFaces.families || []).map((f) => f.family),
+          hasCommercialFallback: Boolean(fontFaces.hasCommercialFallback),
+        }
+      : null;
+    let preInteractionStaticSnapshots = [];
+    try {
+      preInteractionStaticSnapshots = await captureStaticSectionSnapshots(page, context, {
+        sourceUrl: targetUrl,
+        viewport: { width: viewport.width, height: viewport.height, deviceScaleFactor: 1 },
+        snapshotsDir,
+        lightMeasurement,
+        fontAudit: fontAuditPre,
+      });
+    } catch {
+      preInteractionStaticSnapshots = [];
+    }
+
     // 1.5 主动交互态与动效实测（Motion Tokens / 顶栏 Hover 子菜单 / Hover & Active 样式差值 / Tab 键盘 Focus-visible / 滚动吸顶态）
     const interactions = {
       motion: { durationFast: null, durationNormal: null, durationPanel: null, easeSmooth: null, activeScale: null, samples: [] },
@@ -1320,6 +5004,15 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         primaryHoverHex: null,
         cardHoverBorderHex: null,
         controlHoverBorderHex: null,
+      },
+      bySection: [],
+      summary: {
+        sectionsProbed: 0,
+        primitivesDetected: [],
+        hasContainerChildLinkage: false,
+        hasTableRowHover: false,
+        hasClickStateToggle: false,
+        hasInputFocus: false,
       },
       focusVisible: null,
       stickyHeader: null,
@@ -1456,11 +5149,19 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
                   const href = a.getAttribute('href') || '#';
                   const fullTxt = clean(a);
                   if (!fullTxt || fullTxt.length < 2 || fullTxt.length > 140) continue;
-                  const childTexts = Array.from(a.querySelectorAll('h3, h4, h5, strong, p, span, div'))
-                    .filter((el) => el.children.length === 0 && isVis(el))
-                    .map((el) => clean(el))
-                    .filter(Boolean);
-                  const uniqTexts = [...new Set(childTexts)];
+                  // 使用 TreeWalker 提取所有独立可见 TextNode，彻底避免紧邻节点文本无空格粘连（如 "Browser RunAutomated browsers"）
+                  const walker = document.createTreeWalker(a, NodeFilter.SHOW_TEXT, null);
+                  const rawSegments = [];
+                  let textNode;
+                  while ((textNode = walker.nextNode())) {
+                    const parentEl = textNode.parentElement;
+                    if (!parentEl || parentEl.closest('script, style, svg, noscript')) continue;
+                    const pcs = getComputedStyle(parentEl);
+                    if (pcs.display === 'none' || pcs.visibility === 'hidden' || parseFloat(pcs.opacity) < 0.05) continue;
+                    const seg = (textNode.nodeValue || '').replace(/\s+/g, ' ').trim();
+                    if (seg) rawSegments.push(seg);
+                  }
+                  const uniqTexts = [...new Set(rawSegments)];
                   let itemLabel = uniqTexts[0] || fullTxt;
                   let description = uniqTexts.length > 1 ? uniqTexts.slice(1).join(' ').slice(0, 96) : '';
                   if (!itemLabel || itemLabel.length > 56 || seen.has(itemLabel.toLowerCase())) continue;
@@ -1486,21 +5187,23 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
                     ...(description ? { description } : {}),
                     href,
                   });
-                  if (items.length >= 16) break;
+                  if (items.length >= 48) break;
                 }
                 return items.length >= 2 ? items : null;
               }, { prevList: beforeHrefSet, hBottom: triggerInfo.headerBottom });
 
+            let triggerMode = 'hover';
             let children = await extractOpenPanel(beforeHrefSet, triggerInfo.headerBottom);
             if (!children) {
               // 若 hover 未展开，尝试点击展开（仅点击不跳转的按钮）
+              triggerMode = 'click';
               await page.mouse.click(triggerInfo.cx, triggerInfo.cy).catch(() => {});
               await page.waitForTimeout(280);
               children = await extractOpenPanel(beforeHrefSet, triggerInfo.headerBottom);
             }
 
             if (children && children.length >= 2) {
-              interactions.navSubmenus.push({ trigger: label, triggerMode: 'hover', itemCount: children.length, items: children });
+              interactions.navSubmenus.push({ trigger: label, triggerMode, itemCount: children.length, items: children });
               const navEntry = (lightMeasurement.layout.headerNavItems || []).find((n) => n.label === label);
               if (navEntry) {
                 navEntry.children = children;
@@ -1605,8 +5308,14 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
                 bg: cs.backgroundColor,
                 bgHex: toHex(cs.backgroundColor),
                 color: cs.color,
+                colorHex: toHex(cs.color),
                 border: cs.borderTopColor,
                 borderHex: toHex(cs.borderTopColor),
+                borderWidth: cs.borderTopWidth,
+                outline: cs.outlineColor,
+                outlineWidth: cs.outlineWidth,
+                outlineStyle: cs.outlineStyle,
+                outlineHex: cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0 ? toHex(cs.outlineColor) : null,
                 shadow: cs.boxShadow,
                 transform: cs.transform,
                 opacity: cs.opacity,
@@ -1644,7 +5353,7 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
           await page.waitForTimeout(100);
           if (rest && hovered) {
             const changes = {};
-            for (const prop of ['bg', 'color', 'border', 'shadow', 'transform', 'opacity']) {
+            for (const prop of ['bg', 'color', 'border', 'borderWidth', 'outline', 'outlineWidth', 'shadow', 'transform', 'opacity']) {
               if (rest[prop] !== hovered[prop]) {
                 changes[prop] = { from: rest[prop], to: hovered[prop] };
               }
@@ -1653,8 +5362,8 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
             if (t.key === 'primaryButton' && changes.bg && hovered.bgHex) {
               interactions.hoverStates.primaryHoverHex = hovered.bgHex;
             }
-            if (t.key === 'card' && changes.border && hovered.borderHex) {
-              interactions.hoverStates.cardHoverBorderHex = hovered.borderHex;
+            if (t.key === 'card' && (changes.border || changes.outline) && (hovered.borderHex || hovered.outlineHex)) {
+              interactions.hoverStates.cardHoverBorderHex = hovered.borderHex || hovered.outlineHex;
             }
             if (t.key === 'secondaryButton' && changes.border && hovered.borderHex) {
               interactions.hoverStates.controlHoverBorderHex = hovered.borderHex;
@@ -1663,6 +5372,576 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         } catch {
           // ignore
         }
+      }
+
+      // (c2) 逐区块 4 类通用交互原语实测（零站点/零业务词硬编码，覆盖 container-child-hover / table-row / click-state-toggle / control-hover / input-focus）
+      try {
+        const sectionsToProbe = [
+          ...(lightMeasurement.pageSections || []).slice(0, 8),
+          { index: 0, kind: 'main-unsectioned', heading: 'Main (unsectioned blocks)' },
+        ];
+        interactions.summary.sectionsProbed = sectionsToProbe.length;
+        const detectedPrimitiveSet = new Set();
+
+        const readElemSnap = (probeAttrVal) =>
+          page.evaluate((attrVal) => {
+            const el = document.querySelector(`[data-mdss-sec-probe="${attrVal}"]`);
+            if (!el) return null;
+            const c = document.createElement('canvas');
+            c.width = 1;
+            c.height = 1;
+            const ctx = c.getContext('2d', { willReadFrequently: true });
+            const toHex = (str, minAlpha = 5) => {
+              if (!str || str === 'transparent' || str === 'none') return null;
+              try {
+                ctx.clearRect(0, 0, 1, 1);
+                ctx.fillStyle = 'rgba(0,0,0,0)';
+                ctx.fillStyle = str;
+                ctx.fillRect(0, 0, 1, 1);
+                const d = ctx.getImageData(0, 0, 1, 1).data;
+                if (d[3] < minAlpha) return null;
+                const h = (n) => n.toString(16).padStart(2, '0');
+                return `#${h(d[0])}${h(d[1])}${h(d[2])}`;
+              } catch {
+                return null;
+              }
+            };
+            const toAlpha = (str) => {
+              if (!str || str === 'transparent' || str === 'none') return 0;
+              try {
+                ctx.clearRect(0, 0, 1, 1);
+                ctx.fillStyle = 'rgba(0,0,0,0)';
+                ctx.fillStyle = str;
+                ctx.fillRect(0, 0, 1, 1);
+                return Number((ctx.getImageData(0, 0, 1, 1).data[3] / 255).toFixed(2));
+              } catch {
+                return 0;
+              }
+            };
+            const extractShadowColorHex = (shadowStr) => {
+              if (!shadowStr || shadowStr === 'none') return null;
+              const matches = shadowStr.match(/(?:rgba?|oklch|oklab|color)\([^)]+\)|#[0-9a-fA-F]{3,8}/g) || [];
+              for (const cm of matches) {
+                const hex = toHex(cm, 120);
+                if (hex && hex !== '#000000' && hex !== '#ffffff') return hex;
+              }
+              return null;
+            };
+            const extractShadowSpread = (shadowStr) => {
+              if (!shadowStr || shadowStr === 'none') return null;
+              let maxSpread = 0;
+              for (const m of shadowStr.matchAll(/0px\s+0px\s+0px\s+([\d.]+)px/g)) {
+                const val = parseFloat(m[1]) || 0;
+                if (val > maxSpread) maxSpread = val;
+              }
+              return maxSpread > 0 ? `${maxSpread}px` : null;
+            };
+            const cs = getComputedStyle(el);
+            return {
+              bg: cs.backgroundColor,
+              bgHex: toHex(cs.backgroundColor, 5),
+              bgAlpha: toAlpha(cs.backgroundColor),
+              color: cs.color,
+              colorHex: toHex(cs.color, 60),
+              border: cs.borderTopColor,
+              borderHex: toHex(cs.borderTopColor, 60),
+              borderWidth: cs.borderTopWidth,
+              borderBottom: cs.borderBottomColor,
+              borderBottomWidth: cs.borderBottomWidth,
+              outline: cs.outlineColor,
+              outlineWidth: cs.outlineWidth,
+              outlineHex: cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0 ? toHex(cs.outlineColor, 60) : null,
+              shadow: cs.boxShadow,
+              shadowRingHex: extractShadowColorHex(cs.boxShadow),
+              shadowRingWidth: extractShadowSpread(cs.boxShadow),
+              transform: cs.transform,
+              opacity: cs.opacity,
+              textDecoration: cs.textDecorationLine,
+            };
+          }, probeAttrVal);
+
+        const diffSnap = (a, b, props) => {
+          const out = {};
+          if (!a || !b) return out;
+          for (const p of props) {
+            if (a[p] !== b[p]) out[p] = { from: a[p], to: b[p] };
+          }
+          return out;
+        };
+
+        for (const sec of sectionsToProbe) {
+          const secPatterns = [];
+          try {
+            // 在当前区块内通用定位 4 类交互原语的代表目标（无任何站点/文案硬编码；secIdx===0 时扫描 main 内不属于任何 <section> 的独立块）
+            const targets = await page.evaluate((secIdx) => {
+              document.querySelectorAll('[data-mdss-sec-probe]').forEach((n) => n.removeAttribute('data-mdss-sec-probe'));
+              const root = secIdx === 0
+                ? (document.querySelector('main') || document.body)
+                : document.querySelector(`[data-mdss-section-idx="${secIdx}"]`);
+              if (!root) return null;
+              const isExcluded = (el) => secIdx === 0 && Boolean(el.closest('[data-mdss-section-idx], header, footer, nav'));
+              const isVis = (el) => {
+                if (!el || el.nodeType !== 1 || isExcluded(el)) return false;
+                const cs = getComputedStyle(el);
+                if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.1) return false;
+                const r = el.getBoundingClientRect();
+                return r.width > 1 && r.height > 1;
+              };
+              const out = { repeatItem: null, tableRow: null, toggleTrigger: null, standaloneControl: null, formInput: null };
+
+              // 1) 重复容器项（卡片/列表项，不限标签名；扫描区块内全部候选避免大型组合区块被过早截断）
+              const itemCandidates = [];
+              for (const el of Array.from(root.querySelectorAll('article, li, div')).slice(0, 1500)) {
+                if (!isVis(el)) continue;
+                const r = el.getBoundingClientRect();
+                if (r.width < 160 || r.width > 640 || r.height < 80 || r.height > 780) continue;
+                const parent = el.parentElement;
+                if (!parent) continue;
+                const siblings = Array.from(parent.children).filter((sib) => {
+                  if (sib === el || !isVis(sib)) return false;
+                  const sr = sib.getBoundingClientRect();
+                  return Math.abs(sr.width - r.width) <= r.width * 0.35 && Math.abs(sr.height - r.height) <= Math.max(120, r.height * 0.5);
+                });
+                if (siblings.length < 1) continue;
+                const cs = getComputedStyle(el);
+                const hasSurface =
+                  (parseFloat(cs.borderTopWidth) || 0) >= 0.5 ||
+                  (parseFloat(cs.borderTopLeftRadius) || 0) >= 4 ||
+                  (cs.boxShadow && cs.boxShadow !== 'none') ||
+                  el.tagName === 'ARTICLE' ||
+                  el.tagName === 'LI';
+                if (!hasSurface) continue;
+                const childControls = Array.from(el.querySelectorAll('a[href], button, [role="button"]')).filter((c) => {
+                  if (!isVis(c)) return false;
+                  const cr = c.getBoundingClientRect();
+                  return cr.width >= 36 && cr.height >= 18 && cr.height <= 68;
+                });
+                const childIcons = Array.from(el.querySelectorAll('svg')).filter((s) => {
+                  if (!isVis(s)) return false;
+                  const sr = s.getBoundingClientRect();
+                  return sr.width >= 10 && sr.width <= 32 && sr.height >= 10 && sr.height <= 32;
+                });
+                const hasGroup = /\bgroup(?:\/|\b)/.test(String(el.className || ''));
+                const hasButtonLikeChild = childControls.some((c) => {
+                  const bcs = getComputedStyle(c);
+                  return c.tagName === 'BUTTON' || (parseFloat(bcs.borderTopWidth) || 0) >= 0.5 || (parseFloat(bcs.paddingLeft) || 0) >= 10;
+                });
+                itemCandidates.push({
+                  el,
+                  childControl: childControls[0] || null,
+                  childIcon: childIcons[0] || null,
+                  score:
+                    (hasGroup ? 25 : 0) +
+                    (hasButtonLikeChild ? 20 : childControls.length > 0 ? 10 : 0) +
+                    (childIcons.length > 0 ? 5 : 0) +
+                    Math.min(siblings.length, 4) * 3,
+                  area: r.width * r.height,
+                });
+              }
+              const leafItems = itemCandidates.filter(
+                (c) => !itemCandidates.some((other) => other.el !== c.el && c.el.contains(other.el))
+              );
+              leafItems.sort((a, b) => b.score - a.score || a.area - b.area);
+              // 按父容器去重取最多 2 个不同网格/列表组的代表项（避免大型组合区块中静态卡片组挤占交互卡片组）
+              const pickedItems = [];
+              const seenParents = new Set();
+              for (const item of leafItems) {
+                const p = item.el.parentElement;
+                if (seenParents.has(p)) continue;
+                seenParents.add(p);
+                pickedItems.push(item);
+                if (pickedItems.length >= 2) break;
+              }
+              out.repeatItems = [];
+              pickedItems.forEach((pickedItem, idx) => {
+                const itemKey = `repeatItem_${idx}`;
+                const childKey = `repeatItemChild_${idx}`;
+                const iconKey = `repeatItemIcon_${idx}`;
+                pickedItem.el.setAttribute('data-mdss-sec-probe', itemKey);
+                if (pickedItem.childControl) pickedItem.childControl.setAttribute('data-mdss-sec-probe', childKey);
+                if (pickedItem.childIcon) pickedItem.childIcon.setAttribute('data-mdss-sec-probe', iconKey);
+                out.repeatItems.push({
+                  itemKey,
+                  childKey,
+                  iconKey,
+                  tag: pickedItem.el.tagName.toLowerCase(),
+                  label: (pickedItem.el.querySelector('h1, h2, h3, h4')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 48) || null,
+                  hasChildControl: Boolean(pickedItem.childControl),
+                  childControlText: pickedItem.childControl ? (pickedItem.childControl.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40) : null,
+                  hasChildIcon: Boolean(pickedItem.childIcon),
+                });
+              });
+              const pickedItem = pickedItems[0] || null;
+
+              // 2) 表格数据行
+              const trEl = Array.from(root.querySelectorAll('tbody tr, [role="row"]')).find((tr) => {
+                if (!isVis(tr)) return false;
+                const r = tr.getBoundingClientRect();
+                return r.height >= 24 && r.height <= 120 && r.width >= 200;
+              });
+              if (trEl) {
+                trEl.setAttribute('data-mdss-sec-probe', 'tableRow');
+                out.tableRow = { tag: trEl.tagName.toLowerCase() };
+              }
+
+              // 3) 点击状态切换控件（Tab / Accordion / Toggle，仅选非跨页跳转控件；记录原激活 Tab 以便测完复原不污染后续区块）
+              const tabCandidates = Array.from(root.querySelectorAll('[role="tab"]')).filter(isVis);
+              const activeTab = tabCandidates.find((t) => t.getAttribute('aria-selected') === 'true') || tabCandidates[0] || null;
+              const inactiveTab = tabCandidates.find((t) => t.getAttribute('aria-selected') === 'false') || tabCandidates[1] || null;
+              const accordionBtn = Array.from(root.querySelectorAll('button[aria-expanded], details > summary, button[aria-pressed]')).find(isVis) || null;
+              const pickedToggle = inactiveTab || accordionBtn;
+              if (pickedToggle) {
+                const isSafeHref = pickedToggle.tagName !== 'A' || /^#/.test(pickedToggle.getAttribute('href') || '#');
+                if (isSafeHref) {
+                  pickedToggle.setAttribute('data-mdss-sec-probe', 'toggleTrigger');
+                  if (inactiveTab && activeTab && activeTab !== inactiveTab) {
+                    activeTab.setAttribute('data-mdss-sec-probe', 'toggleRestore');
+                  }
+                  const toggleIcon = Array.from(pickedToggle.querySelectorAll('svg')).find(isVis);
+                  if (toggleIcon) toggleIcon.setAttribute('data-mdss-sec-probe', 'toggleIcon');
+                  out.toggleTrigger = {
+                    role: pickedToggle.getAttribute('role') || (pickedToggle.hasAttribute('aria-expanded') || pickedToggle.tagName === 'SUMMARY' ? 'accordion' : 'toggle'),
+                    label: (pickedToggle.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 48),
+                    hasIcon: Boolean(toggleIcon),
+                    hasRestoreTab: Boolean(inactiveTab && activeTab && activeTab !== inactiveTab),
+                  };
+                }
+              }
+
+              // 4) 区块内独立 CTA / 带图标链接（排除 repeatItem 内已测子控件）
+              const standalone = Array.from(root.querySelectorAll('a[href], button, [role="button"]')).find((c) => {
+                if (!isVis(c)) return false;
+                if (pickedItem && pickedItem.el.contains(c)) return false;
+                if (pickedToggle && (c === pickedToggle || pickedToggle.contains(c))) return false;
+                const r = c.getBoundingClientRect();
+                const txt = (c.textContent || '').replace(/\s+/g, ' ').trim();
+                return r.width >= 48 && r.height >= 24 && r.height <= 68 && txt.length >= 2 && txt.length <= 48;
+              });
+              if (standalone) {
+                standalone.setAttribute('data-mdss-sec-probe', 'standaloneControl');
+                const icon = Array.from(standalone.querySelectorAll('svg')).find(isVis);
+                if (icon) icon.setAttribute('data-mdss-sec-probe', 'standaloneIcon');
+                out.standaloneControl = {
+                  label: (standalone.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40),
+                  hasIcon: Boolean(icon),
+                };
+              }
+
+              // 5) 区块内输入控件
+              const inp = Array.from(
+                root.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]), select, textarea')
+              ).find(isVis);
+              if (inp) {
+                inp.setAttribute('data-mdss-sec-probe', 'formInput');
+                out.formInput = { tag: inp.tagName.toLowerCase(), type: inp.getAttribute('type') || inp.tagName.toLowerCase() };
+              }
+
+              return out;
+            }, sec.index);
+
+            if (!targets) continue;
+
+            // --- 原语 1A: 重复容器项（卡片/列表项）两级复合 Hover（每区块最多测 2 个不同网格组）---
+            for (const rep of (targets.repeatItems || [])) {
+              const coords = await page.evaluate(({ iKey, cKey }) => {
+                const el = document.querySelector(`[data-mdss-sec-probe="${iKey}"]`);
+                if (!el) return null;
+                el.scrollIntoView({ block: 'center', behavior: 'instant' });
+                const cr = el.getBoundingClientRect();
+                const child = document.querySelector(`[data-mdss-sec-probe="${cKey}"]`);
+                const br = child ? child.getBoundingClientRect() : null;
+                let hx = cr.left + cr.width * 0.5;
+                let hy = cr.top + Math.min(28, Math.max(10, cr.height * 0.15));
+                if (br && hy >= br.top - 4 && hy <= br.bottom + 4) hy = cr.top + 8;
+                return {
+                  hx,
+                  hy,
+                  cx: br ? br.left + br.width * 0.5 : null,
+                  cy: br ? br.top + br.height * 0.5 : null,
+                };
+              }, { iKey: rep.itemKey, cKey: rep.childKey });
+              if (coords) {
+                await page.mouse.move(8, 8);
+                await page.waitForTimeout(100);
+                const restItem = await readElemSnap(rep.itemKey);
+                const restChild = rep.hasChildControl ? await readElemSnap(rep.childKey) : null;
+                const restIcon = rep.hasChildIcon ? await readElemSnap(rep.iconKey) : null;
+
+                // Stage 1: Hover 容器外层
+                await page.mouse.move(coords.hx, coords.hy);
+                await page.waitForTimeout(220);
+                const s1Item = await readElemSnap(rep.itemKey);
+                const s1Child = rep.hasChildControl ? await readElemSnap(rep.childKey) : null;
+                const s1Icon = rep.hasChildIcon ? await readElemSnap(rep.iconKey) : null;
+
+                // Stage 2: 若含子按钮/链接，继续 Hover 子控件
+                let s2Child = null;
+                if (coords.cx !== null && coords.cy !== null) {
+                  await page.mouse.move(coords.cx, coords.cy);
+                  await page.waitForTimeout(200);
+                  s2Child = await readElemSnap(rep.childKey);
+                }
+                await page.mouse.move(8, 8);
+                await page.waitForTimeout(80);
+
+                const containerChanges = diffSnap(restItem, s1Item, ['bg', 'border', 'borderWidth', 'outline', 'outlineWidth', 'shadow', 'transform']);
+                const childLinkageChanges = diffSnap(restChild, s1Child, ['bg', 'color', 'border', 'borderWidth', 'shadow', 'transform', 'textDecoration']);
+                const iconLinkageChanges = diffSnap(restIcon, s1Icon, ['color', 'transform', 'opacity']);
+                const childDirectChanges = diffSnap(s1Child, s2Child, ['bg', 'color', 'border', 'borderWidth', 'shadow', 'transform', 'textDecoration']);
+
+                const containerChanged = Object.keys(containerChanges).length > 0;
+                const childLinked = Object.keys(childLinkageChanges).length > 0 || Object.keys(iconLinkageChanges).length > 0;
+                const childDirectChanged = Object.keys(childDirectChanges).length > 0;
+
+                if (containerChanged || childLinked || childDirectChanged) {
+                  const highlightHex =
+                    (containerChanges.border && s1Item.borderHex) ||
+                    (containerChanges.outline && s1Item.outlineHex) ||
+                    (containerChanges.shadow && s1Item.shadowRingHex) ||
+                    null;
+                  const highlightWidth =
+                    (containerChanges.borderWidth && s1Item.borderWidth) ||
+                    (containerChanges.outlineWidth && s1Item.outlineWidth) ||
+                    (containerChanges.shadow && s1Item.shadowRingWidth) ||
+                    null;
+
+                  secPatterns.push({
+                    primitive: 'container-child-hover',
+                    targetKind: 'repeat-item',
+                    sampleLabel: rep.label,
+                    childControlText: rep.childControlText,
+                    containerChanged,
+                    hasChildLinkage: childLinked,
+                    hasChildDirectHighlight: childDirectChanged,
+                    highlightHex,
+                    highlightWidth,
+                    stage1Container: { changes: containerChanges },
+                    ...(childLinked ? {
+                      stage1Child: {
+                        bgHex: s1Child?.bgHex || null,
+                        bgAlpha: s1Child?.bgAlpha ?? null,
+                        colorHex: s1Child?.colorHex || null,
+                        borderHex: s1Child?.borderHex || null,
+                        changes: childLinkageChanges,
+                        ...(Object.keys(iconLinkageChanges).length > 0 ? { iconChanges: iconLinkageChanges } : {}),
+                      },
+                    } : {}),
+                    ...(childDirectChanged ? {
+                      stage2Child: {
+                        bgHex: s2Child?.bgHex || null,
+                        bgAlpha: s2Child?.bgAlpha ?? null,
+                        colorHex: s2Child?.colorHex || null,
+                        borderHex: s2Child?.borderHex || null,
+                        changes: childDirectChanges,
+                      },
+                    } : {}),
+                  });
+                  detectedPrimitiveSet.add('container-child-hover');
+                  if (childLinked) interactions.summary.hasContainerChildLinkage = true;
+
+                  // 通用回填语义交互色 Token
+                  if (!interactions.hoverStates.card || !interactions.hoverStates.card.changed) {
+                    interactions.hoverStates.card = { changed: containerChanged, changes: containerChanges };
+                  }
+                  if (highlightHex && !interactions.hoverStates.cardHoverBorderHex) {
+                    interactions.hoverStates.cardHoverBorderHex = highlightHex;
+                  }
+                  if (childLinked && s1Child?.borderHex && !interactions.hoverStates.controlHoverBorderHex) {
+                    interactions.hoverStates.controlHoverBorderHex = s1Child.borderHex;
+                  }
+                  if (childDirectChanged && s2Child?.bgHex && s2Child.bgAlpha >= 0.85 && !interactions.hoverStates.primaryHoverHex) {
+                    interactions.hoverStates.primaryHoverHex = s2Child.bgHex;
+                  }
+                }
+              }
+            }
+
+            // --- 原语 1B: 表格数据行 Hover ---
+            if (targets.tableRow) {
+              const coords = await page.evaluate(() => {
+                const tr = document.querySelector('[data-mdss-sec-probe="tableRow"]');
+                if (!tr) return null;
+                tr.scrollIntoView({ block: 'center', behavior: 'instant' });
+                const r = tr.getBoundingClientRect();
+                return { x: r.left + r.width * 0.3, y: r.top + r.height * 0.5 };
+              });
+              if (coords) {
+                const restRow = await readElemSnap('tableRow');
+                await page.mouse.move(coords.x, coords.y);
+                await page.waitForTimeout(160);
+                const hoverRow = await readElemSnap('tableRow');
+                await page.mouse.move(8, 8);
+                const rowChanges = diffSnap(restRow, hoverRow, ['bg', 'border', 'color']);
+                if (Object.keys(rowChanges).length > 0) {
+                  secPatterns.push({
+                    primitive: 'container-child-hover',
+                    targetKind: 'table-row',
+                    hoverBgHex: hoverRow?.bgHex || null,
+                    changes: rowChanges,
+                  });
+                  detectedPrimitiveSet.add('table-row-hover');
+                  interactions.summary.hasTableRowHover = true;
+                }
+              }
+            }
+
+            // --- 原语 2: 点击状态切换（Tabs / Accordion / Toggle）---
+            if (targets.toggleTrigger) {
+              const beforeState = await page.evaluate((secIdx) => {
+                const trig = document.querySelector('[data-mdss-sec-probe="toggleTrigger"]');
+                const secEl = secIdx === 0
+                  ? (document.querySelector('main') || document.body)
+                  : document.querySelector(`[data-mdss-section-idx="${secIdx}"]`);
+                if (!trig || !secEl) return null;
+                trig.scrollIntoView({ block: 'center', behavior: 'instant' });
+                const r = trig.getBoundingClientRect();
+                return {
+                  x: r.left + r.width * 0.5,
+                  y: r.top + r.height * 0.5,
+                  ariaSelected: trig.getAttribute('aria-selected'),
+                  ariaExpanded: trig.getAttribute('aria-expanded'),
+                  ariaPressed: trig.getAttribute('aria-pressed'),
+                  sectionHeight: Math.round(secEl.getBoundingClientRect().height),
+                };
+              }, sec.index);
+              if (beforeState) {
+                const restTrig = await readElemSnap('toggleTrigger');
+                const restTrigIcon = targets.toggleTrigger.hasIcon ? await readElemSnap('toggleIcon') : null;
+                await page.mouse.click(beforeState.x, beforeState.y).catch(() => {});
+                await page.waitForTimeout(220);
+                const afterTrig = await readElemSnap('toggleTrigger');
+                const afterTrigIcon = targets.toggleTrigger.hasIcon ? await readElemSnap('toggleIcon') : null;
+                const afterState = await page.evaluate((secIdx) => {
+                  const trig = document.querySelector('[data-mdss-sec-probe="toggleTrigger"]');
+                  const secEl = document.querySelector(`[data-mdss-section-idx="${secIdx}"]`);
+                  return {
+                    ariaSelected: trig ? trig.getAttribute('aria-selected') : null,
+                    ariaExpanded: trig ? trig.getAttribute('aria-expanded') : null,
+                    ariaPressed: trig ? trig.getAttribute('aria-pressed') : null,
+                    sectionHeight: secEl ? Math.round(secEl.getBoundingClientRect().height) : null,
+                  };
+                }, sec.index);
+
+                const trigChanges = diffSnap(restTrig, afterTrig, ['bg', 'color', 'border', 'borderBottom', 'borderBottomWidth', 'shadow']);
+                const iconChanges = diffSnap(restTrigIcon, afterTrigIcon, ['transform']);
+                const ariaChanged =
+                  beforeState.ariaSelected !== afterState.ariaSelected ||
+                  beforeState.ariaExpanded !== afterState.ariaExpanded ||
+                  beforeState.ariaPressed !== afterState.ariaPressed;
+                const heightChanged = afterState.sectionHeight !== null && Math.abs(afterState.sectionHeight - beforeState.sectionHeight) >= 16;
+
+                if (ariaChanged || heightChanged || Object.keys(trigChanges).length > 0 || Object.keys(iconChanges).length > 0) {
+                  secPatterns.push({
+                    primitive: 'click-state-toggle',
+                    role: targets.toggleTrigger.role,
+                    sampleLabel: targets.toggleTrigger.label,
+                    ariaChanged,
+                    heightChanged,
+                    ...(heightChanged ? { heightDeltaPx: afterState.sectionHeight - beforeState.sectionHeight } : {}),
+                    triggerChanges: trigChanges,
+                    ...(Object.keys(iconChanges).length > 0 ? { iconChanges } : {}),
+                  });
+                  detectedPrimitiveSet.add('click-state-toggle');
+                  interactions.summary.hasClickStateToggle = true;
+                }
+                // 测完点击切换后复原现场，避免切走 Tab 或展开面板影响后续区块的实测
+                if (targets.toggleTrigger.hasRestoreTab) {
+                  await page.evaluate(() => {
+                    const restore = document.querySelector('[data-mdss-sec-probe="toggleRestore"]');
+                    if (restore) restore.click();
+                  }).catch(() => {});
+                  await page.waitForTimeout(160);
+                } else if (ariaChanged || heightChanged) {
+                  await page.evaluate(() => {
+                    const trig = document.querySelector('[data-mdss-sec-probe="toggleTrigger"]');
+                    if (trig) trig.click();
+                  }).catch(() => {});
+                  await page.waitForTimeout(140);
+                }
+              }
+            }
+
+            // --- 原语 3: 区块内独立 CTA / 带图标链接 Hover ---
+            if (targets.standaloneControl) {
+              const coords = await page.evaluate(() => {
+                const el = document.querySelector('[data-mdss-sec-probe="standaloneControl"]');
+                if (!el) return null;
+                el.scrollIntoView({ block: 'center', behavior: 'instant' });
+                const r = el.getBoundingClientRect();
+                return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5 };
+              });
+              if (coords) {
+                const restCtrl = await readElemSnap('standaloneControl');
+                const restIcon = targets.standaloneControl.hasIcon ? await readElemSnap('standaloneIcon') : null;
+                await page.mouse.move(coords.x, coords.y);
+                await page.waitForTimeout(180);
+                const hoverCtrl = await readElemSnap('standaloneControl');
+                const hoverIcon = targets.standaloneControl.hasIcon ? await readElemSnap('standaloneIcon') : null;
+                await page.mouse.move(8, 8);
+                const ctrlChanges = diffSnap(restCtrl, hoverCtrl, ['bg', 'color', 'border', 'shadow', 'transform', 'opacity', 'textDecoration']);
+                const iconChanges = diffSnap(restIcon, hoverIcon, ['transform', 'color']);
+                if (Object.keys(ctrlChanges).length > 0 || Object.keys(iconChanges).length > 0) {
+                  secPatterns.push({
+                    primitive: 'control-hover',
+                    sampleLabel: targets.standaloneControl.label,
+                    changes: ctrlChanges,
+                    ...(Object.keys(iconChanges).length > 0 ? { iconChanges } : {}),
+                  });
+                  detectedPrimitiveSet.add('control-hover');
+                }
+              }
+            }
+
+            // --- 原语 4: 区块内输入控件 Focus 态 ---
+            if (targets.formInput) {
+              const restInp = await readElemSnap('formInput');
+              await page.evaluate(() => {
+                const el = document.querySelector('[data-mdss-sec-probe="formInput"]');
+                if (el) {
+                  el.scrollIntoView({ block: 'center', behavior: 'instant' });
+                  el.focus();
+                }
+              });
+              await page.waitForTimeout(120);
+              const focusInp = await readElemSnap('formInput');
+              await page.evaluate(() => {
+                const el = document.querySelector('[data-mdss-sec-probe="formInput"]');
+                if (el) el.blur();
+              });
+              const inpChanges = diffSnap(restInp, focusInp, ['border', 'borderWidth', 'outline', 'outlineWidth', 'shadow']);
+              if (Object.keys(inpChanges).length > 0) {
+                secPatterns.push({
+                  primitive: 'input-focus',
+                  inputType: targets.formInput.type,
+                  focusBorderHex: focusInp?.borderHex || focusInp?.outlineHex || focusInp?.shadowRingHex || null,
+                  changes: inpChanges,
+                });
+                detectedPrimitiveSet.add('input-focus');
+                interactions.summary.hasInputFocus = true;
+              }
+            }
+
+            if (secPatterns.length > 0) {
+              interactions.bySection.push({
+                sectionIndex: sec.index,
+                kind: sec.kind,
+                heading: sec.heading || null,
+                patterns: secPatterns,
+              });
+            }
+          } catch {
+            // 单区块探测失败不影响其余区块
+          }
+        }
+
+        interactions.summary.primitivesDetected = Array.from(detectedPrimitiveSet);
+        await page.evaluate(() => {
+          document.querySelectorAll('[data-mdss-sec-probe]').forEach((n) => n.removeAttribute('data-mdss-sec-probe'));
+          window.scrollTo(0, 0);
+        });
+        await page.waitForTimeout(120);
+      } catch {
+        // 逐区块通用交互探针异常不阻断主流程
       }
 
       // (d) 滚动吸顶顶栏态实测
@@ -1770,6 +6049,8 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
           measuredHoverControls: ['primaryButton', 'secondaryButton', 'card'].filter(
             (k) => interactions.hoverStates[k] && interactions.hoverStates[k].changed
           ),
+          primitivesDetected: interactions.summary.primitivesDetected,
+          hasContainerChildLinkage: interactions.summary.hasContainerChildLinkage,
           activeScale: interactions.motion.activeScale || '0.98 (default)',
         },
         keyboardFocus: {
@@ -2017,6 +6298,34 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
       }, { mode: expectedMode, refBg: refBgHex });
     }
 
+    // 1.6 采集 app-shell 交互态快照并合并交互前已采集的干净静态区块快照（保持默认主题态，不受后续暗色探测影响）
+    let snapshotBundle = { snapshots: [], svgAssets: [] };
+    try {
+      snapshotBundle = await captureDefaultSnapshots(page, context, {
+        sourceUrl: targetUrl,
+        viewport: { width: viewport.width, height: viewport.height, deviceScaleFactor: 1 },
+        snapshotsDir,
+        lightMeasurement,
+        interactions,
+        fontFaces,
+        skipStaticSections: preInteractionStaticSnapshots.length > 0,
+      });
+      if (preInteractionStaticSnapshots.length > 0) {
+        for (const s of preInteractionStaticSnapshots) {
+          if (!snapshotBundle.snapshots.some((x) => x.id === s.id)) {
+            snapshotBundle.snapshots.push(s);
+          }
+        }
+      }
+      // 若从 app-shell 快照中测出更精确的顶栏容器最大宽度，同步写入 layout
+      const appShellSnap = snapshotBundle.snapshots.find((s) => s.id === 'app-shell');
+      if (appShellSnap && appShellSnap.slots && appShellSnap.slots.container && appShellSnap.slots.container.maxWidth) {
+        lightMeasurement.layout.headerContainerMaxWidth = appShellSnap.slots.container.maxWidth;
+      }
+    } catch {
+      snapshotBundle = { snapshots: preInteractionStaticSnapshots.slice(), svgAssets: [] };
+    }
+
     let lightSupported = true;
     let darkMeasurement;
 
@@ -2104,7 +6413,10 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         ...lightMeasurement,
         lightSupported,
         fontAudit,
+        fontFaces,
         interactions,
+        snapshots: snapshotBundle.snapshots,
+        svgAssets: snapshotBundle.svgAssets,
         dark: darkMeasurement,
         screenshotSaved: Boolean(screenshotPath && fs.existsSync(screenshotPath)),
         fullPageScreenshotSaved: Boolean(fullPageScreenshotPath && fs.existsSync(fullPageScreenshotPath)),
@@ -2321,6 +6633,26 @@ module.exports = {
   findChromeExecutable,
   loadPlaywrightCore,
   isBrowserProbeAvailable,
+  rewriteSvgIds,
+  extractCleanSvgAsset,
+  dismissCookieBanners,
+  probeFontFaces,
+  measurePseudoDiffWithCdp,
+  parseCssColorToRgba,
+  blendRgbaOverRgb,
+  rgbToHex,
+  computeColorDeltaE,
+  extractSurfaceLayerStack,
+  extractFullAuditNodesInDom,
+  captureFullAuditNodes,
+  classifyColorRole,
+  diffHoverSubtreeSnapshots,
+  measureRealHoverDiff,
+  probeStateTransitions,
+  captureComponentSnapshot,
+  captureAppShellSnapshot,
+  captureStaticSectionSnapshots,
+  captureDefaultSnapshots,
   probeUrlWithBrowser,
   probeMultiPagesSections,
 };

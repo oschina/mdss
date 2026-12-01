@@ -2,6 +2,7 @@ import * as React from "react";
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { cn } from "../../../workbench/src/lib/utils";
 import { ProductButton } from "./actions";
+import { ACTION_FOCUS_RING, OVERLAY_SURFACE_CLASS } from "./focus-ring";
 
 export function ProductBanner({
   tone = "info",
@@ -160,7 +161,7 @@ export function ProductPopover({
         {triggerLabel}
       </ProductButton>
       {open && (
-        <div className="absolute left-0 z-40 mt-1.5 w-64 rounded-popover border border-border bg-popover p-3 text-label text-popover-foreground shadow-med">
+        <div className={cn(OVERLAY_SURFACE_CLASS, "absolute left-0 mt-1.5 w-64 p-3 text-label text-popover-foreground")}>
           {children}
         </div>
       )}
@@ -182,7 +183,7 @@ export function ProductDropdownMenu({
         {triggerLabel}
       </ProductButton>
       {open && (
-        <div role="menu" className="absolute left-0 z-40 mt-1.5 min-w-[160px] rounded-popover border border-border bg-popover p-1 shadow-med">
+        <div role="menu" className={cn(OVERLAY_SURFACE_CLASS, "absolute left-0 mt-1.5 min-w-[160px]")}>
           {items.map((it) => (
             <button
               key={it.id}
@@ -193,7 +194,10 @@ export function ProductDropdownMenu({
                 if (it.onSelect) it.onSelect();
                 setOpen(false);
               }}
-              className="flex h-control w-full items-center rounded-chip px-2 text-left text-label text-popover-foreground transition-colors duration-fast hover:bg-surface-panel disabled:pointer-events-none disabled:opacity-45"
+              className={cn(
+                "flex h-control w-full items-center rounded-popover px-2 text-left text-label text-popover-foreground transition-colors duration-fast hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-45",
+                ACTION_FOCUS_RING
+              )}
             >
               {it.label}
             </button>
@@ -222,13 +226,16 @@ export function ProductContextMenu({
     >
       {children}
       {open && (
-        <div role="menu" className="absolute right-2 top-2 z-40 min-w-[140px] rounded-popover border border-border bg-popover p-1 shadow-med">
+        <div role="menu" className={cn(OVERLAY_SURFACE_CLASS, "absolute right-2 top-2 min-w-[140px]")}>
           {items.map((it) => (
             <button
               key={it.id}
               type="button"
               onClick={() => setOpen(false)}
-              className="flex h-control w-full items-center rounded-chip px-2 text-left text-label hover:bg-surface-panel"
+              className={cn(
+                "flex h-control w-full items-center rounded-popover px-2 text-left text-label transition-colors duration-fast hover:bg-surface-hover",
+                ACTION_FOCUS_RING
+              )}
             >
               {it.label}
             </button>

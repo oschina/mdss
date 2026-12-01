@@ -8,7 +8,14 @@
 
 不需要等所有文档齐全，只要有一个**线上网址**，或**一句话定位 + 一个主色/预设**，即可建档开工；缺失项自动写入 `OPEN-QUESTIONS.md`，后续随时增量补齐。
 
-### 方式 1：给一个线上网址（同源整站扫描 + 三层资产建档）
+### 推荐方式：一句话对 AI Agent 直接说（零门槛，无需指定 ID）
+在 `MDSS/` 目录下直接使用 Codex / Claude Code / Cursor 等 AI Agent，只需一句自然语言即可自动走完“两阶段建档 + 渲染态 6 维节点审计与三联图 Auto-Repair Loop”全流程，完成后由 Agent 告知自动生成的产品 ID：
+
+- **仅从 URL 建档**：`帮我根据 https://example.com 建立产品档案`
+- **基于已有档案生成新页面**：`基于 <产品ID> 档案，帮我生成一个 Edge AI 服务状态监控页`
+- **从 0 到 1 一条 Prompt 搞定（建档 + 生页）**：`参考 https://example.com，帮我建好产品档案并生成一个 Edge AI 服务状态监控页`
+
+### 方式 1（命令行）：给一个线上网址（同源整站扫描 + 三层资产建档）
 ```bash
 node scripts/onboard-product.js --id acme-console --name "Acme 控制台" --url "https://example.com"
 ```

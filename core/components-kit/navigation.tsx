@@ -2,6 +2,7 @@ import * as React from "react";
 import { ChevronRight, ChevronLeft, Check, ExternalLink } from "lucide-react";
 import { cn } from "../../../workbench/src/lib/utils";
 import { ProductButton } from "./actions";
+import { ACTION_FOCUS_RING } from "./focus-ring";
 
 export function ProductBreadcrumbs({ items }: { items: { label: string; href?: string }[] }) {
   return (
@@ -41,6 +42,7 @@ export function ProductTabs({
             onClick={() => onChange(tab.id)}
             className={cn(
               "inline-flex h-control items-center gap-1.5 border-b-2 px-2.5 text-label transition-colors duration-fast ease-smooth disabled:pointer-events-none disabled:opacity-45",
+              ACTION_FOCUS_RING,
               active ? "border-foreground text-foreground font-emphasis" : "border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
@@ -75,6 +77,7 @@ export function ProductSegmentedControl({
             onClick={() => onChange(opt.id)}
             className={cn(
               "h-control rounded-chip px-2.5 text-caption transition-all duration-fast ease-smooth",
+              ACTION_FOCUS_RING,
               active ? "bg-background text-foreground shadow-low font-emphasis" : "text-muted-foreground hover:text-foreground"
             )}
           >
@@ -133,7 +136,10 @@ export function ProductCollapsible({
         aria-expanded={open}
         disabled={disabled}
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-1 rounded-control px-2 py-1 text-caption font-emphasis text-muted-foreground transition-colors duration-fast ease-smooth hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45"
+        className={cn(
+          "flex w-full items-center gap-1 rounded-control px-2 py-1 text-caption font-emphasis text-muted-foreground transition-colors duration-fast ease-smooth hover:text-foreground disabled:pointer-events-none disabled:opacity-45",
+          ACTION_FOCUS_RING
+        )}
       >
         <span className="truncate">{title}</span>
         <ChevronRight className={cn("h-3 w-3 shrink-0 transition-transform duration-fast ease-smooth", open && "rotate-90")} />
@@ -218,7 +224,10 @@ export function ProductLink({
       href={href}
       target={external ? "_blank" : undefined}
       rel={external ? "noopener noreferrer" : undefined}
-      className="inline-flex items-center gap-1 text-label text-foreground underline decoration-border underline-offset-4 transition-colors duration-fast hover:decoration-foreground"
+      className={cn(
+        "inline-flex items-center gap-1 rounded-chip text-label text-foreground underline decoration-border underline-offset-4 transition-colors duration-fast hover:decoration-foreground",
+        ACTION_FOCUS_RING
+      )}
     >
       <span>{children}</span>
       {external && <ExternalLink className="h-3 w-3 text-muted-foreground" />}

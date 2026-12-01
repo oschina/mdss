@@ -22,14 +22,17 @@
 
 ## 页面
 
-**通过 `--url` 为新产品建档时必须完成“两阶段闭环”，绝不允许跑完阶段 1 脚本就直接汇报“档案已就绪”。**
-阶段 1（`onboard-product.js`）仅负责确定性实测（Foundations Token、源站真实 `brand-logo.tsx` 与 `app-shell.tsx`、`source/page-sections.json`、整页参考截图与 `source/synthesis-brief.md`）；若生成了 `source/synthesis-brief.md`，必须紧接着执行阶段 2，读取实测区块与截图为该产品抽象真实专属的 `blocks/`、`templates/`、对应 Stories 并补齐 `domain.md`，再经 `verify-page.js --strict` 门禁通过后才算建档完成。
+**通过 `--url` 为新产品建档时必须按场景分流执行“两阶段闭环”与“渲染态 Auto-Repair Loop”，绝不允许跑完阶段 1 脚本就直接汇报“档案已就绪”。**
+阶段 1（`onboard-product.js`）仅负责确定性实测（Foundations Token、源站真实 `brand-logo.tsx`、`components/product-icons.tsx`、`components/motion.tsx`、`blocks/app-shell.tsx`、`source/snapshots/`、`source/page-sections.json`、整页参考截图与 `source/synthesis-brief.md`）；若生成了 `source/synthesis-brief.md`，必须紧接着按用户意图分流执行阶段 2：
+- **全站完整建档**（用户明确要求“为某 URL 建立完整产品档案”）：读取 `source/snapshots/`、实测区块与截图为该产品完整抽象全站真实专属的 `blocks/`、`templates/`、对应 Stories 并补齐 `domain.md`。
+- **从 0 到 1 轻量极速建档**（用户意图是“参考某 URL 直接做一个新页面”）：在阶段 1 完整底座（`Foundations + BrandLogo + ProductIcons + Motion + AppShell + Footer`）基础上，阶段 2 仅按需抽象与目标页面强相关的区块，跳过无关营销长页区块，避免无谓消耗时间与上下文。
+所有新建/修改的 Blocks 与 Templates 除通过静态门禁 `verify-page.js --strict`（0 P0 / 0 P1）外，凡有对应 `source/snapshots/<id>/` 基准的，默认优先运行批量复用命令 `node scripts/verify-render.js <文件> --product <产品ID> --snapshot <id> --all-states --verify-motion`（多快照连续校验可用 `--batch <manifest.json>`），亲自读取生成的 `side-by-side.png` 三联对比图并结合 6 维全量节点审计与 3×3 分区热力报告执行 **Auto-Repair Loop（最多 3~5 轮）**，直至全量审计 0 P0 且三联图肉眼无明显视觉差异才算建档完成。
 
 **日常使用 MDSS 生成的新页面必须输出到独立交付区（`output/<产品ID>/<page-slug>/page.tsx` 或用户指定的业务工程路径），严禁未经审核直接写入 `products/<产品ID>/templates/`、`stories/` 或擅自修改 `products/<产品ID>/blocks/` 官方积木。**
 `products/<产品ID>/` 是团队共享的官方设计系统资产库，而日常需求画出的页面是待验收交付物；只有用户在预览满意并明确同意沉淀时，才通过 `node scripts/evolve-pack.js promote-template|promote-block|promote-component` 经门禁正式入库（每次变更会自动递增 `manifest.json` 版本号并保存本地回退快照，随时可用 `history` / `rollback` 复原；团队多人协作时优先使用 `node scripts/evolve-pack.js ... --propose` 切出提案分支提 PR 经 Owner 审批合入）。
 
-**每次生成新页面后，必须自动执行严格质检（`verify-page.js --strict`）并生成可直接打开的静态 HTML 预览（`node scripts/preview-page.js <tsx路径> --product <产品ID> --build`）。**
-产品经理、设计师、运营等非程序员用户无法直接查看 `.tsx` 源码效果，附带可交互的静态 `preview/index.html` 才能实现零门槛验收与分享。
+**每次生成新页面后，必须自动执行严格质检（`verify-page.js --strict`）并运行一键编译与多态自检（`node scripts/preview-page.js <tsx路径> --product <产品ID> --build --verify-states`）。**
+附带可交互的静态 `preview/index.html` 让产品经理、设计师等非程序员零门槛验收与分享；`--verify-states` 会自动叠加 `--bare` 隐去悬浮条，在单一无头浏览器实例内完成零运行报错、桌面/移动端全页防溢出截图（`desktop.png` / `mobile.png`）与交互控件探活并输出 `qa-report.json`，省去临场手写临时验收脚本。
 
 **产品档案已提供 `ProductAppShell` 时必须直接复用并通过 `navGroups` 传参扩展导航入口，严禁绕过壳层手写 `<aside>`。**
 手拼 `<aside>` 容易引入原站不存在的边框、错位宽度或漏掉侧栏折叠与窄屏适配，直接破坏原站整体视觉一致性。

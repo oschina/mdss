@@ -305,6 +305,113 @@ function mergeFourLayers(tokens, baseDefaults, manifest = null) {
   return { light, dark, hasDark, meta };
 }
 
+function renderFontsCss(manifest, fontFaces, packDir) {
+  if (!fontFaces || !Array.isArray(fontFaces.families) || fontFaces.families.length === 0) {
+    return null;
+  }
+  const sourceFontsDir = path.join(packDir, 'source', 'fonts');
+  let localFontFiles = [];
+  if (fs.existsSync(sourceFontsDir)) {
+    localFontFiles = fs
+      .readdirSync(sourceFontsDir)
+      .filter((f) => /\.(woff2|woff|ttf|otf)$/i.test(f));
+  }
+
+  const lines = [];
+  const imports = [];
+  lines.push('/* ============================================================');
+  lines.push(`   [AUTO-GENERATED] ${manifest.name} (${manifest.id}) Font Strategy (Policy A)`);
+  lines.push(`   唯一源头: products/${manifest.id}/source/fonts/fonts.json`);
+  lines.push('   开源字体自动加载；商业字体优先使用 source/fonts/*.woff2 本地授权文件，');
+  lines.push('   无本地授权文件时自动生成带度量校准 (size-adjust/ascent-override) 的开源回退栈。');
+  lines.push('   ============================================================ */');
+  lines.push('');
+
+  const bodyLines = [];
+  for (const fam of fontFaces.families) {
+    const family = String(fam.family || '').trim();
+    if (!family || fam.licenseTier === 'system') continue;
+    const slug = family.toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const isMono = /mono|code|courier/i.test(family);
+
+    // 1. 优先检查本地 source/fonts/*.woff2 授权文件
+    const matchedLocal = localFontFiles.filter((f) =>
+      f.toLowerCase().replace(/[^a-z0-9]+/g, '').includes(slug)
+    );
+    if (matchedLocal.length > 0) {
+      for (const file of matchedLocal) {
+        const ext = path.extname(file).slice(1).toLowerCase();
+        const fmt = ext === 'woff2' ? 'woff2' : ext === 'woff' ? 'woff' : ext === 'otf' ? 'opentype' : 'truetype';
+        bodyLines.push(`/* Local licensed font: ${family} (${file}) */`);
+        bodyLines.push('@font-face {');
+        bodyLines.push(`  font-family: "${family}";`);
+        bodyLines.push(`  src: url("../source/fonts/${file}") format("${fmt}");`);
+        bodyLines.push('  font-weight: 100 900;');
+        bodyLines.push('  font-style: normal;');
+        bodyLines.push('  font-display: swap;');
+        bodyLines.push('}');
+        bodyLines.push('');
+      }
+      continue;
+    }
+
+    // 2. 开源字体：若采集到公开 CDN @font-face 则直接输出，否则走 Google Fonts CSS2
+    if (fam.licenseTier === 'open-source') {
+      const publicFaces = (fam.faces || []).filter((fc) =>
+        (fc.srcUrls || []).some((u) => /^https?:\/\//i.test(String(u.url || '')))
+      );
+      if (publicFaces.length > 0) {
+        for (const fc of publicFaces.slice(0, 6)) {
+          const srcParts = (fc.srcUrls || [])
+            .filter((u) => /^https?:\/\//i.test(String(u.url || '')))
+            .map((u) => (u.format ? `url("${u.url}") format("${u.format}")` : `url("${u.url}")`));
+          if (srcParts.length === 0) continue;
+          bodyLines.push('@font-face {');
+          bodyLines.push(`  font-family: "${family}";`);
+          bodyLines.push(`  font-weight: ${fc.weight || '400'};`);
+          bodyLines.push(`  font-style: ${fc.style || 'normal'};`);
+          bodyLines.push(`  src: ${srcParts.join(', ')};`);
+          if (fc.unicodeRange) bodyLines.push(`  unicode-range: ${fc.unicodeRange};`);
+          bodyLines.push('  font-display: swap;');
+          bodyLines.push('}');
+          bodyLines.push('');
+        }
+      } else {
+        const encoded = encodeURIComponent(family).replace(/%20/g, '+');
+        imports.push(`@import url("https://fonts.googleapis.com/css2?family=${encoded}:wght@400;500;600;700&display=swap");`);
+      }
+      continue;
+    }
+
+    // 3. 商业/自定义字体且无本地授权文件：生成带度量校准的开源/系统回退声明（策略 A）
+    bodyLines.push(`/* Metric-adjusted open fallback for commercial font: ${family} */`);
+    bodyLines.push('@font-face {');
+    bodyLines.push(`  font-family: "${family}";`);
+    if (isMono) {
+      bodyLines.push('  src: local("JetBrains Mono"), local("SFMono-Regular"), local("Menlo"), local("Consolas");');
+      bodyLines.push('  size-adjust: 98%;');
+      bodyLines.push('  ascent-override: 94%;');
+      bodyLines.push('  descent-override: 24%;');
+    } else {
+      bodyLines.push('  src: local("Inter"), local("Helvetica Neue"), local("Arial");');
+      bodyLines.push('  size-adjust: 100%;');
+      bodyLines.push('  ascent-override: 92%;');
+      bodyLines.push('  descent-override: 22%;');
+    }
+    bodyLines.push('  line-gap-override: 0%;');
+    bodyLines.push('  font-weight: 100 900;');
+    bodyLines.push('  font-style: normal;');
+    bodyLines.push('  font-display: swap;');
+    bodyLines.push('}');
+    bodyLines.push('');
+  }
+
+  if (imports.length === 0 && bodyLines.length === 0) {
+    return null;
+  }
+  return [...lines, ...imports, ...(imports.length > 0 ? [''] : []), ...bodyLines].join('\n');
+}
+
 function renderSemanticCss(manifest, merged) {
   const lines = [];
   lines.push('/* ============================================================');
@@ -404,8 +511,17 @@ function compileProductPack(productId, options = {}) {
   const outCssPath = path.join(generatedDir, 'semantic.css');
   const outIndexPath = path.join(generatedDir, 'tokens-index.json');
   const outCheckPath = path.join(generatedDir, 'check-manifest.json');
+  const outFontsCssPath = path.join(generatedDir, 'fonts.css');
   const outIndexContent = JSON.stringify(tokensIndex, null, 2) + '\n';
   const outCheckContent = JSON.stringify(checkManifest, null, 2) + '\n';
+
+  // 若存在 source/fonts/fonts.json，则按策略 A 额外编译独立的 generated/fonts.css
+  const sourceFontsJsonPath = path.join(packDir, 'source', 'fonts', 'fonts.json');
+  let fontsCssContent = null;
+  if (fs.existsSync(sourceFontsJsonPath)) {
+    const fontFaces = readJson(sourceFontsJsonPath);
+    fontsCssContent = renderFontsCss(manifest, fontFaces, packDir);
+  }
 
   if (checkOnly) {
     // 若磁盘上已存在编译产物，则顺带检测源头与产物是否漂移
@@ -433,11 +549,22 @@ function compileProductPack(productId, options = {}) {
         );
       }
     }
+    if (fontsCssContent && fs.existsSync(outFontsCssPath)) {
+      const existingFontsCss = fs.readFileSync(outFontsCssPath, 'utf8');
+      if (existingFontsCss !== fontsCssContent) {
+        throw new Error(
+          `产物漂移: products/${manifest.id}/generated/fonts.css 与 source/fonts/fonts.json 不一致，请运行 node scripts/compile-pack.js --product ${manifest.id} 重新编译`
+        );
+      }
+    }
   } else {
     fs.mkdirSync(generatedDir, { recursive: true });
     fs.writeFileSync(outCssPath, semanticCss, 'utf8');
     fs.writeFileSync(outIndexPath, outIndexContent, 'utf8');
     fs.writeFileSync(outCheckPath, outCheckContent, 'utf8');
+    if (fontsCssContent) {
+      fs.writeFileSync(outFontsCssPath, fontsCssContent, 'utf8');
+    }
   }
 
   return {
@@ -449,7 +576,8 @@ function compileProductPack(productId, options = {}) {
     outputs: {
       semanticCss: outCssPath,
       tokensIndex: outIndexPath,
-      checkManifest: outCheckPath
+      checkManifest: outCheckPath,
+      ...(fontsCssContent ? { fontsCss: outFontsCssPath } : {}),
     },
     tokensIndex,
     checkManifest
@@ -545,5 +673,6 @@ module.exports = {
   validateManifest,
   validateTokens,
   mergeFourLayers,
+  renderFontsCss,
   compileProductPack
 };

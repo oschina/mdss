@@ -50,6 +50,7 @@ export default {
         },
         surface: {
           subtle: "hsl(var(--surface-subtle))",
+          hover: "hsl(var(--surface-hover, var(--surface-subtle)))",
           panel: "hsl(var(--surface-panel))",
           code: "hsl(var(--surface-code))",
           "code-foreground": "hsl(var(--surface-code-foreground))",
@@ -153,6 +154,9 @@ export default {
         button: "var(--button-height)",
         toolbar: "var(--toolbar-height)",
       },
+      maxWidth: {
+        container: "var(--container-max-width)",
+      },
       boxShadow: {
         low: "var(--shadow-low)",
         med: "var(--shadow-med)",
@@ -161,6 +165,9 @@ export default {
         "composer-focus": "var(--shadow-composer-focus)",
       },
       minHeight: {
+        control: "var(--control-height)",
+        button: "var(--button-height)",
+        toolbar: "var(--toolbar-height)",
         composer: "var(--composer-min-height)",
       },
       transitionDuration: {

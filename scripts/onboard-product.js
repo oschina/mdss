@@ -17,7 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { compileProductPack } = require('./compile-pack.js');
 const { scaffoldProductLayers } = require('./scaffold-product-layers.js');
-const { probeUrlWithBrowser, probeMultiPagesSections, isBrowserProbeAvailable } = require('./browser-probe.js');
+const { probeUrlWithBrowser, probeMultiPagesSections, isBrowserProbeAvailable, computeColorDeltaE } = require('./browser-probe.js');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const PRODUCTS_DIR = path.join(REPO_ROOT, 'products');
@@ -1182,6 +1182,9 @@ function applyBrowserProbeToAnalysis(analysis, probeData) {
   analysis.browserProbe = probeData;
   analysis.darkSupported = Boolean(dark.supported);
   analysis.fontAudit = probeData.fontAudit || null;
+  analysis.fontFaces = probeData.fontFaces || null;
+  analysis.snapshots = Array.isArray(probeData.snapshots) ? probeData.snapshots : [];
+  analysis.svgAssets = Array.isArray(probeData.svgAssets) ? probeData.svgAssets : [];
   analysis.referenceScreenshot = probeData.screenshotSaved ? 'source/reference-desktop.png' : null;
 
   if (probeData.defaultTheme) analysis.defaultTheme = probeData.defaultTheme;
@@ -1277,6 +1280,9 @@ function applyBrowserProbeToAnalysis(analysis, probeData) {
     if (layout.headerHeight) {
       analysis.layout.headerHeight = layout.headerHeight;
       m.headerHeightMeasured = layout.headerHeight;
+    }
+    if (layout.headerContainerMaxWidth) {
+      analysis.layout.headerContainerMaxWidth = layout.headerContainerMaxWidth;
     }
     if (layout.sidebarWidth) {
       analysis.layout.sidebarWidth = layout.sidebarWidth;
@@ -1430,6 +1436,7 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
       timeoutMs: Math.max(opts.timeoutMs, 20000),
       screenshotPath: opts.screenshotPath || null,
       fullPageScreenshotPath: opts.fullPageScreenshotPath || null,
+      snapshotsDir: opts.snapshotsDir || null,
     });
     if (probeRes.ok && probeRes.data) {
       browserProbeData = probeRes.data;
@@ -1766,6 +1773,31 @@ function renderEvidenceMarkdown(analysis, fallbackReason = null) {
     });
   }
 
+  // 6. Pixel-Perfect Snapshots / SVG 图标 / 字体策略实测摘要
+  const snaps = analysis.snapshots || [];
+  const svgs = analysis.svgAssets || [];
+  const ffaces = analysis.fontFaces || null;
+  if (snaps.length > 0 || svgs.length > 0 || ffaces) {
+    lines.push('', '## 6. Pixel-Perfect 渲染态快照、SVG 资产与字体策略');
+    if (snaps.length > 0) {
+      lines.push(`- **组件/区块快照 (\`source/snapshots/index.json\`)**：共采集 ${snaps.length} 个快照`);
+      for (const sp of snaps) {
+        const stateNames = Object.keys(sp.states || {}).join(', ');
+        lines.push(`  - \`${sp.id}\` (${sp.kind}) — 状态: \`${stateNames}\`，引用 SVG: ${(sp.svgRefs || []).length} 个`);
+      }
+    }
+    if (svgs.length > 0) {
+      lines.push(`- **去重 SVG 图标库 (\`source/icons/index.json\`)**：共提取 ${svgs.length} 个无冲突 SVG 图标（已按内容 hash 重写内部 ID）`);
+    }
+    if (ffaces && Array.isArray(ffaces.families) && ffaces.families.length > 0) {
+      const famSummary = ffaces.families
+        .slice(0, 8)
+        .map((f) => `\`${f.family}\` (${f.licenseTier})`)
+        .join('、');
+      lines.push(`- **字体元数据 (\`source/fonts/fonts.json\`)**：${famSummary}；商业回退: \`${ffaces.hasCommercialFallback ? '是（策略 A 度量校准）' : '否'}\``);
+    }
+  }
+
   lines.push('', '## 6. Logo 候选资产');
   if (analysis.logos.length === 0) {
     lines.push('- 未自动提取到明确 Logo，建议设计师后续补充矢量 SVG。');
@@ -1792,6 +1824,72 @@ function renderSynthesisBriefMarkdown(manifest, analysis, tokens) {
   const darkReq = (tokens && tokens.required && tokens.required.dark) || {};
   const layoutTokens = (tokens && tokens.defaults && tokens.defaults.layout) || {};
 
+  const bySection = (analysis && analysis.interactions && analysis.interactions.bySection) || [];
+  const interactionSummary = (analysis && analysis.interactions && analysis.interactions.summary) || {};
+  const primitivesList = (interactionSummary.primitivesDetected || []).join(', ') || '基础指针态';
+  const sectionInteractionLines = [];
+  if (bySection.length > 0) {
+    sectionInteractionLines.push(
+      '',
+      '#### 源站逐区块实测交互契约（来自 `source/interactions.json` `bySection`，抽象每个 Block 时必须逐项还原）'
+    );
+    for (const sec of bySection) {
+      const descParts = (sec.patterns || []).map((p) => {
+        if (p.primitive === 'container-child-hover' && p.targetKind === 'table-row') {
+          return `表格行 Hover（\`${p.hoverBgHex || '背景高亮'}\`）`;
+        }
+        if (p.primitive === 'container-child-hover') {
+          const bits = [];
+          if (p.containerChanged) bits.push(`容器 Hover(${[p.highlightWidth, p.highlightHex].filter(Boolean).join(' ') || Object.keys(p.stage1Container?.changes || {}).join('/')})`);
+          if (p.hasChildLinkage) {
+            const c = p.stage1Child || {};
+            bits.push(`子元素 \`group-hover\` 联动(${[c.borderHex && `框${c.borderHex}`, c.colorHex && `字${c.colorHex}`, c.bgHex && `底${c.bgHex}/${c.bgAlpha}`, c.iconChanges && '图标位移'].filter(Boolean).join(' ') || '样式联动'})`);
+          }
+          if (p.hasChildDirectHighlight) {
+            const s2 = p.stage2Child || {};
+            bits.push(`子控件直接 Hover(${[s2.bgHex && `底${s2.bgHex}`, s2.colorHex && `字${s2.colorHex}`].filter(Boolean).join(' ') || '二次高亮'})`);
+          }
+          return `容器-子元素复合 Hover [${p.sampleLabel || p.targetKind}]: ${bits.join(' → ')}`;
+        }
+        if (p.primitive === 'click-state-toggle') {
+          return `点击状态切换 (${p.role}${p.sampleLabel ? ` "${p.sampleLabel}"` : ''}: ${[p.ariaChanged && 'ARIA切换', p.heightChanged && `高度变化${p.heightDeltaPx}px`, p.iconChanges && '图标旋转'].filter(Boolean).join('+') || '样式切换'})`;
+        }
+        if (p.primitive === 'control-hover') {
+          return `独立控件 Hover ("${p.sampleLabel || 'CTA'}": ${[...Object.keys(p.changes || {}), p.iconChanges && '图标位移'].filter(Boolean).join('/')})`;
+        }
+        if (p.primitive === 'input-focus') {
+          return `输入框 Focus 态 (${p.inputType}${p.focusBorderHex ? ` ${p.focusBorderHex}` : ''})`;
+        }
+        return p.primitive;
+      });
+      sectionInteractionLines.push(`- **区块 #${sec.sectionIndex} \`${sec.kind}\`${sec.heading ? ` (${sec.heading.slice(0, 40)})` : ''}**：${descParts.join('；')}`);
+    }
+  }
+
+  // 提取二期快照增强摘要（Surface 层叠数 / --surface-hover / transitions 动效）
+  const appShellSnap = (analysis && Array.isArray(analysis.snapshots) ? analysis.snapshots : []).find((s) => s && s.id === 'app-shell') || null;
+  const maxSurfaceLayers = appShellSnap
+    ? Math.max(
+        0,
+        ...Object.values((appShellSnap.slots && appShellSnap.slots.submenuPanels) || {}).map((p) =>
+          Array.isArray(p.surfaceLayers) ? p.surfaceLayers.length : p.panelStyles && p.panelStyles.hasInnerFrame ? 2 : 1
+        )
+      )
+    : 0;
+  const surfaceHoverVal =
+    (tokens && tokens.extensions && tokens.extensions.light && tokens.extensions.light['--surface-hover']) || null;
+  const transSummary = appShellSnap && appShellSnap.transitions
+    ? [
+        appShellSnap.transitions.enter ? `enter(${appShellSnap.transitions.enter.durationMs}ms)` : null,
+        appShellSnap.transitions.exit ? `exit(${appShellSnap.transitions.exit.durationMs}ms)` : null,
+        appShellSnap.transitions.switch
+          ? `switch(morph=${Boolean(appShellSnap.transitions.switch.sharedViewportMorph)}, slide=${Boolean(appShellSnap.transitions.switch.directionalSlide)}, ${appShellSnap.transitions.switch.durationMs}ms)`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' | ')
+    : null;
+
   const lines = [
     `# ${manifest.name} — 阶段 2 语义抽象任务简报 (source/synthesis-brief.md)`,
     '',
@@ -1801,6 +1899,9 @@ function renderSynthesisBriefMarkdown(manifest, analysis, tokens) {
     '## 1. 阶段 1 已实测的 7 维 Foundations 设计基线',
     `- **Color（浅色主色 / 背景 / 文字）**：\`${lightReq['--primary'] || '-'}\` / \`${lightReq['--background'] || '-'}\` / \`${lightReq['--foreground'] || '-'}\``,
     `- **Color（暗色主色 / 背景 / 文字）**：\`${darkReq['--primary'] || '-'}\` / \`${darkReq['--background'] || '-'}\` / \`${darkReq['--foreground'] || '-'}\``,
+    ...(surfaceHoverVal ? [`- **Surface Hover 扩展令牌 (\`--surface-hover\`)**：\`${surfaceHoverVal}\`（请所有菜单项/列表项统一使用 \`hover:bg-surface-hover\`）`] : []),
+    ...(maxSurfaceLayers >= 2 ? [`- **多层嵌套 Surface 壳层**：实测 \`surfaceLayers.length = ${maxSurfaceLayers}\`（浮层面板/卡片需忠实还原双层嵌套外框结构）`] : []),
+    ...(transSummary ? [`- **状态迁移动效规格 (\`transitions\`)**：\`${transSummary}\`（请复用 \`components/motion.tsx\` 的 \`AnimatedPresenceSurface\` / \`SharedViewportMorph\`）`] : []),
     `- **Typography（Display / Heading / Title / Body / Label / Caption）**：\`${layoutTokens['--text-display'] || '默认'}\` / \`${layoutTokens['--text-heading'] || '默认'}\` / \`${layoutTokens['--text-title'] || '默认'}\` / \`${layoutTokens['--text-body'] || '默认'}\` / \`${layoutTokens['--text-label'] || '默认'}\` / \`${layoutTokens['--text-caption'] || '默认'}\`（强调字重 \`${layoutTokens['--font-weight-emphasis'] || '600'}\`）`,
     `- **Spacing & Size（容器最大宽 / 卡片内边距 / 区块留白 / 按钮与控件高度）**：\`${layoutTokens['--container-max-width'] || '默认'}\` / \`${layoutTokens['--padding-card'] || '默认'}\` / \`${layoutTokens['--padding-page'] || '默认'}\` / \`${layoutTokens['--button-height'] || '默认'}\` / \`${layoutTokens['--control-height'] || '默认'}\``,
     `- **Shape（控件圆角 / 卡片圆角 / 浮层圆角 / 边框线宽）**：\`${layoutTokens['--radius-control'] || '默认'}\` / \`${layoutTokens['--radius-card'] || '默认'}\` / \`${layoutTokens['--radius-popover'] || '默认'}\` / \`${layoutTokens['--border-width'] || '1px'}\``,
@@ -1811,7 +1912,7 @@ function renderSynthesisBriefMarkdown(manifest, analysis, tokens) {
     ...(analysis && analysis.referenceScreenshot ? [`- **入口页首屏截图**：\`products/${manifest.id}/${analysis.referenceScreenshot}\``] : []),
     ...(analysis && analysis.referenceFullPageScreenshot ? [`- **入口页整页长截图**：\`products/${manifest.id}/${analysis.referenceFullPageScreenshot}\``] : []),
     `- **多页区块结构数据**：\`products/${manifest.id}/source/page-sections.json\`（已实测 **${multiPages.length}** 个代表页面）`,
-    `- **交互状态与动效数据**：\`products/${manifest.id}/source/interactions.json\`（顶栏子菜单 ${((analysis && analysis.interactions && analysis.interactions.navSubmenus) || []).length} 组 | 动效 \`${layoutTokens['--duration-fast'] || '默认'} / ${layoutTokens['--ease-smooth'] || '默认'}\`）`,
+    `- **交互状态与动效数据**：\`products/${manifest.id}/source/interactions.json\`（顶栏子菜单 ${((analysis && analysis.interactions && analysis.interactions.navSubmenus) || []).length} 组 | 动效 \`${layoutTokens['--duration-fast'] || '默认'} / ${layoutTokens['--ease-smooth'] || '默认'}\` | 实测区块交互 ${bySection.length} 组: \`${primitivesList}\`）`,
     `- **多页截图目录**：\`products/${manifest.id}/source/screenshots/\``,
     `- **页面 DOM 骨架**：\`products/${manifest.id}/source/dom-skeletons/\``,
     '',
@@ -1845,7 +1946,7 @@ function renderSynthesisBriefMarkdown(manifest, analysis, tokens) {
     });
   }
 
-  lines.push('', '## 3. 源站已发现代表路由清单');
+  lines.push(...sectionInteractionLines, '', '## 3. 源站已发现代表路由清单');
   if (pages.length === 0) {
     lines.push('- 入口页 `/`');
   } else {
@@ -1869,7 +1970,10 @@ function renderSynthesisBriefMarkdown(manifest, analysis, tokens) {
     `1. **全站真实业务区块 (\`products/${manifest.id}/blocks/\`)**：通读上述所有代表页面的实测区块与截图，跨页去重并归并同类区块——源站有多少种真实可复用的业务区块（Hero、定价卡、特性对比矩阵、客户证言/Logo 墙、解决方案/产品能力网格、资源卡片、FAQ 折叠、CTA 横幅等），就完整抽象出多少个高复用 TSX 区块，100% 消费本产品 \`components/\` 与 \`semantic.css\` 语义 Token，并配套创建 \`stories/blocks/<BlockName>.stories.tsx\` 与更新 \`blocks/README.md\`。`,
     `2. **覆盖核心路由的真实页面模板 (\`products/${manifest.id}/templates/\`)**：用 \`ProductAppShell\`（含实测 Header 与 Footer）+ 上述真实 Blocks，为每个实测代表页面拼装对应的完整页面模板，并配套创建 \`stories/templates/<TemplateName>.stories.tsx\` 与更新 \`templates/README.md\`。`,
     `3. **真实业务词典 (\`products/${manifest.id}/domain.md\`)**：根据多页实测内容补齐核心业务实体、真实术语与文案风格，替换默认占位说明。`,
-    `4. **门禁验证**：对新建的 Blocks / Templates 逐个运行 \`node scripts/verify-page.js <文件> --product ${manifest.id} --strict\` 确保零 P0/P1 违规。`,
+    `4. **像素级还原与双层门禁**：`,
+    `   - 优先复用 \`components/product-icons.tsx\`（共 ${(analysis.svgAssets || []).length} 个源站去重 SVG 图标）与 \`max-w-container\` 容器宽度，参考 \`source/snapshots/<id>/{spec.json, *.png}\` 还原真实布局、圆角、阴影与交互态；`,
+    `   - 静态门禁：对新建的 Blocks / Templates 逐个运行 \`node scripts/verify-page.js <文件> --product ${manifest.id} --strict\` 确保零 P0/P1 违规；`,
+    `   - 渲染态门禁：运行 \`node scripts/verify-render.js <文件> --product ${manifest.id} --snapshot <snapshot-id>\` 完成 L1 DOM + L2 ComputedStyle + L3 Pixel Diff 校验（最多 2~3 轮自修）。`,
     ''
   );
   return lines.join('\n');
@@ -2019,6 +2123,8 @@ export default config;
   }
 
   const previewPath = path.join(sbDir, 'preview.ts');
+  const hasFontsCss = fs.existsSync(path.join(packDir, 'generated', 'fonts.css'));
+  const fontsImportLine = hasFontsCss ? 'import "../generated/fonts.css";\n' : '';
   if (!fs.existsSync(previewPath)) {
     fs.writeFileSync(
       previewPath,
@@ -2026,7 +2132,7 @@ export default config;
 import { withThemeByClassName } from "@storybook/addon-themes";
 import "../../../workbench/src/styles/base-tailwind.css";
 import "../generated/semantic.css";
-
+${fontsImportLine}
 const preview: Preview = {
   parameters: {
     actions: { argTypesRegex: "^on[A-Z].*" },
@@ -2054,8 +2160,15 @@ export default preview;
       'utf8'
     );
   } else {
-    const prevText = fs.readFileSync(previewPath, 'utf8');
-    const updatedText = prevText.replace(/defaultTheme:\s*"(?:Light|Dark)"/, `defaultTheme: "${sbDefaultTheme}"`);
+    let updatedText = fs.readFileSync(previewPath, 'utf8');
+    const prevText = updatedText;
+    updatedText = updatedText.replace(/defaultTheme:\s*"(?:Light|Dark)"/, `defaultTheme: "${sbDefaultTheme}"`);
+    if (hasFontsCss && !updatedText.includes('../generated/fonts.css')) {
+      updatedText = updatedText.replace(
+        /import\s+["']\.\.\/generated\/semantic\.css["'];?/,
+        'import "../generated/semantic.css";\nimport "../generated/fonts.css";'
+      );
+    }
     if (updatedText !== prevText) {
       fs.writeFileSync(previewPath, updatedText, 'utf8');
     }
@@ -2243,7 +2356,8 @@ async function onboardProduct(options = {}) {
     const screenshotPath = path.join(sourceDir, 'reference-desktop.png');
     const fullPageScreenshotPath = path.join(sourceDir, 'reference-fullpage.png');
     const screenshotsDir = path.join(sourceDir, 'screenshots');
-    const res = await urlFetchFn(url, { crawl, maxPages, probePages, screenshotPath, fullPageScreenshotPath, screenshotsDir });
+    const snapshotsDir = path.join(sourceDir, 'snapshots');
+    const res = await urlFetchFn(url, { crawl, maxPages, probePages, screenshotPath, fullPageScreenshotPath, screenshotsDir, snapshotsDir });
     mergeReport.urlResult = res;
 
     if (res.ok && res.analysis) {
@@ -2325,6 +2439,81 @@ async function onboardProduct(options = {}) {
             null,
             2
           ) + '\n',
+          'utf8'
+        );
+      }
+      if (Array.isArray(a.snapshots) && a.snapshots.length > 0) {
+        const snapRoot = path.join(sourceDir, 'snapshots');
+        fs.mkdirSync(snapRoot, { recursive: true });
+        const snapIndexEntries = [];
+        for (const snap of a.snapshots) {
+          if (!snap || !snap.id) continue;
+          const itemDir = path.join(snapRoot, snap.id);
+          fs.mkdirSync(itemDir, { recursive: true });
+          const specPath = path.join(itemDir, 'spec.json');
+          fs.writeFileSync(specPath, JSON.stringify(snap, null, 2) + '\n', 'utf8');
+          snapIndexEntries.push({
+            id: snap.id,
+            kind: snap.kind || 'section',
+            spec: `source/snapshots/${snap.id}/spec.json`,
+            states: Object.keys(snap.states || {}),
+            svgCount: (snap.svgRefs || []).length,
+          });
+        }
+        fs.writeFileSync(
+          path.join(snapRoot, 'index.json'),
+          JSON.stringify(
+            {
+              schemaVersion: '1.0.0',
+              capturedAt: new Date().toISOString(),
+              sourceUrl: url,
+              count: snapIndexEntries.length,
+              snapshots: snapIndexEntries,
+            },
+            null,
+            2
+          ) + '\n',
+          'utf8'
+        );
+      }
+      if (Array.isArray(a.svgAssets) && a.svgAssets.length > 0) {
+        const iconsDir = path.join(sourceDir, 'icons');
+        fs.mkdirSync(iconsDir, { recursive: true });
+        const iconIndex = [];
+        for (const svg of a.svgAssets) {
+          if (!svg || !svg.id || !svg.svgHtml) continue;
+          const svgFile = `${svg.id}.svg`;
+          fs.writeFileSync(path.join(iconsDir, svgFile), svg.svgHtml + '\n', 'utf8');
+          iconIndex.push({
+            id: svg.id,
+            slug: svg.slug,
+            viewBox: svg.viewBox,
+            width: svg.width,
+            height: svg.height,
+            file: `source/icons/${svgFile}`,
+          });
+        }
+        fs.writeFileSync(
+          path.join(iconsDir, 'index.json'),
+          JSON.stringify(
+            {
+              schemaVersion: '1.0.0',
+              capturedAt: new Date().toISOString(),
+              count: iconIndex.length,
+              icons: iconIndex,
+            },
+            null,
+            2
+          ) + '\n',
+          'utf8'
+        );
+      }
+      if (a.fontFaces && Array.isArray(a.fontFaces.families) && a.fontFaces.families.length > 0) {
+        const fontsDir = path.join(sourceDir, 'fonts');
+        fs.mkdirSync(fontsDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(fontsDir, 'fonts.json'),
+          JSON.stringify(a.fontFaces, null, 2) + '\n',
           'utf8'
         );
       }
@@ -2572,6 +2761,80 @@ async function onboardProduct(options = {}) {
         urlUpdates['defaults.layout.--shadow-high'] = a.componentSpecs.highElevation.boxShadow;
       }
 
+      // 从实测快照的真实指针 Hover 差分中提取 --surface-hover（仅当与 --surface-subtle 存在明显色差时写入 extensions）
+      if (Array.isArray(a.snapshots) && a.snapshots.length > 0) {
+        let bestHoverDiff = null;
+        for (const snap of a.snapshots) {
+          const panels = (snap && snap.slots && snap.slots.submenuPanels) || {};
+          for (const p of Object.values(panels)) {
+            const diff = (p && p.interactionDiffs && p.interactionDiffs.menuItemHover) || null;
+            if (diff && diff.backgroundColorHex && typeof diff.deltaE === 'number' && diff.deltaE >= 1.2) {
+              if (!bestHoverDiff || diff.deltaE > bestHoverDiff.deltaE) {
+                bestHoverDiff = diff;
+              }
+            }
+          }
+          const states = (snap && snap.states) || {};
+          for (const st of Object.values(states)) {
+            const diff = (st && st.interactionDiffs && st.interactionDiffs.menuItemHover) || null;
+            if (diff && diff.backgroundColorHex && typeof diff.deltaE === 'number' && diff.deltaE >= 1.2) {
+              if (!bestHoverDiff || diff.deltaE > bestHoverDiff.deltaE) {
+                bestHoverDiff = diff;
+              }
+            }
+          }
+        }
+        if (bestHoverDiff && bestHoverDiff.backgroundColorHex) {
+          const subtleHex = a.measured.panelBgHex || '#fdfdfc';
+          const diffFromSubtle = computeColorDeltaE(bestHoverDiff.backgroundColorHex, subtleHex);
+          if (diffFromSubtle >= 1.0) {
+            urlUpdates['extensions.light.--surface-hover'] = hexToHslTriplet(bestHoverDiff.backgroundColorHex);
+            inferredUpdates['extensions.dark.--surface-hover'] = '0 0% 18%';
+          }
+        }
+
+        // 用实测快照的菜单描述色（descColorHex）校准 --muted-foreground，确保标题与描述有清晰肉眼层次差
+        let measuredDescHex = null;
+        for (const snap of a.snapshots) {
+          const panels = (snap && snap.slots && snap.slots.submenuPanels) || {};
+          for (const p of Object.values(panels)) {
+            if (p && p.itemTypography && p.itemTypography.descColorHex) {
+              measuredDescHex = p.itemTypography.descColorHex;
+              break;
+            }
+          }
+          if (measuredDescHex) break;
+        }
+        if (measuredDescHex) {
+          const fgRef = a.measured.foregroundHex || '#262626';
+          const descVsFg = computeColorDeltaE(measuredDescHex, fgRef);
+          const curMutedVsFg = a.measured.mutedFgHex ? computeColorDeltaE(a.measured.mutedFgHex, fgRef) : 0;
+          if (descVsFg >= 12 && (!a.measured.mutedFgHex || curMutedVsFg < 12 || computeColorDeltaE(a.measured.mutedFgHex, measuredDescHex) > 8)) {
+            urlUpdates['optional.light.--muted-foreground'] = hexToHslTriplet(measuredDescHex);
+          }
+        }
+
+        // 若实测快照底栏存在高饱和品牌色 CTA（colorRole === 'primary'），当其与浅色 --primary 色差过大（如 Logo 渐变偏浅）时精准校准
+        let measuredCtaPrimaryHex = null;
+        for (const snap of a.snapshots) {
+          const panels = (snap && snap.slots && snap.slots.submenuPanels) || {};
+          for (const p of Object.values(panels)) {
+            const left = (p && p.panelFooter && p.panelFooter.leftItems) || [];
+            const cta = left.find((it) => it && it.colorRole === 'primary' && it.colorHex);
+            if (cta) {
+              measuredCtaPrimaryHex = cta.colorHex;
+              break;
+            }
+          }
+          if (measuredCtaPrimaryHex) break;
+        }
+        if (measuredCtaPrimaryHex && (!a.measured.primaryHex || computeColorDeltaE(a.measured.primaryHex, measuredCtaPrimaryHex) > 15)) {
+          const ctaHsl = hexToHslTriplet(measuredCtaPrimaryHex);
+          urlUpdates['required.light.--primary'] = ctaHsl;
+          urlUpdates['required.light.--primary-foreground'] = pickContrastForeground(ctaHsl);
+        }
+      }
+
       manifest.sources.push({
         type: 'url',
         trustLevel: 'measured',
@@ -2808,6 +3071,20 @@ async function onboardProduct(options = {}) {
     );
   }
 
+  const hasSnapshotsIndex = fs.existsSync(path.join(sourceDir, 'snapshots', 'index.json'));
+  const hasIconsIndex = fs.existsSync(path.join(sourceDir, 'icons', 'index.json'));
+  const hasProductIconsTsx = fs.existsSync(path.join(packDir, 'components', 'product-icons.tsx'));
+  const hasFontsJson = fs.existsSync(path.join(sourceDir, 'fonts', 'fonts.json'));
+
+  manifest.assets = {
+    ...(manifest.assets || {}),
+    brandLogoComponent: 'components/brand-logo.tsx',
+    ...(hasIconsIndex ? { iconsDir: 'source/icons' } : {}),
+    ...(hasProductIconsTsx ? { iconsComponent: 'components/product-icons.tsx' } : {}),
+    ...(hasSnapshotsIndex ? { snapshotsIndex: 'source/snapshots/index.json' } : {}),
+    ...(hasFontsJson ? { fontsCss: 'generated/fonts.css' } : {}),
+  };
+
   manifest.files = {
     ...(manifest.files || {}),
     tokens: 'tokens.json',
@@ -2819,6 +3096,8 @@ async function onboardProduct(options = {}) {
     templates: 'templates/README.md',
     siteMap: 'source/site-map.json',
     storybook: '.storybook',
+    ...(hasSnapshotsIndex ? { snapshots: 'source/snapshots/index.json' } : {}),
+    ...(hasFontsJson ? { fonts: 'source/fonts/fonts.json' } : {}),
     ...(latestUrlAnalysis && latestUrlAnalysis.referenceScreenshot
       ? { referenceScreenshot: latestUrlAnalysis.referenceScreenshot }
       : {}),
@@ -2879,8 +3158,11 @@ async function onboardProduct(options = {}) {
     fs.writeFileSync(openQuestionsPath, renderOpenQuestionsMarkdown(id, openQuestions), 'utf8');
   }
 
-  // 7. 自动触发单源编译
+  // 7. 自动触发单源编译，并在生成 generated/fonts.css 后确保 Storybook preview.ts 自动引入
   const compileResult = compileProductPack(id, { productsDir });
+  if (compileResult && compileResult.outputs && compileResult.outputs.fontsCss) {
+    ensureProductStorybook(packDir, id, manifest.defaultTheme || 'light');
+  }
 
   return {
     id,
@@ -3001,7 +3283,7 @@ if (require.main === module) {
       if (result.scaffoldedFiles && result.scaffoldedFiles.length > 0) {
         if (result.needsStage2Synthesis) {
           console.log(`🧱 阶段 1 已生成 Foundations + 通用组件底座 + 真实 BrandLogo/AppShell: ${result.scaffoldedFiles.length} 个文件`);
-          console.log(`⏭️  【阶段 2 待执行】产品专属 Blocks 与 Templates 尚未生成！请立即读取 ${result.synthesisBrief} 及参考截图，针对源站真实页面结构抽象产品专属 Blocks / Templates 并填实 domain.md。`);
+          console.log(`⏭️  【阶段 2 待执行】产品专属 Blocks 与 Templates 尚未生成！请立即读取 ${result.synthesisBrief}、source/snapshots/ 及参考截图，抽象产品专属 Blocks / Templates 并填实 domain.md；完成后必须执行 verify-page.js --strict 与 verify-render.js（覆盖全部关键状态与 --verify-motion），亲自读取生成的 side-by-side.png 三联对比图执行 Auto-Repair Loop 直至全量 0 P0 且零肉眼视觉差异，未完成前严禁汇报档案就绪。`);
         } else {
           console.log(`🧱 已自动生成三层 TSX 与 Stories: ${result.scaffoldedFiles.length} 个文件（可直接运行 node MDSS/scripts/storybook-product.js dev ${result.id} 预览）`);
         }
@@ -3013,6 +3295,7 @@ if (require.main === module) {
         console.log(`📋 已生成待确认清单: products/${result.id}/OPEN-QUESTIONS.md`);
       }
       console.log('');
+      process.exit(0);
     } catch (err) {
       console.error(`❌ 建档/更新失败: ${err.message}`);
       process.exit(1);

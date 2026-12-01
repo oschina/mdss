@@ -9,6 +9,20 @@ MDSS 现已从单一产品规范库演进为 **「产品无关通用底座 (`cor
 
 ---
 
+## 一句话上手（面向 Codex / Claude Code / Cursor 等 AI Agent）
+
+在 `MDSS/` 目录下直接对 AI Agent 说大白话即可，**无需手敲脚本命令、无需指定产品 ID、无需在 Prompt 里罗列技术细节**——系统默认自动完成建档、渲染态校验（6 维节点审计 + 三联对比图 Auto-Repair Loop）与可点击预览生成：
+
+| 场景 | 直接复制的最简 Prompt |
+| :--- | :--- |
+| **只从 URL 建档** | `帮我根据 https://example.com 建立产品档案` |
+| **基于已有档案生成新页面** | `基于 cloudflare-plans 档案，帮我生成一个 Edge AI 服务状态监控页` |
+| **从 0 到 1（建档 + 生成新页面一条搞定）** | `参考 https://example.com，帮我建好产品档案并生成一个 Edge AI 服务状态监控页` |
+
+*(建档完成后，Agent 会自动告知生成的产品 ID、Storybook 预览命令以及新页面的静态预览路径 `preview/index.html`。)*
+
+---
+
 ## 核心架构与工作闭环
 
 ```text

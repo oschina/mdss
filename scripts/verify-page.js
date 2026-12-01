@@ -67,6 +67,34 @@ function loadAllowedTokens(productId = 'moark', repoRoot = REPO_ROOT) {
   return pool;
 }
 
+function loadProductInteractionExpectations(productId = 'moark', repoRoot = REPO_ROOT) {
+  const empty = {
+    hasContainerChildLinkage: false,
+    hasTableRowHover: false,
+    hasClickStateToggle: false,
+    hasInputFocus: false,
+  };
+  const interactionsPath = path.join(repoRoot, 'products', productId, 'source', 'interactions.json');
+  if (!fs.existsSync(interactionsPath)) return empty;
+  try {
+    const data = JSON.parse(fs.readFileSync(interactionsPath, 'utf8'));
+    const sum = data && data.summary ? data.summary : null;
+    if (sum) {
+      return {
+        hasContainerChildLinkage: Boolean(sum.hasContainerChildLinkage),
+        hasTableRowHover: Boolean(sum.hasTableRowHover),
+        hasClickStateToggle: Boolean(sum.hasClickStateToggle),
+        hasInputFocus: Boolean(sum.hasInputFocus),
+      };
+    }
+    // 向后兼容旧版 interactions.json 结构
+    const cch = data && data.hoverStates && data.hoverStates.cardCompoundHover;
+    return { ...empty, hasContainerChildLinkage: Boolean(cch && cch.hasGroupHoverLinkage) };
+  } catch {
+    return empty;
+  }
+}
+
 function stripBlockComments(line, state) {
   let out = '';
   let i = 0;
@@ -208,8 +236,9 @@ function extractJsxOpeningTags(content) {
 /**
  * 校验单个页面文件内容
  */
-function verifyPageContent(content, { filePath = '<inline>', productId = 'moark', allowedTokens = null } = {}) {
+function verifyPageContent(content, { filePath = '<inline>', productId = 'moark', allowedTokens = null, interactionExpectations = null } = {}) {
   const tokenPool = allowedTokens || loadAllowedTokens(productId);
+  const interactionsExp = interactionExpectations || loadProductInteractionExpectations(productId);
   const findings = [];
   const lines = content.split(/\r?\n/);
   const commentState = { inComment: false };
@@ -269,10 +298,10 @@ function verifyPageContent(content, { filePath = '<inline>', productId = 'moark'
       }
     }
 
-    // P0-4: 幽灵 CSS 变量（引用了 var(--xxx) 但未在基元+产品语义表中定义）
+    // P0-4: 幽灵 CSS 变量（引用了 var(--xxx) 但未在基元+产品语义表中定义；放行 Radix 运行时布局变量 --radix-*）
     for (const m of line.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)\s*(?:,|\))/g)) {
       const tok = m[1];
-      if (!tokenPool.has(tok)) {
+      if (!tokenPool.has(tok) && !tok.startsWith('--radix-')) {
         findings.push({
           severity: 'P0',
           rule: 'ghost-css-var',
@@ -360,9 +389,11 @@ function verifyPageContent(content, { filePath = '<inline>', productId = 'moark'
     });
   }
 
-  // P0-7 / P0-8 / P1-4：交互活性与浮层定位质检（拦截静态死 Tab/死按钮、非悬浮下拉菜单、缺失过渡/Hover 反馈）
+  // P0-7 / P0-8 / P1-4 / P1-8 / P1-9：交互活性、浮层定位、裸原生 select 与表单焦点外扩质检
   const jsxTags = extractJsxOpeningTags(content);
   const missingTransitionHits = [];
+  const nativeSelectHits = [];
+  const formFocusOffsetHits = [];
 
   for (const tag of jsxTags) {
     const { tagName, raw, line: tagLine } = tag;
@@ -406,6 +437,27 @@ function verifyPageContent(content, { filePath = '<inline>', productId = 'moark'
       }
     }
 
+    // P1-8: 拦截裸写原生 <select>（样式不可控，弹出操作系统原生菜单）
+    if (tagName === 'select' && !/\baria-hidden\s*=\s*(?:["']true["']|\{\s*true\s*\})/.test(raw) && !/\b(?:hidden|sr-only)\b/.test(raw)) {
+      nativeSelectHits.push({ line: tagLine, snippet });
+    }
+
+    // P1-9: 拦截表单输入/选择控件误用焦点外扩（ring-offset-2 / outline-offset-2）
+    const isFormTextOrSelectControl =
+      tagName === 'textarea' ||
+      tagName === 'select' ||
+      tagName === 'ProductTextInput' ||
+      tagName === 'ProductTextArea' ||
+      tagName === 'ProductSelect' ||
+      tagName === 'ProductCombobox' ||
+      (tagName === 'input' && !/\btype\s*=\s*["'](?:checkbox|radio|range|hidden|submit|button|reset|file)["']/.test(raw));
+    if (
+      isFormTextOrSelectControl &&
+      /\b(?:(?:focus(?:-visible)?|data-\[[^\]]+\]):)*(?:ring-offset-[1248]|outline-offset-[1248])\b/.test(raw)
+    ) {
+      formFocusOffsetHits.push({ line: tagLine, snippet });
+    }
+
     // P1-4: 交互式 CTA 按钮/链接或可交互卡片缺失 transition 或 hover 态
     if ((tagName === 'a' || tagName === 'button') && /\bclassName\s*=/.test(raw)) {
       const looksLikeCta =
@@ -444,6 +496,125 @@ function verifyPageContent(content, { filePath = '<inline>', productId = 'moark'
       fix: '请补充 transition-colors / transition-all + duration-fast/normal + ease-smooth 与 hover: 反馈态。',
       snippet: missingTransitionHits[0].snippet,
     });
+  }
+
+  if (nativeSelectHits.length > 0) {
+    findings.push({
+      severity: 'P1',
+      rule: 'native-select-element',
+      file: filePath,
+      line: nativeSelectHits[0].line,
+      message: `检测到 ${nativeSelectHits.length} 处裸写原生 <select> 元素，操作系统原生下拉菜单样式不可控且与产品设计体系割裂`,
+      fix: '请改用组件库基于 @radix-ui/react-select 封装的自绘可控组件 ProductSelect（统一圆角浮层、4px 间距与 hover:bg-surface-hover）。',
+      snippet: nativeSelectHits[0].snippet,
+    });
+  }
+
+  if (formFocusOffsetHits.length > 0) {
+    findings.push({
+      severity: 'P1',
+      rule: 'form-control-focus-offset',
+      file: filePath,
+      line: formFocusOffsetHits[0].line,
+      message: `检测到 ${formFocusOffsetHits.length} 处表单输入/选择控件误用焦点外扩（ring-offset-* / outline-offset-*），会产生白缝“游泳圈”`,
+      fix: '表单输入/选择类控件请使用 0 间距紧贴融合焦点环 CONTROL_FOCUS_RING（focus:border-ring focus:ring-2 focus:ring-ring/20 focus:ring-offset-0）。',
+      snippet: formFocusOffsetHits[0].snippet,
+    });
+  }
+
+  // P1-5：通用交互原语门禁（基于 source/interactions.json 的 bySection/summary 实测结果，不限单一标签或区块）
+  const hasCompoundLinkage = Boolean(
+    interactionsExp && (interactionsExp.hasContainerChildLinkage || interactionsExp.hasCardCompoundHover)
+  );
+  if (hasCompoundLinkage) {
+    const missingCompoundHits = [];
+    // 覆盖 <article> 以及显式带 rounded-card 的 <div> / <li> 卡片容器
+    const containerRe = /<(article|div|li)\b([^>]*)>([\s\S]*?)<\/\1>/g;
+    let cm;
+    while ((cm = containerRe.exec(content)) !== null) {
+      const tag = cm[1];
+      const attrs = cm[2] || '';
+      const body = cm[3] || '';
+      if (tag !== 'article' && !/\brounded-card\b/.test(attrs)) continue;
+      // 跳过包裹多个子卡片的外层容器
+      if (/<article\b/.test(body)) continue;
+      const hasCtaInside = /<(?:a|button|Button)\b/.test(body);
+      if (!hasCtaInside) continue;
+      const hasGroup = /\bgroup(?:\/[a-zA-Z0-9_-]+)?\b/.test(attrs);
+      const hasContainerHover = /\bhover:(?:border-|ring-|shadow-|outline-|bg-)/.test(attrs);
+      const hasGroupHoverChild = /\bgroup-hover(?:\/[a-zA-Z0-9_-]+)?:/.test(body);
+      if (!hasGroup || !hasContainerHover || !hasGroupHoverChild) {
+        const lineNo = content.slice(0, cm.index).split(/\r?\n/).length;
+        const missingParts = [
+          !hasGroup && '容器 group',
+          !hasContainerHover && '容器 hover: 反馈',
+          !hasGroupHoverChild && '子元素 group-hover: 联动',
+        ].filter(Boolean);
+        missingCompoundHits.push({
+          line: lineNo,
+          missing: missingParts.join(' / '),
+          snippet: `<${tag}${attrs}>`.replace(/\s+/g, ' ').trim().slice(0, 120),
+        });
+      }
+    }
+    if (missingCompoundHits.length > 0) {
+      findings.push({
+        severity: 'P1',
+        rule: 'missing-container-compound-hover',
+        file: filePath,
+        line: missingCompoundHits[0].line,
+        message: `源站实测存在容器-子元素复合 Hover 联动，但发现 ${missingCompoundHits.length} 处含 CTA 的卡片/列表容器缺失父子联动（首处缺少 ${missingCompoundHits[0].missing}）`,
+        fix: `请参照 products/${productId}/source/interactions.json 的 bySection 实测契约，为容器添加 group + transition-* + hover: 反馈，并为子控件/图标补充 group-hover: 联动与 hover: 态。`,
+        snippet: missingCompoundHits[0].snippet,
+      });
+    }
+  }
+
+  // P1-6：当源站实测表格数据行存在 Hover 高亮时，校验 <tbody> 内 <tr> 是否具备 hover: 反馈
+  if (interactionsExp && interactionsExp.hasTableRowHover && /<tbody\b/.test(content)) {
+    const tbodyBlocks = content.match(/<tbody\b[\s\S]*?<\/tbody>/g) || [];
+    const missingRowHoverLine = (() => {
+      for (const tb of tbodyBlocks) {
+        if (/<tr\b/.test(tb) && !/<tr\b[^>]*hover:/.test(tb)) {
+          const idx = content.indexOf(tb);
+          return idx >= 0 ? content.slice(0, idx).split(/\r?\n/).length : 1;
+        }
+      }
+      return null;
+    })();
+    if (missingRowHoverLine !== null) {
+      findings.push({
+        severity: 'P1',
+        rule: 'missing-table-row-hover',
+        file: filePath,
+        line: missingRowHoverLine,
+        message: '源站实测表格数据行存在 Hover 高亮，但检测到 <tbody> 中的 <tr> 缺少 hover: 行反馈',
+        fix: '请为数据表格行 <tr> 补充 transition-colors duration-fast hover:bg-surface-subtle。',
+        snippet: '<tbody> ... <tr>',
+      });
+    }
+  }
+
+  // P1-7：当源站实测输入控件存在 Focus 态时，校验原生 <input>/<textarea>/<select> 是否具备 focus 反馈
+  if (interactionsExp && interactionsExp.hasInputFocus) {
+    const missingFocusInput = jsxTags.find(
+      (t) =>
+        (t.tagName === 'input' || t.tagName === 'textarea' || t.tagName === 'select') &&
+        !/type\s*=\s*["']hidden["']/.test(t.raw) &&
+        /\bclassName\s*=/.test(t.raw) &&
+        !/\bfocus(?:-visible)?:/.test(t.raw)
+    );
+    if (missingFocusInput) {
+      findings.push({
+        severity: 'P1',
+        rule: 'missing-input-focus-ring',
+        file: filePath,
+        line: missingFocusInput.line,
+        message: `源站实测输入控件存在 Focus 高亮态，但 <${missingFocusInput.tagName}> 缺少 focus:/focus-visible: 反馈`,
+        fix: '请为输入控件补充 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus:border-primary。',
+        snippet: missingFocusInput.raw.replace(/\s+/g, ' ').trim().slice(0, 120),
+      });
+    }
   }
 
   // P1-3：数据列表/表格页四态提醒（检查是否包含 Skeleton 或 Empty）
@@ -502,12 +673,14 @@ function collectTargetFiles(targetPath) {
 function verifyTarget(targetPath, { productId = 'moark', repoRoot = REPO_ROOT } = {}) {
   const files = collectTargetFiles(targetPath);
   const allowedTokens = loadAllowedTokens(productId, repoRoot);
+  const interactionExpectations = loadProductInteractionExpectations(productId, repoRoot);
   const results = files.map((f) => {
     const content = fs.readFileSync(f, 'utf8');
     return verifyPageContent(content, {
       filePath: path.relative(process.cwd(), f) || f,
       productId,
       allowedTokens,
+      interactionExpectations,
     });
   });
 
@@ -543,6 +716,10 @@ if (require.main === module) {
     let productId = 'moark';
     let asJson = false;
     let strict = false;
+    let renderCheck = false;
+    let snapshotId = null;
+    let renderState = 'rest';
+    let renderExport = null;
     let target = null;
 
     for (let i = 0; i < args.length; i++) {
@@ -552,6 +729,14 @@ if (require.main === module) {
         asJson = true;
       } else if (args[i] === '--strict') {
         strict = true;
+      } else if (args[i] === '--render') {
+        renderCheck = true;
+      } else if (args[i] === '--snapshot' || args[i] === '-s') {
+        snapshotId = args[++i];
+      } else if (args[i] === '--state') {
+        renderState = args[++i];
+      } else if (args[i] === '--export') {
+        renderExport = args[++i];
       } else if (!args[i].startsWith('-')) {
         target = args[i];
       }
@@ -562,9 +747,9 @@ if (require.main === module) {
     }
 
     const report = verifyTarget(target, { productId });
-    if (asJson) {
+    if (asJson && !renderCheck) {
       console.log(JSON.stringify(report, null, 2));
-    } else {
+    } else if (!asJson) {
       console.log(`\n🛡️ MDSS 页面质检报告 | 产品档案: ${report.productId} | 扫描文件: ${report.filesChecked}`);
       console.log('====================================================');
       for (const r of report.results) {
@@ -580,7 +765,31 @@ if (require.main === module) {
       console.log(`🏁 总评: ${report.verdict} (P0 红牌: ${report.totalP0}, P1 黄牌: ${report.totalP1})\n`);
     }
 
-    if (report.totalP0 > 0 || (strict && report.totalP1 > 0)) {
+    let failed = report.totalP0 > 0 || (strict && report.totalP1 > 0);
+
+    if (renderCheck) {
+      if (!snapshotId) {
+        throw new Error('开启 --render 时必须同时指定 --snapshot <snapshot-id>');
+      }
+      const { spawnSync } = require('child_process');
+      const renderScript = path.join(__dirname, 'verify-render.js');
+      const rArgs = [renderScript, target, '--product', productId, '--snapshot', snapshotId, '--state', renderState];
+      if (renderExport) rArgs.push('--export', renderExport);
+      if (asJson) rArgs.push('--json');
+      const rRes = spawnSync(process.execPath, rArgs, { encoding: 'utf8', stdio: asJson ? 'pipe' : 'inherit' });
+      if (asJson) {
+        let renderReport = null;
+        try {
+          renderReport = JSON.parse(rRes.stdout || '{}');
+        } catch {
+          renderReport = { error: rRes.stderr || 'verify-render 输出解析失败' };
+        }
+        console.log(JSON.stringify({ static: report, render: renderReport }, null, 2));
+      }
+      if (rRes.status !== 0) failed = true;
+    }
+
+    if (failed) {
       process.exit(1);
     }
   } catch (err) {
