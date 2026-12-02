@@ -1366,6 +1366,7 @@ function buildHtml(docs) {
               <li>登录态 Cookie / 鉴权后台页面抓取</li>
               <li>多技术栈输出适配器（Vue 3 / AntD / 纯 HTML）</li>
               <li>Figma 设计稿直连补料增强</li>
+              <li>前端仓库直连补料增强</li>
               <li>暗色主题全自动视觉回归闭环</li>
               <li>内测反馈与复现包一键导出</li>
             </ul>
