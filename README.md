@@ -8,9 +8,9 @@
 </p>
 
 <p align="center">
-  <a href="./docs/index.html">🌐 打开产品官网与交互文档站</a> ·
-  <a href="./docs/01-overview.md">⚡ 3 分钟零命令行上手</a> ·
-  <a href="./docs/02-design-standards.md">⚖️ 核心对比优势</a> ·
+  <a href="https://oschina.github.io/mdss/">🌐 打开产品官网与交互文档站</a> ·
+  <a href="https://oschina.github.io/mdss/#doc/01-overview">⚡ 3 分钟零命令行上手</a> ·
+  <a href="https://oschina.github.io/mdss/#doc/02-design-standards">⚖️ 核心对比优势</a> ·
   <a href="./ROADMAP.md">🗺️ 产品路线图</a>
 </p>
 
@@ -67,4 +67,4 @@
 - **🚧 近期规划（Next）**：登录态 Cookie / 鉴权后台抓取、多技术栈输出适配器（Vue 3 / Ant Design / 纯 HTML）、Figma 设计稿直连补料增强、前端仓库直连补料增强、暗色主题全自动视觉回归、内测反馈一键上报。
 - **🔭 远期愿景（Later）**：跨团队设计资产市场、组件级在线微调工作台、CI/CD 生产页面视觉回归门禁。
 
-完整路线图见 [ROADMAP.md](./ROADMAP.md)，精简文档见 [docs/README.md](./docs/README.md)（静态官网网页版：`docs/index.html`）。
+完整路线图见 [ROADMAP.md](./ROADMAP.md)，在线产品官网与交互文档见 [https://oschina.github.io/mdss/](https://oschina.github.io/mdss/)。
