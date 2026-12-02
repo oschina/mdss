@@ -88,6 +88,12 @@ comp_and_block_files = (
     + glob.glob(os.path.join(REPO_ROOT, "products", "*", "rules.md"))
     + [AGENTS_MD]
 )
+CLI_FLAGS = {
+    "--dense", "--skeleton", "--scaffold", "--list", "--target", "--agent",
+    "--dry-run", "--product", "--url", "--verify-states", "--bare", "--build",
+    "--strict", "--force-override", "--update", "--bundle", "--emit-pack",
+    "--list-products",
+}
 unknown_tokens_count = 0
 for fpath in comp_and_block_files:
     if not os.path.exists(fpath) or fpath.endswith("README.md"):
@@ -95,7 +101,7 @@ for fpath in comp_and_block_files:
     with open(fpath, "r", encoding="utf-8") as f:
         c_tokens = re.findall(r"`(--[a-zA-Z0-9_-]+)`", f.read())
     for tok in c_tokens:
-        if tok in ("--dense", "--skeleton", "--scaffold", "--list", "--target", "--agent", "--dry-run", "--product"):
+        if tok in CLI_FLAGS:
             continue
         if tok not in tokens_pool:
             log_error(f"{os.path.relpath(fpath, REPO_ROOT)} 引用了未定义的幽灵 Token: `{tok}`")

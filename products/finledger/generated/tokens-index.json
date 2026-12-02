@@ -3,7 +3,7 @@
   "productId": "finledger",
   "productName": "金账通",
   "hasDarkTheme": true,
-  "tokenCount": 105,
+  "tokenCount": 109,
   "tokens": {
     "--card": {
       "layer": "optional-fallback",
@@ -32,7 +32,8 @@
     "--primary-hover": {
       "layer": "optional-fallback",
       "trustLevel": "official",
-      "light": "var(--primary)"
+      "light": "var(--primary)",
+      "dark": "var(--primary)"
     },
     "--secondary": {
       "layer": "optional-fallback",
@@ -47,8 +48,8 @@
       "dark": "210 40% 98%"
     },
     "--muted": {
-      "layer": "optional-fallback",
-      "trustLevel": "official",
+      "layer": "optional",
+      "trustLevel": "inferred",
       "light": "210 40% 96%",
       "dark": "217.2 32.6% 17.5%"
     },
@@ -71,8 +72,8 @@
       "dark": "210 40% 98%"
     },
     "--border": {
-      "layer": "optional-fallback",
-      "trustLevel": "official",
+      "layer": "optional",
+      "trustLevel": "inferred",
       "light": "214 32% 91%",
       "dark": "217.2 32.6% 17.5%"
     },
@@ -81,6 +82,18 @@
       "trustLevel": "official",
       "light": "214 32% 91%",
       "dark": "217.2 32.6% 17.5%"
+    },
+    "--card-hover-border": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "var(--border)",
+      "dark": "var(--border)"
+    },
+    "--control-hover-border": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "var(--border)",
+      "dark": "var(--border)"
     },
     "--input": {
       "layer": "optional-fallback",
@@ -119,8 +132,8 @@
       "dark": "217.2 32.6% 12%"
     },
     "--surface-subtle": {
-      "layer": "optional-fallback",
-      "trustLevel": "official",
+      "layer": "optional",
+      "trustLevel": "inferred",
       "light": "210 40% 98%",
       "dark": "222.2 47% 9%"
     },
@@ -222,7 +235,7 @@
       "layer": "defaults-base",
       "trustLevel": "official",
       "light": "var(--amber-50)",
-      "dark": "var(--slate-800)"
+      "dark": "var(--amber-950)"
     },
     "--status-warning-border": {
       "layer": "defaults-base",
@@ -293,6 +306,11 @@
       "layer": "required",
       "trustLevel": "inferred",
       "light": "\"SFMono-Regular\", Menlo, Monaco, Consolas, ui-monospace, monospace"
+    },
+    "--container-max-width": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "1200px"
     },
     "--gap-inline": {
       "layer": "defaults-base",
@@ -434,6 +452,11 @@
       "trustLevel": "official",
       "light": "cubic-bezier(0.2, 0, 0, 1)"
     },
+    "--active-scale": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "0.98"
+    },
     "--motion-hover": {
       "layer": "defaults-base",
       "trustLevel": "official",
@@ -563,13 +586,13 @@
     },
     "--primary": {
       "layer": "required",
-      "trustLevel": "inferred",
+      "trustLevel": "human",
       "light": "161 94% 30%",
       "dark": "217 91% 60%"
     },
     "--primary-foreground": {
       "layer": "required",
-      "trustLevel": "inferred",
+      "trustLevel": "human",
       "light": "0 0% 100%",
       "dark": "222 47% 11%"
     },

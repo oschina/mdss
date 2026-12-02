@@ -3,7 +3,7 @@
   "productId": "accordee",
   "productName": "Accordee",
   "hasDarkTheme": true,
-  "tokenCount": 105,
+  "tokenCount": 109,
   "tokens": {
     "--card": {
       "layer": "optional-fallback",
@@ -32,7 +32,8 @@
     "--primary-hover": {
       "layer": "optional-fallback",
       "trustLevel": "official",
-      "light": "var(--primary)"
+      "light": "var(--primary)",
+      "dark": "var(--primary)"
     },
     "--secondary": {
       "layer": "optional-fallback",
@@ -48,13 +49,13 @@
     },
     "--muted": {
       "layer": "optional",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "240 5% 96%",
       "dark": "0 0% 9%"
     },
     "--muted-foreground": {
       "layer": "optional",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "240 4% 46%",
       "dark": "0 0% 54%"
     },
@@ -72,19 +73,31 @@
     },
     "--border": {
       "layer": "optional",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "0 0% 90%",
       "dark": "0 0% 14%"
     },
     "--border-hairline": {
       "layer": "optional",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "0 0% 90%",
       "dark": "0 0% 14%"
     },
+    "--card-hover-border": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "var(--border)",
+      "dark": "var(--border)"
+    },
+    "--control-hover-border": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "var(--border)",
+      "dark": "var(--border)"
+    },
     "--input": {
       "layer": "optional",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "0 0% 90%",
       "dark": "0 0% 14%"
     },
@@ -102,25 +115,25 @@
     },
     "--sidebar-bg": {
       "layer": "optional",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "0 0% 98%",
       "dark": "240 3% 6%"
     },
     "--sidebar-active": {
       "layer": "optional",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "240 3% 94%",
       "dark": "240 5% 13%"
     },
     "--surface-panel": {
       "layer": "optional",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "240 5% 96%",
       "dark": "0 0% 9%"
     },
     "--surface-subtle": {
       "layer": "optional",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "240 5% 96%",
       "dark": "0 0% 9%"
     },
@@ -161,7 +174,7 @@
     },
     "--radius": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": ".625rem"
     },
     "--chart-1": {
@@ -222,7 +235,7 @@
       "layer": "defaults-base",
       "trustLevel": "official",
       "light": "var(--amber-50)",
-      "dark": "var(--slate-800)"
+      "dark": "var(--amber-950)"
     },
     "--status-warning-border": {
       "layer": "defaults-base",
@@ -286,13 +299,18 @@
     },
     "--font-serif": {
       "layer": "required",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "\"hedvig\", \"hedvig Fallback\""
     },
     "--font-mono": {
       "layer": "required",
       "trustLevel": "inferred",
       "light": "\"SFMono-Regular\", Menlo, Monaco, Consolas, ui-monospace, monospace"
+    },
+    "--container-max-width": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "1200px"
     },
     "--gap-inline": {
       "layer": "defaults-base",
@@ -316,7 +334,7 @@
     },
     "--radius-chip": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "4px"
     },
     "--radius-control": {
@@ -331,17 +349,17 @@
     },
     "--radius-panel": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "12px"
     },
     "--radius-popover": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "10px"
     },
     "--radius-composer": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "18px"
     },
     "--radius-full": {
@@ -356,7 +374,7 @@
     },
     "--border-width-hairline": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": ".5px"
     },
     "--shadow-low": {
@@ -366,29 +384,29 @@
     },
     "--shadow-med": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "0 1px 2px #0000000a,0 6px 20px -6px #0000001a"
     },
     "--shadow-high": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "-10px 0 60px -20px #0000004d"
     },
     "--shadow-composer": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "0 1px 2px #0000000a,0 6px 20px -6px #0000001a",
       "dark": "0 1px 2px #0006,0 6px 20px -6px #0009"
     },
     "--shadow-composer-focus": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "0 1px 2px #0000000d,0 14px 34px -10px #0003",
       "dark": "0 1px 2px #00000080,0 14px 34px -10px #000c"
     },
     "--composer-min-height": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "106px"
     },
     "--focus-ring-width": {
@@ -428,13 +446,18 @@
     },
     "--duration-panel": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": ".3s"
     },
     "--ease-smooth": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "cubic-bezier(.16, 1, .3, 1)"
+    },
+    "--active-scale": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "0.98"
     },
     "--motion-hover": {
       "layer": "defaults-base",
@@ -453,37 +476,37 @@
     },
     "--text-micro": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "10px"
     },
     "--text-caption": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "12px"
     },
     "--text-label": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "13px"
     },
     "--text-body": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "14px"
     },
     "--text-title": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "16px"
     },
     "--text-heading": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "20px"
     },
     "--text-display": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "30px"
     },
     "--font-weight-normal": {
@@ -493,37 +516,37 @@
     },
     "--font-weight-medium": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "440"
     },
     "--font-weight-emphasis": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "440"
     },
     "--control-height": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "28px"
     },
     "--button-height": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "30px"
     },
     "--toolbar-height": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "44px"
     },
     "--sidebar-width": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "196px"
     },
     "--shell-main-margin": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "8px 8px 8px 0"
     },
     "--icon-xs": {
@@ -553,31 +576,31 @@
     },
     "--background": {
       "layer": "required",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "0 0% 100%",
       "dark": "0 0% 4%"
     },
     "--foreground": {
       "layer": "required",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "240 10% 4%",
       "dark": "0 0% 98%"
     },
     "--primary": {
       "layer": "required",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "240 10% 4%",
       "dark": "0 0% 98%"
     },
     "--primary-foreground": {
       "layer": "required",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "0 0% 100%",
       "dark": "222 47% 11%"
     },
     "--font-sans": {
       "layer": "required",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "inter"
     }
   }

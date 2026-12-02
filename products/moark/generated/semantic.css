@@ -20,6 +20,8 @@
   --accent-foreground: 222.2 47.4% 11.2%;
   --border: 214 32% 91%;
   --border-hairline: 214 32% 91%;
+  --card-hover-border: var(--border);
+  --control-hover-border: var(--border);
   --input: 214 32% 91%;
   --ring: 221.2 83.2% 53.3%;
   --form: 213 27% 84%;
@@ -56,6 +58,7 @@
   --status-neutral-border: var(--slate-200);
   --font-serif: Georgia, "Times New Roman", serif;
   --font-mono: "SFMono-Regular", Menlo, Monaco, Consolas, ui-monospace, monospace;
+  --container-max-width: 1200px;
   --gap-inline: var(--space-2);
   --gap-stack: var(--space-4);
   --padding-card: var(--space-4);
@@ -84,6 +87,7 @@
   --duration-slow: 240ms;
   --duration-panel: 200ms;
   --ease-smooth: cubic-bezier(0.2, 0, 0, 1);
+  --active-scale: 0.98;
   --motion-hover: var(--duration-fast) var(--ease-smooth);
   --motion-enter: var(--duration-normal) var(--ease-smooth);
   --motion-panel: var(--duration-panel) var(--ease-smooth);
@@ -144,6 +148,7 @@
   --card-foreground: 210 40% 98%;
   --popover: 222.2 84% 4.9%;
   --popover-foreground: 210 40% 98%;
+  --primary-hover: var(--primary);
   --secondary: 217.2 32.6% 17.5%;
   --secondary-foreground: 210 40% 98%;
   --muted: 217.2 32.6% 17.5%;
@@ -152,6 +157,8 @@
   --accent-foreground: 210 40% 98%;
   --border: 217.2 32.6% 17.5%;
   --border-hairline: 217.2 32.6% 17.5%;
+  --card-hover-border: var(--border);
+  --control-hover-border: var(--border);
   --input: 217.2 32.6% 17.5%;
   --ring: 224.3 76.3% 48%;
   --form: 217 19% 27%;
@@ -173,7 +180,7 @@
   --status-success-bg: var(--green-950);
   --status-success-border: var(--green-600);
   --status-warning-fg: var(--amber-100);
-  --status-warning-bg: var(--slate-800);
+  --status-warning-bg: var(--amber-950);
   --status-warning-border: var(--amber-600);
   --status-info-fg: var(--sky-50);
   --status-info-bg: var(--blue-950);

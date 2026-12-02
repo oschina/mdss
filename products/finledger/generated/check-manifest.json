@@ -8,6 +8,7 @@
   "allowedSemanticTokens": [
     "--accent",
     "--accent-foreground",
+    "--active-scale",
     "--background",
     "--border",
     "--border-hairline",
@@ -16,13 +17,16 @@
     "--button-height",
     "--card",
     "--card-foreground",
+    "--card-hover-border",
     "--chart-1",
     "--chart-2",
     "--chart-3",
     "--chart-4",
     "--chart-5",
     "--composer-min-height",
+    "--container-max-width",
     "--control-height",
+    "--control-hover-border",
     "--destructive",
     "--destructive-foreground",
     "--destructive-hover",
@@ -113,9 +117,9 @@
     "--toolbar-height"
   ],
   "trustSummary": {
-    "human": 0,
-    "official": 98,
+    "human": 2,
+    "official": 99,
     "measured": 0,
-    "inferred": 7
+    "inferred": 8
   }
 }

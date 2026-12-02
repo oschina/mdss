@@ -3,7 +3,7 @@
   "productId": "skills-sh",
   "productName": "Skills.sh",
   "hasDarkTheme": true,
-  "tokenCount": 105,
+  "tokenCount": 109,
   "tokens": {
     "--card": {
       "layer": "optional-fallback",
@@ -32,7 +32,8 @@
     "--primary-hover": {
       "layer": "optional-fallback",
       "trustLevel": "official",
-      "light": "var(--primary)"
+      "light": "var(--primary)",
+      "dark": "var(--primary)"
     },
     "--secondary": {
       "layer": "optional-fallback",
@@ -48,13 +49,13 @@
     },
     "--muted": {
       "layer": "optional",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "0 0% 92%",
       "dark": "0 0% 12%"
     },
     "--muted-foreground": {
       "layer": "optional",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "0 0% 40%",
       "dark": "0 0% 63%"
     },
@@ -72,19 +73,31 @@
     },
     "--border": {
       "layer": "optional",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "0 0% 92%",
       "dark": "0 0% 12%"
     },
     "--border-hairline": {
       "layer": "optional",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "0 0% 92%",
       "dark": "0 0% 12%"
     },
+    "--card-hover-border": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "var(--border)",
+      "dark": "var(--border)"
+    },
+    "--control-hover-border": {
+      "layer": "optional-fallback",
+      "trustLevel": "official",
+      "light": "var(--border)",
+      "dark": "var(--border)"
+    },
     "--input": {
       "layer": "optional",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "0 0% 92%",
       "dark": "0 0% 12%"
     },
@@ -114,13 +127,13 @@
     },
     "--surface-panel": {
       "layer": "optional",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "0 0% 92%",
       "dark": "0 0% 12%"
     },
     "--surface-subtle": {
       "layer": "optional",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "0 0% 92%",
       "dark": "0 0% 12%"
     },
@@ -161,7 +174,7 @@
     },
     "--radius": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": ".5rem"
     },
     "--chart-1": {
@@ -222,7 +235,7 @@
       "layer": "defaults-base",
       "trustLevel": "official",
       "light": "var(--amber-50)",
-      "dark": "var(--slate-800)"
+      "dark": "var(--amber-950)"
     },
     "--status-warning-border": {
       "layer": "defaults-base",
@@ -286,13 +299,18 @@
     },
     "--font-serif": {
       "layer": "required",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "ui-serif,Georgia,Cambria,\"Times New Roman\",Times,serif"
     },
     "--font-mono": {
       "layer": "required",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "\"Geist Mono\", \"Geist Mono Fallback\", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+    },
+    "--container-max-width": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "1200px"
     },
     "--gap-inline": {
       "layer": "defaults-base",
@@ -434,6 +452,11 @@
       "trustLevel": "official",
       "light": "cubic-bezier(0.2, 0, 0, 1)"
     },
+    "--active-scale": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "light": "0.98"
+    },
     "--motion-hover": {
       "layer": "defaults-base",
       "trustLevel": "official",
@@ -456,17 +479,17 @@
     },
     "--text-caption": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": ".75rem"
     },
     "--text-label": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": ".875rem"
     },
     "--text-body": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "1rem"
     },
     "--text-title": {
@@ -491,12 +514,12 @@
     },
     "--font-weight-medium": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "500"
     },
     "--font-weight-emphasis": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "600"
     },
     "--control-height": {
@@ -516,12 +539,12 @@
     },
     "--sidebar-width": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "224px"
     },
     "--shell-main-margin": {
       "layer": "defaults",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "0px"
     },
     "--icon-xs": {
@@ -551,31 +574,31 @@
     },
     "--background": {
       "layer": "required",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "0 0% 98%",
       "dark": "0 0% 0%"
     },
     "--foreground": {
       "layer": "required",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "0 0% 9%",
       "dark": "0 0% 93%"
     },
     "--primary": {
       "layer": "required",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "0 0% 9%",
       "dark": "0 0% 93%"
     },
     "--primary-foreground": {
       "layer": "required",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "0 0% 100%",
       "dark": "222 47% 11%"
     },
     "--font-sans": {
       "layer": "required",
-      "trustLevel": "inferred",
+      "trustLevel": "measured",
       "light": "\"Geist\", \"Geist Fallback\", system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
     }
   }
