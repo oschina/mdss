@@ -1,6 +1,7 @@
 # MDSS 产品路线图 (Roadmap)
 
-> **Stop prompting pixels. Ship on-brand UI with AI.**  
+> **告别手调像素，让 AI 交付品牌级界面。**  
+> **简体中文** | [English](./ROADMAP.en.md)  
 > 清晰展示 MDSS 当前已就绪的内测能力、近期重点投入方向与远期演进愿景。
 
 ---

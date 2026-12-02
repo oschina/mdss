@@ -81,6 +81,34 @@ function renderMarkdown(md) {
       continue;
     }
 
+    const layersMarker = line.trim().match(/^<!--\s*layers-cards:(zh|en)\s*-->$/);
+    if (layersMarker) {
+      const isEn = layersMarker[1] === 'en';
+      const cards = isEn
+        ? [
+            { step: 'LAYER 01', name: 'Tokens', desc: 'Measured colors, typography, radii, shadows & hover semantic tokens' },
+            { step: 'LAYER 02', name: 'Components', desc: 'Custom controllable Radix primitives, layered Focus & zero-dep motion' },
+            { step: 'LAYER 03', name: 'Blocks', desc: 'High-fidelity AppShell, Footer & reusable source business blocks' },
+            { step: 'LAYER 04', name: 'Pages', desc: 'On-demand page composition with standalone clickable previews' },
+          ]
+        : [
+            { step: 'LAYER 01', name: 'Tokens', desc: '实测配色、字体、圆角、阴影与 Hover 语义变量' },
+            { step: 'LAYER 02', name: 'Components', desc: '自绘可控 Radix 组件、分层 Focus 与零依赖动效' },
+            { step: 'LAYER 03', name: 'Blocks', desc: '高保真 AppShell、Footer 与源站可复用业务区块' },
+            { step: 'LAYER 04', name: 'Pages', desc: '按需拼装新页面，附带双击可开的静态交互预览' },
+          ];
+      out.push(
+        `<div class="layers-strip">${cards
+          .map(
+            (c) =>
+              `<div class="layer-card"><div class="layer-step">${c.step}</div><div class="layer-name">${c.name}</div><p class="layer-desc">${c.desc}</p></div>`
+          )
+          .join('')}</div>`
+      );
+      i++;
+      continue;
+    }
+
     if (/^(-{3,}|\*{3,}|_{3,})\s*$/.test(line.trim())) {
       out.push('<hr />');
       i++;
@@ -170,16 +198,16 @@ function renderMarkdown(md) {
   return out.join('\n');
 }
 
-function loadDocs() {
-  if (!fs.existsSync(DOCS_DIR)) return [];
+function loadDocs(dir = DOCS_DIR) {
+  if (!fs.existsSync(dir)) return [];
   const files = fs
-    .readdirSync(DOCS_DIR)
+    .readdirSync(dir)
     .filter((f) => /^\d{2}-[a-z0-9-]+\.md$/i.test(f))
     .sort();
 
   return files.map((file) => {
     const slug = file.replace(/\.md$/i, '');
-    const raw = fs.readFileSync(path.join(DOCS_DIR, file), 'utf8');
+    const raw = fs.readFileSync(path.join(dir, file), 'utf8');
     const titleMatch = raw.match(/^#\s+(.+)$/m);
     const title = titleMatch ? titleMatch[1].trim() : slug;
     const html = renderMarkdown(raw);
@@ -188,8 +216,8 @@ function loadDocs() {
   });
 }
 
-function buildHtml(docs) {
-  const docsJson = JSON.stringify(docs).replace(/</g, '\\u003c');
+function buildHtml(docsByLang) {
+  const docsJson = JSON.stringify(docsByLang).replace(/</g, '\\u003c');
   const logoSvg = `<svg viewBox="0 0 40 40" width="28" height="28" fill="none" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="9" fill="currentColor"/><rect x="8" y="25" width="10" height="6" rx="2" fill="var(--bg)" fill-opacity="0.32"/><rect x="20" y="25" width="12" height="6" rx="2" fill="var(--bg)" fill-opacity="0.52"/><rect x="8" y="17" width="10" height="6" rx="2" fill="var(--bg)" fill-opacity="0.72"/><rect x="20" y="17" width="12" height="6" rx="2" fill="var(--bg)" fill-opacity="0.92"/><rect x="8" y="9" width="15" height="6" rx="2" fill="var(--bg)"/><rect x="25" y="9" width="7" height="6" rx="2" fill="var(--accent)"/></svg>`;
 
   return `<!DOCTYPE html>
@@ -197,7 +225,7 @@ function buildHtml(docs) {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MDSS — Stop prompting pixels. Ship on-brand UI with AI.</title>
+  <title>MDSS — 告别手调像素，让 AI 交付品牌级界面。</title>
   <style>
     :root {
       --bg: #ffffff;
@@ -326,6 +354,23 @@ function buildHtml(docs) {
       transition: border-color 150ms ease, color 150ms ease, background 150ms ease;
     }
     .icon-btn:hover { border-color: var(--border-strong); color: var(--fg); background: var(--bg-subtle); }
+    .lang-btn {
+      height: 34px;
+      padding: 0 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--fg-muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: border-color 150ms ease, color 150ms ease, background 150ms ease;
+    }
+    .lang-btn:hover { border-color: var(--border-strong); color: var(--fg); background: var(--bg-subtle); }
 
     /* Shared Container */
     .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
@@ -413,7 +458,7 @@ function buildHtml(docs) {
 
     /* 4-Layer Strip & Metrics */
     .layers-strip {
-      margin-top: 40px;
+      margin: 20px 0 24px;
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 12px;
@@ -431,8 +476,8 @@ function buildHtml(docs) {
       color: var(--accent-fg);
       font-weight: 600;
     }
-    .layer-name { font-size: 15px; font-weight: 600; margin: 4px 0 2px; }
-    .layer-desc { font-size: 12.5px; color: var(--fg-muted); margin: 0; }
+    .layer-name { font-size: 15px; font-weight: 600; margin: 4px 0 4px; color: var(--fg); }
+    .layer-desc, .docs-article .layer-desc { font-size: 12.5px; line-height: 1.55; color: var(--fg-muted); margin: 0; }
 
     /* Sections */
     .section { padding: 64px 0; border-bottom: 1px solid var(--border); }
@@ -1038,13 +1083,14 @@ function buildHtml(docs) {
         <span class="beta-pill">Beta</span>
       </div>
       <nav class="nav-links" aria-label="Primary navigation">
-        <button type="button" class="nav-btn active" data-view="home">首页概览</button>
-        <button type="button" class="nav-btn" data-doc="01-overview">3 分钟上手</button>
-        <button type="button" class="nav-btn" data-doc="02-design-standards">对比优势</button>
-        <button type="button" class="nav-btn" data-doc="03-build-and-integrate">路线图</button>
-        <button type="button" class="nav-btn" data-doc="05-quality-and-faq">进阶参考</button>
+        <button type="button" class="nav-btn active" data-view="home" data-i18n="nav.home">首页概览</button>
+        <button type="button" class="nav-btn" data-doc="01-overview" data-i18n="nav.quickstart">3 分钟上手</button>
+        <button type="button" class="nav-btn" data-doc="02-design-standards" data-i18n="nav.compare">对比优势</button>
+        <button type="button" class="nav-btn" data-doc="03-build-and-integrate" data-i18n="nav.roadmap">路线图</button>
+        <button type="button" class="nav-btn" data-doc="05-quality-and-faq" data-i18n="nav.advanced">进阶参考</button>
       </nav>
       <div class="top-actions">
+        <button type="button" class="lang-btn" id="langToggle" aria-label="Switch to English" title="Switch to English">EN</button>
         <button type="button" class="icon-btn" id="themeToggle" aria-label="切换亮暗主题" title="切换亮暗主题"></button>
       </div>
     </div>
@@ -1074,36 +1120,13 @@ function buildHtml(docs) {
           <span class="agent-sep">·</span>
           <span>ANY AI AGENT</span>
         </div>
-        <h1>Stop prompting pixels.<br />Ship on-brand UI with AI.</h1>
-        <p class="hero-sub">
-          <strong>MDSS</strong> 是一套面向 AI Agent 的产品设计系统引擎——从你的产品网址自动沉淀 <strong>Tokens → Components → Blocks → Pages</strong> 四层资产，内置 6 维视觉审计与自动修复闭环，让团队用一句话就能为自己的产品持续生成风格统一的新页面。
+        <h1 data-i18n-html="hero.title">告别手调像素，<br />让 AI 交付品牌级界面。</h1>
+        <p class="hero-sub" data-i18n-html="hero.sub">
+          <strong>MDSS</strong> 是一套面向 AI Agent 的产品设计系统引擎——从你的产品网址自动沉淀 <strong>Tokens → Components → Blocks → Pages</strong> 四层资产，内置 6 维视觉审计与自动修复闭环，让<strong>设计师、产品经理、运营、开发</strong>都能简单方便地用一句话持续生成品牌统一的新页面。
         </p>
         <div class="hero-cta">
-          <button type="button" class="btn-primary" id="jumpWizardBtn">生成我的第一条 Prompt</button>
-          <button type="button" class="btn-secondary" data-doc="01-overview">阅读 3 分钟上手指南</button>
-        </div>
-
-        <div class="layers-strip">
-          <div class="layer-card">
-            <div class="layer-step">LAYER 01</div>
-            <div class="layer-name">Tokens</div>
-            <p class="layer-desc">实测配色、字体、圆角、阴影与 Hover 语义变量</p>
-          </div>
-          <div class="layer-card">
-            <div class="layer-step">LAYER 02</div>
-            <div class="layer-name">Components</div>
-            <p class="layer-desc">自绘可控 Radix 组件、分层 Focus 与零依赖动效</p>
-          </div>
-          <div class="layer-card">
-            <div class="layer-step">LAYER 03</div>
-            <div class="layer-name">Blocks</div>
-            <p class="layer-desc">高保真 AppShell、Footer 与源站可复用业务区块</p>
-          </div>
-          <div class="layer-card">
-            <div class="layer-step">LAYER 04</div>
-            <div class="layer-name">Pages</div>
-            <p class="layer-desc">按需拼装新页面，附带双击可开的静态交互预览</p>
-          </div>
+          <button type="button" class="btn-primary" id="jumpWizardBtn" data-i18n="hero.ctaPrimary">生成我的第一条 Prompt</button>
+          <button type="button" class="btn-secondary" data-doc="01-overview" data-i18n="hero.ctaSecondary">阅读 3 分钟上手指南</button>
         </div>
       </div>
     </section>
@@ -1113,35 +1136,35 @@ function buildHtml(docs) {
         <div class="section-head-row">
           <div class="section-head">
             <div class="section-kicker">ZERO-CLI QUICKSTART</div>
-            <h2>零命令行，一句话 Prompt 立刻开跑</h2>
-            <p>非程序员无需敲任何终端命令、无需指定产品 ID。选一个场景，复制下方 Prompt 发给 Codex / Claude Code / Cursor 即可。</p>
+            <h2 data-i18n="wiz.title">零命令行，一句话 Prompt 立刻开跑</h2>
+            <p data-i18n="wiz.desc">设计师、产品经理、运营、开发都无需敲终端命令或指定产品 ID。选一个场景，复制下方 Prompt 发给 Codex / Claude Code / Cursor 即可轻松上手。</p>
           </div>
-          <button type="button" class="pro-link-btn" data-doc="05-quality-and-faq">高手请看这里 →</button>
+          <button type="button" class="pro-link-btn" data-doc="05-quality-and-faq" data-i18n="wiz.proLink">高手请看这里 →</button>
         </div>
         <div class="wizard-tabs" role="tablist">
-          <button type="button" class="wizard-tab active" data-mode="first">首次体验（拉代码 + 装环境 + 建档 + 生页全包）</button>
-          <button type="button" class="wizard-tab" data-mode="zero-to-one">已有仓库：从 0 到 1 建档并生页</button>
-          <button type="button" class="wizard-tab" data-mode="onboard">仅从 URL 建立产品档案</button>
-          <button type="button" class="wizard-tab" data-mode="existing">基于已有档案生成新页面</button>
+          <button type="button" class="wizard-tab active" data-mode="first" data-i18n="wiz.tabFirst">首次体验（拉代码 + 装环境 + 建档 + 生页全包）</button>
+          <button type="button" class="wizard-tab" data-mode="zero-to-one" data-i18n="wiz.tabZero">已有仓库：从 0 到 1 建档并生页</button>
+          <button type="button" class="wizard-tab" data-mode="onboard" data-i18n="wiz.tabOnboard">仅从 URL 建立产品档案</button>
+          <button type="button" class="wizard-tab" data-mode="existing" data-i18n="wiz.tabExisting">基于已有档案生成新页面</button>
         </div>
         <div class="wizard-box">
           <div class="wizard-inputs">
             <div class="field" id="urlFieldWrap">
-              <label for="wizUrl">参考产品网址（URL）</label>
+              <label for="wizUrl" data-i18n="wiz.labelUrl">参考产品网址（URL）</label>
               <input id="wizUrl" type="text" value="https://www.cloudflare.com/plans/" />
             </div>
             <div class="field hidden" id="productFieldWrap">
-              <label for="wizProduct">已有产品档案 ID</label>
+              <label for="wizProduct" data-i18n="wiz.labelProduct">已有产品档案 ID</label>
               <input id="wizProduct" type="text" value="cloudflare-plans" />
             </div>
             <div class="field" id="pageFieldWrap">
-              <label for="wizPage">你想生成的新页面</label>
+              <label for="wizPage" data-i18n="wiz.labelPage">你想生成的新页面</label>
               <input id="wizPage" type="text" value="Edge AI 服务状态监控页" />
             </div>
           </div>
           <div class="prompt-output">
             <p class="prompt-text" id="promptPreview"></p>
-            <button type="button" class="copy-pill" id="copyPromptBtn">复制 Prompt</button>
+            <button type="button" class="copy-pill" id="copyPromptBtn" data-i18n="wiz.copyBtn">复制 Prompt</button>
           </div>
         </div>
       </div>
@@ -1151,39 +1174,39 @@ function buildHtml(docs) {
       <div class="container">
         <div class="section-head">
           <div class="section-kicker">CORE CAPABILITIES</div>
-          <h2>5 大核心特点</h2>
-          <p>传统设计系统是写给人查的规范书，MDSS 是写给 AI 照着做的“设计大脑 + 视觉质检员”。</p>
+          <h2 data-i18n="feat.title">5 大核心特点</h2>
+          <p data-i18n="feat.desc">传统设计系统是写给人查的规范书，MDSS 是写给 AI 照着做的“设计大脑 + 视觉质检员”。</p>
         </div>
         <div class="features-grid">
           <div class="feature-card">
             <div class="feature-num">01 / ONE-URL ONBOARDING</div>
-            <h3>丢一个网址就能建档</h3>
-            <p>无需先凑齐 Figma 或文档，系统自动在真实浏览器中实测源站配色、字号、SVG 图标、双层外框、Hover 反馈与切换动效。</p>
+            <h3 data-i18n="feat.1.h">丢一个网址就能建档</h3>
+            <p data-i18n="feat.1.p">无需先凑齐 Figma 或文档，系统自动在真实浏览器中实测源站配色、字号、SVG 图标、双层外框、Hover 反馈与切换动效。</p>
           </div>
           <div class="feature-card">
             <div class="feature-num">02 / 4-LAYER REUSE</div>
-            <h3>4 层资产结构，多页高度同源</h3>
-            <p>沉淀 Tokens → Components → Blocks → Pages，后续每页自动复用顶栏壳层、自绘组件与源站默认语言，绝不“做一页像一个产品”。</p>
+            <h3 data-i18n="feat.2.h">4 层资产结构，多页高度同源</h3>
+            <p data-i18n="feat.2.p">沉淀 Tokens → Components → Blocks → Pages，后续每页自动复用顶栏壳层、自绘组件与源站默认语言，绝不“做一页像一个产品”。</p>
           </div>
           <div class="feature-card">
             <div class="feature-num">03 / AUTO VISUAL LOOP</div>
-            <h3>自动视觉闭环，不靠人肉挑刺</h3>
-            <p>内置静态红黄牌 + 6 维全量节点审计 + 3×3 前景热力 + 三联图自动修复循环，系统自己修齐色差、贴边与动效再交付。</p>
+            <h3 data-i18n="feat.3.h">自动视觉闭环，不靠人肉挑刺</h3>
+            <p data-i18n="feat.3.p">内置静态红黄牌 + 6 维全量节点审计 + 3×3 前景热力 + 三联图自动修复循环，系统自己修齐色差、贴边与动效再交付。</p>
           </div>
           <div class="feature-card wide">
             <div class="feature-num">04 / TOKEN &amp; TIME EFFICIENCY</div>
-            <h3>一次建档，越用越省（按需取用 + 积木复用）</h3>
-            <p>建档完成后，生成新页面无需把全套规范塞进上下文，更不用 AI 每次重写几千行壳层与基础组件——通过确定性按需检索 + 直接 import 复用 Blocks，显著节省 Token 成本与返工时间。</p>
+            <h3 data-i18n="feat.4.h">一次建档，越用越省（按需取用 + 积木复用）</h3>
+            <p data-i18n="feat.4.p">建档完成后，生成新页面无需把全套规范塞进上下文，更不用 AI 每次重写几千行壳层与基础组件——通过确定性按需检索 + 直接 import 复用 Blocks，显著节省 Token 成本与返工时间。</p>
             <div class="stat-row">
-              <span class="stat-chip">全库 435KB → 每次仅注入 ~1.6KB (省 >95%)</span>
-              <span class="stat-chip">AppShell 单块 ~69KB 直接 import 复用</span>
-              <span class="stat-chip">批量多态验证 4 态仅 ~10s</span>
+              <span class="stat-chip" data-i18n="feat.4.s1">全库 435KB → 每次仅注入 ~1.6KB (省 >95%)</span>
+              <span class="stat-chip" data-i18n="feat.4.s2">AppShell 单块 ~69KB 直接 import 复用</span>
+              <span class="stat-chip" data-i18n="feat.4.s3">批量多态验证 4 态仅 ~10s</span>
             </div>
           </div>
           <div class="feature-card">
             <div class="feature-num">05 / OPEN &amp; EVOLVING</div>
-            <h3>不绑平台，越用越懂你的产品</h3>
-            <p>纯本地开放文件库，适配 Codex / Claude Code / Cursor；每次纠错沉淀为长期规矩，满意页面一键入库，资产 100% 归团队所有。</p>
+            <h3 data-i18n="feat.5.h">不绑平台，越用越懂你的产品</h3>
+            <p data-i18n="feat.5.p">纯本地开放文件库，适配 Codex / Claude Code / Cursor；每次纠错沉淀为长期规矩，满意页面一键入库，资产 100% 归团队所有。</p>
           </div>
         </div>
       </div>
@@ -1193,38 +1216,38 @@ function buildHtml(docs) {
       <div class="container">
         <div class="section-head">
           <div class="section-kicker">WHY MDSS</div>
-          <h2>与裸用 Agent 及同类工具的精炼对比</h2>
-          <p>一眼看懂 MDSS 解决的本质差异。</p>
+          <h2 data-i18n="cmp.title">与裸用 Agent 及同类工具的精炼对比</h2>
+          <p data-i18n="cmp.desc">一眼看懂 MDSS 解决的本质差异。</p>
         </div>
         <div class="cmp-wrap">
           <table class="cmp-table">
             <thead>
               <tr>
-                <th style="width:18%">对比对象</th>
-                <th style="width:41%">核心定位 / 常见痛点</th>
-                <th class="mdss-col" style="width:41%">MDSS 的优势</th>
+                <th style="width:18%" data-i18n="cmp.th1">对比对象</th>
+                <th style="width:41%" data-i18n="cmp.th2">核心定位 / 常见痛点</th>
+                <th class="mdss-col" style="width:41%" data-i18n="cmp.th3">MDSS 的优势</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td><strong>直接裸用 AI Agent</strong></td>
-                <td>靠猜与堆长 Prompt，风格飘忽、AI 廉价感重；每页重画顶栏和组件，反复对话改样式极耗 Token</td>
-                <td class="mdss-col"><strong>实测驱动 + 4 层积木复用</strong>：按需加载 ~1.6KB 上下文、直接复用 Blocks，越用越省、越用越稳</td>
+                <td data-i18n-html="cmp.r1.c1"><strong>直接裸用 AI Agent</strong></td>
+                <td data-i18n="cmp.r1.c2">靠猜与堆长 Prompt，风格飘忽、AI 廉价感重；每页重画顶栏和组件，反复对话改样式极耗 Token</td>
+                <td class="mdss-col" data-i18n-html="cmp.r1.c3"><strong>实测驱动 + 4 层积木复用</strong>：按需加载 ~1.6KB 上下文、直接复用 Blocks，越用越省、越用越稳</td>
               </tr>
               <tr>
                 <td><strong>Open Design</strong></td>
-                <td>开源本地多媒介 AI 设计画布（网页/PPT/图片），主打内置名厂风格包（Apple/Stripe/Linear 等）做创意原型</td>
-                <td class="mdss-col"><strong>忠实复刻自有产品基因</strong>：不套外部名厂皮肤，从你自己的产品 URL 实测提取 4 层资产并做 6 维视觉回归</td>
+                <td data-i18n="cmp.r2.c2">开源本地多媒介 AI 设计画布（网页/PPT/图片），主打内置名厂风格包（Apple/Stripe/Linear 等）做创意原型</td>
+                <td class="mdss-col" data-i18n-html="cmp.r2.c3"><strong>忠实复刻自有产品基因</strong>：不套外部名厂皮肤，从你自己的产品 URL 实测提取 4 层资产并做 6 维视觉回归</td>
               </tr>
               <tr>
-                <td><strong>传统组件库 / Figma</strong></td>
-                <td>规范写给人查，AI 读不懂也不会照做，落地仍强依赖人工写代码与走查</td>
-                <td class="mdss-col"><strong>原生为 AI 可执行设计</strong>：非程序员零命令行即可直接产出可点击预览与标准工程代码</td>
+                <td data-i18n-html="cmp.r3.c1"><strong>传统组件库 / Figma</strong></td>
+                <td data-i18n="cmp.r3.c2">规范写给人查，AI 读不懂也不会照做，落地仍强依赖人工写代码与走查</td>
+                <td class="mdss-col" data-i18n-html="cmp.r3.c3"><strong>原生为 AI 可执行设计</strong>：非程序员零命令行即可直接产出可点击预览与标准工程代码</td>
               </tr>
               <tr>
-                <td><strong>平台绑定型原型工具<br />(v0 / Bolt / Google Stitch)</strong></td>
-                <td>偏通用模板风，难贴合自家产品细节；即便部分开源（如 Google Stitch）也强绑定平台账号与云端 API，难沉淀私有化多页一致性</td>
-                <td class="mdss-col"><strong>纯本地开放资产，零平台绑定</strong>：无账号与 API 绑定，纯文件库适配任意 Agent，代码与设计资产 100% 归团队私有</td>
+                <td data-i18n-html="cmp.r4.c1"><strong>平台绑定型原型工具<br />(v0 / Bolt / Google Stitch)</strong></td>
+                <td data-i18n="cmp.r4.c2">偏通用模板风，难贴合自家产品细节；即便部分开源（如 Google Stitch）也强绑定平台账号与云端 API，难沉淀私有化多页一致性</td>
+                <td class="mdss-col" data-i18n-html="cmp.r4.c3"><strong>纯本地开放资产，零平台绑定</strong>：无账号与 API 绑定，纯文件库适配任意 Agent，代码与设计资产 100% 归团队私有</td>
               </tr>
             </tbody>
           </table>
@@ -1236,151 +1259,151 @@ function buildHtml(docs) {
       <div class="container">
         <div class="section-head">
           <div class="section-kicker">REAL-WORLD BENCHMARK</div>
-          <h2>实测展示：同 URL、同工具、同任务横向对比</h2>
-          <p>在 Codex 中以同一个公开网站为参考，分别测试「直接裸用 Codex 复刻风格」与「使用 MDSS 从 0 到 1 建档并生页」的真实产出与成本。</p>
+          <h2 data-i18n="bench.title">实测展示：同 URL、同工具、同任务横向对比</h2>
+          <p data-i18n="bench.desc">在 Codex 中以同一个公开网站为参考，分别测试「直接裸用 Codex 复刻风格」与「使用 MDSS 从 0 到 1 建档并生页」的真实产出与成本。</p>
         </div>
 
         <div class="bench-meta">
-          <span class="bench-tag">参考 URL: https://www.cloudflare.com/plans/</span>
-          <span class="bench-tag">执行工具: Codex</span>
-          <span class="bench-tag">目标任务: 生成 Edge AI 服务状态监控页</span>
+          <span class="bench-tag" data-i18n="bench.meta1">参考 URL: https://www.cloudflare.com/plans/</span>
+          <span class="bench-tag" data-i18n="bench.meta2">执行工具: Codex</span>
+          <span class="bench-tag" data-i18n="bench.meta3">目标任务: 生成 Edge AI 服务状态监控页</span>
         </div>
 
         <div class="bench-grid">
           <div class="bench-card">
             <div class="bench-head">
-              <h3>对照组：在 Codex 中直接复刻风格</h3>
-              <span class="bench-badge">无 MDSS</span>
+              <h3 data-i18n="bench.bare.h">对照组：在 Codex 中直接复刻风格</h3>
+              <span class="bench-badge" data-i18n="bench.bare.badge">无 MDSS</span>
             </div>
             <div class="bench-prompt">
-              <span class="bench-prompt-label">使用的提示词</span>
-              https://www.cloudflare.com/plans/ 请复刻上面这个网页的风格（包括它的整页布局结构、颜色、动效等所有用户可感知的元素），帮我生成一个 Edge AI 服务状态监控页
+              <span class="bench-prompt-label" data-i18n="bench.promptLabel">使用的提示词</span>
+              <span data-i18n="bench.bare.prompt">https://www.cloudflare.com/plans/ 请复刻上面这个网页的风格（包括它的整页布局结构、颜色、动效等所有用户可感知的元素），帮我生成一个 Edge AI 服务状态监控页</span>
             </div>
             <div class="bench-stats">
               <div class="bench-stat">
-                <div class="bench-stat-k">实测耗时</div>
+                <div class="bench-stat-k" data-i18n="bench.bare.s1k">实测耗时</div>
                 <div class="bench-stat-v">14.5 min</div>
-                <div class="bench-stat-sub">39 次工具调用</div>
+                <div class="bench-stat-sub" data-i18n="bench.bare.s1s">39 次工具调用</div>
               </div>
               <div class="bench-stat">
                 <div class="bench-stat-k">Output Token</div>
                 <div class="bench-stat-v">35.0 K</div>
-                <div class="bench-stat-sub">Input 5.96M (未缓存 178K)</div>
+                <div class="bench-stat-sub" data-i18n="bench.bare.s2s">Input 5.96M (未缓存 178K)</div>
               </div>
               <div class="bench-stat">
-                <div class="bench-stat-k">再做第 2 页</div>
+                <div class="bench-stat-k" data-i18n="bench.s3k">再做第 2 页</div>
                 <div class="bench-stat-v">~14 min</div>
-                <div class="bench-stat-sub">无资产沉淀，需重头再来</div>
+                <div class="bench-stat-sub" data-i18n="bench.bare.s3s">无资产沉淀，需重头再来</div>
               </div>
             </div>
-            <div class="bench-shot-wrap" data-zoom-src="./assets/case-bare-codex.png" data-zoom-title="对照组：在 Codex 中直接复刻风格（完整原图）" role="button" tabindex="0">
-              <img src="./assets/case-bare-codex.png" alt="裸用 Codex 直接复刻风格的 Edge AI 服务状态监控页截图" loading="lazy" />
-              <span class="bench-zoom-hint">点击查看完整大图</span>
+            <div class="bench-shot-wrap" data-zoom-src="./assets/case-bare-codex.png" data-zoom-title="对照组：在 Codex 中直接复刻风格（完整原图）" data-zoom-title-en="Control: Bare Codex Style Cloning (Full Resolution)" role="button" tabindex="0">
+              <img src="./assets/case-bare-codex.png" alt="Bare Codex Edge AI Status Page" loading="lazy" />
+              <span class="bench-zoom-hint" data-i18n="bench.zoomHint">点击查看完整大图</span>
             </div>
             <ul class="bench-points">
-              <li><strong>品牌与壳层失真</strong>：丢失原站真实矢量 Logo（改成了自画闪电图标），顶栏导航为臆造的 4 项中文，缺少源站多列下拉菜单与全局 Footer。</li>
-              <li><strong>照搬营销结构、中英混杂</strong>：生搬原站营销大居中 Hero 与渐变胶囊，首屏监控信息密度偏低；顶部英文标签与中文正文混杂。</li>
-              <li><strong>零资产复利</strong>：生成的是孤立单页，未沉淀 Tokens / Components / Blocks，做第 2 个页面仍要消耗同等时间与 Token。</li>
-              <li><strong>预览易中断</strong>：依赖临时本地开发服务，关闭后页面无法打开（次日实测已失效）。</li>
+              <li data-i18n-html="bench.bare.p1"><strong>品牌与壳层失真</strong>：丢失原站真实矢量 Logo（改成了自画闪电图标），顶栏导航为臆造的 4 项中文，缺少源站多列下拉菜单与全局 Footer。</li>
+              <li data-i18n-html="bench.bare.p2"><strong>照搬营销结构、中英混杂</strong>：生搬原站营销大居中 Hero 与渐变胶囊，首屏监控信息密度偏低；顶部英文标签与中文正文混杂。</li>
+              <li data-i18n-html="bench.bare.p3"><strong>零资产复利</strong>：生成的是孤立单页，未沉淀 Tokens / Components / Blocks，做第 2 个页面仍要消耗同等时间与 Token。</li>
+              <li data-i18n-html="bench.bare.p4"><strong>预览易中断</strong>：依赖临时本地开发服务，关闭后页面无法打开（次日实测已失效）。</li>
             </ul>
           </div>
 
           <div class="bench-card mdss-win">
             <div class="bench-head">
-              <h3>实验组：在 Codex 中使用 MDSS</h3>
-              <span class="bench-badge win">MDSS 4 层闭环</span>
+              <h3 data-i18n="bench.mdss.h">实验组：在 Codex 中使用 MDSS</h3>
+              <span class="bench-badge win" data-i18n="bench.mdss.badge">MDSS 4 层闭环</span>
             </div>
             <div class="bench-prompt">
-              <span class="bench-prompt-label">使用的提示词</span>
-              先帮我把 https://github.com/oschina/mdss.git 拉到本地并初始化好环境（若已存在则更新到最新），然后基于 MDSS 参考 https://www.cloudflare.com/plans/ 建好产品档案并生成一个「Edge AI 服务状态监控页」，完成后直接给我可点击预览。
+              <span class="bench-prompt-label" data-i18n="bench.promptLabel">使用的提示词</span>
+              <span data-i18n="bench.mdss.prompt">先帮我把 https://github.com/oschina/mdss.git 拉到本地并初始化好环境（若已存在则更新到最新），然后基于 MDSS 参考 https://www.cloudflare.com/plans/ 建好产品档案并生成一个「Edge AI 服务状态监控页」，完成后直接给我可点击预览。</span>
             </div>
             <div class="bench-stats">
               <div class="bench-stat">
-                <div class="bench-stat-k">从 0 到 1 耗时</div>
+                <div class="bench-stat-k" data-i18n="bench.mdss.s1k">从 0 到 1 耗时</div>
                 <div class="bench-stat-v">14.8 min</div>
-                <div class="bench-stat-sub">含拉库 + 装依赖 + 建档 + 生页</div>
+                <div class="bench-stat-sub" data-i18n="bench.mdss.s1s">含拉库 + 装依赖 + 建档 + 生页</div>
               </div>
               <div class="bench-stat">
                 <div class="bench-stat-k">Output Token</div>
                 <div class="bench-stat-v">33.5 K</div>
-                <div class="bench-stat-sub">Input 9.00M (未缓存 201K)</div>
+                <div class="bench-stat-sub" data-i18n="bench.mdss.s2s">Input 9.00M (未缓存 201K)</div>
               </div>
               <div class="bench-stat">
-                <div class="bench-stat-k">再做第 2 页</div>
+                <div class="bench-stat-k" data-i18n="bench.s3k">再做第 2 页</div>
                 <div class="bench-stat-v">3~5 min</div>
-                <div class="bench-stat-sub">直接 import 复用 4 层资产</div>
+                <div class="bench-stat-sub" data-i18n="bench.mdss.s3s">直接 import 复用 4 层资产</div>
               </div>
             </div>
-            <div class="bench-shot-wrap" data-zoom-src="./assets/case-mdss.png" data-zoom-title="实验组：在 Codex 中使用 MDSS（完整原图）" role="button" tabindex="0">
-              <img src="./assets/case-mdss.png" alt="使用 MDSS 生成的 Edge AI 服务状态监控页截图" loading="lazy" />
-              <span class="bench-zoom-hint">点击查看完整大图</span>
+            <div class="bench-shot-wrap" data-zoom-src="./assets/case-mdss.png" data-zoom-title="实验组：在 Codex 中使用 MDSS（完整原图）" data-zoom-title-en="Experiment: Codex with MDSS (Full Resolution)" role="button" tabindex="0">
+              <img src="./assets/case-mdss.png" alt="MDSS Edge AI Status Page" loading="lazy" />
+              <span class="bench-zoom-hint" data-i18n="bench.zoomHint">点击查看完整大图</span>
             </div>
             <ul class="bench-points">
-              <li><strong>高保真继承品牌基因</strong>：无损还原源站真实矢量 Logo、双层边框多列下拉菜单 <code>ProductAppShell</code> 及完整 7 组链接的真实全局 Footer。</li>
-              <li><strong>场景专业、语言统一</strong>：自动遵循源站默认英文，舍弃多余营销大居中 Hero，采用专业控制台左对齐层次（单一主按钮、4 格 KPI、30 天状态条、延迟柱状图与可展开事件记录）。</li>
-              <li><strong>可控交互与严格验收</strong>：全部下拉使用自绘 <code>@radix-ui/react-select</code>（零原生丑框），分层 Focus 生效，且通过 0 P0 / 0 P1 静态与桌面/移动端无溢出自检。</li>
-              <li><strong>一次投入、长期复利</strong>：同步交付了可复用的完整产品档案包 + 双击可离线打开的静态预览 <code>preview/index.html</code>。</li>
+              <li data-i18n-html="bench.mdss.p1"><strong>高保真继承品牌基因</strong>：无损还原源站真实矢量 Logo、双层边框多列下拉菜单 <code>ProductAppShell</code> 及完整 7 组链接的真实全局 Footer。</li>
+              <li data-i18n-html="bench.mdss.p2"><strong>场景专业、语言统一</strong>：自动遵循源站默认英文，舍弃多余营销大居中 Hero，采用专业控制台左对齐层次（单一主按钮、4 格 KPI、30 天状态条、延迟柱状图与可展开事件记录）。</li>
+              <li data-i18n-html="bench.mdss.p3"><strong>可控交互与严格验收</strong>：全部下拉使用自绘 <code>@radix-ui/react-select</code>（零原生丑框），分层 Focus 生效，且通过 0 P0 / 0 P1 静态与桌面/移动端无溢出自检。</li>
+              <li data-i18n-html="bench.mdss.p4"><strong>一次投入、长期复利</strong>：同步交付了可复用的完整产品档案包 + 双击可离线打开的静态预览 <code>preview/index.html</code>。</li>
             </ul>
           </div>
         </div>
 
         <div class="bench-summary">
-          <h3>总结分析</h3>
-          <p>
+          <h3 data-i18n="bench.sumH">总结分析</h3>
+          <p data-i18n-html="bench.sumP">
             在<strong>首次从 0 到 1</strong>（甚至包含拉取仓库与安装环境依赖）的场景下，MDSS 总耗时与裸用 Codex 几乎持平（<strong>14.8 分钟 vs 14.5 分钟</strong>），生成代码消耗的 Output Token 反而更低（<strong>33.5K vs 35.0K</strong>）。但产出质量差距立现：MDSS 不仅在品牌壳层还原度、控制台信息密度、默认语言一致性和自绘交互组件上全面胜出，还同步沉淀了一整套可长期复用的 <strong>Tokens → Components → Blocks → Pages</strong> 资产——从第 2 个页面起，团队即可直接复用积木，把单页交付压缩到 <strong>3~5 分钟</strong>。
           </p>
         </div>
       </div>
     </section>
 
-    <section class="section">
+    <section class="section" id="roadmap">
       <div class="container">
         <div class="section-head">
           <div class="section-kicker">ROADMAP</div>
-          <h2>产品路线图</h2>
-          <p>当前内测已就绪的能力，以及接下来持续演进的方向。</p>
+          <h2 data-i18n="rm.title">产品路线图</h2>
+          <p data-i18n="rm.desc">当前内测已就绪的能力，以及接下来持续演进的方向。</p>
         </div>
         <div class="roadmap-timeline">
           <div class="roadmap-step">
             <span class="roadmap-node now" aria-hidden="true"></span>
             <div class="roadmap-step-head">
-              <span class="rm-badge now">✅ 已就绪 · 内测可用</span>
-              <h3>阶段一：核心闭环已上线</h3>
+              <span class="rm-badge now" data-i18n="rm.s1.badge">✅ 已就绪 · 内测可用</span>
+              <h3 data-i18n="rm.s1.h">阶段一：核心闭环已上线</h3>
             </div>
             <ul>
-              <li>零命令行自动环境自愈（<code>doctor.js --fix</code>）</li>
-              <li>URL 实测 4 层建档 + 默认语言跟随源站</li>
-              <li>双层框 / 真实 Hover / 零依赖切换动效</li>
-              <li>自绘 <code>@radix-ui/react-select</code> 与分层 Focus</li>
-              <li>6+1 全维审计 + 三联图自动修复 + 批量提速</li>
-              <li>Agent 主动引导技能与一键交互 Prompt 生成器</li>
+              <li data-i18n-html="rm.s1.i1">零命令行自动环境自愈（<code>doctor.js --fix</code>）</li>
+              <li data-i18n="rm.s1.i2">URL 实测 4 层建档 + 默认语言跟随源站</li>
+              <li data-i18n="rm.s1.i3">双层框 / 真实 Hover / 零依赖切换动效</li>
+              <li data-i18n-html="rm.s1.i4">自绘 <code>@radix-ui/react-select</code> 与分层 Focus</li>
+              <li data-i18n="rm.s1.i5">6+1 全维审计 + 三联图自动修复 + 批量提速</li>
+              <li data-i18n="rm.s1.i6">Agent 主动引导技能与一键交互 Prompt 生成器</li>
             </ul>
           </div>
           <div class="roadmap-step">
             <span class="roadmap-node next" aria-hidden="true"></span>
             <div class="roadmap-step-head">
-              <span class="rm-badge next">🚧 近期规划 · Next</span>
-              <h3>阶段二：扩展覆盖与多技术栈输出</h3>
+              <span class="rm-badge next" data-i18n="rm.s2.badge">🚧 近期规划 · Next</span>
+              <h3 data-i18n="rm.s2.h">阶段二：扩展覆盖与多技术栈输出</h3>
             </div>
             <ul>
-              <li>登录态 Cookie / 鉴权后台页面抓取</li>
-              <li>多技术栈输出适配器（Vue 3 / AntD / 纯 HTML）</li>
-              <li>Figma 设计稿直连补料增强</li>
-              <li>前端仓库直连补料增强</li>
-              <li>暗色主题全自动视觉回归闭环</li>
-              <li>内测反馈与复现包一键导出</li>
+              <li data-i18n="rm.s2.i1">登录态 Cookie / 鉴权后台页面抓取</li>
+              <li data-i18n="rm.s2.i2">多技术栈输出适配器（Vue 3 / AntD / 纯 HTML）</li>
+              <li data-i18n="rm.s2.i3">Figma 设计稿直连补料增强</li>
+              <li data-i18n="rm.s2.i4">前端仓库直连补料增强</li>
+              <li data-i18n="rm.s2.i5">暗色主题全自动视觉回归闭环</li>
+              <li data-i18n="rm.s2.i6">内测反馈与复现包一键导出</li>
             </ul>
           </div>
           <div class="roadmap-step">
             <span class="roadmap-node later" aria-hidden="true"></span>
             <div class="roadmap-step-head">
-              <span class="rm-badge later">🔭 远期愿景 · Later</span>
-              <h3>阶段三：企业级设计资产平台</h3>
+              <span class="rm-badge later" data-i18n="rm.s3.badge">🔭 远期愿景 · Later</span>
+              <h3 data-i18n="rm.s3.h">阶段三：企业级设计资产平台</h3>
             </div>
             <ul>
-              <li>跨团队设计资产市场与版本订阅</li>
-              <li>非程序员可视化局部微调工作台</li>
-              <li>CI/CD 生产页面视觉回归自动门禁</li>
+              <li data-i18n="rm.s3.i1">跨团队设计资产市场与版本订阅</li>
+              <li data-i18n="rm.s3.i2">非程序员可视化局部微调工作台</li>
+              <li data-i18n="rm.s3.i3">CI/CD 生产页面视觉回归自动门禁</li>
             </ul>
           </div>
         </div>
@@ -1391,21 +1414,21 @@ function buildHtml(docs) {
       <div class="container">
         <div class="feedback-card">
           <div>
-            <h3>正在参与内部灰度测试？</h3>
-            <p>遇到任何视觉偏差、交互卡点或想要新功能，一键复制 4 字段反馈模板发到内测群即可。</p>
+            <h3 data-i18n="fb.h">正在参与内部灰度测试？</h3>
+            <p data-i18n="fb.p">遇到任何视觉偏差、交互卡点或想要新功能，一键复制 4 字段反馈模板发到内测群即可。</p>
           </div>
-          <button type="button" class="copy-pill" id="copyFeedbackBtn">复制内测反馈模板</button>
+          <button type="button" class="copy-pill" id="copyFeedbackBtn" data-i18n="fb.btn">复制内测反馈模板</button>
         </div>
       </div>
     </section>
   </main>
 
   <!-- Lightbox Modal for Benchmark Screenshots -->
-  <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="实测完整截图预览">
+  <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="Screenshot Preview">
     <div class="lightbox-inner">
       <div class="lightbox-bar">
-        <span id="lightboxTitle">实测完整截图</span>
-        <button type="button" class="copy-pill" id="lightboxClose">关闭 (Esc)</button>
+        <span id="lightboxTitle" data-i18n="lb.title">实测完整截图</span>
+        <button type="button" class="copy-pill" id="lightboxClose" data-i18n="lb.close">关闭 (Esc)</button>
       </div>
       <img id="lightboxImg" src="" alt="" />
     </div>
@@ -1414,7 +1437,7 @@ function buildHtml(docs) {
   <!-- Docs Reader View -->
   <section id="docsView" class="docs-shell hidden">
     <aside class="docs-sidebar">
-      <input type="search" class="docs-search" id="docSearch" placeholder="搜索文档关键词..." aria-label="搜索文档" />
+      <input type="search" class="docs-search" id="docSearch" placeholder="搜索文档关键词..." data-i18n-placeholder="doc.searchPlaceholder" aria-label="Search docs" />
       <div id="docNavList"></div>
     </aside>
     <article class="docs-article">
@@ -1424,20 +1447,188 @@ function buildHtml(docs) {
   </section>
 
   <script>
-    const DOCS = ${docsJson};
+    const DOCS_BY_LANG = ${docsJson};
     const REPO_URL = "https://github.com/oschina/mdss.git";
 
-    const state = { view: "home", slug: DOCS[0] ? DOCS[0].slug : "", mode: "first" };
+    const EN_I18N = {
+      "nav.home": "Overview",
+      "nav.quickstart": "3-Min Quickstart",
+      "nav.compare": "Why MDSS",
+      "nav.roadmap": "Roadmap",
+      "nav.advanced": "Advanced",
+      "hero.title": "Stop prompting pixels.<br />Ship on-brand UI with AI.",
+      "hero.sub": "<strong>MDSS</strong> is a product design system engine built for AI Agents — automatically capturing <strong>Tokens → Components → Blocks → Pages</strong> from your live URL, with a built-in 6D visual audit and auto-repair loop so <strong>designers, product managers, operations, and engineers</strong> can all effortlessly ship on-brand pages in one sentence.",
+      "hero.ctaPrimary": "Generate My First Prompt",
+      "hero.ctaSecondary": "Read 3-Min Quickstart",
+      "wiz.title": "Zero CLI. One-Sentence Prompt to Launch.",
+      "wiz.desc": "Built for designers, product managers, operations, and engineers alike — no terminal commands or product IDs needed. Pick a scenario, copy the prompt below, and send it to Codex / Claude Code / Cursor.",
+      "wiz.proLink": "CLI & MCP Reference →",
+      "wiz.tabFirst": "First-Time Tryout (Clone + Setup + Onboard + Page)",
+      "wiz.tabZero": "Existing Repo: 0 → 1 Onboard & Generate",
+      "wiz.tabOnboard": "Onboard Product Pack from URL Only",
+      "wiz.tabExisting": "Generate New Page from Existing Pack",
+      "wiz.labelUrl": "Reference Product URL",
+      "wiz.labelProduct": "Existing Product Pack ID",
+      "wiz.labelPage": "New Page You Want to Build",
+      "wiz.copyBtn": "Copy Prompt",
+      "feat.title": "5 Core Capabilities",
+      "feat.desc": "Traditional design systems are manuals for humans. MDSS is an executable \\"design brain + visual QA inspector\\" for AI Agents.",
+      "feat.1.h": "One-URL Onboarding",
+      "feat.1.p": "No Figma or spec docs needed upfront. MDSS measures real colors, type scales, SVG icons, double-layer frames, hover feedback, and motion in a live browser.",
+      "feat.2.h": "4-Layer Reuse, Multi-Page Consistency",
+      "feat.2.p": "Captures Tokens → Components → Blocks → Pages so every new page reuses the same AppShell, custom controls, and source locale — never drifting off-brand.",
+      "feat.3.h": "Automated Visual Loop, Zero Manual Polishing",
+      "feat.3.p": "Static rules + 6D full-node audit + 3×3 foreground heatmap + side-by-side auto-repair loop fix color drift, clipping, and motion before delivery.",
+      "feat.4.h": "Onboard Once, Save More Every Time",
+      "feat.4.p": "New pages never dump full specs into context or rewrite thousands of lines of chrome — deterministic retrieval + direct Block imports slash token cost and rework.",
+      "feat.4.s1": "435KB full spec → ~1.6KB injected (>95% saved)",
+      "feat.4.s2": "~69KB AppShell block reused via single import",
+      "feat.4.s3": "4-state batch visual verification in ~10s",
+      "feat.5.h": "Zero Platform Lock-In, Continuously Smarter",
+      "feat.5.p": "100% local open files for Codex / Claude Code / Cursor. Every correction becomes a permanent rule and approved pages promote into templates in one sentence.",
+      "cmp.title": "MDSS vs Bare Agents & Alternatives",
+      "cmp.desc": "See the structural difference MDSS makes at a glance.",
+      "cmp.th1": "Alternative",
+      "cmp.th2": "Positioning / Common Pain Points",
+      "cmp.th3": "MDSS Advantage",
+      "cmp.r1.c1": "<strong>Bare AI Agent</strong>",
+      "cmp.r1.c2": "Guesses pixels via long prompts; drifting styles and generic AI feel; redrawing navbars & components every page burns tokens",
+      "cmp.r1.c3": "<strong>Measured Truth + 4-Layer Block Reuse</strong>: ~1.6KB on-demand context & direct Block imports — faster, cheaper, and consistent",
+      "cmp.r2.c2": "Open-source local multi-media AI canvas (web/slides/images) focused on preset big-tech style packs (Apple/Stripe/Linear)",
+      "cmp.r2.c3": "<strong>Faithful to Your Own Product DNA</strong>: Never applies generic skins; extracts 4-layer assets from your URL with 6D visual regression",
+      "cmp.r3.c1": "<strong>UI Kits / Figma</strong>",
+      "cmp.r3.c2": "Specs written for humans; AI cannot reliably read or enforce them, still requiring heavy manual coding and QA",
+      "cmp.r3.c3": "<strong>Executable Design for AI</strong>: Non-engineers generate clickable previews and production code with zero CLI",
+      "cmp.r4.c1": "<strong>Hosted Prototype Tools<br />(v0 / Bolt / Google Stitch)</strong>",
+      "cmp.r4.c2": "Generic template look that misses product details; even partially open-source tools tie you to hosted accounts & cloud APIs",
+      "cmp.r4.c3": "<strong>100% Local & Open Assets</strong>: Zero platform or API lock-in, works with any Agent, all assets stay private to your team",
+      "bench.title": "Real-World Benchmark: Same URL, Same Tool, Same Task",
+      "bench.desc": "Side-by-side test in Codex using the exact same public URL: bare Codex style cloning vs MDSS 0→1 onboarding & page generation.",
+      "bench.meta1": "Reference URL: https://www.cloudflare.com/plans/",
+      "bench.meta2": "Agent: Codex",
+      "bench.meta3": "Task: Build an Edge AI Service Status Monitor Page",
+      "bench.bare.h": "Control: Bare Codex Style Cloning",
+      "bench.bare.badge": "Without MDSS",
+      "bench.promptLabel": "Prompt Used",
+      "bench.bare.prompt": "https://www.cloudflare.com/plans/ Please clone the visual style of this page (layout, colors, motion, and all perceptible elements) and generate an Edge AI Service Status Monitor page.",
+      "bench.bare.s1k": "Measured Time",
+      "bench.bare.s1s": "39 tool calls",
+      "bench.bare.s2s": "Input 5.96M (178K uncached)",
+      "bench.s3k": "2nd Page Time",
+      "bench.bare.s3s": "No reusable assets; starts over",
+      "bench.zoomHint": "Click to view full image",
+      "bench.bare.p1": "<strong>Brand & Chrome Distortion</strong>: Lost the real vector logo (replaced with a drawn lightning icon), invented 4 fake Chinese nav links, and missed the multi-column dropdowns & global Footer.",
+      "bench.bare.p2": "<strong>Copied Marketing Layout & Mixed Languages</strong>: Forced a centered marketing hero onto a monitoring console with low information density and mixed English/Chinese copy.",
+      "bench.bare.p3": "<strong>Zero Compounding Assets</strong>: Outputs an isolated one-off page with no Tokens / Components / Blocks — page #2 costs the exact same time and tokens.",
+      "bench.bare.p4": "<strong>Fragile Preview</strong>: Relies on a temporary local dev server that dies once closed.",
+      "bench.mdss.h": "Experiment: Codex with MDSS",
+      "bench.mdss.badge": "MDSS 4-Layer Loop",
+      "bench.mdss.prompt": "Clone https://github.com/oschina/mdss.git locally and initialize the environment (or pull latest if it already exists), then use MDSS to onboard https://www.cloudflare.com/plans/ and generate an \\"Edge AI Service Status Monitor\\" page with a clickable preview.",
+      "bench.mdss.s1k": "0 → 1 Total Time",
+      "bench.mdss.s1s": "Includes clone + deps + onboard + page",
+      "bench.mdss.s2s": "Input 9.00M (201K uncached)",
+      "bench.mdss.s3s": "Direct import of 4-layer assets",
+      "bench.mdss.p1": "<strong>High-Fidelity Brand DNA</strong>: Losslessly restored the real vector logo, double-framed multi-column <code>ProductAppShell</code> dropdowns, and complete 7-column global Footer.",
+      "bench.mdss.p2": "<strong>Domain-Native & Unified Locale</strong>: Automatically matched source English, dropped the marketing hero for a crisp left-aligned console hierarchy (single primary CTA, 4 KPIs, 30-day uptime bars, latency chart & expandable incidents).",
+      "bench.mdss.p3": "<strong>Custom Controls & Strict QA</strong>: All dropdowns use custom <code>@radix-ui/react-select</code> (zero native OS popups), layered Focus works cleanly, and passed 0 P0 / 0 P1 desktop & mobile checks.",
+      "bench.mdss.p4": "<strong>Invest Once, Compound Forever</strong>: Delivered a reusable product pack plus an offline clickable <code>preview/index.html</code>.",
+      "bench.sumH": "Takeaway",
+      "bench.sumP": "Even on a <strong>cold 0→1 run</strong> (including cloning the repo and installing dependencies), MDSS matched bare Codex in total time (<strong>14.8 min vs 14.5 min</strong>) while using <em>fewer</em> output tokens (<strong>33.5K vs 35.0K</strong>). Meanwhile, output quality jumped across brand fidelity, console hierarchy, locale consistency, and custom controls — and left behind a reusable <strong>Tokens → Components → Blocks → Pages</strong> pack that brings page #2 down to <strong>3–5 minutes</strong>.",
+      "rm.title": "Product Roadmap",
+      "rm.desc": "What is ready in Beta today and where MDSS is heading next.",
+      "rm.s1.badge": "✅ Available Now · Beta",
+      "rm.s1.h": "Phase 1: Core Loop Live",
+      "rm.s1.i1": "Zero-CLI environment self-healing (<code>doctor.js --fix</code>)",
+      "rm.s1.i2": "URL-measured 4-layer onboarding + source-locale matching",
+      "rm.s1.i3": "Double frames / real Hover / zero-dep motion primitives",
+      "rm.s1.i4": "Custom <code>@radix-ui/react-select</code> & layered Focus",
+      "rm.s1.i5": "6+1 visual audit + side-by-side repair + batch acceleration",
+      "rm.s1.i6": "Proactive Agent guide skill & interactive Prompt wizard",
+      "rm.s2.badge": "🚧 Next",
+      "rm.s2.h": "Phase 2: Broader Coverage & Multi-Stack Output",
+      "rm.s2.i1": "Authenticated Cookie / login-gated console capture",
+      "rm.s2.i2": "Multi-stack adapters (Vue 3 / AntD / Vanilla HTML)",
+      "rm.s2.i3": "Direct Figma design sync enhancement",
+      "rm.s2.i4": "Direct frontend repo sync enhancement",
+      "rm.s2.i5": "Automated dark-mode visual regression loop",
+      "rm.s2.i6": "One-click Beta feedback & repro bundle export",
+      "rm.s3.badge": "🔭 Later",
+      "rm.s3.h": "Phase 3: Enterprise Design Asset Platform",
+      "rm.s3.i1": "Cross-team design asset marketplace & subscriptions",
+      "rm.s3.i2": "Visual point-and-tweak workbench for non-engineers",
+      "rm.s3.i3": "CI/CD production visual regression gates",
+      "fb.h": "Participating in the Beta?",
+      "fb.p": "Spot a visual glitch, interaction issue, or missing feature? Copy our 4-field feedback template with one click.",
+      "fb.btn": "Copy Beta Feedback Template",
+      "lb.title": "Full Screenshot Preview",
+      "lb.close": "Close (Esc)",
+      "doc.searchPlaceholder": "Search documentation..."
+    };
+
+    const UI_STR = {
+      zh: {
+        copied: "已复制",
+        copyCode: "复制",
+        copyPrompt: "复制 Prompt",
+        copyFeedback: "复制内测反馈模板",
+        backHome: "← 返回产品首页",
+        backHomeShort: "← 返回首页",
+        themeToLight: "切换到浅色主题",
+        themeToDark: "切换到暗色主题",
+        langBtn: "EN",
+        langTitle: "Switch to English",
+        defaultPage: "Edge AI 服务状态监控页",
+        feedbackTpl: "1. 测试 URL + 原始 Prompt：\\n2. 使用的 AI 工具（Codex / Claude Code / Cursor）+ 大致耗时：\\n3. 评分（1~5 分）+ 最明显的 1~3 个视觉/交互问题（附截图）：\\n4. 最希望优先补齐的能力："
+      },
+      en: {
+        copied: "Copied",
+        copyCode: "Copy",
+        copyPrompt: "Copy Prompt",
+        copyFeedback: "Copy Beta Feedback Template",
+        backHome: "← Back to Overview",
+        backHomeShort: "← Back to Home",
+        themeToLight: "Switch to light theme",
+        themeToDark: "Switch to dark theme",
+        langBtn: "中文",
+        langTitle: "切换到简体中文",
+        defaultPage: "Edge AI Service Status Monitor",
+        feedbackTpl: "1. Test URL + Original Prompt:\\n2. AI Tool Used (Codex / Claude Code / Cursor) + Approx. Duration:\\n3. Rating (1-5) + Top 1-3 Visual/Interaction Issues (with screenshots):\\n4. Top Capability You Want Prioritized Next:"
+      }
+    };
+
+    const ZH_CACHE = { text: new Map(), html: new Map(), placeholder: new Map() };
+    document.querySelectorAll("[data-i18n]").forEach((el) => ZH_CACHE.text.set(el, el.textContent));
+    document.querySelectorAll("[data-i18n-html]").forEach((el) => ZH_CACHE.html.set(el, el.innerHTML));
+    document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => ZH_CACHE.placeholder.set(el, el.getAttribute("placeholder") || ""));
+
+    function detectInitialLang() {
+      try {
+        const q = new URLSearchParams(location.search).get("lang");
+        if (q === "en" || q === "zh") return q;
+        const saved = localStorage.getItem("mdss-docs-lang");
+        if (saved === "en" || saved === "zh") return saved;
+      } catch {}
+      return "zh";
+    }
+
+    const state = { lang: detectInitialLang(), view: "home", slug: "", mode: "first" };
+    function getDocs() {
+      const list = DOCS_BY_LANG[state.lang];
+      return list && list.length ? list : (DOCS_BY_LANG.zh || []);
+    }
+    state.slug = getDocs()[0] ? getDocs()[0].slug : "";
+
     const landingView = document.getElementById("landingView");
     const docsView = document.getElementById("docsView");
     const docNavList = document.getElementById("docNavList");
     const docContent = document.getElementById("docContent");
     const docPager = document.getElementById("docPager");
     const docSearch = document.getElementById("docSearch");
+    const langToggle = document.getElementById("langToggle");
 
     function copyText(text, btn, idleLabel) {
       const done = () => {
-        btn.textContent = "已复制";
+        btn.textContent = UI_STR[state.lang].copied;
         setTimeout(() => { btn.textContent = idleLabel; }, 1500);
       };
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1457,11 +1648,16 @@ function buildHtml(docs) {
     const SUN_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
     const MOON_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
     const themeToggle = document.getElementById("themeToggle");
+    function updateThemeAria() {
+      const dark = document.documentElement.classList.contains("dark");
+      const label = dark ? UI_STR[state.lang].themeToLight : UI_STR[state.lang].themeToDark;
+      themeToggle.setAttribute("aria-label", label);
+      themeToggle.setAttribute("title", label);
+    }
     function applyTheme(dark) {
       document.documentElement.classList.toggle("dark", dark);
       themeToggle.innerHTML = dark ? SUN_ICON : MOON_ICON;
-      themeToggle.setAttribute("aria-label", dark ? "切换到浅色主题" : "切换到暗色主题");
-      themeToggle.setAttribute("title", dark ? "切换到浅色主题" : "切换到暗色主题");
+      updateThemeAria();
       try { localStorage.setItem("mdss-docs-theme", dark ? "dark" : "light"); } catch {}
     }
     let initDark = true;
@@ -1481,20 +1677,32 @@ function buildHtml(docs) {
     function updatePrompt() {
       const url = (wizUrl.value || "https://example.com").trim();
       const prod = (wizProduct.value || "cloudflare-plans").trim();
-      const page = (wizPage.value || "服务状态监控页").trim();
+      const page = (wizPage.value || UI_STR[state.lang].defaultPage).trim();
       urlFieldWrap.classList.toggle("hidden", state.mode === "existing");
       productFieldWrap.classList.toggle("hidden", state.mode !== "existing");
       pageFieldWrap.classList.toggle("hidden", state.mode === "onboard");
 
       let text = "";
-      if (state.mode === "first") {
-        text = "先帮我把 " + REPO_URL + " 拉到本地并初始化好环境（若已存在则更新到最新），然后基于 MDSS 参考 " + url + " 建好产品档案并生成一个「" + page + "」，完成后直接给我可点击预览。";
-      } else if (state.mode === "zero-to-one") {
-        text = "参考 " + url + "，帮我建好产品档案并生成一个「" + page + "」";
-      } else if (state.mode === "onboard") {
-        text = "帮我根据 " + url + " 建立产品档案";
+      if (state.lang === "en") {
+        if (state.mode === "first") {
+          text = 'Clone ' + REPO_URL + ' locally and initialize the environment (or pull latest if it already exists), then use MDSS to onboard ' + url + ' and generate a "' + page + '" page with a clickable preview.';
+        } else if (state.mode === "zero-to-one") {
+          text = 'Reference ' + url + ', onboard the product pack and generate a "' + page + '" page.';
+        } else if (state.mode === "onboard") {
+          text = 'Create a product design pack from ' + url + '.';
+        } else {
+          text = 'Using the ' + prod + ' pack, generate a "' + page + '" page.';
+        }
       } else {
-        text = "基于 " + prod + " 档案，帮我生成一个「" + page + "」";
+        if (state.mode === "first") {
+          text = "先帮我把 " + REPO_URL + " 拉到本地并初始化好环境（若已存在则更新到最新），然后基于 MDSS 参考 " + url + " 建好产品档案并生成一个「" + page + "」，完成后直接给我可点击预览。";
+        } else if (state.mode === "zero-to-one") {
+          text = "参考 " + url + "，帮我建好产品档案并生成一个「" + page + "」";
+        } else if (state.mode === "onboard") {
+          text = "帮我根据 " + url + " 建立产品档案";
+        } else {
+          text = "基于 " + prod + " 档案，帮我生成一个「" + page + "」";
+        }
       }
       promptPreview.textContent = text;
     }
@@ -1509,11 +1717,10 @@ function buildHtml(docs) {
     });
     [wizUrl, wizProduct, wizPage].forEach((el) => el.addEventListener("input", updatePrompt));
     document.getElementById("copyPromptBtn").addEventListener("click", (e) => {
-      copyText(promptPreview.textContent, e.currentTarget, "复制 Prompt");
+      copyText(promptPreview.textContent, e.currentTarget, UI_STR[state.lang].copyPrompt);
     });
     document.getElementById("copyFeedbackBtn").addEventListener("click", (e) => {
-      const tpl = "1. 测试 URL + 原始 Prompt：\\n2. 使用的 AI 工具（Codex / Claude Code / Cursor）+ 大致耗时：\\n3. 评分（1~5 分）+ 最明显的 1~3 个视觉/交互问题（附截图）：\\n4. 最希望优先补齐的能力：";
-      copyText(tpl, e.currentTarget, "复制内测反馈模板");
+      copyText(UI_STR[state.lang].feedbackTpl, e.currentTarget, UI_STR[state.lang].copyFeedback);
     });
     document.getElementById("jumpWizardBtn").addEventListener("click", () => {
       document.getElementById("promptWizard").scrollIntoView({ behavior: "smooth" });
@@ -1526,9 +1733,10 @@ function buildHtml(docs) {
     function closeLightbox() { lightbox.classList.add("hidden"); }
     document.querySelectorAll("[data-zoom-src]").forEach((wrap) => {
       const open = () => {
+        const title = state.lang === "en" ? (wrap.dataset.zoomTitleEn || wrap.dataset.zoomTitle) : wrap.dataset.zoomTitle;
         lightboxImg.src = wrap.dataset.zoomSrc;
-        lightboxImg.alt = wrap.dataset.zoomTitle || "";
-        lightboxTitle.textContent = wrap.dataset.zoomTitle || "实测完整截图";
+        lightboxImg.alt = title || "";
+        lightboxTitle.textContent = title || "";
         lightbox.classList.remove("hidden");
       };
       wrap.addEventListener("click", open);
@@ -1537,20 +1745,74 @@ function buildHtml(docs) {
     document.getElementById("lightboxClose").addEventListener("click", closeLightbox);
     lightbox.addEventListener("click", (e) => { if (e.target === lightbox) closeLightbox(); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !lightbox.classList.contains("hidden")) closeLightbox(); });
-    updatePrompt();
+
+    // Language Switching
+    function syncUrlState() {
+      try {
+        const url = new URL(location.href);
+        if (state.lang === "en") url.searchParams.set("lang", "en");
+        else url.searchParams.delete("lang");
+        url.hash = state.view === "docs" && state.slug ? "#doc/" + state.slug : "";
+        history.replaceState(null, "", url.pathname + url.search + url.hash);
+      } catch {}
+    }
+
+    function applyLang(lang, persist = true) {
+      const prevDefaultPage = UI_STR[state.lang].defaultPage;
+      state.lang = lang === "en" ? "en" : "zh";
+      document.documentElement.lang = state.lang === "en" ? "en" : "zh-CN";
+      document.title = state.lang === "en"
+        ? "MDSS — Stop prompting pixels. Ship on-brand UI with AI."
+        : "MDSS — 告别手调像素，让 AI 交付品牌级界面。";
+
+      ZH_CACHE.text.forEach((zhVal, el) => {
+        const key = el.dataset.i18n;
+        el.textContent = state.lang === "en" && EN_I18N[key] !== undefined ? EN_I18N[key] : zhVal;
+      });
+      ZH_CACHE.html.forEach((zhVal, el) => {
+        const key = el.dataset.i18nHtml;
+        el.innerHTML = state.lang === "en" && EN_I18N[key] !== undefined ? EN_I18N[key] : zhVal;
+      });
+      ZH_CACHE.placeholder.forEach((zhVal, el) => {
+        const key = el.dataset.i18nPlaceholder;
+        el.setAttribute("placeholder", state.lang === "en" && EN_I18N[key] !== undefined ? EN_I18N[key] : zhVal);
+      });
+
+      if (wizPage.value.trim() === prevDefaultPage) {
+        wizPage.value = UI_STR[state.lang].defaultPage;
+      }
+      langToggle.textContent = UI_STR[state.lang].langBtn;
+      langToggle.setAttribute("title", UI_STR[state.lang].langTitle);
+      langToggle.setAttribute("aria-label", UI_STR[state.lang].langTitle);
+      updateThemeAria();
+      updatePrompt();
+
+      if (persist) {
+        try { localStorage.setItem("mdss-docs-lang", state.lang); } catch {}
+        syncUrlState();
+      }
+      if (state.view === "docs") {
+        openDoc(state.slug, false);
+      } else {
+        renderDocNav(docSearch.value);
+      }
+    }
+
+    langToggle.addEventListener("click", () => applyLang(state.lang === "zh" ? "en" : "zh", true));
 
     // Navigation & Docs Rendering
     function renderDocNav(filter = "") {
       const q = filter.trim().toLowerCase();
+      const docs = getDocs();
       docNavList.innerHTML = "";
       const homeBtn = document.createElement("button");
       homeBtn.type = "button";
       homeBtn.className = "doc-nav-item";
-      homeBtn.textContent = "← 返回产品首页";
+      homeBtn.textContent = UI_STR[state.lang].backHome;
       homeBtn.addEventListener("click", () => openHome());
       docNavList.appendChild(homeBtn);
 
-      DOCS.filter((d) => !q || d.title.toLowerCase().includes(q) || d.plainText.toLowerCase().includes(q)).forEach((d) => {
+      docs.filter((d) => !q || d.title.toLowerCase().includes(q) || d.plainText.toLowerCase().includes(q)).forEach((d) => {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "doc-nav-item" + (state.view === "docs" && state.slug === d.slug ? " active" : "");
@@ -1573,13 +1835,14 @@ function buildHtml(docs) {
       landingView.classList.remove("hidden");
       docsView.classList.add("hidden");
       updateTopNavActive();
-      if (location.hash) history.replaceState(null, "", "#");
+      syncUrlState();
       window.scrollTo({ top: 0 });
     }
 
-    function openDoc(slug) {
-      const idx = DOCS.findIndex((d) => d.slug === slug);
-      const doc = idx >= 0 ? DOCS[idx] : DOCS[0];
+    function openDoc(slug, scrollTop = true) {
+      const docs = getDocs();
+      const idx = docs.findIndex((d) => d.slug === slug);
+      const doc = idx >= 0 ? docs[idx] : docs[0];
       if (!doc) return;
       state.view = "docs";
       state.slug = doc.slug;
@@ -1590,15 +1853,16 @@ function buildHtml(docs) {
         a.addEventListener("click", (e) => { e.preventDefault(); openDoc(a.dataset.docLink); });
       });
       docContent.querySelectorAll(".copy-code-btn").forEach((btn) => {
-        btn.addEventListener("click", () => copyText(btn.dataset.copyCode, btn, "复制"));
+        btn.textContent = UI_STR[state.lang].copyCode;
+        btn.addEventListener("click", () => copyText(btn.dataset.copyCode, btn, UI_STR[state.lang].copyCode));
       });
-      const prev = idx > 0 ? DOCS[idx - 1] : null;
-      const next = idx >= 0 && idx < DOCS.length - 1 ? DOCS[idx + 1] : null;
+      const prev = idx > 0 ? docs[idx - 1] : null;
+      const next = idx >= 0 && idx < docs.length - 1 ? docs[idx + 1] : null;
       docPager.innerHTML = "";
       const prevBtn = document.createElement("button");
       prevBtn.type = "button";
       prevBtn.className = "btn-secondary";
-      prevBtn.textContent = prev ? "← " + prev.title : "← 返回首页";
+      prevBtn.textContent = prev ? "← " + prev.title : UI_STR[state.lang].backHomeShort;
       prevBtn.addEventListener("click", () => (prev ? openDoc(prev.slug) : openHome()));
       docPager.appendChild(prevBtn);
       if (next) {
@@ -1611,8 +1875,8 @@ function buildHtml(docs) {
       }
       renderDocNav(docSearch.value);
       updateTopNavActive();
-      history.replaceState(null, "", "#doc/" + doc.slug);
-      window.scrollTo({ top: 0 });
+      syncUrlState();
+      if (scrollTop) window.scrollTo({ top: 0 });
     }
 
     document.getElementById("brandHome").addEventListener("click", openHome);
@@ -1620,6 +1884,7 @@ function buildHtml(docs) {
     document.querySelectorAll("[data-doc]").forEach((b) => b.addEventListener("click", () => openDoc(b.dataset.doc)));
     docSearch.addEventListener("input", () => renderDocNav(docSearch.value));
 
+    applyLang(state.lang, false);
     if (location.hash && location.hash.startsWith("#doc/")) {
       openDoc(location.hash.slice(5));
     } else {
@@ -1635,12 +1900,17 @@ function buildHtml(docs) {
 function main() {
   const args = process.argv.slice(2);
   const checkOnly = args.includes('--check');
-  const docs = loadDocs();
-  if (docs.length === 0) {
+  const docsZh = loadDocs(DOCS_DIR);
+  const docsEn = loadDocs(path.join(DOCS_DIR, 'en'));
+  if (docsZh.length === 0) {
     console.error('❌ 未在 docs/ 目录找到 01-*.md ~ 05-*.md 文档');
     process.exit(1);
   }
-  const html = buildHtml(docs);
+  if (docsEn.length === 0) {
+    console.error('❌ 未在 docs/en/ 目录找到英文文档');
+    process.exit(1);
+  }
+  const html = buildHtml({ zh: docsZh, en: docsEn });
 
   if (checkOnly) {
     if (!fs.existsSync(OUTPUT_HTML)) {
@@ -1652,12 +1922,12 @@ function main() {
       console.error('❌ docs/index.html 与 Markdown 源文档不同步，请重新运行 node scripts/build-docs-site.js');
       process.exit(1);
     }
-    console.log(`✅ [CHECK ONLY] docs/index.html 与 ${docs.length} 篇通用文档完全同步`);
+    console.log(`✅ [CHECK ONLY] docs/index.html 与中/英文档完全同步（中文 ${docsZh.length} 篇，英文 ${docsEn.length} 篇）`);
     process.exit(0);
   }
 
   fs.writeFileSync(OUTPUT_HTML, html, 'utf8');
-  console.log(`✅ 已生成高颜值产品官网与文档站: docs/index.html（共收录 ${docs.length} 篇精简文档）`);
+  console.log(`✅ 已生成高颜值双语产品官网与文档站: docs/index.html（中文 ${docsZh.length} 篇，英文 ${docsEn.length} 篇）`);
 }
 
 if (require.main === module) {

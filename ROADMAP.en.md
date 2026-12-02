@@ -1,0 +1,44 @@
+# MDSS Product Roadmap
+
+> **Stop prompting pixels. Ship on-brand UI with AI.**  
+> [简体中文](./ROADMAP.md) | **English**  
+> A transparent overview of what is ready in Beta today, what we are building next, and our long-term vision.
+
+---
+
+## ✅ Available Now (Beta)
+
+### 1. Zero-Barrier Onboarding & 4-Layer Asset System
+- **Zero-CLI Auto Initialization**: `scripts/doctor.js --fix` checks Node / Chrome / workbench dependencies and repairs them silently so non-engineers only need natural language.
+- **4-Layer Asset Architecture**: `Tokens → Components → Blocks → Pages`. Full 435 KB specs compress to ~1.6 KB (20 lines) on demand, while new pages `import` existing AppShells and business blocks directly.
+- **Proactive Agent Guidance**: Vague requests trigger a 3-step interactive wizard, and every delivery suggests next-step tweaks.
+- **Source-Locale Matching**: Automatically reads `manifest.defaultLocale` so English source sites default to English pages, preventing mixed-language UI.
+
+### 2. High-Fidelity Capture & Restoration
+- **Live Browser Measurement**: Extracts 7-dimension Tokens, deduplicated inline SVG sprites, metric-calibrated font fallbacks (Strategy A), nested surface frames, real pointer hover deltas (`--surface-hover`), and 2D footer grids (`panelFooter`).
+- **Zero-Dependency Motion Primitives**: Built-in `AnimatedPresenceSurface` (enter/exit) and `SharedViewportMorph` (smooth shared viewport resizing + directional horizontal transitions).
+- **Custom Controllable Component Base**: `ProductSelect` powered by `@radix-ui/react-select`, layered Focus contract (0px fused form inputs vs 2px keyboard focus rings on buttons), and full Storybook state matrix (`Default / Focus / OpenMenu / Error / Disabled`).
+
+### 3. Automated Visual Loop & Acceleration
+- **6+1 Universal Audit Engine**: Audits sibling topology, 4-side padding/clipping, borders & shadows, per-node text color ΔE, typography line counts, motion trajectories (L4), and 3×3 foreground diff heatmaps.
+- **Side-by-Side Auto-Repair Loop**: Automatically composites `side-by-side.png` (source / local / diff) to drive Agent self-repair down to 0 P0 issues.
+- **Batch Single-Instance Speedup**: `verify-render.js --all-states / --batch` reuses one Vite server + one Chromium instance; `preview-page.js --build --verify-states` outputs interactive previews with desktop/mobile self-checks in one pass.
+
+---
+
+## 🚧 Next
+
+- [ ] **Authenticated Console Capture**: Import local browser Cookies / Storage State to onboard login-gated internal consoles and admin dashboards.
+- [ ] **Multi-Stack Output Adapters (`--stack`)**: Keep one canonical reference stack while outputting **Vue 3 + Tailwind / Element Plus**, **React + Ant Design**, **Next.js**, or **Vanilla HTML/CSS** on demand.
+- [ ] **Direct Figma Sync Enhancement**: Merge Figma Variables & component specs with live URL measurements via 4-tier authority without overwriting human-locked decisions.
+- [ ] **Direct Frontend Repo Sync Enhancement**: Connect directly to existing frontend repositories to extract real component APIs, design tokens, and routing structures back into the product pack.
+- [ ] **Automated Dark-Mode Visual Regression**: Extend 6+1 full-node audits and side-by-side repair natively to dual light/dark themes.
+- [ ] **One-Click Beta Feedback Bundling**: Automatically collect repro URLs, side-by-side diffs, and `qa-report.json` for effortless bug reports.
+
+---
+
+## 🔭 Later
+
+- [ ] **Cross-Team Design Asset Marketplace**: Share and subscribe to official Blocks / Templates / Rules across multiple product lines.
+- [ ] **Visual Point-and-Tweak Workbench**: Lightweight browser studio where non-engineers click a section, describe a tweak in plain language, and compare instantly.
+- [ ] **CI/CD Production Visual Regression Gates**: Wire `verify-render.js --batch` into GitHub Actions / GitLab CI to block off-brand PRs automatically.

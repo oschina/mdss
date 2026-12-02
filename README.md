@@ -3,8 +3,12 @@
 </p>
 
 <p align="center">
-  <strong>Stop prompting pixels. Ship on-brand UI with AI.</strong><br />
+  <strong>告别手调像素，让 AI 交付品牌级界面。</strong><br />
   面向 AI Agent 的产品设计系统引擎 · 零命令行一句话上手 · 4 层积木复用
+</p>
+
+<p align="center">
+  <strong>简体中文</strong> | <a href="./README.en.md">English</a>
 </p>
 
 <p align="center">
@@ -18,7 +22,7 @@
 
 ## MDSS 是什么？
 
-**MDSS 是一套面向 AI Agent 的产品设计系统引擎**——把产品的设计语言、业务积木与验收标准沉淀为 AI 读得懂、用得上的产品档案与自动质检闭环，让任何人用任意 AI Agent（Codex / Claude Code / Cursor），都能直接产出与原产品高度同源的新页面。
+**MDSS 是一套面向 AI Agent 的产品设计系统引擎**——把产品的设计语言、业务积木与验收标准沉淀为 AI 读得懂、用得上的产品档案与自动质检闭环，让**设计师、产品经理、运营、开发**等不同角色，用任意 AI Agent（Codex / Claude Code / Cursor）都能零门槛、简单方便地持续产出与原产品高度同源的新页面。
 
 > 一句话大白话：**传统设计系统是写给人查的规范书，MDSS 是写给 AI 照着做的“设计大脑 + 视觉质检员”。**
 
