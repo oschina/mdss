@@ -10,7 +10,7 @@
 ### 场景 1：第一次使用（从下载环境到出页面，一句全包）
 打开任意空文件夹的 Codex / Claude Code / Cursor，发送：
 ```text
-先帮我把 https://github.com/poorfish/MDSS.git 拉到本地并初始化好环境，然后参考 https://www.cloudflare.com/plans/ 建好产品档案并生成一个「Edge AI 服务状态监控页」，完成后给我可点击预览。
+先帮我把 https://github.com/oschina/mdss.git 拉到本地并初始化好环境，然后参考 https://www.cloudflare.com/plans/ 建好产品档案并生成一个「Edge AI 服务状态监控页」，完成后给我可点击预览。
 ```
 *Agent 会自动拉取仓库、运行 `doctor.js --fix` 检查并补齐本机环境，再完成建档、自动视觉修复与预览生成。*
 

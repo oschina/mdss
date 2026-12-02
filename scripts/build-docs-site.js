@@ -1292,7 +1292,7 @@ function buildHtml(docs) {
             </div>
             <div class="bench-prompt">
               <span class="bench-prompt-label">使用的提示词</span>
-              先帮我把 https://github.com/poorfish/MDSS.git 拉到本地并初始化好环境（若已存在则更新到最新），然后基于 MDSS 参考 https://www.cloudflare.com/plans/ 建好产品档案并生成一个「Edge AI 服务状态监控页」，完成后直接给我可点击预览。
+              先帮我把 https://github.com/oschina/mdss.git 拉到本地并初始化好环境（若已存在则更新到最新），然后基于 MDSS 参考 https://www.cloudflare.com/plans/ 建好产品档案并生成一个「Edge AI 服务状态监控页」，完成后直接给我可点击预览。
             </div>
             <div class="bench-stats">
               <div class="bench-stat">
@@ -1425,7 +1425,7 @@ function buildHtml(docs) {
 
   <script>
     const DOCS = ${docsJson};
-    const REPO_URL = "https://github.com/poorfish/MDSS.git";
+    const REPO_URL = "https://github.com/oschina/mdss.git";
 
     const state = { view: "home", slug: DOCS[0] ? DOCS[0].slug : "", mode: "first" };
     const landingView = document.getElementById("landingView");
