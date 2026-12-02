@@ -1,174 +1,1436 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MDSS 系统文档 · MoArk Design System and Skills</title>
+  <title>MDSS — Stop prompting pixels. Ship on-brand UI with AI.</title>
   <style>
     :root {
       --bg: #ffffff;
-      --sidebar-bg: #fafafa;
-      --panel-bg: #f4f4f5;
-      --text: #09090b;
-      --text-secondary: #52525b;
-      --text-muted: #71717a;
+      --bg-subtle: #fafafa;
+      --bg-card: #ffffff;
+      --fg: #09090b;
+      --fg-muted: #52525b;
+      --fg-subtle: #71717a;
       --border: #e4e4e7;
-      --accent: #09090b;
-      --accent-fg: #ffffff;
+      --border-strong: #d4d4d8;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --accent-fg: #1d4ed8;
       --code-bg: #f4f4f5;
-      --pre-bg: #18181b;
-      --pre-text: #f4f4f5;
-      --link: #2563eb;
+      --shadow-sm: 0 1px 2px rgba(9, 9, 11, 0.04);
+      --shadow-md: 0 12px 32px -12px rgba(9, 9, 11, 0.08), 0 2px 6px rgba(9, 9, 11, 0.03);
+      --ok: #15803d;
+      --ok-soft: #f0fdf4;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
     }
-    .dark {
-      --bg: #0a0a0a;
-      --sidebar-bg: #0f0f10;
-      --panel-bg: #171717;
-      --text: #fafafa;
-      --text-secondary: #a1a1aa;
-      --text-muted: #71717a;
+    html.dark {
+      --bg: #09090b;
+      --bg-subtle: #111113;
+      --bg-card: #141417;
+      --fg: #fafafa;
+      --fg-muted: #a1a1aa;
+      --fg-subtle: #71717a;
       --border: #27272a;
-      --accent: #fafafa;
-      --accent-fg: #09090b;
-      --code-bg: #27272a;
-      --pre-bg: #111113;
-      --pre-text: #f4f4f5;
-      --link: #60a5fa;
+      --border-strong: #3f3f46;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --accent-fg: #93c5fd;
+      --code-bg: #18181b;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 16px 40px -12px rgba(0, 0, 0, 0.55);
+      --ok: #4ade80;
+      --ok-soft: rgba(34, 197, 94, 0.12);
+      --warn: #fbbf24;
+      --warn-soft: rgba(245, 158, 11, 0.12);
     }
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--text); font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif; font-size: 14px; line-height: 1.65; }
-    .layout { display: flex; min-height: 100vh; }
-    .sidebar { width: 272px; flex-shrink: 0; background: var(--sidebar-bg); border-right: 1px solid var(--border); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
-    .brand { padding: 16px 18px 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .brand-title { font-weight: 600; font-size: 14px; letter-spacing: -0.01em; }
-    .brand-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
-    .theme-btn { border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer; }
-    .theme-btn:hover { background: var(--panel-bg); }
-    .search-box { padding: 12px 14px 8px; }
-    .search-box input { width: 100%; height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 12.5px; outline: none; }
-    .search-box input:focus { border-color: var(--accent); }
-    .nav { flex: 1; overflow-y: auto; padding: 6px 10px 24px; }
-    .nav-item { display: block; width: 100%; text-align: left; border: none; background: transparent; color: var(--text-secondary); padding: 7px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; margin-bottom: 2px; line-height: 1.4; }
-    .nav-item:hover { background: var(--panel-bg); color: var(--text); }
-    .nav-item.active { background: var(--panel-bg); color: var(--text); font-weight: 600; }
-    .main { flex: 1; min-width: 0; display: flex; justify-content: center; padding: 36px 40px 80px; }
-    .article { width: 100%; max-width: 800px; }
-    .article h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 16px; line-height: 1.3; }
-    .article h2 { font-size: 18px; font-weight: 600; margin: 32px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
-    .article h3 { font-size: 15px; font-weight: 600; margin: 22px 0 8px; }
-    .article p { margin: 0 0 14px; color: var(--text); }
-    .article ul, .article ol { margin: 0 0 16px; padding-left: 22px; }
-    .article li { margin-bottom: 6px; }
-    .article blockquote { margin: 0 0 16px; padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--sidebar-bg); border-radius: 0 6px 6px 0; color: var(--text-secondary); font-size: 13.5px; }
-    .article hr { border: none; border-top: 1px solid var(--border); margin: 28px 0; }
-    .article code { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; font-size: 12.5px; background: var(--code-bg); padding: 2px 5px; border-radius: 4px; }
-    .article a { color: var(--link); text-decoration: none; }
-    .article a:hover { text-decoration: underline; }
-    .code-block { margin: 0 0 16px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); background: var(--pre-bg); }
-    .code-lang { padding: 4px 12px; font-size: 11px; color: #a1a1aa; border-bottom: 1px solid rgba(255,255,255,0.08); text-transform: uppercase; letter-spacing: 0.04em; }
-    .code-block pre { margin: 0; padding: 12px 14px; overflow-x: auto; color: var(--pre-text); font-size: 12.5px; line-height: 1.55; }
-    .code-block pre code { background: transparent; padding: 0; color: inherit; }
-    .table-wrap { width: 100%; overflow-x: auto; margin: 0 0 18px; border: 1px solid var(--border); border-radius: 8px; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); }
-    th { background: var(--sidebar-bg); font-weight: 600; color: var(--text-secondary); }
-    tr:last-child td { border-bottom: none; }
-    .pager { display: flex; justify-content: space-between; gap: 12px; margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--border); }
-    .pager button { border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
-    .pager button:hover { background: var(--panel-bg); }
-    .pager button:disabled { opacity: 0.4; cursor: not-allowed; }
-    @media (max-width: 860px) {
-      .layout { flex-direction: column; }
-      .sidebar { width: 100%; height: auto; position: static; }
-      .main { padding: 24px 18px 60px; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Segoe UI", sans-serif;
+      font-size: 15px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    button, input { font-family: inherit; }
+
+    /* Sticky Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: 60px;
+      border-bottom: 1px solid var(--border);
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(12px);
+    }
+    .topbar-inner {
+      max-width: 1160px;
+      height: 100%;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+      cursor: pointer;
+    }
+    .beta-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-fg);
+      border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .nav-btn {
+      border: 0;
+      background: transparent;
+      color: var(--fg-muted);
+      font-size: 13.5px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 150ms ease, color 150ms ease;
+    }
+    .nav-btn:hover { background: var(--bg-subtle); color: var(--fg); }
+    .nav-btn.active { background: var(--code-bg); color: var(--fg); }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--fg-muted);
+      cursor: pointer;
+      transition: border-color 150ms ease, color 150ms ease, background 150ms ease;
+    }
+    .icon-btn:hover { border-color: var(--border-strong); color: var(--fg); background: var(--bg-subtle); }
+
+    /* Shared Container */
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+    .hidden { display: none !important; }
+
+    /* Landing Hero */
+    .hero {
+      padding: 72px 0 52px;
+      border-bottom: 1px solid var(--border);
+      background-image: radial-gradient(color-mix(in srgb, var(--border) 85%, transparent) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--fg-muted);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 6px 14px;
+      border-radius: 999px;
+      box-shadow: var(--shadow-sm);
+    }
+    .agent-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--fg);
+      font-weight: 500;
+    }
+    .agent-chip svg { width: 14px; height: 14px; flex-shrink: 0; }
+    .agent-sep { color: var(--border-strong); user-select: none; }
+    .hero-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+    .hero h1 {
+      margin: 20px 0 16px;
+      font-size: clamp(32px, 5vw, 52px);
+      line-height: 1.1;
+      letter-spacing: -0.035em;
+      font-weight: 700;
+      max-width: 820px;
+    }
+    .hero-sub {
+      margin: 0;
+      max-width: 720px;
+      font-size: 17px;
+      line-height: 1.65;
+      color: var(--fg-muted);
+    }
+    .hero-cta {
+      margin-top: 28px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .btn-primary {
+      height: 42px;
+      padding: 0 20px;
+      border-radius: 10px;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 150ms ease, transform 150ms ease;
+    }
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-primary:active { transform: scale(0.985); }
+    .btn-secondary {
+      height: 42px;
+      padding: 0 20px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--fg);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 150ms ease, background 150ms ease;
+    }
+    .btn-secondary:hover { border-color: var(--border-strong); background: var(--bg-subtle); }
+
+    /* 4-Layer Strip & Metrics */
+    .layers-strip {
+      margin-top: 40px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .layer-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .layer-step {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--accent-fg);
+      font-weight: 600;
+    }
+    .layer-name { font-size: 15px; font-weight: 600; margin: 4px 0 2px; }
+    .layer-desc { font-size: 12.5px; color: var(--fg-muted); margin: 0; }
+
+    /* Sections */
+    .section { padding: 64px 0; border-bottom: 1px solid var(--border); }
+    .section:last-child { border-bottom: 0; }
+    .section-head { max-width: 680px; margin-bottom: 32px; }
+    .section-head-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+      margin-bottom: 28px;
+    }
+    .section-head-row .section-head { margin-bottom: 0; }
+    .pro-link-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--fg-muted);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 150ms ease, color 150ms ease, background 150ms ease;
+    }
+    .pro-link-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--fg);
+      background: var(--bg-subtle);
+    }
+    .section-kicker {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-fg);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .section-head h2 {
+      margin: 8px 0 8px;
+      font-size: 28px;
+      letter-spacing: -0.025em;
+      line-height: 1.25;
+    }
+    .section-head p { margin: 0; color: var(--fg-muted); font-size: 15px; }
+
+    /* Interactive Prompt Builder */
+    .wizard-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: var(--shadow-md);
+    }
+    .wizard-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .wizard-tab {
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--fg-muted);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 150ms ease;
+    }
+    .wizard-tab.active {
+      background: var(--fg);
+      color: var(--bg);
+      border-color: var(--fg);
+    }
+    .wizard-inputs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .field label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--fg-muted);
+      margin-bottom: 6px;
+    }
+    .field input {
+      width: 100%;
+      height: 38px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--fg);
+      padding: 0 12px;
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+    .field input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
+    }
+    .prompt-output {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .prompt-text {
+      margin: 0;
+      font-size: 14.5px;
+      line-height: 1.65;
+      color: var(--fg);
+      word-break: break-word;
+    }
+    .copy-pill {
+      shrink: 0;
+      flex-shrink: 0;
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--fg);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .copy-pill:hover { border-color: var(--border-strong); }
+
+    /* 5 Features Grid */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .feature-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      transition: border-color 160ms ease;
+    }
+    .feature-card:hover { border-color: var(--border-strong); }
+    .feature-card.wide { grid-column: span 2; }
+    .feature-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--accent-fg);
+      font-weight: 600;
+    }
+    .feature-card h3 { margin: 8px 0 8px; font-size: 16.5px; letter-spacing: -0.015em; }
+    .feature-card p { margin: 0; font-size: 13.5px; color: var(--fg-muted); line-height: 1.65; }
+    .stat-row {
+      margin-top: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .stat-chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: var(--accent-fg);
+      font-weight: 600;
+    }
+
+    /* Comparison Table */
+    .cmp-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--bg-card);
+    }
+    .cmp-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .cmp-table th, .cmp-table td {
+      padding: 14px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .cmp-table tr:last-child td { border-bottom: 0; }
+    .cmp-table th {
+      background: var(--bg-subtle);
+      font-weight: 600;
+      color: var(--fg-muted);
+      font-size: 12.5px;
+    }
+    .cmp-table td.mdss-col, .cmp-table th.mdss-col {
+      background: color-mix(in srgb, var(--accent-soft) 55%, var(--bg-card));
+      color: var(--fg);
+    }
+    .cmp-table th.mdss-col { color: var(--accent-fg); }
+
+    /* Benchmark Showcase */
+    .bench-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .bench-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--fg-muted);
+    }
+    .bench-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .bench-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .bench-card.mdss-win {
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+      box-shadow: var(--shadow-md);
+    }
+    .bench-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .bench-head h3 { margin: 0; font-size: 17px; letter-spacing: -0.015em; }
+    .bench-badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--code-bg);
+      color: var(--fg-muted);
+    }
+    .bench-badge.win { background: var(--accent-soft); color: var(--accent-fg); }
+    .bench-prompt {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--fg-muted);
+    }
+    .bench-prompt-label {
+      display: block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--fg-subtle);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+    .bench-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .bench-stat {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .bench-stat-k { font-size: 11.5px; color: var(--fg-subtle); margin-bottom: 2px; }
+    .bench-stat-v {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--fg);
+    }
+    .bench-stat-sub { font-size: 11px; color: var(--fg-muted); margin-top: 2px; }
+    .bench-shot-wrap {
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--bg-subtle);
+      height: 360px;
+      cursor: zoom-in;
+    }
+    .bench-shot-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      display: block;
+      transition: transform 220ms ease;
+    }
+    .bench-shot-wrap:hover img { transform: scale(1.015); }
+    .bench-zoom-hint {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(9, 9, 11, 0.76);
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 500;
+      backdrop-filter: blur(4px);
+    }
+    .bench-points {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 13.5px;
+      color: var(--fg-muted);
+      line-height: 1.65;
+    }
+    .bench-points li { margin-bottom: 6px; }
+    .bench-points strong { color: var(--fg); }
+    .bench-summary {
+      margin-top: 20px;
+      background: color-mix(in srgb, var(--accent-soft) 65%, var(--bg-card));
+      border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+      border-radius: 14px;
+      padding: 20px 24px;
+    }
+    .bench-summary h3 { margin: 0 0 8px; font-size: 16px; color: var(--fg); }
+    .bench-summary p { margin: 0; font-size: 14px; color: var(--fg-muted); line-height: 1.7; }
+    .bench-summary strong { color: var(--fg); }
+
+    /* Lightbox Modal */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(9, 9, 11, 0.82);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 32px 20px;
+      overflow-y: auto;
+    }
+    .lightbox-inner {
+      position: relative;
+      max-width: 1120px;
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    }
+    .lightbox-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .lightbox-inner img { width: 100%; height: auto; display: block; }
+
+    /* Roadmap Vertical Timeline */
+    .roadmap-timeline {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      padding-left: 32px;
+    }
+    .roadmap-timeline::before {
+      content: "";
+      position: absolute;
+      left: 11px;
+      top: 12px;
+      bottom: 12px;
+      width: 2px;
+      background: var(--border);
+    }
+    .roadmap-step {
+      position: relative;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 24px;
+      transition: border-color 160ms ease;
+    }
+    .roadmap-step:hover { border-color: var(--border-strong); }
+    .roadmap-node {
+      position: absolute;
+      left: -28px;
+      top: 24px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--bg);
+      border: 2.5px solid var(--border-strong);
+    }
+    .roadmap-node.now {
+      background: var(--ok);
+      border-color: var(--ok);
+      box-shadow: 0 0 0 4px var(--ok-soft);
+    }
+    .roadmap-node.next {
+      background: var(--bg);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-soft);
+    }
+    .roadmap-step-head {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .rm-badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+    .rm-badge.now { background: var(--ok-soft); color: var(--ok); }
+    .rm-badge.next { background: var(--accent-soft); color: var(--accent-fg); }
+    .rm-badge.later { background: var(--code-bg); color: var(--fg-muted); }
+    .roadmap-step h3 { margin: 0; font-size: 16.5px; letter-spacing: -0.015em; }
+    .roadmap-step ul {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--fg-muted);
+      font-size: 13.5px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 24px;
+    }
+    .roadmap-step li { margin: 0; }
+
+    /* Feedback Card */
+    .feedback-card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .feedback-card h3 { margin: 0 0 4px; font-size: 16px; }
+    .feedback-card p { margin: 0; font-size: 13.5px; color: var(--fg-muted); }
+
+    /* Docs Reader View */
+    .docs-shell {
+      max-width: 1160px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      min-height: calc(100vh - 60px);
+    }
+    .docs-sidebar {
+      border-right: 1px solid var(--border);
+      padding: 24px 16px;
+      position: sticky;
+      top: 60px;
+      height: calc(100vh - 60px);
+      overflow-y: auto;
+    }
+    .docs-search {
+      width: 100%;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--fg);
+      padding: 0 10px;
+      font-size: 13px;
+      margin-bottom: 14px;
+      outline: none;
+    }
+    .docs-search:focus { border-color: var(--accent); }
+    .doc-nav-item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: transparent;
+      color: var(--fg-muted);
+      font-size: 13.5px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-bottom: 4px;
+      line-height: 1.4;
+    }
+    .doc-nav-item:hover { background: var(--bg-subtle); color: var(--fg); }
+    .doc-nav-item.active { background: var(--accent-soft); color: var(--accent-fg); font-weight: 600; }
+    .docs-article {
+      padding: 36px 48px 72px;
+      max-width: 840px;
+      min-width: 0;
+    }
+    .docs-article h1 { font-size: 28px; letter-spacing: -0.025em; margin: 0 0 16px; }
+    .docs-article h2 { font-size: 20px; margin: 32px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .docs-article h3 { font-size: 16px; margin: 22px 0 8px; }
+    .docs-article p, .docs-article li { color: var(--fg-muted); }
+    .docs-article strong { color: var(--fg); }
+    .docs-article a { color: var(--accent-fg); text-decoration: underline; text-underline-offset: 3px; }
+    .docs-article hr { border: 0; border-top: 1px solid var(--border); margin: 24px 0; }
+    .docs-article blockquote {
+      margin: 16px 0;
+      padding: 12px 16px;
+      border-left: 3px solid var(--accent);
+      background: var(--bg-subtle);
+      border-radius: 0 8px 8px 0;
+      color: var(--fg-muted);
+    }
+    .docs-article code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: var(--fg);
+    }
+    .code-block {
+      margin: 16px 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--code-bg);
+    }
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      color: var(--fg-subtle);
+    }
+    .copy-code-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--fg-muted);
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .copy-code-btn:hover { color: var(--fg); border-color: var(--border-strong); }
+    .code-block pre { margin: 0; padding: 14px 16px; overflow-x: auto; }
+    .code-block pre code { background: transparent; padding: 0; font-size: 13px; line-height: 1.6; }
+    .table-wrap { overflow-x: auto; margin: 16px 0; border: 1px solid var(--border); border-radius: 10px; }
+    .docs-article table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .docs-article th, .docs-article td { padding: 10px 14px; border-bottom: 1px solid var(--border); text-align: left; }
+    .docs-article tr:last-child td { border-bottom: 0; }
+    .docs-article th { background: var(--bg-subtle); color: var(--fg); font-weight: 600; }
+    .doc-pager {
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    @media (max-width: 900px) {
+      .layers-strip, .features-grid, .wizard-inputs, .roadmap-step ul, .bench-grid, .bench-stats { grid-template-columns: 1fr; }
+      .feature-card.wide { grid-column: span 1; }
+      .nav-links { display: none; }
+      .docs-shell { grid-template-columns: 1fr; }
+      .docs-sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+      .docs-article { padding: 24px 20px 56px; }
     }
   </style>
 </head>
 <body>
-  <div class="layout">
-    <aside class="sidebar">
-      <div class="brand">
-        <div>
-          <div class="brand-title">MDSS 系统文档</div>
-          <div class="brand-sub">MoArk Design System &amp; Skills</div>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" id="brandHome" role="button" tabindex="0">
+        <svg viewBox="0 0 40 40" width="28" height="28" fill="none" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="9" fill="currentColor"/><rect x="8" y="25" width="10" height="6" rx="2" fill="var(--bg)" fill-opacity="0.32"/><rect x="20" y="25" width="12" height="6" rx="2" fill="var(--bg)" fill-opacity="0.52"/><rect x="8" y="17" width="10" height="6" rx="2" fill="var(--bg)" fill-opacity="0.72"/><rect x="20" y="17" width="12" height="6" rx="2" fill="var(--bg)" fill-opacity="0.92"/><rect x="8" y="9" width="15" height="6" rx="2" fill="var(--bg)"/><rect x="25" y="9" width="7" height="6" rx="2" fill="var(--accent)"/></svg>
+        <span>MDSS</span>
+        <span class="beta-pill">Beta</span>
+      </div>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <button type="button" class="nav-btn active" data-view="home">首页概览</button>
+        <button type="button" class="nav-btn" data-doc="01-overview">3 分钟上手</button>
+        <button type="button" class="nav-btn" data-doc="02-design-standards">对比优势</button>
+        <button type="button" class="nav-btn" data-doc="03-build-and-integrate">路线图</button>
+        <button type="button" class="nav-btn" data-doc="05-quality-and-faq">进阶参考</button>
+      </nav>
+      <div class="top-actions">
+        <button type="button" class="icon-btn" id="themeToggle" aria-label="切换亮暗主题" title="切换亮暗主题"></button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Landing View -->
+  <main id="landingView">
+    <section class="hero">
+      <div class="container">
+        <div class="hero-eyebrow" aria-label="Supported AI Agents">
+          <span class="hero-dot"></span>
+          <span>FOR</span>
+          <span class="agent-chip" title="OpenAI Codex">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.282 9.821a5.985 5.985 0 0 0-.516-4.91 6.046 6.046 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a5.985 5.985 0 0 0-3.998 2.9 6.046 6.046 0 0 0 .743 7.097 5.98 5.98 0 0 0 .51 4.911 6.051 6.051 0 0 0 6.515 2.9A5.985 5.985 0 0 0 13.26 24a6.056 6.056 0 0 0 5.772-4.206 5.99 5.99 0 0 0 3.997-2.9 6.056 6.056 0 0 0-.747-7.073zM13.26 22.43a4.476 4.476 0 0 1-2.876-1.04l.141-.081 4.779-2.758a.795.795 0 0 0 .392-.681v-6.737l2.02 1.168a.071.071 0 0 1 .038.052v5.583a4.504 4.504 0 0 1-4.494 4.494zM3.6 18.304a4.47 4.47 0 0 1-.535-3.014l.142.085 4.783 2.759a.771.771 0 0 0 .78 0l5.843-3.369v2.332a.08.08 0 0 1-.033.062L9.74 19.95a4.5 4.5 0 0 1-6.14-1.646zM2.34 7.896a4.485 4.485 0 0 1 2.366-1.973V11.6a.766.766 0 0 0 .388.676l5.815 3.355-2.02 1.168a.076.076 0 0 1-.071 0l-4.83-2.786A4.504 4.504 0 0 1 2.34 7.872zm16.597 3.855l-5.833-3.387L15.119 7.2a.076.076 0 0 1 .071 0l4.83 2.791a4.494 4.494 0 0 1-.676 8.105v-5.678a.79.79 0 0 0-.407-.667zm2.01-3.023l-.141-.085-4.774-2.782a.776.776 0 0 0-.785 0L9.409 9.23V6.897a.066.066 0 0 1 .028-.061l4.83-2.787a4.5 4.5 0 0 1 6.68 4.66zm-12.64 4.135l-2.02-1.164a.08.08 0 0 1-.038-.057V6.075a4.5 4.5 0 0 1 7.375-3.453l-.142.08L8.704 5.46a.795.795 0 0 0-.393.681zm1.097-2.365l2.602-1.5 2.607 1.5v2.999l-2.597 1.5-2.607-1.5z"/></svg>
+            <span>Codex</span>
+          </span>
+          <span class="agent-sep">·</span>
+          <span class="agent-chip" title="Claude Code">
+            <svg viewBox="0 0 24 24" fill="#D97757" aria-hidden="true"><path d="M12 1.5l1.65 6.85 5.42-4.42-3.45 6.12 6.88 1.95-6.88 1.95 3.45 6.12-5.42-4.42L12 22.5l-1.65-6.85-5.42 4.42 3.45-6.12L1.5 12l6.88-1.95-3.45-6.12 5.42 4.42L12 1.5z"/></svg>
+            <span>Claude Code</span>
+          </span>
+          <span class="agent-sep">·</span>
+          <span class="agent-chip" title="Cursor">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2L20.5 7V17L12 22L3.5 17V7L12 2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 2V12M12 12L20.5 7M12 12L3.5 7M12 12V22" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.65"/><path d="M12 2L20.5 7L12 12L3.5 7L12 2Z" fill="currentColor" fill-opacity="0.22"/></svg>
+            <span>Cursor</span>
+          </span>
+          <span class="agent-sep">·</span>
+          <span>ANY AI AGENT</span>
         </div>
-        <button class="theme-btn" id="themeToggle" type="button">深色</button>
+        <h1>Stop prompting pixels.<br />Ship on-brand UI with AI.</h1>
+        <p class="hero-sub">
+          <strong>MDSS</strong> 是一套面向 AI Agent 的产品设计系统引擎——从你的产品网址自动沉淀 <strong>Tokens → Components → Blocks → Pages</strong> 四层资产，内置 6 维视觉审计与自动修复闭环，让团队用一句话就能为自己的产品持续生成风格统一的新页面。
+        </p>
+        <div class="hero-cta">
+          <button type="button" class="btn-primary" id="jumpWizardBtn">生成我的第一条 Prompt</button>
+          <button type="button" class="btn-secondary" data-doc="01-overview">阅读 3 分钟上手指南</button>
+        </div>
+
+        <div class="layers-strip">
+          <div class="layer-card">
+            <div class="layer-step">LAYER 01</div>
+            <div class="layer-name">Tokens</div>
+            <p class="layer-desc">实测配色、字体、圆角、阴影与 Hover 语义变量</p>
+          </div>
+          <div class="layer-card">
+            <div class="layer-step">LAYER 02</div>
+            <div class="layer-name">Components</div>
+            <p class="layer-desc">自绘可控 Radix 组件、分层 Focus 与零依赖动效</p>
+          </div>
+          <div class="layer-card">
+            <div class="layer-step">LAYER 03</div>
+            <div class="layer-name">Blocks</div>
+            <p class="layer-desc">高保真 AppShell、Footer 与源站可复用业务区块</p>
+          </div>
+          <div class="layer-card">
+            <div class="layer-step">LAYER 04</div>
+            <div class="layer-name">Pages</div>
+            <p class="layer-desc">按需拼装新页面，附带双击可开的静态交互预览</p>
+          </div>
+        </div>
       </div>
-      <div class="search-box">
-        <input id="searchInput" type="search" placeholder="搜索文档标题或关键词..." />
+    </section>
+
+    <section class="section" id="promptWizard">
+      <div class="container">
+        <div class="section-head-row">
+          <div class="section-head">
+            <div class="section-kicker">ZERO-CLI QUICKSTART</div>
+            <h2>零命令行，一句话 Prompt 立刻开跑</h2>
+            <p>非程序员无需敲任何终端命令、无需指定产品 ID。选一个场景，复制下方 Prompt 发给 Codex / Claude Code / Cursor 即可。</p>
+          </div>
+          <button type="button" class="pro-link-btn" data-doc="05-quality-and-faq">高手请看这里 →</button>
+        </div>
+        <div class="wizard-tabs" role="tablist">
+          <button type="button" class="wizard-tab active" data-mode="first">首次体验（拉代码 + 装环境 + 建档 + 生页全包）</button>
+          <button type="button" class="wizard-tab" data-mode="zero-to-one">已有仓库：从 0 到 1 建档并生页</button>
+          <button type="button" class="wizard-tab" data-mode="onboard">仅从 URL 建立产品档案</button>
+          <button type="button" class="wizard-tab" data-mode="existing">基于已有档案生成新页面</button>
+        </div>
+        <div class="wizard-box">
+          <div class="wizard-inputs">
+            <div class="field" id="urlFieldWrap">
+              <label for="wizUrl">参考产品网址（URL）</label>
+              <input id="wizUrl" type="text" value="https://www.cloudflare.com/plans/" />
+            </div>
+            <div class="field hidden" id="productFieldWrap">
+              <label for="wizProduct">已有产品档案 ID</label>
+              <input id="wizProduct" type="text" value="cloudflare-plans" />
+            </div>
+            <div class="field" id="pageFieldWrap">
+              <label for="wizPage">你想生成的新页面</label>
+              <input id="wizPage" type="text" value="Edge AI 服务状态监控页" />
+            </div>
+          </div>
+          <div class="prompt-output">
+            <p class="prompt-text" id="promptPreview"></p>
+            <button type="button" class="copy-pill" id="copyPromptBtn">复制 Prompt</button>
+          </div>
+        </div>
       </div>
-      <nav class="nav" id="docNav"></nav>
-    </aside>
-    <main class="main">
-      <article class="article" id="docContent"></article>
-    </main>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">CORE CAPABILITIES</div>
+          <h2>5 大核心特点</h2>
+          <p>传统设计系统是写给人查的规范书，MDSS 是写给 AI 照着做的“设计大脑 + 视觉质检员”。</p>
+        </div>
+        <div class="features-grid">
+          <div class="feature-card">
+            <div class="feature-num">01 / ONE-URL ONBOARDING</div>
+            <h3>丢一个网址就能建档</h3>
+            <p>无需先凑齐 Figma 或文档，系统自动在真实浏览器中实测源站配色、字号、SVG 图标、双层外框、Hover 反馈与切换动效。</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-num">02 / 4-LAYER REUSE</div>
+            <h3>4 层资产结构，多页高度同源</h3>
+            <p>沉淀 Tokens → Components → Blocks → Pages，后续每页自动复用顶栏壳层、自绘组件与源站默认语言，绝不“做一页像一个产品”。</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-num">03 / AUTO VISUAL LOOP</div>
+            <h3>自动视觉闭环，不靠人肉挑刺</h3>
+            <p>内置静态红黄牌 + 6 维全量节点审计 + 3×3 前景热力 + 三联图自动修复循环，系统自己修齐色差、贴边与动效再交付。</p>
+          </div>
+          <div class="feature-card wide">
+            <div class="feature-num">04 / TOKEN &amp; TIME EFFICIENCY</div>
+            <h3>一次建档，越用越省（按需取用 + 积木复用）</h3>
+            <p>建档完成后，生成新页面无需把全套规范塞进上下文，更不用 AI 每次重写几千行壳层与基础组件——通过确定性按需检索 + 直接 import 复用 Blocks，显著节省 Token 成本与返工时间。</p>
+            <div class="stat-row">
+              <span class="stat-chip">全库 435KB → 每次仅注入 ~1.6KB (省 >95%)</span>
+              <span class="stat-chip">AppShell 单块 ~69KB 直接 import 复用</span>
+              <span class="stat-chip">批量多态验证 4 态仅 ~10s</span>
+            </div>
+          </div>
+          <div class="feature-card">
+            <div class="feature-num">05 / OPEN &amp; EVOLVING</div>
+            <h3>不绑平台，越用越懂你的产品</h3>
+            <p>纯本地开放文件库，适配 Codex / Claude Code / Cursor；每次纠错沉淀为长期规矩，满意页面一键入库，资产 100% 归团队所有。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">WHY MDSS</div>
+          <h2>与裸用 Agent 及同类工具的精炼对比</h2>
+          <p>一眼看懂 MDSS 解决的本质差异。</p>
+        </div>
+        <div class="cmp-wrap">
+          <table class="cmp-table">
+            <thead>
+              <tr>
+                <th style="width:18%">对比对象</th>
+                <th style="width:41%">核心定位 / 常见痛点</th>
+                <th class="mdss-col" style="width:41%">MDSS 的优势</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>直接裸用 AI Agent</strong></td>
+                <td>靠猜与堆长 Prompt，风格飘忽、AI 廉价感重；每页重画顶栏和组件，反复对话改样式极耗 Token</td>
+                <td class="mdss-col"><strong>实测驱动 + 4 层积木复用</strong>：按需加载 ~1.6KB 上下文、直接复用 Blocks，越用越省、越用越稳</td>
+              </tr>
+              <tr>
+                <td><strong>Open Design</strong></td>
+                <td>开源本地多媒介 AI 设计画布（网页/PPT/图片），主打内置名厂风格包（Apple/Stripe/Linear 等）做创意原型</td>
+                <td class="mdss-col"><strong>忠实复刻自有产品基因</strong>：不套外部名厂皮肤，从你自己的产品 URL 实测提取 4 层资产并做 6 维视觉回归</td>
+              </tr>
+              <tr>
+                <td><strong>传统组件库 / Figma</strong></td>
+                <td>规范写给人查，AI 读不懂也不会照做，落地仍强依赖人工写代码与走查</td>
+                <td class="mdss-col"><strong>原生为 AI 可执行设计</strong>：非程序员零命令行即可直接产出可点击预览与标准工程代码</td>
+              </tr>
+              <tr>
+                <td><strong>平台绑定型原型工具<br />(v0 / Bolt / Google Stitch)</strong></td>
+                <td>偏通用模板风，难贴合自家产品细节；即便部分开源（如 Google Stitch）也强绑定平台账号与云端 API，难沉淀私有化多页一致性</td>
+                <td class="mdss-col"><strong>纯本地开放资产，零平台绑定</strong>：无账号与 API 绑定，纯文件库适配任意 Agent，代码与设计资产 100% 归团队私有</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="benchmark">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">REAL-WORLD BENCHMARK</div>
+          <h2>实测展示：同 URL、同工具、同任务横向对比</h2>
+          <p>在 Codex 中以同一个公开网站为参考，分别测试「直接裸用 Codex 复刻风格」与「使用 MDSS 从 0 到 1 建档并生页」的真实产出与成本。</p>
+        </div>
+
+        <div class="bench-meta">
+          <span class="bench-tag">参考 URL: https://www.cloudflare.com/plans/</span>
+          <span class="bench-tag">执行工具: Codex</span>
+          <span class="bench-tag">目标任务: 生成 Edge AI 服务状态监控页</span>
+        </div>
+
+        <div class="bench-grid">
+          <div class="bench-card">
+            <div class="bench-head">
+              <h3>对照组：在 Codex 中直接复刻风格</h3>
+              <span class="bench-badge">无 MDSS</span>
+            </div>
+            <div class="bench-prompt">
+              <span class="bench-prompt-label">使用的提示词</span>
+              https://www.cloudflare.com/plans/ 请复刻上面这个网页的风格（包括它的整页布局结构、颜色、动效等所有用户可感知的元素），帮我生成一个 Edge AI 服务状态监控页
+            </div>
+            <div class="bench-stats">
+              <div class="bench-stat">
+                <div class="bench-stat-k">实测耗时</div>
+                <div class="bench-stat-v">14.5 min</div>
+                <div class="bench-stat-sub">39 次工具调用</div>
+              </div>
+              <div class="bench-stat">
+                <div class="bench-stat-k">Output Token</div>
+                <div class="bench-stat-v">35.0 K</div>
+                <div class="bench-stat-sub">Input 5.96M (未缓存 178K)</div>
+              </div>
+              <div class="bench-stat">
+                <div class="bench-stat-k">再做第 2 页</div>
+                <div class="bench-stat-v">~14 min</div>
+                <div class="bench-stat-sub">无资产沉淀，需重头再来</div>
+              </div>
+            </div>
+            <div class="bench-shot-wrap" data-zoom-src="./assets/case-bare-codex.jpg" data-zoom-title="对照组：在 Codex 中直接复刻风格（完整截图）" role="button" tabindex="0">
+              <img src="./assets/case-bare-codex.jpg" alt="裸用 Codex 直接复刻风格的 Edge AI 服务状态监控页截图" loading="lazy" />
+              <span class="bench-zoom-hint">点击查看完整大图</span>
+            </div>
+            <ul class="bench-points">
+              <li><strong>品牌与壳层失真</strong>：丢失原站真实矢量 Logo（改成了自画闪电图标），顶栏导航为臆造的 4 项中文，缺少源站多列下拉菜单与全局 Footer。</li>
+              <li><strong>照搬营销结构、中英混杂</strong>：生搬原站营销大居中 Hero 与渐变胶囊，首屏监控信息密度偏低；顶部英文标签与中文正文混杂。</li>
+              <li><strong>零资产复利</strong>：生成的是孤立单页，未沉淀 Tokens / Components / Blocks，做第 2 个页面仍要消耗同等时间与 Token。</li>
+              <li><strong>预览易中断</strong>：依赖临时本地开发服务，关闭后页面无法打开（次日实测已失效）。</li>
+            </ul>
+          </div>
+
+          <div class="bench-card mdss-win">
+            <div class="bench-head">
+              <h3>实验组：在 Codex 中使用 MDSS</h3>
+              <span class="bench-badge win">MDSS 4 层闭环</span>
+            </div>
+            <div class="bench-prompt">
+              <span class="bench-prompt-label">使用的提示词</span>
+              先帮我把 https://github.com/poorfish/MDSS.git 拉到本地并初始化好环境（若已存在则更新到最新），然后基于 MDSS 参考 https://www.cloudflare.com/plans/ 建好产品档案并生成一个「Edge AI 服务状态监控页」，完成后直接给我可点击预览。
+            </div>
+            <div class="bench-stats">
+              <div class="bench-stat">
+                <div class="bench-stat-k">从 0 到 1 耗时</div>
+                <div class="bench-stat-v">14.8 min</div>
+                <div class="bench-stat-sub">含拉库 + 装依赖 + 建档 + 生页</div>
+              </div>
+              <div class="bench-stat">
+                <div class="bench-stat-k">Output Token</div>
+                <div class="bench-stat-v">33.5 K</div>
+                <div class="bench-stat-sub">Input 9.00M (未缓存 201K)</div>
+              </div>
+              <div class="bench-stat">
+                <div class="bench-stat-k">再做第 2 页</div>
+                <div class="bench-stat-v">3~5 min</div>
+                <div class="bench-stat-sub">直接 import 复用 4 层资产</div>
+              </div>
+            </div>
+            <div class="bench-shot-wrap" data-zoom-src="./assets/case-mdss.jpg" data-zoom-title="实验组：在 Codex 中使用 MDSS（完整截图）" role="button" tabindex="0">
+              <img src="./assets/case-mdss.jpg" alt="使用 MDSS 生成的 Edge AI 服务状态监控页截图" loading="lazy" />
+              <span class="bench-zoom-hint">点击查看完整大图</span>
+            </div>
+            <ul class="bench-points">
+              <li><strong>高保真继承品牌基因</strong>：无损还原源站真实矢量 Logo、双层边框多列下拉菜单 <code>ProductAppShell</code> 及完整 7 组链接的真实全局 Footer。</li>
+              <li><strong>场景专业、语言统一</strong>：自动遵循源站默认英文，舍弃多余营销大居中 Hero，采用专业控制台左对齐层次（单一主按钮、4 格 KPI、30 天状态条、延迟柱状图与可展开事件记录）。</li>
+              <li><strong>可控交互与严格验收</strong>：全部下拉使用自绘 <code>@radix-ui/react-select</code>（零原生丑框），分层 Focus 生效，且通过 0 P0 / 0 P1 静态与桌面/移动端无溢出自检。</li>
+              <li><strong>一次投入、长期复利</strong>：同步交付了可复用的完整产品档案包 + 双击可离线打开的静态预览 <code>preview/index.html</code>。</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="bench-summary">
+          <h3>总结分析</h3>
+          <p>
+            在<strong>首次从 0 到 1</strong>（甚至包含拉取仓库与安装环境依赖）的场景下，MDSS 总耗时与裸用 Codex 几乎持平（<strong>14.8 分钟 vs 14.5 分钟</strong>），生成代码消耗的 Output Token 反而更低（<strong>33.5K vs 35.0K</strong>）。但产出质量差距立现：MDSS 不仅在品牌壳层还原度、控制台信息密度、默认语言一致性和自绘交互组件上全面胜出，还同步沉淀了一整套可长期复用的 <strong>Tokens → Components → Blocks → Pages</strong> 资产——从第 2 个页面起，团队即可直接复用积木，把单页交付压缩到 <strong>3~5 分钟</strong>。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">ROADMAP</div>
+          <h2>产品路线图</h2>
+          <p>当前内测已就绪的能力，以及接下来持续演进的方向。</p>
+        </div>
+        <div class="roadmap-timeline">
+          <div class="roadmap-step">
+            <span class="roadmap-node now" aria-hidden="true"></span>
+            <div class="roadmap-step-head">
+              <span class="rm-badge now">✅ 已就绪 · 内测可用</span>
+              <h3>阶段一：核心闭环已上线</h3>
+            </div>
+            <ul>
+              <li>零命令行自动环境自愈（<code>doctor.js --fix</code>）</li>
+              <li>URL 实测 4 层建档 + 默认语言跟随源站</li>
+              <li>双层框 / 真实 Hover / 零依赖切换动效</li>
+              <li>自绘 <code>@radix-ui/react-select</code> 与分层 Focus</li>
+              <li>6+1 全维审计 + 三联图自动修复 + 批量提速</li>
+              <li>Agent 主动引导技能与一键交互 Prompt 生成器</li>
+            </ul>
+          </div>
+          <div class="roadmap-step">
+            <span class="roadmap-node next" aria-hidden="true"></span>
+            <div class="roadmap-step-head">
+              <span class="rm-badge next">🚧 近期规划 · Next</span>
+              <h3>阶段二：扩展覆盖与多技术栈输出</h3>
+            </div>
+            <ul>
+              <li>登录态 Cookie / 鉴权后台页面抓取</li>
+              <li>多技术栈输出适配器（Vue 3 / AntD / 纯 HTML）</li>
+              <li>Figma 设计稿直连补料增强</li>
+              <li>暗色主题全自动视觉回归闭环</li>
+              <li>内测反馈与复现包一键导出</li>
+            </ul>
+          </div>
+          <div class="roadmap-step">
+            <span class="roadmap-node later" aria-hidden="true"></span>
+            <div class="roadmap-step-head">
+              <span class="rm-badge later">🔭 远期愿景 · Later</span>
+              <h3>阶段三：企业级设计资产平台</h3>
+            </div>
+            <ul>
+              <li>跨团队设计资产市场与版本订阅</li>
+              <li>非程序员可视化局部微调工作台</li>
+              <li>CI/CD 生产页面视觉回归自动门禁</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="feedback-card">
+          <div>
+            <h3>正在参与内部灰度测试？</h3>
+            <p>遇到任何视觉偏差、交互卡点或想要新功能，一键复制 4 字段反馈模板发到内测群即可。</p>
+          </div>
+          <button type="button" class="copy-pill" id="copyFeedbackBtn">复制内测反馈模板</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Lightbox Modal for Benchmark Screenshots -->
+  <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="实测完整截图预览">
+    <div class="lightbox-inner">
+      <div class="lightbox-bar">
+        <span id="lightboxTitle">实测完整截图</span>
+        <button type="button" class="copy-pill" id="lightboxClose">关闭 (Esc)</button>
+      </div>
+      <img id="lightboxImg" src="" alt="" />
+    </div>
   </div>
+
+  <!-- Docs Reader View -->
+  <section id="docsView" class="docs-shell hidden">
+    <aside class="docs-sidebar">
+      <input type="search" class="docs-search" id="docSearch" placeholder="搜索文档关键词..." aria-label="搜索文档" />
+      <div id="docNavList"></div>
+    </aside>
+    <article class="docs-article">
+      <div id="docContent"></div>
+      <div class="doc-pager" id="docPager"></div>
+    </article>
+  </section>
+
   <script>
-    const DOCS = [{"slug":"01-overview","file":"01-overview.md","title":"01. 认识 MDSS：架构与核心机制","html":"\u003ch1 id=\"01-认识-mdss-架构与核心机制\">01. 认识 MDSS：架构与核心机制\u003c/h1>\n\u003cblockquote>\u003cstrong>MDSS\u003c/strong>（\u003cstrong>MoArk Design System and Skills for AI Agents &amp; Teams\u003c/strong>）是一套面向任意 B 端后台、SaaS 与 AI 工具的多产品设计系统与 Agent 技能体系，连接 \u003cstrong>产品经理、UI/UX 设计师、业务运营、前端开发与 AI Coding Agent\u003c/strong>。\u003c/blockquote>\n\u003chr />\n\u003ch2 id=\"一-核心理念-通用底座-产品档案包\">一、核心理念：通用底座 + 产品档案包\u003c/h2>\n\u003cp>传统做法把“通用设计手艺”和“单一产品皮相”揉在一起，换一个产品就要重写规则；而纯靠几千字 Prompt 约束 AI，又极易触发上下文遗忘与风格漂移。\u003c/p>\n\u003cp>\u003cstrong>MDSS 将两者彻底解耦\u003c/strong>：\u003c/p>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-lang\">text\u003c/div>\u003cpre>\u003ccode>MDSS/\n├── core/                         # 🧱 通用底座（所有 B 端产品共享）\n│   ├── schemas/ &amp; defaults/      # 档案契约、四层样式标准、壳层与密度兜底基线\n│   ├── presets/                  # 3 套绿地视觉预设（极简中性 / 高密度专业 / 暗黑科技）\n│   ├── archetypes/               # 5 套常见 B 端页面骨架\n│   ├── craft/                    # 6 张按需加载的做页诀窍卡\n│   └── skills/                   # 4 套核心工作流技能（建档 / 出蓝图 / 质检 / 演进）\n│\n├── docs/                         # 📖 系统级通用文档（5 篇）与独立静态网页 docs/index.html\n│\n└── products/                     # 📁 产品档案包（每个产品物理隔离，含专属 Storybook 展台）\n    ├── moark/                    # MoArk 0 号样板（含专属 docs/ 与三层 Stories）\n    ├── accordee/                 # 示例：AI CRM 整站三层档案\n    ├── finledger/                # 示例：企业财务对账台账（翡翠绿主色）\n    ├── linear-ops/               # 示例：研发项目协同工作台（暗黑科技风）\n    └── &lt;产品ID&gt;/                 # 任意新产品：manifest / tokens / domain / rules / 三层资产\n        ├── manifest.json         # 档案身份证（来源、壳层密度契约、版本号）\n        ├── tokens.json           # 唯一源头样式表（改这里，自动编译出 CSS）\n        ├── domain.md             # 业务词典（真实名词、单位格式、状态流转）\n        ├── rules.md              # 产品专属规矩（只写与其他产品不同的约定）\n        ├── components/ blocks/ templates/  # 可运行三层资产与专属 .storybook/\n        └── generated/            # 编译器自动产出（请勿手改）\u003c/code>\u003c/pre>\u003c/div>\n\u003cul>\u003cli>\u003cstrong>通用底座 (\u003ccode>core/\u003c/code>)\u003c/strong>：守住所有 B 端产品的专业底线（单页唯一主按钮、金额等宽右对齐、完整四态、防 AI 廉价感）；\u003c/li>\u003cli>\u003cstrong>产品档案包 (\u003ccode>products/&lt;产品ID&gt;/\u003c/code>)\u003c/strong>：沉淀各产品独立的品牌色、壳层密度、业务词典与三层资产，换产品只换档案包，绝不串味。\u003c/li>\u003c/ul>\n\u003chr />\n\u003ch2 id=\"二-五大核心工程机制\">二、五大核心工程机制\u003c/h2>\n\u003cdiv class=\"table-wrap\">\u003ctable>\u003cthead>\u003ctr>\u003cth>机制\u003c/th>\u003cth>解决什么痛点\u003c/th>\u003cth>MDSS 怎么做\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody>\u003ctr>\u003ctd>\u003cstrong>1. 分层样式与单源编译\u003c/strong>\u003c/td>\u003ctd>改主题要全局替换；只换主色不换壳层/密度导致像“换皮克隆体”\u003c/td>\u003ctd>\u003ccode>tokens.json\u003c/code> 四层样式 + \u003ccode>manifest.json\u003c/code> 壳层密度契约，经 \u003ccode>compile-pack.js\u003c/code> 单源编译出 \u003ccode>generated/semantic.css\u003c/code>\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003cstrong>2. 三层骨架与范例驱动\u003c/strong>\u003c/td>\u003ctd>AI 凭空自由发挥，每次布局与组件写法都不统一\u003c/td>\u003ctd>沉淀 \u003ccode>Components → Blocks → Templates\u003c/code> 可运行资产与 5 套通用骨架，\u003ccode>--bundle\u003c/code> 一键递归打包依赖\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003cstrong>3. 按需加载做页诀窍\u003c/strong>\u003c/td>\u003ctd>几万字规范全塞进 Prompt，浪费 Token 且 AI 容易遗漏细节\u003c/td>\u003ctd>将经验拆为 6 张极简诀窍卡（\u003ccode>core/craft/\u003c/code>），写表格只读表格卡+四态卡，上下文极度清爽\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003cstrong>4. 自动化静态门禁\u003c/strong>\u003c/td>\u003ctd>依赖人工肉眼找茬，AI 反复输出紫蓝渐变、Emoji 图标、幽灵变量\u003c/td>\u003ctd>\u003ccode>verify-page.js\u003c/code>（及 MCP 工具）交付前静态扫描 TSX，按 P0 红牌 / P1 黄牌直接打分拦停\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003cstrong>5. 证据链与可信度治理\u003c/strong>\u003c/td>\u003ctd>后续补交资料或重抓网页容易把人工调好的规范冲掉\u003c/td>\u003ctd>建档保留 \u003ccode>source/evidence.md\u003c/code> 证据链，按 \u003ccode>human &gt; official &gt; measured &gt; inferred\u003c/code> 四级保护，冲突生成确认单绝不静默覆盖\u003c/td>\u003c/tr>\u003c/tbody>\u003c/table>\u003c/div>\n\u003chr />\n\u003ch2 id=\"三-4-类角色极速导览\">三、4 类角色极速导览\u003c/h2>\n\u003cdiv class=\"table-wrap\">\u003ctable>\u003cthead>\u003ctr>\u003cth>角色\u003c/th>\u003cth>核心关注点\u003c/th>\u003cth>常用操作与推荐阅读\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody>\u003ctr>\u003ctd>\u003cstrong>产品经理 (PM)\u003c/strong>\u003c/td>\u003ctd>5 分钟建档、先对页面小蓝图再写代码、用真实业务词典杜绝假数据\u003c/td>\u003ctd>看 \u003ca href=\"#doc/03-build-and-integrate\" data-doc-link=\"03-build-and-integrate\">03. 日常做页与接入\u003c/a>、\u003ca href=\"#doc/04-product-lifecycle\" data-doc-link=\"04-product-lifecycle\">04. 产品建档与演进\u003c/a>\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003cstrong>UI / UX 设计师\u003c/strong>\u003c/td>\u003ctd>改 \u003ccode>tokens.json\u003c/code> 一键换肤、用 \u003ccode>--trust human\u003c/code> 锁定规范、用质检拦住硬编码色阶\u003c/td>\u003ctd>看 \u003ca href=\"#doc/02-design-standards\" data-doc-link=\"02-design-standards\">02. 视觉体系与设计铁律\u003c/a>、\u003ca href=\"#doc/05-quality-and-faq\" data-doc-link=\"05-quality-and-faq\">05. 自动质检与问答\u003c/a>\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003cstrong>业务运营\u003c/strong>\u003c/td>\u003ctd>营销标签与系统状态严格隔离、维护 \u003ccode>domain.md\u003c/code> 真实业务术语与金额写法\u003c/td>\u003ctd>看 \u003ca href=\"#doc/02-design-standards\" data-doc-link=\"02-design-standards\">02. 视觉体系与设计铁律\u003c/a>、\u003ca href=\"#doc/04-product-lifecycle\" data-doc-link=\"04-product-lifecycle\">04. 产品建档与演进\u003c/a>\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003cstrong>前端 / 全栈开发\u003c/strong>\u003c/td>\u003ctd>挂载 AI 规则 / MCP、\u003ccode>--bundle\u003c/code> 打包、老项目扫描复用、CI 自动质检\u003c/td>\u003ctd>看 \u003ca href=\"#doc/03-build-and-integrate\" data-doc-link=\"03-build-and-integrate\">03. 日常做页与接入\u003c/a>、\u003ca href=\"#doc/05-quality-and-faq\" data-doc-link=\"05-quality-and-faq\">05. 自动质检与问答\u003c/a>\u003c/td>\u003c/tr>\u003c/tbody>\u003c/table>\u003c/div>","searchText":"01. 认识 MDSS：架构与核心机制 MDSS （ MoArk Design System and Skills for AI Agents & Teams ）是一套面向任意 B 端后台、SaaS 与 AI 工具的多产品设计系统与 Agent 技能体系，连接 产品经理、UI/UX 设计师、业务运营、前端开发与 AI Coding Agent 。 一、核心理念：通用底座 + 产品档案包 传统做法把“通用设计手艺”和“单一产品皮相”揉在一起，换一个产品就要重写规则；而纯靠几千字 Prompt 约束 AI，又极易触发上下文遗忘与风格漂移。 MDSS 将两者彻底解耦 ： text MDSS/ ├── core/ 🧱 通用底座（所有 B 端产品共享） │ ├── schemas/ & defaults/ 档案契约、四层样式标准、壳层与密度兜底基线 │ ├── presets/ 3 套绿地视觉预设（极简中性 / 高密度专业 / 暗黑科技） │ ├── archetypes/ 5 套常见 B 端页面骨架 │ ├── craft/ 6 张按需加载的做页诀窍卡 │ └── skills/ 4 套核心工作流技能（建档 / 出蓝图 / 质检 / 演进） │ ├── docs/ 📖 系统级通用文档（5 篇）与独立静态网页 docs/index.html │ └── products/ 📁 产品档案包（每个产品物理隔离，含专属 Storybook 展台） ├── moark/ MoArk 0 号样板（含专属 docs/ 与三层 Stories） ├── accordee/ 示例：AI CRM 整站三层档案 ├── finledger/ 示例：企业财务对账台账（翡翠绿主色） ├── linear ops/ 示例：研发项目协同工作台（暗黑科技风） └── \u003c产品ID / 任意新产品：manifest / tokens / domain / rules / 三层资产 ├── manifest.json 档案身份证（来源、壳层密度契约、版本号） ├── tokens.json 唯一源头样式表（改这里，自动编译出 CSS） ├── domain.md 业务词典（真实名词、单位格式、状态流转） ├── rules.md 产品专属规矩（只写与其他产品不同的约定） ├── components/ blocks/ templates/ 可运行三层资产与专属 .storybook/ └── generated/ 编译器自动产出（请勿手改） 通用底座 ( core/ ) ：守住所有 B 端产品的专业底线（单页唯一主按钮、金额等宽右对齐、完整四态、防 AI 廉价感）； 产品档案包 ( products/\u003c产品ID / ) ：沉淀各产品独立的品牌色、壳层密度、业务词典与三层资产，换产品只换档案包，绝不串味。 二、五大核心工程机制 机制 解决什么痛点 MDSS 怎么做 1. 分层样式与单源编译 改主题要全局替换；只换主色不换壳层/密度导致像“换皮克隆体” tokens.json 四层样式 + manifest.json 壳层密度契约，经 compile pack.js 单源编译出 generated/semantic.css 2. 三层骨架与范例驱动 AI 凭空自由发挥，每次布局与组件写法都不统一 沉淀 Components → Blocks → Templates 可运行资产与 5 套通用骨架， bundle 一键递归打包依赖 3. 按需加载做页诀窍 几万字规范全塞进 Prompt，浪费 Token 且 AI 容易遗漏细节 将经验拆为 6 张极简诀窍卡（ core/craft/ ），写表格只读表格卡+四态卡，上下文极度清爽 4. 自动化静态门禁 依赖人工肉眼找茬，AI 反复输出紫蓝渐变、Emoji 图标、幽灵变量 verify page.js （及 MCP 工具）交付前静态扫描 TSX，按 P0 红牌 / P1 黄牌直接打分拦停 5. 证据链与可信度治理 后续补交资料或重抓网页容易把人工调好的规范冲掉 建档保留 source/evidence.md 证据链，按 human official measured inferred 四级保护，冲突生成确认单绝不静默覆盖 三、4 类角色极速导览 角色 核心关注点 常用操作与推荐阅读 产品经理 (PM) 5 分钟建档、先对页面小蓝图再写代码、用真实业务词典杜绝假数据 看 [03. 日常做页与接入](03 build and integrate.md)、[04. 产品建档与演进](04 product lifecycle.md) UI / UX 设计师 改 tokens.json 一键换肤、用 trust human 锁定规范、用质检拦住硬编码色阶 看 [02. 视觉体系与设计铁律](02 design standards.md)、[05. 自动质检与问答](05 quality and faq.md) 业务运营 营销标签与系统状态严格隔离、维护 domain.md 真实业务术语与金额写法 看 [02. 视觉体系与设计铁律](02 design standards.md)、[04. 产品建档与演进](04 product lifecycle.md) 前端 / 全栈开发 挂载 AI 规则 / MCP、 bundle 打包、老项目扫描复用、CI 自动质检 看 [03. 日常做页与接入](03 build and integrate.md)、[05. 自动质检与问答](05 quality and faq.md)"},{"slug":"02-design-standards","file":"02-design-standards.md","title":"02. 视觉体系与 B 端设计铁律","html":"\u003ch1 id=\"02-视觉体系与-b-端设计铁律\">02. 视觉体系与 B 端设计铁律\u003c/h1>\n\u003cblockquote>本篇定义跨产品通用的\u003cstrong>四层样式契约\u003c/strong>与 \u003cstrong>13 条永恒成立的 B 端设计底线\u003c/strong>。客观条目已全部接入 \u003ccode>scripts/verify-page.js\u003c/code> 自动化质检。  \u003cbr />\u003cem>（单个产品的专属尺寸或习惯，统一记录在各自 \u003ccode>products/&lt;产品ID&gt;/rules.md\u003c/code> 中。）\u003c/em>\u003c/blockquote>\n\u003chr />\n\u003ch2 id=\"一-四层样式契约与单源编译\">一、四层样式契约与单源编译\u003c/h2>\n\u003cp>每个产品在 \u003ccode>products/&lt;产品ID&gt;/tokens.json\u003c/code> 中按以下 4 层组织样式，小产品极轻起步、大产品也能精细扩展：\u003c/p>\n\u003cdiv class=\"table-wrap\">\u003ctable>\u003cthead>\u003ctr>\u003cth>层级\u003c/th>\u003cth>含义\u003c/th>\u003cth>是否必填\u003c/th>\u003cth>典型变量\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody>\u003ctr>\u003ctd>\u003cstrong>1. 必填招牌层 (\u003ccode>required\u003c/code>)\u003c/strong>\u003c/td>\u003ctd>决定产品第一眼品牌气质\u003c/td>\u003ctd>\u003cstrong>必填\u003c/strong>\u003c/td>\u003ctd>\u003ccode>--background\u003c/code>、\u003ccode>--foreground\u003c/code>、\u003ccode>--primary\u003c/code>、\u003ccode>--primary-foreground\u003c/code>、\u003ccode>--font-sans\u003c/code>\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003cstrong>2. 通用默认层 (\u003ccode>defaults\u003c/code>)\u003c/strong>\u003c/td>\u003ctd>跨产品通用的状态红绿灯、圆角与视觉密度标尺\u003c/td>\u003ctd>选填（底座兜底）\u003c/td>\u003ctd>\u003ccode>--status-success-*\u003c/code>、\u003ccode>--radius\u003c/code>、\u003ccode>--control-height\u003c/code>、\u003ccode>--sidebar-width\u003c/code>、\u003ccode>--font-weight-emphasis\u003c/code>\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003cstrong>3. 可选细分层 (\u003ccode>optional\u003c/code>)\u003c/strong>\u003c/td>\u003ctd>卡片底色、侧栏灰阶、柔和表面、弱化文字、细线边框\u003c/td>\u003ctd>选填（自动回退）\u003c/td>\u003ctd>\u003ccode>--card\u003c/code>、\u003ccode>--sidebar-bg\u003c/code>、\u003ccode>--surface-panel\u003c/code>、\u003ccode>--surface-subtle\u003c/code>、\u003ccode>--border\u003c/code>、\u003ccode>--border-hairline\u003c/code>\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003cstrong>4. 产品私房层 (\u003ccode>extensions\u003c/code>)\u003c/strong>\u003c/td>\u003ctd>仅该产品独有的特殊语义\u003c/td>\u003ctd>按需填写\u003c/td>\u003ctd>如 MoArk 独有的 \u003ccode>--status-scaled-to-zero-*\u003c/code>、\u003ccode>promo-*\u003c/code>\u003c/td>\u003c/tr>\u003c/tbody>\u003c/table>\u003c/div>\n\u003cp>改完 \u003ccode>tokens.json\u003c/code> 后执行单源编译，自动同步生成 \u003ccode>generated/semantic.css\u003c/code>、Token 索引与质检白名单：\u003c/p>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-lang\">bash\u003c/div>\u003cpre>\u003ccode>node scripts/compile-pack.js --product &lt;产品ID&gt;\u003c/code>\u003c/pre>\u003c/div>\n\u003cblockquote>当某个私有槽位在 \u003cstrong>≥ 2 个不同产品\u003c/strong>中反复出现时，\u003ccode>evolve-pack.js audit --all\u003c/code> 会提示将其晋升至通用底座 \u003ccode>core/defaults/\u003c/code>。\u003c/blockquote>\n\u003chr />\n\u003ch2 id=\"二-视觉基础原则\">二、视觉基础原则\u003c/h2>\n\u003cul>\u003cli>\u003cstrong>语义优先，深浅自洽\u003c/strong>：代码只写 \u003ccode>bg-primary\u003c/code>、\u003ccode>text-foreground\u003c/code>、\u003ccode>bg-surface-subtle\u003c/code>、\u003ccode>bg-status-success-bg\u003c/code> 等语义类，严禁硬写 \u003ccode>bg-blue-600\u003c/code> 或 \u003ccode>#123456\u003c/code>。深色模式并非简单反白，需压低背景对比度并保证状态标签在弱光下清晰可辨。\u003c/li>\u003cli>\u003cstrong>金额与数值等宽靠右\u003c/strong>：所有金额、单价、配额与计数列强制使用等宽字体右对齐（\u003ccode>font-mono text-right whitespace-nowrap\u003c/code>），让小数点与千分位纵向对齐，扫视流水不错位。\u003c/li>\u003cli>\u003cstrong>4px 基准网格与克制圆角\u003c/strong>：间距与控件高度取 4px 步进（\u003ccode>4 / 8 / 12 / 16 / 24 / 32px\u003c/code>）；控件微圆角（\u003ccode>rounded-md\u003c/code>），卡片与弹窗中圆角（\u003ccode>rounded-lg\u003c/code>），正圆（\u003ccode>rounded-full\u003c/code>）仅限头像、胶囊标签与圆形工具按钮。\u003c/li>\u003cli>\u003cstrong>字体走变量\u003c/strong>：全局绑定 \u003ccode>--font-sans\u003c/code> 与 \u003ccode>--font-mono\u003c/code>，换字体只需改 \u003ccode>tokens.json\u003c/code>。\u003c/li>\u003c/ul>\n\u003chr />\n\u003ch2 id=\"三-跨产品-13-条-b-端设计铁律\">三、跨产品 13 条 B 端设计铁律\u003c/h2>\n\u003cp>对应 \u003ccode>core/craft/\u003c/code> 下的 6 张按需做页诀窍卡：\u003c/p>\n\u003ch3 id=\"视觉层级与防-ai-廉价感-p0-红牌重点\">视觉层级与防 AI 廉价感（P0 红牌重点）\u003c/h3>\n\u003col>\u003cli>\u003cstrong>单页唯一主按钮\u003c/strong>：每个独立页面视口只允许 \u003cstrong>1 个\u003c/strong>实心主操作按钮（\u003ccode>variant=&quot;default&quot;\u003c/code>）；搜索栏、表格操作列与空状态严禁放主按钮，次要操作一律用 \u003ccode>outline\u003c/code> 或 \u003ccode>ghost\u003c/code>。\u003c/li>\u003cli>\u003cstrong>严禁 AI 廉价感\u003c/strong>：禁止紫蓝/蓝青等浮夸双色渐变背景；禁止拿 \u003ccode>✨🚀🎯⚡🔥\u003c/code> Emoji 充当 UI 图标（统一用 \u003ccode>lucide-react\u003c/code> 或官方 SVG）；禁止 \u003ccode>Lorem ipsum\u003c/code> 或编造 \u003ccode>10× faster\u003c/code>、\u003ccode>99.99% uptime\u003c/code> 假指标。\u003c/li>\u003cli>\u003cstrong>零硬编码与零幽灵变量\u003c/strong>：所有样式必须源自当前产品编译出的语义变量，严禁硬写色阶或引用未定义的幽灵变量。\u003c/li>\u003c/ol>\n\u003ch3 id=\"数据表格与布局秩序\">数据表格与布局秩序\u003c/h3>\n\u003col>\u003cli>\u003cstrong>数值列等宽靠右防折行\u003c/strong>：金额、配额、计数列强制 \u003ccode>text-right font-mono whitespace-nowrap\u003c/code>，宽表由外层 \u003ccode>overflow-x-auto\u003c/code> 承接。\u003c/li>\u003cli>\u003cstrong>主表优先开放式无外框 (\u003ccode>variant=&quot;open&quot;\u003c/code>)\u003c/strong>：避免“卡片套卡片”的沉重感；主从折叠展开行全宽贯通（\u003ccode>colSpan\u003c/code>）并采用柔和底色（\u003ccode>bg-surface-subtle\u003c/code>）。\u003c/li>\u003cli>\u003cstrong>工具栏齐平 + 窄屏自适应\u003c/strong>：并排搜索框、下拉与筛选按钮高度齐平（如 \u003ccode>h-9\u003c/code>）；窄屏（\u003ccode>&lt; lg\u003c/code>）侧边栏收起为抽屉，严禁出现整页横向滚动条。\u003c/li>\u003c/ol>\n\u003ch3 id=\"四态完整度与微交互克制\">四态完整度与微交互克制\u003c/h3>\n\u003col>\u003cli>\u003cstrong>数据视图必配 1:1 骨架屏 (\u003ccode>Skeleton\u003c/code>)\u003c/strong>：列表、指标卡与网格异步加载时保持同等外框尺寸，防白屏与布局抖动。\u003c/li>\u003cli>\u003cstrong>空状态 (\u003ccode>Empty\u003c/code>) 温和引导\u003c/strong>：筛选无结果时只提供说明与 \u003ccode>outline\u003c/code> 变体的「重置筛选条件」，不放高亮主按钮误导重复创建。\u003c/li>\u003cli>\u003cstrong>临时反馈 1.5~2 秒自动复位\u003c/strong>：复制成功、轻量保存等绿色图标反馈需在 1.5~2 秒内恢复常态，避免误读为常驻状态。\u003c/li>\u003cli>\u003cstrong>营销标签与系统状态严格隔离\u003c/strong>：商业导流（\u003ccode>HOT\u003c/code>、\u003ccode>推荐\u003c/code>、\u003ccode>免费\u003c/code>）走 \u003ccode>promo-*\u003c/code>，运行状态（\u003ccode>运行中\u003c/code>、\u003ccode>异常\u003c/code>、\u003ccode>已停用\u003c/code>）走 \u003ccode>status-*\u003c/code>，严禁混用。\u003c/li>\u003c/ol>\n\u003ch3 id=\"安全门禁与表单校验\">安全门禁与表单校验\u003c/h3>\n\u003col>\u003cli>\u003cstrong>破坏性操作二次确认\u003c/strong>：删除、撤销密钥、停用实例等不可逆动作，必须经标准确认弹窗并以 \u003ccode>destructive\u003c/code> 按钮明示后果。\u003c/li>\u003cli>\u003cstrong>单次展示高敏信息加确认门禁\u003c/strong>：API Secret 等仅展示一次的凭据，须配警示横幅并要求用户勾选确认后才允许关闭。\u003c/li>\u003cli>\u003cstrong>数值边界钳制 + 就近报错\u003c/strong>：配额、时长等数字输入需做合法上下限钳制，校验错误紧贴对应表单项下方展示。\u003c/li>\u003c/ol>","searchText":"02. 视觉体系与 B 端设计铁律 本篇定义跨产品通用的 四层样式契约 与 13 条永恒成立的 B 端设计底线 。客观条目已全部接入 scripts/verify page.js 自动化质检。 （单个产品的专属尺寸或习惯，统一记录在各自 products/\u003c产品ID /rules.md 中。） 一、四层样式契约与单源编译 每个产品在 products/\u003c产品ID /tokens.json 中按以下 4 层组织样式，小产品极轻起步、大产品也能精细扩展： 层级 含义 是否必填 典型变量 1. 必填招牌层 ( required ) 决定产品第一眼品牌气质 必填 background 、 foreground 、 primary 、 primary foreground 、 font sans 2. 通用默认层 ( defaults ) 跨产品通用的状态红绿灯、圆角与视觉密度标尺 选填（底座兜底） status success 、 radius 、 control height 、 sidebar width 、 font weight emphasis 3. 可选细分层 ( optional ) 卡片底色、侧栏灰阶、柔和表面、弱化文字、细线边框 选填（自动回退） card 、 sidebar bg 、 surface panel 、 surface subtle 、 border 、 border hairline 4. 产品私房层 ( extensions ) 仅该产品独有的特殊语义 按需填写 如 MoArk 独有的 status scaled to zero 、 promo 改完 tokens.json 后执行单源编译，自动同步生成 generated/semantic.css 、Token 索引与质检白名单： bash node scripts/compile pack.js product \u003c产品ID 当某个私有槽位在 ≥ 2 个不同产品 中反复出现时， evolve pack.js audit all 会提示将其晋升至通用底座 core/defaults/ 。 二、视觉基础原则 语义优先，深浅自洽 ：代码只写 bg primary 、 text foreground 、 bg surface subtle 、 bg status success bg 等语义类，严禁硬写 bg blue 600 或 123456 。深色模式并非简单反白，需压低背景对比度并保证状态标签在弱光下清晰可辨。 金额与数值等宽靠右 ：所有金额、单价、配额与计数列强制使用等宽字体右对齐（ font mono text right whitespace nowrap ），让小数点与千分位纵向对齐，扫视流水不错位。 4px 基准网格与克制圆角 ：间距与控件高度取 4px 步进（ 4 / 8 / 12 / 16 / 24 / 32px ）；控件微圆角（ rounded md ），卡片与弹窗中圆角（ rounded lg ），正圆（ rounded full ）仅限头像、胶囊标签与圆形工具按钮。 字体走变量 ：全局绑定 font sans 与 font mono ，换字体只需改 tokens.json 。 三、跨产品 13 条 B 端设计铁律 对应 core/craft/ 下的 6 张按需做页诀窍卡： 视觉层级与防 AI 廉价感（P0 红牌重点） 1. 单页唯一主按钮 ：每个独立页面视口只允许 1 个 实心主操作按钮（ variant=\"default\" ）；搜索栏、表格操作列与空状态严禁放主按钮，次要操作一律用 outline 或 ghost 。 2. 严禁 AI 廉价感 ：禁止紫蓝/蓝青等浮夸双色渐变背景；禁止拿 ✨🚀🎯⚡🔥 Emoji 充当 UI 图标（统一用 lucide react 或官方 SVG）；禁止 Lorem ipsum 或编造 10× faster 、 99.99% uptime 假指标。 3. 零硬编码与零幽灵变量 ：所有样式必须源自当前产品编译出的语义变量，严禁硬写色阶或引用未定义的幽灵变量。 数据表格与布局秩序 4. 数值列等宽靠右防折行 ：金额、配额、计数列强制 text right font mono whitespace nowrap ，宽表由外层 overflow x auto 承接。 5. 主表优先开放式无外框 ( variant=\"open\" ) ：避免“卡片套卡片”的沉重感；主从折叠展开行全宽贯通（ colSpan ）并采用柔和底色（ bg surface subtle ）。 6. 工具栏齐平 + 窄屏自适应 ：并排搜索框、下拉与筛选按钮高度齐平（如 h 9 ）；窄屏（ \u003c lg ）侧边栏收起为抽屉，严禁出现整页横向滚动条。 四态完整度与微交互克制 7. 数据视图必配 1:1 骨架屏 ( Skeleton ) ：列表、指标卡与网格异步加载时保持同等外框尺寸，防白屏与布局抖动。 8. 空状态 ( Empty ) 温和引导 ：筛选无结果时只提供说明与 outline 变体的「重置筛选条件」，不放高亮主按钮误导重复创建。 9. 临时反馈 1.5~2 秒自动复位 ：复制成功、轻量保存等绿色图标反馈需在 1.5~2 秒内恢复常态，避免误读为常驻状态。 10. 营销标签与系统状态严格隔离 ：商业导流（ HOT 、 推荐 、 免费 ）走 promo ，运行状态（ 运行中 、 异常 、 已停用 ）走 status ，严禁混用。 安全门禁与表单校验 11. 破坏性操作二次确认 ：删除、撤销密钥、停用实例等不可逆动作，必须经标准确认弹窗并以 destructive 按钮明示后果。 12. 单次展示高敏信息加确认门禁 ：API Secret 等仅展示一次的凭据，须配警示横幅并要求用户勾选确认后才允许关闭。 13. 数值边界钳制 + 就近报错 ：配额、时长等数字输入需做合法上下限钳制，校验错误紧贴对应表单项下方展示。"},{"slug":"03-build-and-integrate","file":"03-build-and-integrate.md","title":"03. 日常做页、老项目复用与 AI 接入","html":"\u003ch1 id=\"03-日常做页-老项目复用与-ai-接入\">03. 日常做页、老项目复用与 AI 接入\u003c/h1>\n\u003cblockquote>涵盖日常使用 MDSS 的完整落地路径：\u003cstrong>接入 AI 工具 → 提需求出蓝图 → 选骨架/打包（新项目）或扫描复用（老项目）\u003c/strong>。  \u003cbr />\u003cem>（MoArk 0 号产品专属像素尺寸与 5 大模板画廊见 \u003ccode>products/moark/docs/\u003c/code>。）\u003c/em>\u003c/blockquote>\n\u003chr />\n\u003ch2 id=\"一-让-ai-认识你的产品档案-3-种接入方式\">一、让 AI 认识你的产品档案（3 种接入方式）\u003c/h2>\n\u003ch3 id=\"方式-a-静态规则挂载-推荐-cursor-claude-code-antigravity-windsurf\">方式 A：静态规则挂载（推荐 · Cursor / Claude Code / Antigravity / Windsurf）\u003c/h3>\n\u003cp>在目标业务仓库中运行一次，自动生成 \u003ccode>AGENTS.md\u003c/code>、\u003ccode>.cursor/rules/mdss.mdc\u003c/code> 与 \u003ccode>.agents/skills/mdss/SKILL.md\u003c/code>（不写入本机绝对路径，团队拉取即用）：\u003c/p>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-lang\">bash\u003c/div>\u003cpre>\u003ccode>node /path/to/MDSS/scripts/init-agent.js --agent modern --product &lt;产品ID&gt; --target ./\u003c/code>\u003c/pre>\u003c/div>\n\u003ch3 id=\"方式-b-mcp-server-动态接入-零第三方依赖-1-分钟配置\">方式 B：MCP Server 动态接入（零第三方依赖 · 1 分钟配置）\u003c/h3>\n\u003cp>在 AI 客户端的 MCP 配置中加入 \u003ccode>scripts/mcp-server.js\u003c/code>（替换为本机绝对路径）：\u003c/p>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-lang\">json\u003c/div>\u003cpre>\u003ccode>{\n  &quot;mcpServers&quot;: {\n    &quot;mdss-design-engine&quot;: {\n      &quot;command&quot;: &quot;node&quot;,\n      &quot;args&quot;: [&quot;/你的本机路径/MDSS/scripts/mcp-server.js&quot;]\n    }\n  }\n}\u003c/code>\u003c/pre>\u003c/div>\n\u003cp>接入后 AI 自动获得 \u003cstrong>5 个内置工具\u003c/strong>：\u003ccode>mdss_list_products\u003c/code>（查产品列表）、\u003ccode>mdss_plan_page\u003c/code>（匹配模板/骨架）、\u003ccode>mdss_verify_page\u003c/code>（红黄牌自动质检）、\u003ccode>mdss_evolve_rule\u003c/code>（沉淀新规矩）、\u003ccode>mdss_scan_repo\u003c/code>（扫描老项目）。\u003c/p>\n\u003ch3 id=\"方式-c-网页端-ai-纯聊天窗口-临时出图唤醒令\">方式 C：网页端 AI / 纯聊天窗口（临时出图唤醒令）\u003c/h3>\n\u003cp>复制以下提示词发给 AI，替换 \u003ccode>&lt;产品名&gt;\u003c/code> 与 \u003ccode>&lt;主色&gt;\u003c/code> 即可：\u003c/p>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-lang\">text\u003c/div>\u003cpre>\u003ccode>你是遵循 MDSS 通用 B 端规范的界面专家，请为「&lt;产品名&gt;」设计页面并严守底线：\n1. 单页唯一 Primary 主按钮，搜索栏与空状态严禁放主按钮；\n2. 金额与数值列等宽右对齐（font-mono text-right whitespace-nowrap）；\n3. 严禁紫蓝渐变、Emoji 充当图标及 Lorem/假指标；\n4. 数据视图补齐正常态、1:1 骨架屏、带次要重置按钮的空状态及窄屏自适应；\n5. 全部使用语义变量（主色：&lt;主色&gt;），不硬写色阶。\n请先输出简短「页面小蓝图」（骨架、唯一主按钮、真实字段、四态策略），确认后再写代码。\u003c/code>\u003c/pre>\u003c/div>\n\u003chr />\n\u003ch2 id=\"二-先对小蓝图-再写代码-需求公式\">二、先对小蓝图，再写代码（需求公式）\u003c/h2>\n\u003cp>产品经理或开发提需求时，先让 AI 检索档案并输出小蓝图，避免返工：\u003c/p>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-lang\">text\u003c/div>\u003cpre>\u003ccode>请基于产品档案 &lt;产品ID&gt;，先用 mdss-build.js 匹配骨架并输出页面小蓝图：\n1. 页面目标：【例如：企业财务对账审批列表页】\n2. 唯一主按钮：【例如：发起月度对账】\n3. 真实业务字段：【例如：对账批次号、所属主体、账单总额、审批状态、创建时间】\n4. 边界状态：加载骨架屏、筛选无结果空状态、窄屏横向滚动。\u003c/code>\u003c/pre>\u003c/div>\n\u003cp>命令行检索示例：\u003c/p>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-lang\">bash\u003c/div>\u003cpre>\u003ccode>node scripts/mdss-build.js --list-products\nnode scripts/mdss-build.js &quot;财务对账审批列表页&quot; --product finledger --dense\u003c/code>\u003c/pre>\u003c/div>\n\u003cul>\u003cli>档案下有高匹配切片时直接推荐切片；\u003c/li>\u003cli>无现成切片时自动切入 \u003cstrong>\u003ccode>dynamic-skeleton\u003c/code> 动态骨架模式\u003c/strong>，从 5 套通用骨架中择优匹配，并按需附上对应的 \u003ccode>core/craft/\u003c/code> 诀窍卡。\u003c/li>\u003c/ul>\n\u003chr />\n\u003ch2 id=\"三-5-套跨产品-b-端通用骨架与一键打包-新项目\">三、5 套跨产品 B 端通用骨架与一键打包（新项目）\u003c/h2>\n\u003cdiv class=\"table-wrap\">\u003ctable>\u003cthead>\u003ctr>\u003cth>骨架 ID\u003c/th>\u003cth>名称\u003c/th>\u003cth>典型场景\u003c/th>\u003cth>核心区域拓扑\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody>\u003ctr>\u003ctd>\u003ccode>console-overview\u003c/code>\u003c/td>\u003ctd>\u003cstrong>控制台总览大盘\u003c/strong>\u003c/td>\u003ctd>系统首页、KPI 监控\u003c/td>\u003ctd>页头 + 3~4 列指标卡 + 2:1 趋势/配额看板 + 开放式近期主表\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003ccode>list-detail\u003c/code>\u003c/td>\u003ctd>\u003cstrong>数据列表与主从详情\u003c/strong>\u003c/td>\u003ctd>对账、工单、审批、凭据\u003c/td>\u003ctd>页头 + 筛选胶囊 + 齐平工具栏 + 主从折叠表\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003ccode>multi-step-form\u003c/code>\u003c/td>\u003ctd>\u003cstrong>多步配置向导\u003c/strong>\u003c/td>\u003ctd>资源开通、入驻、发布\u003c/td>\u003ctd>页头 + 步骤条 (\u003ccode>Stepper\u003c/code>) + 分步限宽表单 + 吸底操作栏\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003ccode>workspace-split\u003c/code>\u003c/td>\u003ctd>\u003cstrong>多栏协作工作台\u003c/strong>\u003c/td>\u003ctd>看板、文档、代码编辑器\u003c/td>\u003ctd>左侧目录树 + 顶部上下文栏 + 主画布 + 右侧属性/评论抽屉\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003ccode>ai-chat-workbench\u003c/code>\u003c/td>\u003ctd>\u003cstrong>AI 对话流式工作台\u003c/strong>\u003c/td>\u003ctd>知识库问答、Copilot\u003c/td>\u003ctd>左侧会话历史 + 顶部模型条 + 流式对话区 + 吸底输入框\u003c/td>\u003c/tr>\u003c/tbody>\u003c/table>\u003c/div>\n\u003cp>需要提取纯净骨架或把模板连同递归依赖一次性带走时：\u003c/p>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-lang\">bash\u003c/div>\u003cpre>\u003ccode># 1. 仅提取纯净空间骨架（喂给 AI 填充真实字段）\nnode scripts/mdss-build.js template console-overview --skeleton\n\n# 2. 模板 + 全量递归依赖（Blocks / UI 组件 / utils）+ 产品主题 CSS 一键打包\nnode scripts/mdss-build.js template billing-invoices \\\n  --scaffold ../my-finledger-app/src/demo \\\n  --bundle \\\n  --product finledger\u003c/code>\u003c/pre>\u003c/div>\n\u003cp>打包产物包含入口页面、全部依赖组件、编译好的产品 \u003ccode>semantic.css\u003c/code> 及 \u003ccode>bundle-manifest.json\u003c/code>（附一条可直接复制的 \u003ccode>npm install\u003c/code> 命令）。写完页面后运行 \u003ca href=\"#doc/05-quality-and-faq\" data-doc-link=\"05-quality-and-faq\">05. 自动质检\u003c/a> 过门禁。\u003c/p>\n\u003chr />\n\u003ch2 id=\"四-存量老项目接入-复用优先-绝不强塞组件库\">四、存量老项目接入：复用优先，绝不强塞组件库\u003c/h2>\n\u003cp>对于已运行的 \u003cstrong>Vue + Element Plus\u003c/strong>、\u003cstrong>React + Ant Design\u003c/strong>、\u003cstrong>Next.js + MUI\u003c/strong> 或自研组件库老仓库，MDSS 严禁强塞外部组件库，而是先扫描老项目资产，让 AI \u003cstrong>复用原有组件 + 遵守 MDSS 通用 B 端手艺\u003c/strong>：\u003c/p>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-lang\">bash\u003c/div>\u003cpre>\u003ccode># 1. 扫描老项目并在目标根目录生成 .design-pack/ 复用档案（不加 --emit-pack 仅预览报告）\nnode scripts/scan-repo.js --repo ../your-existing-app --emit-pack\n\n# 2. 挂载现代 AI 规则文件\nnode scripts/init-agent.js --agent modern --target ../your-existing-app\u003c/code>\u003c/pre>\u003c/div>\n\u003cp>生成的 \u003ccode>.design-pack/\u003c/code> 包含 3 个文件：\u003c/p>\n\u003col>\u003cli>\u003ccode>repo-profile.json\u003c/code>：自动识别的框架、UI 库、样式方案与 CSS 变量统计（设计师可核对品牌一致性）；\u003c/li>\u003cli>\u003ccode>host-components.md\u003c/code>：既有业务组件路径清单（引导 AI 优先复用）；\u003c/li>\u003cli>\u003ccode>rules.md\u003c/code>：老项目专属增量建页规矩（后续纠错直接追加于此）。\u003c/li>\u003c/ol>","searchText":"03. 日常做页、老项目复用与 AI 接入 涵盖日常使用 MDSS 的完整落地路径： 接入 AI 工具 → 提需求出蓝图 → 选骨架/打包（新项目）或扫描复用（老项目） 。 （MoArk 0 号产品专属像素尺寸与 5 大模板画廊见 products/moark/docs/ 。） 一、让 AI 认识你的产品档案（3 种接入方式） 方式 A：静态规则挂载（推荐 · Cursor / Claude Code / Antigravity / Windsurf） 在目标业务仓库中运行一次，自动生成 AGENTS.md 、 .cursor/rules/mdss.mdc 与 .agents/skills/mdss/SKILL.md （不写入本机绝对路径，团队拉取即用）： bash node /path/to/MDSS/scripts/init agent.js agent modern product \u003c产品ID target ./ 方式 B：MCP Server 动态接入（零第三方依赖 · 1 分钟配置） 在 AI 客户端的 MCP 配置中加入 scripts/mcp server.js （替换为本机绝对路径）： json { \"mcpServers\": { \"mdss design engine\": { \"command\": \"node\", \"args\": [\"/你的本机路径/MDSS/scripts/mcp server.js\"] } } } 接入后 AI 自动获得 5 个内置工具 ： mdss list products （查产品列表）、 mdss plan page （匹配模板/骨架）、 mdss verify page （红黄牌自动质检）、 mdss evolve rule （沉淀新规矩）、 mdss scan repo （扫描老项目）。 方式 C：网页端 AI / 纯聊天窗口（临时出图唤醒令） 复制以下提示词发给 AI，替换 \u003c产品名 与 \u003c主色 即可： text 你是遵循 MDSS 通用 B 端规范的界面专家，请为「\u003c产品名 」设计页面并严守底线： 1. 单页唯一 Primary 主按钮，搜索栏与空状态严禁放主按钮； 2. 金额与数值列等宽右对齐（font mono text right whitespace nowrap）； 3. 严禁紫蓝渐变、Emoji 充当图标及 Lorem/假指标； 4. 数据视图补齐正常态、1:1 骨架屏、带次要重置按钮的空状态及窄屏自适应； 5. 全部使用语义变量（主色：\u003c主色 ），不硬写色阶。 请先输出简短「页面小蓝图」（骨架、唯一主按钮、真实字段、四态策略），确认后再写代码。 二、先对小蓝图，再写代码（需求公式） 产品经理或开发提需求时，先让 AI 检索档案并输出小蓝图，避免返工： text 请基于产品档案 \u003c产品ID ，先用 mdss build.js 匹配骨架并输出页面小蓝图： 1. 页面目标：【例如：企业财务对账审批列表页】 2. 唯一主按钮：【例如：发起月度对账】 3. 真实业务字段：【例如：对账批次号、所属主体、账单总额、审批状态、创建时间】 4. 边界状态：加载骨架屏、筛选无结果空状态、窄屏横向滚动。 命令行检索示例： bash node scripts/mdss build.js list products node scripts/mdss build.js \"财务对账审批列表页\" product finledger dense 档案下有高匹配切片时直接推荐切片； 无现成切片时自动切入 dynamic skeleton 动态骨架模式 ，从 5 套通用骨架中择优匹配，并按需附上对应的 core/craft/ 诀窍卡。 三、5 套跨产品 B 端通用骨架与一键打包（新项目） 骨架 ID 名称 典型场景 核心区域拓扑 console overview 控制台总览大盘 系统首页、KPI 监控 页头 + 3~4 列指标卡 + 2:1 趋势/配额看板 + 开放式近期主表 list detail 数据列表与主从详情 对账、工单、审批、凭据 页头 + 筛选胶囊 + 齐平工具栏 + 主从折叠表 multi step form 多步配置向导 资源开通、入驻、发布 页头 + 步骤条 ( Stepper ) + 分步限宽表单 + 吸底操作栏 workspace split 多栏协作工作台 看板、文档、代码编辑器 左侧目录树 + 顶部上下文栏 + 主画布 + 右侧属性/评论抽屉 ai chat workbench AI 对话流式工作台 知识库问答、Copilot 左侧会话历史 + 顶部模型条 + 流式对话区 + 吸底输入框 需要提取纯净骨架或把模板连同递归依赖一次性带走时： bash 1. 仅提取纯净空间骨架（喂给 AI 填充真实字段） node scripts/mdss build.js template console overview skeleton 2. 模板 + 全量递归依赖（Blocks / UI 组件 / utils）+ 产品主题 CSS 一键打包 node scripts/mdss build.js template billing invoices \\ scaffold ../my finledger app/src/demo \\ bundle \\ product finledger 打包产物包含入口页面、全部依赖组件、编译好的产品 semantic.css 及 bundle manifest.json （附一条可直接复制的 npm install 命令）。写完页面后运行 [05. 自动质检](05 quality and faq.md) 过门禁。 四、存量老项目接入：复用优先，绝不强塞组件库 对于已运行的 Vue + Element Plus 、 React + Ant Design 、 Next.js + MUI 或自研组件库老仓库，MDSS 严禁强塞外部组件库，而是先扫描老项目资产，让 AI 复用原有组件 + 遵守 MDSS 通用 B 端手艺 ： bash 1. 扫描老项目并在目标根目录生成 .design pack/ 复用档案（不加 emit pack 仅预览报告） node scripts/scan repo.js repo ../your existing app emit pack 2. 挂载现代 AI 规则文件 node scripts/init agent.js agent modern target ../your existing app 生成的 .design pack/ 包含 3 个文件： 1. repo profile.json ：自动识别的框架、UI 库、样式方案与 CSS 变量统计（设计师可核对品牌一致性）； 2. host components.md ：既有业务组件路径清单（引导 AI 优先复用）； 3. rules.md ：老项目专属增量建页规矩（后续纠错直接追加于此）。"},{"slug":"04-product-lifecycle","file":"04-product-lifecycle.md","title":"04. 产品建档、增量演进与版本治理","html":"\u003ch1 id=\"04-产品建档-增量演进与版本治理\">04. 产品建档、增量演进与版本治理\u003c/h1>\n\u003cblockquote>本篇说明如何 \u003cstrong>5 分钟给任意新产品建档\u003c/strong>、\u003cstrong>后续补料改版不丢人工配置\u003c/strong>，以及如何通过日常沉淀与版本护栏让产品档案\u003cstrong>越用越成熟\u003c/strong>。\u003c/blockquote>\n\u003chr />\n\u003ch2 id=\"一-5-分钟给任意新产品建档-不挑食-有多少给多少\">一、5 分钟给任意新产品建档（不挑食，有多少给多少）\u003c/h2>\n\u003cp>不需要等所有文档齐全，只要有一个\u003cstrong>线上网址\u003c/strong>，或\u003cstrong>一句话定位 + 一个主色/预设\u003c/strong>，即可建档开工；缺失项自动写入 \u003ccode>OPEN-QUESTIONS.md\u003c/code>，后续随时增量补齐。\u003c/p>\n\u003ch3 id=\"推荐方式-一句话对-ai-agent-直接说-零门槛-无需指定-id\">推荐方式：一句话对 AI Agent 直接说（零门槛，无需指定 ID）\u003c/h3>\n\u003cp>在 \u003ccode>MDSS/\u003c/code> 目录下直接使用 Codex / Claude Code / Cursor 等 AI Agent，只需一句自然语言即可自动走完“两阶段建档 + 渲染态 6 维节点审计与三联图 Auto-Repair Loop”全流程，完成后由 Agent 告知自动生成的产品 ID：\u003c/p>\n\u003cul>\u003cli>\u003cstrong>仅从 URL 建档\u003c/strong>：\u003ccode>帮我根据 https://example.com 建立产品档案\u003c/code>\u003c/li>\u003cli>\u003cstrong>基于已有档案生成新页面\u003c/strong>：\u003ccode>基于 &lt;产品ID&gt; 档案，帮我生成一个 Edge AI 服务状态监控页\u003c/code>\u003c/li>\u003cli>\u003cstrong>从 0 到 1 一条 Prompt 搞定（建档 + 生页）\u003c/strong>：\u003ccode>参考 https://example.com，帮我建好产品档案并生成一个 Edge AI 服务状态监控页\u003c/code>\u003c/li>\u003c/ul>\n\u003ch3 id=\"方式-1-命令行-给一个线上网址-同源整站扫描-三层资产建档\">方式 1（命令行）：给一个线上网址（同源整站扫描 + 三层资产建档）\u003c/h3>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-lang\">bash\u003c/div>\u003cpre>\u003ccode>node scripts/onboard-product.js --id acme-console --name &quot;Acme 控制台&quot; --url &quot;https://example.com&quot;\u003c/code>\u003c/pre>\u003c/div>\n\u003cul>\u003cli>默认开启 \u003ccode>--crawl\u003c/code> 同源扫描（动态详情页自动聚类抽样，可用 \u003ccode>--max-pages 20\u003c/code> 调节上限），沉淀 \u003ccode>source/site-map.json\u003c/code> 与 \u003ccode>source/evidence.md\u003c/code> 实测证据链；\u003c/li>\u003cli>同步提取壳层骨架（顶栏/侧栏宽度/\u003ccode>⌘K\u003c/code>）、亮暗表面灰阶、控件高度与字重上限，自动生成 \u003ccode>components/\u003c/code>、\u003ccode>blocks/\u003c/code>、\u003ccode>templates/\u003c/code> 三层档案与专属 \u003ccode>.storybook/\u003c/code>；\u003c/li>\u003cli>若遇登录墙或防爬限制，不报错中断，自动回退预设并将待补项记入 \u003ccode>OPEN-QUESTIONS.md\u003c/code>。\u003c/li>\u003c/ul>\n\u003cp>建档后即可启动该产品完全独立的 Storybook 展台：\u003c/p>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-lang\">bash\u003c/div>\u003cpre>\u003ccode>node scripts/storybook-product.js dev acme-console -p 6007\u003c/code>\u003c/pre>\u003c/div>\n\u003ch3 id=\"方式-2-从零起步-3-套-b-端预设-品牌主色\">方式 2：从零起步（3 套 B 端预设 + 品牌主色）\u003c/h3>\n\u003cp>查看内置预设：\u003ccode>node scripts/onboard-product.js --list-presets\u003c/code>\u003c/p>\n\u003cul>\u003cli>\u003ccode>enterprise-neutral\u003c/code>（极简企业中性风）：财务、审批、CRM、ERP；\u003c/li>\u003cli>\u003ccode>high-density-pro\u003c/code>（高密度专业运营风）：数据中台、监控告警、工单；\u003c/li>\u003cli>\u003ccode>dark-tech\u003c/code>（暗黑科技工作台风）：研发协同、AI 工具、开发者平台。\u003c/li>\u003c/ul>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-lang\">bash\u003c/div>\u003cpre>\u003ccode>node scripts/onboard-product.js \\\n  --id finledger --name &quot;金账通&quot; --category b2b-console \\\n  --preset enterprise-neutral --primary &quot;#059669&quot; --trust human \\\n  --summary &quot;企业财务对账结算与多级审批台账系统&quot;\u003c/code>\u003c/pre>\u003c/div>\n\u003chr />\n\u003ch2 id=\"二-增量更新与-4-级可信度防误覆盖\">二、增量更新与 4 级可信度防误覆盖\u003c/h2>\n\u003cp>每条样式都带有来源可信度标签，优先级从高到低为：\u003c/p>\n\u003cp>\u003cstrong>\u003ccode>human\u003c/code>（人工拍板） &gt; \u003ccode>official\u003c/code>（Figma / 代码库一手） &gt; \u003ccode>measured\u003c/code>（网页实测） &gt; \u003ccode>inferred\u003c/code>（预设推断）\u003c/strong>\u003c/p>\n\u003cp>后续补交 Figma 或品牌改色时，加上 \u003ccode>--update\u003c/code> 即可：\u003c/p>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-lang\">bash\u003c/div>\u003cpre>\u003ccode>node scripts/onboard-product.js --id finledger --update \\\n  --figma &quot;https://www.figma.com/design/xxxx/FinLedger&quot; \\\n  --primary &quot;#047857&quot;\u003c/code>\u003c/pre>\u003c/div>\n\u003cp>合并引擎遵守 3 条保护铁律：\u003c/p>\n\u003col>\u003cli>\u003cstrong>高权补低权\u003c/strong>：空白或 \u003ccode>inferred\u003c/code> 项由更高等级来源自动升级填补；\u003c/li>\u003cli>\u003cstrong>绝不静默覆盖人工拍板\u003c/strong>：新值与 \u003ccode>human\u003c/code> 锁定项冲突时，保留旧配置并生成 \u003ccode>products/&lt;id&gt;/CONFLICT-REVIEW.md\u003c/code> 变更对比确认单；\u003c/li>\u003cli>\u003cstrong>显式确认覆盖\u003c/strong>：确认采用新值时追加 \u003ccode>--force-override\u003c/code>，覆盖后自动重新编译 CSS。\u003c/li>\u003c/ol>\n\u003chr />\n\u003ch2 id=\"三-越用越成熟-的-4-条日常沉淀正循环\">三、“越用越成熟”的 4 条日常沉淀正循环\u003c/h2>\n\u003ch3 id=\"1-踩坑变规矩-自动查重与冲突预警\">1. 踩坑变规矩（自动查重与冲突预警）\u003c/h3>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-lang\">bash\u003c/div>\u003cpre>\u003ccode>node scripts/evolve-pack.js add-rule --product finledger \\\n  --title &quot;财务冲销红字规范&quot; \\\n  --rule &quot;负数金额必须显式保留负号并使用 text-status-danger-fg&quot; \\\n  --reason &quot;财务复核时需一眼区分正负流水&quot;\u003c/code>\u003c/pre>\u003c/div>\n\u003ch3 id=\"2-满意页面-区块-组件正式审核入库\">2. 满意页面 / 区块 / 组件正式审核入库\u003c/h3>\n\u003cp>日常生成的新页面先输出到独立交付区 \u003ccode>output/&lt;产品ID&gt;/&lt;page-slug&gt;/\u003c/code>，可用 \u003ccode>node scripts/preview-page.js &lt;tsx&gt; --product &lt;id&gt; --build\u003c/code> 生成静态预览页 \u003ccode>preview/index.html\u003c/code>，绝不未经审核污染官方档案。确认满意后按需入库（覆盖同名资产需加 \u003ccode>--update\u003c/code>；模板入库前自动过 \u003ccode>verify-page.js --strict\u003c/code> 门禁）：\u003c/p>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-lang\">bash\u003c/div>\u003cpre>\u003ccode># 整页入库为官方模板（自动生成 Storybook 并更新索引）\nnode scripts/evolve-pack.js promote-template --product finledger \\\n  --name reconciliation-approvals --file output/finledger/reconciliation-approvals/page.tsx \\\n  --desc &quot;企业月度财务对账审批列表页&quot; [--update]\n\n# 业务区块入库（向下兼容 add-block）\nnode scripts/evolve-pack.js promote-block --product finledger \\\n  --name approval-timeline-card --file ./src/components/approval-timeline-card.tsx \\\n  --desc &quot;财务多级审批时间轴卡片&quot; [--update]\n\n# 原子组件入库\nnode scripts/evolve-pack.js promote-component --product finledger \\\n  --name date-range-input --file ./src/components/date-range-input.tsx \\\n  --desc &quot;支持快捷财务账期的日期区间选择器&quot; [--update]\u003c/code>\u003c/pre>\u003c/div>\n\u003cblockquote>非程序员无需记命令，直接对 Agent 说“这页很满意，加入产品模板库”即可自动执行。\u003c/blockquote>\n\u003ch3 id=\"3-持续丰富业务词典-杜绝-ai-编造假字段\">3. 持续丰富业务词典（杜绝 AI 编造假字段）\u003c/h3>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-lang\">bash\u003c/div>\u003cpre>\u003ccode>node scripts/evolve-pack.js add-term --product finledger \\\n  --term &quot;对账批次号&quot; \\\n  --meaning &quot;月度银企对账唯一流水号，格式 RECON-202611-0042，列表中必须等宽防折行&quot;\u003c/code>\u003c/pre>\u003c/div>\n\u003ch3 id=\"4-迭代全库体检-跨产品晋升\">4. 迭代全库体检 &amp; 跨产品晋升\u003c/h3>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-lang\">bash\u003c/div>\u003cpre>\u003ccode>node scripts/evolve-pack.js audit --all\u003c/code>\u003c/pre>\u003c/div>\n\u003cp>一键汇总未处理的 \u003ccode>CONFLICT-REVIEW.md\u003c/code> / \u003ccode>OPEN-QUESTIONS.md\u003c/code>、待确认的 \u003ccode>inferred\u003c/code> 样式，以及在 \u003cstrong>≥ 2 个产品\u003c/strong>中共同出现、值得提拔进 \u003ccode>core/\u003c/code> 的高频槽位。\u003c/p>\n\u003chr />\n\u003ch2 id=\"四-版本快照-一键回退与团队权限护栏\">四、版本快照、一键回退与团队权限护栏\u003c/h2>\n\u003cul>\u003cli>\u003cstrong>本地写前自动快照与回退\u003c/strong>：每次执行 \u003ccode>evolve-pack.js\u003c/code> 写入命令前，自动将旧文件备份至 \u003ccode>products/&lt;id&gt;/.history/\u003c/code>（默认保留最近 20 份，不入 Git）并递增 \u003ccode>manifest.json\u003c/code> 语义化版本号（新增升次版本，微调升修订号）。\u003c/li>\u003c/ul>\n\u003cp>  ```bash\u003cbr />  node scripts/evolve-pack.js history --product finledger\u003cbr />  node scripts/evolve-pack.js rollback --product finledger [--to &lt;snapshotId&gt;]\u003cbr />  ```\u003cbr />  \u003cem>（回退前也会先打 \u003ccode>pre-rollback\u003c/code> 快照，回退本身同样可反悔。）\u003c/em>\u003c/p>\n\u003cul>\u003cli>\u003cstrong>团队协作权限护栏\u003c/strong>：\u003c/li>\u003cli>在 \u003ccode>.github/CODEOWNERS\u003c/code> 中按产品目录指定 Owner，并开启 \u003ccode>main\u003c/code> 分支保护；\u003c/li>\u003cli>\u003ccode>.github/workflows/mdss-check.yml\u003c/code> 在 PR 修改 \u003ccode>products/**\u003c/code>、\u003ccode>core/**\u003c/code> 或 \u003ccode>scripts/**\u003c/code> 时自动运行全仓校验与回归测试；\u003c/li>\u003cli>任意入库命令末尾加 \u003ccode>--propose\u003c/code>，脚本会自动切出 \u003ccode>evolve/&lt;product&gt;/&lt;action&gt;\u003c/code> 独立分支，供提 PR 经 Owner 审批合入。\u003c/li>\u003c/ul>","searchText":"04. 产品建档、增量演进与版本治理 本篇说明如何 5 分钟给任意新产品建档 、 后续补料改版不丢人工配置 ，以及如何通过日常沉淀与版本护栏让产品档案 越用越成熟 。 一、5 分钟给任意新产品建档（不挑食，有多少给多少） 不需要等所有文档齐全，只要有一个 线上网址 ，或 一句话定位 + 一个主色/预设 ，即可建档开工；缺失项自动写入 OPEN QUESTIONS.md ，后续随时增量补齐。 推荐方式：一句话对 AI Agent 直接说（零门槛，无需指定 ID） 在 MDSS/ 目录下直接使用 Codex / Claude Code / Cursor 等 AI Agent，只需一句自然语言即可自动走完“两阶段建档 + 渲染态 6 维节点审计与三联图 Auto Repair Loop”全流程，完成后由 Agent 告知自动生成的产品 ID： 仅从 URL 建档 ： 帮我根据 https://example.com 建立产品档案 基于已有档案生成新页面 ： 基于 \u003c产品ID 档案，帮我生成一个 Edge AI 服务状态监控页 从 0 到 1 一条 Prompt 搞定（建档 + 生页） ： 参考 https://example.com，帮我建好产品档案并生成一个 Edge AI 服务状态监控页 方式 1（命令行）：给一个线上网址（同源整站扫描 + 三层资产建档） bash node scripts/onboard product.js id acme console name \"Acme 控制台\" url \"https://example.com\" 默认开启 crawl 同源扫描（动态详情页自动聚类抽样，可用 max pages 20 调节上限），沉淀 source/site map.json 与 source/evidence.md 实测证据链； 同步提取壳层骨架（顶栏/侧栏宽度/ ⌘K ）、亮暗表面灰阶、控件高度与字重上限，自动生成 components/ 、 blocks/ 、 templates/ 三层档案与专属 .storybook/ ； 若遇登录墙或防爬限制，不报错中断，自动回退预设并将待补项记入 OPEN QUESTIONS.md 。 建档后即可启动该产品完全独立的 Storybook 展台： bash node scripts/storybook product.js dev acme console p 6007 方式 2：从零起步（3 套 B 端预设 + 品牌主色） 查看内置预设： node scripts/onboard product.js list presets enterprise neutral （极简企业中性风）：财务、审批、CRM、ERP； high density pro （高密度专业运营风）：数据中台、监控告警、工单； dark tech （暗黑科技工作台风）：研发协同、AI 工具、开发者平台。 bash node scripts/onboard product.js \\ id finledger name \"金账通\" category b2b console \\ preset enterprise neutral primary \" 059669\" trust human \\ summary \"企业财务对账结算与多级审批台账系统\" 二、增量更新与 4 级可信度防误覆盖 每条样式都带有来源可信度标签，优先级从高到低为： human （人工拍板） official （Figma / 代码库一手） measured （网页实测） inferred （预设推断） 后续补交 Figma 或品牌改色时，加上 update 即可： bash node scripts/onboard product.js id finledger update \\ figma \"https://www.figma.com/design/xxxx/FinLedger\" \\ primary \" 047857\" 合并引擎遵守 3 条保护铁律： 1. 高权补低权 ：空白或 inferred 项由更高等级来源自动升级填补； 2. 绝不静默覆盖人工拍板 ：新值与 human 锁定项冲突时，保留旧配置并生成 products/\u003cid /CONFLICT REVIEW.md 变更对比确认单； 3. 显式确认覆盖 ：确认采用新值时追加 force override ，覆盖后自动重新编译 CSS。 三、“越用越成熟”的 4 条日常沉淀正循环 1. 踩坑变规矩（自动查重与冲突预警） bash node scripts/evolve pack.js add rule product finledger \\ title \"财务冲销红字规范\" \\ rule \"负数金额必须显式保留负号并使用 text status danger fg\" \\ reason \"财务复核时需一眼区分正负流水\" 2. 满意页面 / 区块 / 组件正式审核入库 日常生成的新页面先输出到独立交付区 output/\u003c产品ID /\u003cpage slug / ，可用 node scripts/preview page.js \u003ctsx product \u003cid build 生成静态预览页 preview/index.html ，绝不未经审核污染官方档案。确认满意后按需入库（覆盖同名资产需加 update ；模板入库前自动过 verify page.js strict 门禁）： bash 整页入库为官方模板（自动生成 Storybook 并更新索引） node scripts/evolve pack.js promote template product finledger \\ name reconciliation approvals file output/finledger/reconciliation approvals/page.tsx \\ desc \"企业月度财务对账审批列表页\" [ update] 业务区块入库（向下兼容 add block） node scripts/evolve pack.js promote block product finledger \\ name approval timeline card file ./src/components/approval timeline card.tsx \\ desc \"财务多级审批时间轴卡片\" [ update] 原子组件入库 node scripts/evolve pack.js promote component product finledger \\ name date range input file ./src/components/date range input.tsx \\ desc \"支持快捷财务账期的日期区间选择器\" [ update] 非程序员无需记命令，直接对 Agent 说“这页很满意，加入产品模板库”即可自动执行。 3. 持续丰富业务词典（杜绝 AI 编造假字段） bash node scripts/evolve pack.js add term product finledger \\ term \"对账批次号\" \\ meaning \"月度银企对账唯一流水号，格式 RECON 202611 0042，列表中必须等宽防折行\" 4. 迭代全库体检 & 跨产品晋升 bash node scripts/evolve pack.js audit all 一键汇总未处理的 CONFLICT REVIEW.md / OPEN QUESTIONS.md 、待确认的 inferred 样式，以及在 ≥ 2 个产品 中共同出现、值得提拔进 core/ 的高频槽位。 四、版本快照、一键回退与团队权限护栏 本地写前自动快照与回退 ：每次执行 evolve pack.js 写入命令前，自动将旧文件备份至 products/\u003cid /.history/ （默认保留最近 20 份，不入 Git）并递增 manifest.json 语义化版本号（新增升次版本，微调升修订号）。 bash node scripts/evolve pack.js history product finledger node scripts/evolve pack.js rollback product finledger [ to \u003csnapshotId ] （回退前也会先打 pre rollback 快照，回退本身同样可反悔。） 团队协作权限护栏 ： 在 .github/CODEOWNERS 中按产品目录指定 Owner，并开启 main 分支保护； .github/workflows/mdss check.yml 在 PR 修改 products/ 、 core/ 或 scripts/ 时自动运行全仓校验与回归测试； 任意入库命令末尾加 propose ，脚本会自动切出 evolve/\u003cproduct /\u003caction 独立分支，供提 PR 经 Owner 审批合入。"},{"slug":"05-quality-and-faq","file":"05-quality-and-faq.md","title":"05. 自动质检与高频问答 (QA & FAQ)","html":"\u003ch1 id=\"05-自动质检与高频问答-qa-faq\">05. 自动质检与高频问答 (QA &amp; FAQ)\u003c/h1>\n\u003cblockquote>本篇说明如何用自动化门禁在交付前拦住 80% 的低级翻车、如何一键体检全仓库健康度，并解答多角色最常遇到的实操疑问。\u003c/blockquote>\n\u003chr />\n\u003ch2 id=\"一-页面自动质检-读懂红牌-p0-与黄牌-p1\">一、页面自动质检：读懂红牌 P0 与黄牌 P1\u003c/h2>\n\u003cp>AI 写完任意页面后，运行单文件或目录体检（支持在本地 pre-commit 或 CI 中追加 \u003ccode>--strict\u003c/code>）：\u003c/p>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-lang\">bash\u003c/div>\u003cpre>\u003ccode>node scripts/verify-page.js src/pages/ReconcilePage.tsx --product finledger [--strict]\u003c/code>\u003c/pre>\u003c/div>\n\u003cdiv class=\"table-wrap\">\u003ctable>\u003cthead>\u003ctr>\u003cth>等级\u003c/th>\u003cth>含义\u003c/th>\u003cth>典型拦截项\u003c/th>\u003cth>处理方式\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody>\u003ctr>\u003ctd>\u003cstrong>❌ P0 红牌（必须清零）\u003c/strong>\u003c/td>\u003ctd>破坏专业质感或核心铁律，直接阻断交付\u003c/td>\u003ctd>• 单页出现 ≥ 2 个 Primary 主按钮&lt;br&gt;• 紫蓝/蓝青等 AI 廉价双色渐变&lt;br&gt;• 用 \u003ccode>🚀✨🔥\u003c/code> Emoji 充当 UI 图标&lt;br&gt;• \u003ccode>Lorem ipsum\u003c/code> / \u003ccode>10x faster\u003c/code> 等假文案&lt;br&gt;• 引用档案中不存在的“幽灵变量”&lt;br&gt;• 无效 Tailwind 类名（如 \u003ccode>py-0.2\u003c/code>、\u003ccode>shadow-2xs\u003c/code>）\u003c/td>\u003ctd>\u003cstrong>开发 / AI 必须立刻清零\u003c/strong>（将报错行号交回 AI，通常 1~2 轮即可自修通过）\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003cstrong>⚠️ P1 黄牌（强烈建议清零）\u003c/strong>\u003c/td>\u003ctd>影响一键换肤或交互完整度\u003c/td>\u003ctd>• 硬编码 \u003ccode>bg-blue-600\u003c/code> / \u003ccode>text-slate-900\u003c/code> 色阶&lt;br&gt;• 内联裸色值 \u003ccode>#123456\u003c/code>&lt;br&gt;• 数据表格页疑似缺失骨架屏或空状态\u003c/td>\u003ctd>\u003cstrong>设计师 / PM 复核\u003c/strong>，替换为语义变量或补齐四态\u003c/td>\u003c/tr>\u003c/tbody>\u003c/table>\u003c/div>\n\u003cp>\u003cstrong>验收关注点速查\u003c/strong>：\u003c/p>\n\u003cul>\u003cli>\u003cstrong>PM / 运营\u003c/strong>：确认 P0 假文案清零、营销标签未与系统状态混用、加载骨架屏与空态齐全；\u003c/li>\u003cli>\u003cstrong>设计师\u003c/strong>：确认幽灵变量、廉价渐变与硬编码色阶清零，确保后续改色可一键全局生效。\u003c/li>\u003c/ul>\n\u003chr />\n\u003ch2 id=\"二-全仓一键健康验收命令\">二、全仓一键健康验收命令\u003c/h2>\n\u003cp>修改文档、产品档案、组件或脚本后，运行以下 3 条命令全绿即代表 100% 健康无漂移：\u003c/p>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-lang\">bash\u003c/div>\u003cpre>\u003ccode># 1. 全仓死链、幽灵 Token、产品档案编译漂移与 docs/index.html 同步校验\npython3 MDSS/scripts/validate-mdss.py\n\n# 2. 工作台 TypeScript 全量类型检查\ncd MDSS/workbench &amp;&amp; npx tsc --noEmit\n\n# 3. 全量自动化测试回归\nnode MDSS/scripts/test-build.js &amp;&amp; node MDSS/scripts/test-init-agent.js &amp;&amp; node MDSS/scripts/test-phase1.js &amp;&amp; node MDSS/scripts/test-phase2.js &amp;&amp; node MDSS/scripts/test-phase3.js\u003c/code>\u003c/pre>\u003c/div>\n\u003chr />\n\u003ch2 id=\"三-高频避坑问答-faq\">三、高频避坑问答 (FAQ)\u003c/h2>\n\u003ch3 id=\"q1-ai-生成的页面还是乱的-完全没按我的产品档案来\">Q1：AI 生成的页面还是乱的，完全没按我的产品档案来？\u003c/h3>\n\u003cp>检查是否已让 AI 加载规则：本地 IDE 优先配置 MCP Server 或运行 \u003ccode>init-agent.js\u003c/code>；网页端聊天窗口请复制 \u003ca href=\"#doc/03-build-and-integrate\" data-doc-link=\"03-build-and-integrate\">03. 通用唤醒令\u003c/a> 并附上产品的 \u003ccode>rules.md\u003c/code> 与 \u003ccode>domain.md\u003c/code>。\u003c/p>\n\u003ch3 id=\"q2-空状态-筛选无结果-下-为什么严禁放高亮的-立即创建-主按钮\">Q2：空状态（筛选无结果）下，为什么严禁放高亮的「立即创建」主按钮？\u003c/h3>\n\u003cp>用户此时处于“检索/筛选”心智，首要诉求是重置条件回到列表。高亮主按钮会造成意图冲突并诱导重复创建，空状态只应放 \u003ccode>outline\u003c/code> / \u003ccode>ghost\u003c/code> 次要按钮「重置筛选条件」。\u003c/p>\n\u003ch3 id=\"q3-复制模板到新项目后报错缺少-blocks-或样式不对\">Q3：复制模板到新项目后报错缺少 \u003ccode>@/blocks/*\u003c/code> 或样式不对？\u003c/h3>\n\u003cp>脚手架导出时必须加上 \u003ccode>--bundle --product &lt;产品ID&gt;\u003c/code>，脚本会自动递归打包全部依赖组件、工具函数、产品专属 \u003ccode>semantic.css\u003c/code> 以及 \u003ccode>bundle-manifest.json\u003c/code> 外部依赖清单（详见 \u003ca href=\"#doc/03-build-and-integrate\" data-doc-link=\"03-build-and-integrate\">03. 一键打包\u003c/a>）。\u003c/p>\n\u003ch3 id=\"q4-ai-总爱编造假指标或反复画错同一个产品细节怎么办\">Q4：AI 总爱编造假指标或反复画错同一个产品细节怎么办？\u003c/h3>\n\u003cp>用 \u003ccode>evolve-pack.js add-term\u003c/code> 把真实名词和状态流转写进 \u003ccode>domain.md\u003c/code>，用 \u003ccode>evolve-pack.js add-rule\u003c/code> 把踩坑经验沉淀进 \u003ccode>rules.md\u003c/code>（详见 \u003ca href=\"#doc/04-product-lifecycle\" data-doc-link=\"04-product-lifecycle\">04. 日常沉淀正循环\u003c/a>），并坚持交付前跑 \u003ccode>verify-page.js\u003c/code>。\u003c/p>\n\u003ch3 id=\"q5-moark-单产品特有的双-figma-40px-侧栏-60px-顶栏和-5-套业务模板文档去哪了\">Q5：MoArk 单产品特有的双 Figma、40px 侧栏、60px 顶栏和 5 套业务模板文档去哪了？\u003c/h3>\n\u003cp>为保持系统级 \u003ccode>docs/\u003c/code> 纯粹跨产品视角，MoArk 专属文档已归档在 0 号产品档案包内：\u003c/p>\n\u003cul>\u003cli>MoArk 专属使用与尺寸规范：\u003ca href=\"../products/moark/docs/moark-playbook.md\">products/moark/docs/moark-playbook.md\u003c/a>\u003c/li>\u003cli>MoArk 5 大业务模板画廊：\u003ca href=\"../products/moark/docs/templates-gallery.md\">products/moark/docs/templates-gallery.md\u003c/a>\u003c/li>\u003c/ul>","searchText":"05. 自动质检与高频问答 (QA & FAQ) 本篇说明如何用自动化门禁在交付前拦住 80% 的低级翻车、如何一键体检全仓库健康度，并解答多角色最常遇到的实操疑问。 一、页面自动质检：读懂红牌 P0 与黄牌 P1 AI 写完任意页面后，运行单文件或目录体检（支持在本地 pre commit 或 CI 中追加 strict ）： bash node scripts/verify page.js src/pages/ReconcilePage.tsx product finledger [ strict] 等级 含义 典型拦截项 处理方式 ❌ P0 红牌（必须清零） 破坏专业质感或核心铁律，直接阻断交付 • 单页出现 ≥ 2 个 Primary 主按钮\u003cbr • 紫蓝/蓝青等 AI 廉价双色渐变\u003cbr • 用 🚀✨🔥 Emoji 充当 UI 图标\u003cbr • Lorem ipsum / 10x faster 等假文案\u003cbr • 引用档案中不存在的“幽灵变量”\u003cbr • 无效 Tailwind 类名（如 py 0.2 、 shadow 2xs ） 开发 / AI 必须立刻清零 （将报错行号交回 AI，通常 1~2 轮即可自修通过） ⚠️ P1 黄牌（强烈建议清零） 影响一键换肤或交互完整度 • 硬编码 bg blue 600 / text slate 900 色阶\u003cbr • 内联裸色值 123456 \u003cbr • 数据表格页疑似缺失骨架屏或空状态 设计师 / PM 复核 ，替换为语义变量或补齐四态 验收关注点速查 ： PM / 运营 ：确认 P0 假文案清零、营销标签未与系统状态混用、加载骨架屏与空态齐全； 设计师 ：确认幽灵变量、廉价渐变与硬编码色阶清零，确保后续改色可一键全局生效。 二、全仓一键健康验收命令 修改文档、产品档案、组件或脚本后，运行以下 3 条命令全绿即代表 100% 健康无漂移： bash 1. 全仓死链、幽灵 Token、产品档案编译漂移与 docs/index.html 同步校验 python3 MDSS/scripts/validate mdss.py 2. 工作台 TypeScript 全量类型检查 cd MDSS/workbench && npx tsc noEmit 3. 全量自动化测试回归 node MDSS/scripts/test build.js && node MDSS/scripts/test init agent.js && node MDSS/scripts/test phase1.js && node MDSS/scripts/test phase2.js && node MDSS/scripts/test phase3.js 三、高频避坑问答 (FAQ) Q1：AI 生成的页面还是乱的，完全没按我的产品档案来？ 检查是否已让 AI 加载规则：本地 IDE 优先配置 MCP Server 或运行 init agent.js ；网页端聊天窗口请复制 [03. 通用唤醒令](03 build and integrate.md) 并附上产品的 rules.md 与 domain.md 。 Q2：空状态（筛选无结果）下，为什么严禁放高亮的「立即创建」主按钮？ 用户此时处于“检索/筛选”心智，首要诉求是重置条件回到列表。高亮主按钮会造成意图冲突并诱导重复创建，空状态只应放 outline / ghost 次要按钮「重置筛选条件」。 Q3：复制模板到新项目后报错缺少 @/blocks/ 或样式不对？ 脚手架导出时必须加上 bundle product \u003c产品ID ，脚本会自动递归打包全部依赖组件、工具函数、产品专属 semantic.css 以及 bundle manifest.json 外部依赖清单（详见 [03. 一键打包](03 build and integrate.md)）。 Q4：AI 总爱编造假指标或反复画错同一个产品细节怎么办？ 用 evolve pack.js add term 把真实名词和状态流转写进 domain.md ，用 evolve pack.js add rule 把踩坑经验沉淀进 rules.md （详见 [04. 日常沉淀正循环](04 product lifecycle.md)），并坚持交付前跑 verify page.js 。 Q5：MoArk 单产品特有的双 Figma、40px 侧栏、60px 顶栏和 5 套业务模板文档去哪了？ 为保持系统级 docs/ 纯粹跨产品视角，MoArk 专属文档已归档在 0 号产品档案包内： MoArk 专属使用与尺寸规范：[products/moark/docs/moark playbook.md](../products/moark/docs/moark playbook.md) MoArk 5 大业务模板画廊：[products/moark/docs/templates gallery.md](../products/moark/docs/templates gallery.md)"}];
-    const navEl = document.getElementById('docNav');
-    const contentEl = document.getElementById('docContent');
-    const searchEl = document.getElementById('searchInput');
-    const themeBtn = document.getElementById('themeToggle');
+    const DOCS = [{"slug":"01-overview","file":"01-overview.md","title":"01. 3 分钟上手（零命令行）","html":"\u003ch1 id=\"01-3-分钟上手-零命令行\">01. 3 分钟上手（零命令行）\u003c/h1>\n\u003cblockquote>\u003cstrong>无需打开黑框终端，无需记命令，无需指定产品 ID。\u003c/strong>  \u003cbr />只要你有 \u003cstrong>Codex / Claude Code / Cursor\u003c/strong>，直接用大白话对话即可完成从拉代码、装环境到出可点击页面的全流程。\u003c/blockquote>\n\u003chr />\n\u003ch2 id=\"一-直接复制这-4-句最简-prompt\">一、直接复制这 4 句最简 Prompt\u003c/h2>\n\u003ch3 id=\"场景-1-第一次使用-从下载环境到出页面-一句全包\">场景 1：第一次使用（从下载环境到出页面，一句全包）\u003c/h3>\n\u003cp>打开任意空文件夹的 Codex / Claude Code / Cursor，发送：\u003c/p>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-head\">\u003cspan class=\"code-lang\">text\u003c/span>\u003cbutton type=\"button\" class=\"copy-code-btn\" data-copy-code=\"先帮我把 https://github.com/poorfish/MDSS.git 拉到本地并初始化好环境，然后参考 https://www.cloudflare.com/plans/ 建好产品档案并生成一个「Edge AI 服务状态监控页」，完成后给我可点击预览。\">复制\u003c/button>\u003c/div>\u003cpre>\u003ccode>先帮我把 https://github.com/poorfish/MDSS.git 拉到本地并初始化好环境，然后参考 https://www.cloudflare.com/plans/ 建好产品档案并生成一个「Edge AI 服务状态监控页」，完成后给我可点击预览。\u003c/code>\u003c/pre>\u003c/div>\n\u003cp>\u003cem>Agent 会自动拉取仓库、运行 \u003ccode>doctor.js --fix\u003c/code> 检查并补齐本机环境，再完成建档、自动视觉修复与预览生成。\u003c/em>\u003c/p>\n\u003ch3 id=\"场景-2-已有仓库-从-0-到-1-建档-生页\">场景 2：已有仓库，从 0 到 1 建档 + 生页\u003c/h3>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-head\">\u003cspan class=\"code-lang\">text\u003c/span>\u003cbutton type=\"button\" class=\"copy-code-btn\" data-copy-code=\"参考 https://example.com，帮我建好产品档案并生成一个「客户账单与发票页」\">复制\u003c/button>\u003c/div>\u003cpre>\u003ccode>参考 https://example.com，帮我建好产品档案并生成一个「客户账单与发票页」\u003c/code>\u003c/pre>\u003c/div>\n\u003ch3 id=\"场景-3-只想先给某个产品建立设计档案\">场景 3：只想先给某个产品建立设计档案\u003c/h3>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-head\">\u003cspan class=\"code-lang\">text\u003c/span>\u003cbutton type=\"button\" class=\"copy-code-btn\" data-copy-code=\"帮我根据 https://example.com 建立产品档案\">复制\u003c/button>\u003c/div>\u003cpre>\u003ccode>帮我根据 https://example.com 建立产品档案\u003c/code>\u003c/pre>\u003c/div>\n\u003cp>\u003cem>完成后 Agent 会自动告知生成的产品 ID 与 Storybook 展台入口。\u003c/em>\u003c/p>\n\u003ch3 id=\"场景-4-基于已有档案-快速再出新页面-最省时间与-token\">场景 4：基于已有档案，快速再出新页面（最省时间与 Token）\u003c/h3>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-head\">\u003cspan class=\"code-lang\">text\u003c/span>\u003cbutton type=\"button\" class=\"copy-code-btn\" data-copy-code=\"基于 &lt;产品ID&gt; 档案，帮我生成一个「API 密钥管理页」\">复制\u003c/button>\u003c/div>\u003cpre>\u003ccode>基于 &lt;产品ID&gt; 档案，帮我生成一个「API 密钥管理页」\u003c/code>\u003c/pre>\u003c/div>\n\u003cblockquote>\u003cstrong>拿不准怎么说？\u003c/strong> 直接发一句 \u003ccode>我想试用 MDSS\u003c/code>，Agent 会自动进入 3 步交互向导带你完成。\u003c/blockquote>\n\u003chr />\n\u003ch2 id=\"二-怎么看效果与提修改意见\">二、怎么看效果与提修改意见？\u003c/h2>\n\u003col>\u003cli>\u003cstrong>看静态可点击预览\u003c/strong>：Agent 交付时会给出 \u003ccode>output/&lt;产品ID&gt;/&lt;页面名&gt;/preview/index.html\u003c/code>，直接点击或双击即可在浏览器体验完整交互与动效。\u003c/li>\u003cli>\u003cstrong>用大白话继续改\u003c/strong>：\u003c/li>\u003c/ol>\n\u003cul>\u003cli>改语言：\u003ccode>把这页改成中文版\u003c/code> / \u003ccode>Keep this page in English\u003c/code>\u003c/li>\u003cli>改布局或文案：\u003ccode>把右侧图表换成折线图，顶部增加一个筛选框\u003c/code>\u003c/li>\u003cli>满意入库：\u003ccode>这页很满意，帮我正式加入产品模板库\u003c/code>\u003c/li>\u003c/ul>\n\u003col>\u003cli>\u003cstrong>默认语言提示\u003c/strong>：新页面默认自动跟随参考 URL 源站的语言（英文源站默认出英文页，避免顶栏英文 + 正文中文的割裂感），如需其他语言在 Prompt 里直接说一声即可。\u003c/li>\u003c/ol>\n\u003chr />\n\u003ch2 id=\"三-当前内测适用边界-提前了解不踩坑\">三、当前内测适用边界（提前了解不踩坑）\u003c/h2>\n\u003cdiv class=\"table-wrap\">\u003ctable>\u003cthead>\u003ctr>\u003cth>维度\u003c/th>\u003cth>当前状态\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody>\u003ctr>\u003ctd>\u003cstrong>最适合测的网站\u003c/strong>\u003c/td>\u003ctd>公开可访问的官网、SaaS 产品页、开发者平台、免登控制台（支持亮/暗主题与中英文）\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003cstrong>需登录 / 验证码后台\u003c/strong>\u003c/td>\u003ctd>暂不支持自动绕过登录墙，将自动降级为预设起步，后续规划支持导入 Cookie\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003cstrong>商业付费字体\u003c/strong>\u003c/td>\u003ctd>不盗拷原厂字体文件，本地预览自动使用度量校准开源回退字体\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003cstrong>输出技术栈\u003c/strong>\u003c/td>\u003ctd>当前默认输出 \u003cstrong>React 18 + Tailwind CSS v3\u003c/strong>（附带双击可打开的静态 HTML 预览包）\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003cstrong>典型耗时\u003c/strong>\u003c/td>\u003ctd>首次从 0 到 1（建档 + 生页）约 \u003cstrong>10~15 分钟\u003c/strong>；复用已有档案再出新页约 \u003cstrong>3~5 分钟\u003c/strong>\u003c/td>\u003c/tr>\u003c/tbody>\u003c/table>\u003c/div>","plainText":"01. 3 分钟上手（零命令行） 无需打开黑框终端，无需记命令，无需指定产品 ID。 只要你有 Codex / Claude Code / Cursor ，直接用大白话对话即可完成从拉代码、装环境到出可点击页面的全流程。 一、直接复制这 4 句最简 Prompt 场景 1：第一次使用（从下载环境到出页面，一句全包） 打开任意空文件夹的 Codex / Claude Code / Cursor，发送： text 先帮我把 https://github.com/poorfish/MDSS.git 拉到本地并初始化好环境，然后参考 https://www.cloudflare.com/plans/ 建好产品档案并生成一个「Edge AI 服务状态监控页」，完成后给我可点击预览。 Agent 会自动拉取仓库、运行 doctor.js fix 检查并补齐本机环境，再完成建档、自动视觉修复与预览生成。 场景 2：已有仓库，从 0 到 1 建档 + 生页 text 参考 https://example.com，帮我建好产品档案并生成一个「客户账单与发票页」 场景 3：只想先给某个产品建立设计档案 text 帮我根据 https://example.com 建立产品档案 完成后 Agent 会自动告知生成的产品 ID 与 Storybook 展台入口。 场景 4：基于已有档案，快速再出新页面（最省时间与 Token） text 基于 \u003c产品ID 档案，帮我生成一个「API 密钥管理页」 拿不准怎么说？ 直接发一句 我想试用 MDSS ，Agent 会自动进入 3 步交互向导带你完成。 二、怎么看效果与提修改意见？ 1. 看静态可点击预览 ：Agent 交付时会给出 output/\u003c产品ID /\u003c页面名 /preview/index.html ，直接点击或双击即可在浏览器体验完整交互与动效。 2. 用大白话继续改 ： 改语言： 把这页改成中文版 / Keep this page in English 改布局或文案： 把右侧图表换成折线图，顶部增加一个筛选框 满意入库： 这页很满意，帮我正式加入产品模板库 3. 默认语言提示 ：新页面默认自动跟随参考 URL 源站的语言（英文源站默认出英文页，避免顶栏英文 + 正文中文的割裂感），如需其他语言在 Prompt 里直接说一声即可。 三、当前内测适用边界（提前了解不踩坑） 维度 当前状态 : : 最适合测的网站 公开可访问的官网、SaaS 产品页、开发者平台、免登控制台（支持亮/暗主题与中英文） 需登录 / 验证码后台 暂不支持自动绕过登录墙，将自动降级为预设起步，后续规划支持导入 Cookie 商业付费字体 不盗拷原厂字体文件，本地预览自动使用度量校准开源回退字体 输出技术栈 当前默认输出 React 18 + Tailwind CSS v3 （附带双击可打开的静态 HTML 预览包） 典型耗时 首次从 0 到 1（建档 + 生页）约 10~15 分钟 ；复用已有档案再出新页约 3~5 分钟"},{"slug":"02-design-standards","file":"02-design-standards.md","title":"02. 为什么选 MDSS（4 层架构与核心对比）","html":"\u003ch1 id=\"02-为什么选-mdss-4-层架构与核心对比\">02. 为什么选 MDSS（4 层架构与核心对比）\u003c/h1>\n\u003cblockquote>\u003cstrong>Stop prompting pixels. Ship on-brand UI with AI.\u003c/strong>  \u003cbr />传统设计系统是写给人查的规范书，MDSS 是写给 AI 照着做的“设计大脑 + 视觉质检员”。\u003c/blockquote>\n\u003chr />\n\u003ch2 id=\"一-4-层资产拼装架构\">一、4 层资产拼装架构\u003c/h2>\n\u003cp>MDSS 将“通用设计手艺”和“产品专属皮相”彻底解耦，按 \u003cstrong>4 层结构\u003c/strong> 沉淀可运行资产：\u003c/p>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-head\">\u003cspan class=\"code-lang\">text\u003c/span>\u003cbutton type=\"button\" class=\"copy-code-btn\" data-copy-code=\"Tokens (基元与语义变量)\n  └──► Components (自绘可控原子组件：Select / Input / Button / Motion)\n         └──► Blocks (可复用业务区块：AppShell / Footer / Hero / Pricing / DataTable)\n                └──► Pages (页面模板与独立交付页)\">复制\u003c/button>\u003c/div>\u003cpre>\u003ccode>Tokens (基元与语义变量)\n  └──► Components (自绘可控原子组件：Select / Input / Button / Motion)\n         └──► Blocks (可复用业务区块：AppShell / Footer / Hero / Pricing / DataTable)\n                └──► Pages (页面模板与独立交付页)\u003c/code>\u003c/pre>\u003c/div>\n\u003chr />\n\u003ch2 id=\"二-5-大核心特点\">二、5 大核心特点\u003c/h2>\n\u003col>\u003cli>\u003cstrong>丢一个网址就能建档\u003c/strong>：无需先凑齐 Figma 或长篇文档，浏览器实测源站配色、字号、SVG 图标、双层外框、Hover 反馈与切换动效。\u003c/li>\u003cli>\u003cstrong>4 层资产结构，多页高度同源\u003c/strong>：一次建档后，后续每做一个新页面自动复用同一套顶栏壳层、自绘组件与源站默认语言，绝不“做一页像一个产品”。\u003c/li>\u003cli>\u003cstrong>一次建档，越用越省（实测省 Token 与时间）\u003c/strong>：\u003c/li>\u003c/ol>\n\u003cul>\u003cli>\u003cstrong>输入按需压缩 &gt;95%\u003c/strong>：全库规范约 \u003cstrong>435 KB（~12.4 万 Tokens）\u003c/strong>，通过 \u003ccode>mdss-build.js --dense\u003c/code> 确定性检索，每次生页仅注入 \u003cstrong>20 行精简上下文（~1.6 KB / ~480 Tokens）\u003c/strong>；\u003c/li>\u003cli>\u003cstrong>积木直接 \u003ccode>import\u003c/code> 复用\u003c/strong>：如含多列菜单与动效的 \u003ccode>ProductAppShell\u003c/code> 单个 Block 就有 \u003cstrong>~69 KB（~2,000 行）\u003c/strong>，后续做页直接一行 \u003ccode>import\u003c/code> 复用，无需 AI 每次从零重写，省掉海量输出 Token 与返工时间。\u003c/li>\u003c/ul>\n\u003col>\u003cli>\u003cstrong>自动视觉闭环，不靠人肉挑刺\u003c/strong>：内置“静态红黄牌 + 6 维全量节点审计 + 前景 3×3 分区热力 + 三联对比图 Auto-Repair Loop”，系统自己修齐漏项、色差、字号、贴边与动效后再交付。\u003c/li>\u003cli>\u003cstrong>不绑平台，越用越懂你的产品\u003c/strong>：纯本地开放文件库，适配 Codex / Claude Code / Cursor；每次纠错沉淀为长期规则，满意页面一键入库成为官方模板。\u003c/li>\u003c/ol>\n\u003chr />\n\u003ch2 id=\"三-核心优势对比-mdss-vs-同类方案\">三、核心优势对比（MDSS vs 同类方案）\u003c/h2>\n\u003cdiv class=\"table-wrap\">\u003ctable>\u003cthead>\u003ctr>\u003cth>对比对象\u003c/th>\u003cth>核心定位 / 常见痛点\u003c/th>\u003cth>\u003cstrong>MDSS 的优势\u003c/strong>\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody>\u003ctr>\u003ctd>\u003cstrong>直接裸用 AI Agent\u003c/strong>\u003c/td>\u003ctd>靠猜与堆长 Prompt，风格飘忽、AI 廉价感重；每页重画顶栏与组件，反复对话改样式极耗 Token\u003c/td>\u003ctd>\u003cstrong>实测驱动 + 4 层积木复用\u003c/strong>：按需加载 ~1.6KB 上下文、直接复用 Blocks，越用越省、越用越稳\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003cstrong>Open Design\u003c/strong>\u003c/td>\u003ctd>开源本地多媒介 AI 设计画布（网页/PPT/图片），主打内置名厂风格包（Apple/Stripe/Linear 等）做创意原型\u003c/td>\u003ctd>\u003cstrong>忠实复刻自有产品基因\u003c/strong>：不套外部名厂皮肤，从你自己的产品 URL 实测提取 4 层资产并做 6 维视觉回归\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003cstrong>传统组件库 / Figma\u003c/strong>\u003c/td>\u003ctd>规范写给人看，AI 读不懂也不会照做，落地仍强依赖人工写代码与走查\u003c/td>\u003ctd>\u003cstrong>原生为 AI 可执行设计\u003c/strong>：非程序员零命令行即可产出可点击预览与标准工程代码\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003cstrong>平台绑定型原型工具（v0 / Bolt / Google Stitch）\u003c/strong>\u003c/td>\u003ctd>偏通用模板风，难贴合自家产品细节；即便部分开源（如 Google Stitch）也强绑定平台账号与云端 API，难沉淀私有化多页一致性\u003c/td>\u003ctd>\u003cstrong>纯本地开放资产，零平台绑定\u003c/strong>：无账号与 API 绑定，纯文件库适配任意 Agent，代码与设计资产 100% 归团队私有\u003c/td>\u003c/tr>\u003c/tbody>\u003c/table>\u003c/div>","plainText":"02. 为什么选 MDSS（4 层架构与核心对比） Stop prompting pixels. Ship on brand UI with AI. 传统设计系统是写给人查的规范书，MDSS 是写给 AI 照着做的“设计大脑 + 视觉质检员”。 一、4 层资产拼装架构 MDSS 将“通用设计手艺”和“产品专属皮相”彻底解耦，按 4 层结构 沉淀可运行资产： text Tokens (基元与语义变量) └──► Components (自绘可控原子组件：Select / Input / Button / Motion) └──► Blocks (可复用业务区块：AppShell / Footer / Hero / Pricing / DataTable) └──► Pages (页面模板与独立交付页) 二、5 大核心特点 1. 丢一个网址就能建档 ：无需先凑齐 Figma 或长篇文档，浏览器实测源站配色、字号、SVG 图标、双层外框、Hover 反馈与切换动效。 2. 4 层资产结构，多页高度同源 ：一次建档后，后续每做一个新页面自动复用同一套顶栏壳层、自绘组件与源站默认语言，绝不“做一页像一个产品”。 3. 一次建档，越用越省（实测省 Token 与时间） ： 输入按需压缩 95% ：全库规范约 435 KB（~12.4 万 Tokens） ，通过 mdss build.js dense 确定性检索，每次生页仅注入 20 行精简上下文（~1.6 KB / ~480 Tokens） ； 积木直接 import 复用 ：如含多列菜单与动效的 ProductAppShell 单个 Block 就有 ~69 KB（~2,000 行） ，后续做页直接一行 import 复用，无需 AI 每次从零重写，省掉海量输出 Token 与返工时间。 4. 自动视觉闭环，不靠人肉挑刺 ：内置“静态红黄牌 + 6 维全量节点审计 + 前景 3×3 分区热力 + 三联对比图 Auto Repair Loop”，系统自己修齐漏项、色差、字号、贴边与动效后再交付。 5. 不绑平台，越用越懂你的产品 ：纯本地开放文件库，适配 Codex / Claude Code / Cursor；每次纠错沉淀为长期规则，满意页面一键入库成为官方模板。 三、核心优势对比（MDSS vs 同类方案） 对比对象 核心定位 / 常见痛点 MDSS 的优势 : : : 直接裸用 AI Agent 靠猜与堆长 Prompt，风格飘忽、AI 廉价感重；每页重画顶栏与组件，反复对话改样式极耗 Token 实测驱动 + 4 层积木复用 ：按需加载 ~1.6KB 上下文、直接复用 Blocks，越用越省、越用越稳 Open Design 开源本地多媒介 AI 设计画布（网页/PPT/图片），主打内置名厂风格包（Apple/Stripe/Linear 等）做创意原型 忠实复刻自有产品基因 ：不套外部名厂皮肤，从你自己的产品 URL 实测提取 4 层资产并做 6 维视觉回归 传统组件库 / Figma 规范写给人看，AI 读不懂也不会照做，落地仍强依赖人工写代码与走查 原生为 AI 可执行设计 ：非程序员零命令行即可产出可点击预览与标准工程代码 平台绑定型原型工具（v0 / Bolt / Google Stitch） 偏通用模板风，难贴合自家产品细节；即便部分开源（如 Google Stitch）也强绑定平台账号与云端 API，难沉淀私有化多页一致性 纯本地开放资产，零平台绑定 ：无账号与 API 绑定，纯文件库适配任意 Agent，代码与设计资产 100% 归团队私有"},{"slug":"03-build-and-integrate","file":"03-build-and-integrate.md","title":"03. 产品路线图（Roadmap）","html":"\u003ch1 id=\"03-产品路线图-roadmap\">03. 产品路线图（Roadmap）\u003c/h1>\n\u003cblockquote>清晰呈现 MDSS 当前已就绪的内测能力、近期重点投入方向与远期演进愿景。完整版本同步维护于根目录 \u003ca href=\"../ROADMAP.md\">\u003ccode>ROADMAP.md\u003c/code>\u003c/a>。\u003c/blockquote>\n\u003chr />\n\u003ch2 id=\"已就绪-内测可用-available-now\">✅ 已就绪 · 内测可用 (Available Now)\u003c/h2>\n\u003cul>\u003cli>\u003cstrong>零命令行自动初始化\u003c/strong>：\u003ccode>scripts/doctor.js --fix\u003c/code> 自动体检 Node / Chrome / 依赖并静默补齐，非程序员一句话开跑。\u003c/li>\u003cli>\u003cstrong>4 层可复用资产体系\u003c/strong>：\u003ccode>Tokens → Components → Blocks → Pages\u003c/code>，按需加载（435KB → ~1.6KB）直接复用壳层与业务积木。\u003c/li>\u003cli>\u003cstrong>Agent 主动交互引导\u003c/strong>：模糊指令自动进入 3 步向导，交付后主动给出下一步快捷选项。\u003c/li>\u003cli>\u003cstrong>高保真浏览器实测采集\u003c/strong>：7 维 Tokens、SVG Sprite 内联去重图标、双层嵌套 Surface 壳层、真实指针 Hover 色差（\u003ccode>--surface-hover\u003c/code>）、底栏二维切分与默认语言自动跟随。\u003c/li>\u003cli>\u003cstrong>可控组件与零依赖动效\u003c/strong>：\u003ccode>@radix-ui/react-select\u003c/code> 自绘浮层、分层 Focus 契约、\u003ccode>AnimatedPresenceSurface\u003c/code> / \u003ccode>SharedViewportMorph\u003c/code> 切换动效与 Storybook 全状态矩阵。\u003c/li>\u003cli>\u003cstrong>6+1 全维度视觉审计与提速\u003c/strong>：6 维节点 1:1 审计 + 前景 3×3 热力 + 三联图 Auto-Repair Loop、\u003ccode>--all-states\u003c/code> 批量单实例提速、\u003ccode>--build --verify-states\u003c/code> 一键预览自检。\u003c/li>\u003c/ul>\n\u003chr />\n\u003ch2 id=\"近期规划-下一阶段重点-next\">🚧 近期规划 · 下一阶段重点 (Next)\u003c/h2>\n\u003col>\u003cli>\u003cstrong>登录态与鉴权后台抓取\u003c/strong>：支持导入本地浏览器 Cookie / Storage State，覆盖需登录的企业内部后台。\u003c/li>\u003cli>\u003cstrong>多技术栈输出适配器（\u003ccode>--stack\u003c/code>）\u003c/strong>：保持单一参考栈真源，支持按需输出 \u003cstrong>Vue 3 + Tailwind / Element Plus\u003c/strong>、\u003cstrong>React + Ant Design\u003c/strong>、\u003cstrong>Next.js\u003c/strong> 与 \u003cstrong>原生 HTML/CSS\u003c/strong>。\u003c/li>\u003cli>\u003cstrong>Figma 设计稿直连补料增强\u003c/strong>：按 4 级可信度与线上 URL 实测自动融合，绝不覆盖人工拍板项。\u003c/li>\u003cli>\u003cstrong>暗色主题全自动视觉回归\u003c/strong>：将 6+1 全量节点审计与三联图原生扩展到 \u003ccode>dark\u003c/code> 主题。\u003c/li>\u003cli>\u003cstrong>内测反馈一键打包\u003c/strong>：自动汇总复现 URL、三联对比图与 \u003ccode>qa-report.json\u003c/code>。\u003c/li>\u003c/ol>\n\u003chr />\n\u003ch2 id=\"远期愿景-团队级演进-later\">🔭 远期愿景 · 团队级演进 (Later)\u003c/h2>\n\u003col>\u003cli>\u003cstrong>跨团队设计资产市场\u003c/strong>：支持公司多产品线共享与一键订阅官方 Blocks / Templates / Rules。\u003c/li>\u003cli>\u003cstrong>可视化微调工作台\u003c/strong>：面向非程序员提供“点选区块 → 自然语言局部微调 → 即时对比”的轻量浏览器工作台。\u003c/li>\u003cli>\u003cstrong>CI/CD 生产视觉回归门禁\u003c/strong>：接入 GitHub Actions / GitLab CI，每次 PR 自动拦截破坏设计一致性的改动。\u003c/li>\u003c/ol>","plainText":"03. 产品路线图（Roadmap） 清晰呈现 MDSS 当前已就绪的内测能力、近期重点投入方向与远期演进愿景。完整版本同步维护于根目录 [ ROADMAP.md ](../ROADMAP.md)。 ✅ 已就绪 · 内测可用 (Available Now) 零命令行自动初始化 ： scripts/doctor.js fix 自动体检 Node / Chrome / 依赖并静默补齐，非程序员一句话开跑。 4 层可复用资产体系 ： Tokens → Components → Blocks → Pages ，按需加载（435KB → ~1.6KB）直接复用壳层与业务积木。 Agent 主动交互引导 ：模糊指令自动进入 3 步向导，交付后主动给出下一步快捷选项。 高保真浏览器实测采集 ：7 维 Tokens、SVG Sprite 内联去重图标、双层嵌套 Surface 壳层、真实指针 Hover 色差（ surface hover ）、底栏二维切分与默认语言自动跟随。 可控组件与零依赖动效 ： @radix ui/react select 自绘浮层、分层 Focus 契约、 AnimatedPresenceSurface / SharedViewportMorph 切换动效与 Storybook 全状态矩阵。 6+1 全维度视觉审计与提速 ：6 维节点 1:1 审计 + 前景 3×3 热力 + 三联图 Auto Repair Loop、 all states 批量单实例提速、 build verify states 一键预览自检。 🚧 近期规划 · 下一阶段重点 (Next) 1. 登录态与鉴权后台抓取 ：支持导入本地浏览器 Cookie / Storage State，覆盖需登录的企业内部后台。 2. 多技术栈输出适配器（ stack ） ：保持单一参考栈真源，支持按需输出 Vue 3 + Tailwind / Element Plus 、 React + Ant Design 、 Next.js 与 原生 HTML/CSS 。 3. Figma 设计稿直连补料增强 ：按 4 级可信度与线上 URL 实测自动融合，绝不覆盖人工拍板项。 4. 暗色主题全自动视觉回归 ：将 6+1 全量节点审计与三联图原生扩展到 dark 主题。 5. 内测反馈一键打包 ：自动汇总复现 URL、三联对比图与 qa report.json 。 🔭 远期愿景 · 团队级演进 (Later) 1. 跨团队设计资产市场 ：支持公司多产品线共享与一键订阅官方 Blocks / Templates / Rules。 2. 可视化微调工作台 ：面向非程序员提供“点选区块 → 自然语言局部微调 → 即时对比”的轻量浏览器工作台。 3. CI/CD 生产视觉回归门禁 ：接入 GitHub Actions / GitLab CI，每次 PR 自动拦截破坏设计一致性的改动。"},{"slug":"04-product-lifecycle","file":"04-product-lifecycle.md","title":"04. 团队协作与越用越强","html":"\u003ch1 id=\"04-团队协作与越用越强\">04. 团队协作与越用越强\u003c/h1>\n\u003cblockquote>MDSS 不只是“一次性出图工具”，而是一套能随团队日常使用\u003cstrong>越用越懂你们产品\u003c/strong>的活体设计资产库。\u003c/blockquote>\n\u003chr />\n\u003ch2 id=\"一-不同角色怎么用-mdss\">一、不同角色怎么用 MDSS？\u003c/h2>\n\u003cdiv class=\"table-wrap\">\u003ctable>\u003cthead>\u003ctr>\u003cth>角色\u003c/th>\u003cth>你只需要做什么\u003c/th>\u003cth>你能直接拿到什么\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody>\u003ctr>\u003ctd>\u003cstrong>产品经理 (PM)\u003c/strong>\u003c/td>\u003ctd>丢一个参考 URL + 一句话描述新页面需求\u003c/td>\u003ctd>与原产品风格高度一致、可点击交互的静态原型 \u003ccode>preview/index.html\u003c/code>（直接拿去评审）\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003cstrong>UI / UX 设计师\u003c/strong>\u003c/td>\u003ctd>在 Storybook 中审阅 Tokens、AppShell 与组件全状态矩阵；发现不合意的地方直接口头纠错\u003c/td>\u003ctd>纠错沉淀为永久规则，改一次 \u003ccode>tokens.json\u003c/code> 全站自动换肤，不担心 AI 下次重犯\u003c/td>\u003c/tr>\u003ctr>\u003ctd>\u003cstrong>前端开发\u003c/strong>\u003c/td>\u003ctd>复用 \u003ccode>output/\u003c/code> 产出的标准 React + Tailwind 代码，或用 \u003ccode>--bundle\u003c/code> 一键带走模板与依赖\u003c/td>\u003ctd>省去从零写壳层、自绘下拉、焦点环与四态骨架屏的重复劳动\u003c/td>\u003c/tr>\u003c/tbody>\u003c/table>\u003c/div>\n\u003chr />\n\u003ch2 id=\"二-4-条-越用越强-的正循环\">二、4 条“越用越强”的正循环\u003c/h2>\n\u003col>\u003cli>\u003cstrong>产出物物理隔离，安全试错\u003c/strong>：日常生成的新页面一律写入独立交付区 \u003ccode>output/&lt;产品ID&gt;/&lt;页面名&gt;/\u003c/code>，绝不污染官方资产库 \u003ccode>products/&lt;产品ID&gt;/\u003c/code>。\u003c/li>\u003cli>\u003cstrong>满意页面一键转正入库\u003c/strong>：评审通过后，对 Agent 说一句“这页很满意，帮我加入产品模板库”，系统会自动过严格质检并正式沉淀进官方 \u003ccode>templates/\u003c/code> 或 \u003ccode>blocks/\u003c/code>。\u003c/li>\u003cli>\u003cstrong>每次纠错变成永久规矩\u003c/strong>：发现 AI 某个细节不合团队口味（例如金额格式、按钮顺序），直接告诉 Agent“把这条记进产品规则”，后续所有页面自动遵守。\u003c/li>\u003cli>\u003cstrong>4 级可信度 + 一键回退护栏\u003c/strong>：样式来源严格遵循 \u003ccode>人工拍板 (human) &gt; Figma/官方 (official) &gt; 网页实测 (measured) &gt; 预设推断 (inferred)\u003c/code>，绝不静默覆盖人工锁定项；每次入库前自动打本地快照，随时可一键回退。\u003c/li>\u003c/ol>\n\u003chr />\n\u003ch2 id=\"三-内测反馈极简模板-4-个字段\">三、内测反馈极简模板（4 个字段）\u003c/h2>\n\u003cp>内测期间遇到任何问题或想要新能力，复制以下 4 行发到内测群即可：\u003c/p>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-head\">\u003cspan class=\"code-lang\">text\u003c/span>\u003cbutton type=\"button\" class=\"copy-code-btn\" data-copy-code=\"1. 测试 URL + 原始 Prompt：\n2. 使用的工具（Codex / Claude Code / Cursor）+ 大致耗时：\n3. 评分（1~5 分）+ 最明显的 1~3 个视觉/交互问题（附截图）：\n4. 最希望优先补齐的能力：\">复制\u003c/button>\u003c/div>\u003cpre>\u003ccode>1. 测试 URL + 原始 Prompt：\n2. 使用的工具（Codex / Claude Code / Cursor）+ 大致耗时：\n3. 评分（1~5 分）+ 最明显的 1~3 个视觉/交互问题（附截图）：\n4. 最希望优先补齐的能力：\u003c/code>\u003c/pre>\u003c/div>","plainText":"04. 团队协作与越用越强 MDSS 不只是“一次性出图工具”，而是一套能随团队日常使用 越用越懂你们产品 的活体设计资产库。 一、不同角色怎么用 MDSS？ 角色 你只需要做什么 你能直接拿到什么 : : : 产品经理 (PM) 丢一个参考 URL + 一句话描述新页面需求 与原产品风格高度一致、可点击交互的静态原型 preview/index.html （直接拿去评审） UI / UX 设计师 在 Storybook 中审阅 Tokens、AppShell 与组件全状态矩阵；发现不合意的地方直接口头纠错 纠错沉淀为永久规则，改一次 tokens.json 全站自动换肤，不担心 AI 下次重犯 前端开发 复用 output/ 产出的标准 React + Tailwind 代码，或用 bundle 一键带走模板与依赖 省去从零写壳层、自绘下拉、焦点环与四态骨架屏的重复劳动 二、4 条“越用越强”的正循环 1. 产出物物理隔离，安全试错 ：日常生成的新页面一律写入独立交付区 output/\u003c产品ID /\u003c页面名 / ，绝不污染官方资产库 products/\u003c产品ID / 。 2. 满意页面一键转正入库 ：评审通过后，对 Agent 说一句“这页很满意，帮我加入产品模板库”，系统会自动过严格质检并正式沉淀进官方 templates/ 或 blocks/ 。 3. 每次纠错变成永久规矩 ：发现 AI 某个细节不合团队口味（例如金额格式、按钮顺序），直接告诉 Agent“把这条记进产品规则”，后续所有页面自动遵守。 4. 4 级可信度 + 一键回退护栏 ：样式来源严格遵循 人工拍板 (human) Figma/官方 (official) 网页实测 (measured) 预设推断 (inferred) ，绝不静默覆盖人工锁定项；每次入库前自动打本地快照，随时可一键回退。 三、内测反馈极简模板（4 个字段） 内测期间遇到任何问题或想要新能力，复制以下 4 行发到内测群即可： text 1. 测试 URL + 原始 Prompt： 2. 使用的工具（Codex / Claude Code / Cursor）+ 大致耗时： 3. 评分（1~5 分）+ 最明显的 1~3 个视觉/交互问题（附截图）： 4. 最希望优先补齐的能力："},{"slug":"05-quality-and-faq","file":"05-quality-and-faq.md","title":"05. 进阶参考：命令行、MCP 与常见问题","html":"\u003ch1 id=\"05-进阶参考-命令行-mcp-与常见问题\">05. 进阶参考：命令行、MCP 与常见问题\u003c/h1>\n\u003cblockquote>非程序员无需阅读本页——日常只需用自然语言对 Agent 说话即可。本页供前端研发与工程化集成速查。\u003c/blockquote>\n\u003chr />\n\u003ch2 id=\"一-高频-cli-速查-纯原生-node-js\">一、高频 CLI 速查（纯原生 Node.js）\u003c/h2>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-head\">\u003cspan class=\"code-lang\">bash\u003c/span>\u003cbutton type=\"button\" class=\"copy-code-btn\" data-copy-code=\"# 1. 环境一键体检与自动初始化（Node / Chrome / workbench 依赖）\nnode scripts/doctor.js --fix\n\n# 2. 从 URL 建立或增量更新产品档案\nnode scripts/onboard-product.js --id acme --name &quot;Acme&quot; --url &quot;https://example.com&quot;\nnode scripts/onboard-product.js --id acme --update --url &quot;https://example.com&quot; --force-override\n\n# 3. 确定性按需检索（推荐 --dense 紧凑模式，仅 ~1.6KB / 20 行上下文）\nnode scripts/mdss-build.js &quot;财务对账列表页&quot; --product finledger --dense\n\n# 4. 静态严格质检 + 渲染态 6+1 批量多态与动效校验\nnode scripts/verify-page.js output/acme/status/page.tsx --product acme --strict\nnode scripts/verify-render.js products/acme/blocks/app-shell.tsx --product acme --snapshot app-shell --all-states --verify-motion\n\n# 5. 一键编译静态预览 + 桌面/移动端多态自检\nnode scripts/preview-page.js output/acme/status/page.tsx --product acme --build --verify-states\n\n# 6. 启动产品独立 Storybook 展台 / 沉淀官方资产 / 版本回退\nnode scripts/storybook-product.js dev acme\nnode scripts/evolve-pack.js promote-template --product acme --name status --file output/acme/status/page.tsx --desc &quot;状态监控页&quot;\nnode scripts/evolve-pack.js rollback --product acme\">复制\u003c/button>\u003c/div>\u003cpre>\u003ccode># 1. 环境一键体检与自动初始化（Node / Chrome / workbench 依赖）\nnode scripts/doctor.js --fix\n\n# 2. 从 URL 建立或增量更新产品档案\nnode scripts/onboard-product.js --id acme --name &quot;Acme&quot; --url &quot;https://example.com&quot;\nnode scripts/onboard-product.js --id acme --update --url &quot;https://example.com&quot; --force-override\n\n# 3. 确定性按需检索（推荐 --dense 紧凑模式，仅 ~1.6KB / 20 行上下文）\nnode scripts/mdss-build.js &quot;财务对账列表页&quot; --product finledger --dense\n\n# 4. 静态严格质检 + 渲染态 6+1 批量多态与动效校验\nnode scripts/verify-page.js output/acme/status/page.tsx --product acme --strict\nnode scripts/verify-render.js products/acme/blocks/app-shell.tsx --product acme --snapshot app-shell --all-states --verify-motion\n\n# 5. 一键编译静态预览 + 桌面/移动端多态自检\nnode scripts/preview-page.js output/acme/status/page.tsx --product acme --build --verify-states\n\n# 6. 启动产品独立 Storybook 展台 / 沉淀官方资产 / 版本回退\nnode scripts/storybook-product.js dev acme\nnode scripts/evolve-pack.js promote-template --product acme --name status --file output/acme/status/page.tsx --desc &quot;状态监控页&quot;\nnode scripts/evolve-pack.js rollback --product acme\u003c/code>\u003c/pre>\u003c/div>\n\u003chr />\n\u003ch2 id=\"二-标准-mcp-server-接入\">二、标准 MCP Server 接入\u003c/h2>\n\u003cp>在 Cursor / Claude Code / Codex / Antigravity 的 MCP 配置中加入：\u003c/p>\n\u003cdiv class=\"code-block\">\u003cdiv class=\"code-head\">\u003cspan class=\"code-lang\">json\u003c/span>\u003cbutton type=\"button\" class=\"copy-code-btn\" data-copy-code=\"{\n  &quot;mcpServers&quot;: {\n    &quot;mdss-design-engine&quot;: {\n      &quot;command&quot;: &quot;node&quot;,\n      &quot;args&quot;: [&quot;/你的本机路径/MDSS/scripts/mcp-server.js&quot;]\n    }\n  }\n}\">复制\u003c/button>\u003c/div>\u003cpre>\u003ccode>{\n  &quot;mcpServers&quot;: {\n    &quot;mdss-design-engine&quot;: {\n      &quot;command&quot;: &quot;node&quot;,\n      &quot;args&quot;: [&quot;/你的本机路径/MDSS/scripts/mcp-server.js&quot;]\n    }\n  }\n}\u003c/code>\u003c/pre>\u003c/div>\n\u003cp>即刻暴露 \u003ccode>mdss_list_products\u003c/code>、\u003ccode>mdss_plan_page\u003c/code>、\u003ccode>mdss_verify_page\u003c/code>、\u003ccode>mdss_evolve_rule\u003c/code>、\u003ccode>mdss_scan_repo\u003c/code> 5 个标准工具。\u003c/p>\n\u003chr />\n\u003ch2 id=\"三-高频问答-faq\">三、高频问答（FAQ）\u003c/h2>\n\u003cp>\u003cstrong>Q1：源站是英文的，但我用中文提问，为什么生成了英文页面？\u003c/strong> 这是刻意设计：为避免顶栏英文 + 正文中文的割裂感，MDSS 默认跟随产品档案 \u003ccode>manifest.defaultLocale\u003c/code>（源站语言）。如果你想出中文版，直接在 Prompt 里说“做成中文版”即可（质检时传 \u003ccode>--locale zh-CN\u003c/code> 豁免）。\u003c/p>\n\u003cp>\u003cstrong>Q2：为什么首次建档需要 10~15 分钟，而后续生页只要几分钟？\u003c/strong> 首次建档需要用真实浏览器抓取源站 Tokens、SVG 图标、多层边框、Hover 与动效并完成三联图自动修复闭环（一次性投入）；建档完成后，后续生页按需加载 ~1.6KB 上下文并直接 \u003ccode>import\u003c/code> 复用数千行 Blocks，速度与 Token 成本都会大幅下降。\u003c/p>\n\u003cp>\u003cstrong>Q3：源站需要登录或有验证码怎么办？\u003c/strong> 当前版本遇到登录墙会自动降级为预设起步，并在 \u003ccode>OPEN-QUESTIONS.md\u003c/code> 中标注待补项；导入本地浏览器 Cookie 抓取已在近期 Roadmap 中。\u003c/p>\n\u003cp>\u003cstrong>Q4：源站使用了商业付费字体怎么处理？\u003c/strong> MDSS 绝不盗拷商业字体二进制；本地预览默认使用带 \u003ccode>size-adjust\u003c/code> 度量校准的开源回退字体栈。若团队已购买字体授权，将 \u003ccode>.woff2\u003c/code> 放入 \u003ccode>products/&lt;id&gt;/source/fonts/\u003c/code> 重新编译即可无缝生效。\u003c/p>","plainText":"05. 进阶参考：命令行、MCP 与常见问题 非程序员无需阅读本页——日常只需用自然语言对 Agent 说话即可。本页供前端研发与工程化集成速查。 一、高频 CLI 速查（纯原生 Node.js） bash 1. 环境一键体检与自动初始化（Node / Chrome / workbench 依赖） node scripts/doctor.js fix 2. 从 URL 建立或增量更新产品档案 node scripts/onboard product.js id acme name \"Acme\" url \"https://example.com\" node scripts/onboard product.js id acme update url \"https://example.com\" force override 3. 确定性按需检索（推荐 dense 紧凑模式，仅 ~1.6KB / 20 行上下文） node scripts/mdss build.js \"财务对账列表页\" product finledger dense 4. 静态严格质检 + 渲染态 6+1 批量多态与动效校验 node scripts/verify page.js output/acme/status/page.tsx product acme strict node scripts/verify render.js products/acme/blocks/app shell.tsx product acme snapshot app shell all states verify motion 5. 一键编译静态预览 + 桌面/移动端多态自检 node scripts/preview page.js output/acme/status/page.tsx product acme build verify states 6. 启动产品独立 Storybook 展台 / 沉淀官方资产 / 版本回退 node scripts/storybook product.js dev acme node scripts/evolve pack.js promote template product acme name status file output/acme/status/page.tsx desc \"状态监控页\" node scripts/evolve pack.js rollback product acme 二、标准 MCP Server 接入 在 Cursor / Claude Code / Codex / Antigravity 的 MCP 配置中加入： json { \"mcpServers\": { \"mdss design engine\": { \"command\": \"node\", \"args\": [\"/你的本机路径/MDSS/scripts/mcp server.js\"] } } } 即刻暴露 mdss_list_products 、 mdss_plan_page 、 mdss_verify_page 、 mdss_evolve_rule 、 mdss_scan_repo 5 个标准工具。 三、高频问答（FAQ） Q1：源站是英文的，但我用中文提问，为什么生成了英文页面？ 这是刻意设计：为避免顶栏英文 + 正文中文的割裂感，MDSS 默认跟随产品档案 manifest.defaultLocale （源站语言）。如果你想出中文版，直接在 Prompt 里说“做成中文版”即可（质检时传 locale zh CN 豁免）。 Q2：为什么首次建档需要 10~15 分钟，而后续生页只要几分钟？ 首次建档需要用真实浏览器抓取源站 Tokens、SVG 图标、多层边框、Hover 与动效并完成三联图自动修复闭环（一次性投入）；建档完成后，后续生页按需加载 ~1.6KB 上下文并直接 import 复用数千行 Blocks，速度与 Token 成本都会大幅下降。 Q3：源站需要登录或有验证码怎么办？ 当前版本遇到登录墙会自动降级为预设起步，并在 OPEN QUESTIONS.md 中标注待补项；导入本地浏览器 Cookie 抓取已在近期 Roadmap 中。 Q4：源站使用了商业付费字体怎么处理？ MDSS 绝不盗拷商业字体二进制；本地预览默认使用带 size adjust 度量校准的开源回退字体栈。若团队已购买字体授权，将 .woff2 放入 products/\u003cid /source/fonts/ 重新编译即可无缝生效。"}];
+    const REPO_URL = "https://github.com/poorfish/MDSS.git";
 
-    let currentSlug = (location.hash.replace(/^#doc\//, '') || (DOCS[0] && DOCS[0].slug) || '');
-    if (!DOCS.some(d => d.slug === currentSlug) && DOCS.length > 0) {
-      currentSlug = DOCS[0].slug;
+    const state = { view: "home", slug: DOCS[0] ? DOCS[0].slug : "", mode: "first" };
+    const landingView = document.getElementById("landingView");
+    const docsView = document.getElementById("docsView");
+    const docNavList = document.getElementById("docNavList");
+    const docContent = document.getElementById("docContent");
+    const docPager = document.getElementById("docPager");
+    const docSearch = document.getElementById("docSearch");
+
+    function copyText(text, btn, idleLabel) {
+      const done = () => {
+        btn.textContent = "已复制";
+        setTimeout(() => { btn.textContent = idleLabel; }, 1500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(done);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch {}
+        document.body.removeChild(ta);
+        done();
+      }
     }
 
-    function renderNav(filterText = '') {
-      const kw = filterText.trim().toLowerCase();
-      navEl.innerHTML = '';
-      DOCS.forEach(doc => {
-        if (kw && !doc.title.toLowerCase().includes(kw) && !doc.searchText.toLowerCase().includes(kw)) {
-          return;
-        }
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'nav-item' + (doc.slug === currentSlug ? ' active' : '');
-        btn.textContent = doc.title;
-        btn.onclick = () => selectDoc(doc.slug);
-        navEl.appendChild(btn);
+    // Theme toggle (Sun / Moon SVG icon button)
+    const SUN_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
+    const MOON_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+    const themeToggle = document.getElementById("themeToggle");
+    function applyTheme(dark) {
+      document.documentElement.classList.toggle("dark", dark);
+      themeToggle.innerHTML = dark ? SUN_ICON : MOON_ICON;
+      themeToggle.setAttribute("aria-label", dark ? "切换到浅色主题" : "切换到暗色主题");
+      themeToggle.setAttribute("title", dark ? "切换到浅色主题" : "切换到暗色主题");
+      try { localStorage.setItem("mdss-docs-theme", dark ? "dark" : "light"); } catch {}
+    }
+    let initDark = true;
+    try { if (localStorage.getItem("mdss-docs-theme") === "light") initDark = false; } catch {}
+    applyTheme(initDark);
+    themeToggle.addEventListener("click", () => applyTheme(!document.documentElement.classList.contains("dark")));
+
+    // Prompt Wizard
+    const wizUrl = document.getElementById("wizUrl");
+    const wizProduct = document.getElementById("wizProduct");
+    const wizPage = document.getElementById("wizPage");
+    const urlFieldWrap = document.getElementById("urlFieldWrap");
+    const productFieldWrap = document.getElementById("productFieldWrap");
+    const pageFieldWrap = document.getElementById("pageFieldWrap");
+    const promptPreview = document.getElementById("promptPreview");
+
+    function updatePrompt() {
+      const url = (wizUrl.value || "https://example.com").trim();
+      const prod = (wizProduct.value || "cloudflare-plans").trim();
+      const page = (wizPage.value || "服务状态监控页").trim();
+      urlFieldWrap.classList.toggle("hidden", state.mode === "existing");
+      productFieldWrap.classList.toggle("hidden", state.mode !== "existing");
+      pageFieldWrap.classList.toggle("hidden", state.mode === "onboard");
+
+      let text = "";
+      if (state.mode === "first") {
+        text = "先帮我把 " + REPO_URL + " 拉到本地并初始化好环境（若已存在则更新到最新），然后基于 MDSS 参考 " + url + " 建好产品档案并生成一个「" + page + "」，完成后直接给我可点击预览。";
+      } else if (state.mode === "zero-to-one") {
+        text = "参考 " + url + "，帮我建好产品档案并生成一个「" + page + "」";
+      } else if (state.mode === "onboard") {
+        text = "帮我根据 " + url + " 建立产品档案";
+      } else {
+        text = "基于 " + prod + " 档案，帮我生成一个「" + page + "」";
+      }
+      promptPreview.textContent = text;
+    }
+
+    document.querySelectorAll(".wizard-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".wizard-tab").forEach((t) => t.classList.remove("active"));
+        tab.classList.add("active");
+        state.mode = tab.dataset.mode;
+        updatePrompt();
+      });
+    });
+    [wizUrl, wizProduct, wizPage].forEach((el) => el.addEventListener("input", updatePrompt));
+    document.getElementById("copyPromptBtn").addEventListener("click", (e) => {
+      copyText(promptPreview.textContent, e.currentTarget, "复制 Prompt");
+    });
+    document.getElementById("copyFeedbackBtn").addEventListener("click", (e) => {
+      const tpl = "1. 测试 URL + 原始 Prompt：\n2. 使用的 AI 工具（Codex / Claude Code / Cursor）+ 大致耗时：\n3. 评分（1~5 分）+ 最明显的 1~3 个视觉/交互问题（附截图）：\n4. 最希望优先补齐的能力：";
+      copyText(tpl, e.currentTarget, "复制内测反馈模板");
+    });
+    document.getElementById("jumpWizardBtn").addEventListener("click", () => {
+      document.getElementById("promptWizard").scrollIntoView({ behavior: "smooth" });
+    });
+
+    // Lightbox for Benchmark Screenshots
+    const lightbox = document.getElementById("lightbox");
+    const lightboxImg = document.getElementById("lightboxImg");
+    const lightboxTitle = document.getElementById("lightboxTitle");
+    function closeLightbox() { lightbox.classList.add("hidden"); }
+    document.querySelectorAll("[data-zoom-src]").forEach((wrap) => {
+      const open = () => {
+        lightboxImg.src = wrap.dataset.zoomSrc;
+        lightboxImg.alt = wrap.dataset.zoomTitle || "";
+        lightboxTitle.textContent = wrap.dataset.zoomTitle || "实测完整截图";
+        lightbox.classList.remove("hidden");
+      };
+      wrap.addEventListener("click", open);
+      wrap.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+    });
+    document.getElementById("lightboxClose").addEventListener("click", closeLightbox);
+    lightbox.addEventListener("click", (e) => { if (e.target === lightbox) closeLightbox(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !lightbox.classList.contains("hidden")) closeLightbox(); });
+    updatePrompt();
+
+    // Navigation & Docs Rendering
+    function renderDocNav(filter = "") {
+      const q = filter.trim().toLowerCase();
+      docNavList.innerHTML = "";
+      const homeBtn = document.createElement("button");
+      homeBtn.type = "button";
+      homeBtn.className = "doc-nav-item";
+      homeBtn.textContent = "← 返回产品首页";
+      homeBtn.addEventListener("click", () => openHome());
+      docNavList.appendChild(homeBtn);
+
+      DOCS.filter((d) => !q || d.title.toLowerCase().includes(q) || d.plainText.toLowerCase().includes(q)).forEach((d) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "doc-nav-item" + (state.view === "docs" && state.slug === d.slug ? " active" : "");
+        b.textContent = d.title;
+        b.addEventListener("click", () => openDoc(d.slug));
+        docNavList.appendChild(b);
       });
     }
 
-    function selectDoc(slug) {
-      const idx = DOCS.findIndex(d => d.slug === slug);
-      if (idx === -1) return;
-      currentSlug = slug;
-      history.replaceState(null, '', '#doc/' + slug);
-      const doc = DOCS[idx];
+    function updateTopNavActive() {
+      document.querySelectorAll(".nav-btn").forEach((b) => {
+        const isHome = b.dataset.view === "home" && state.view === "home";
+        const isDoc = b.dataset.doc && state.view === "docs" && b.dataset.doc === state.slug;
+        b.classList.toggle("active", Boolean(isHome || isDoc));
+      });
+    }
+
+    function openHome() {
+      state.view = "home";
+      landingView.classList.remove("hidden");
+      docsView.classList.add("hidden");
+      updateTopNavActive();
+      if (location.hash) history.replaceState(null, "", "#");
+      window.scrollTo({ top: 0 });
+    }
+
+    function openDoc(slug) {
+      const idx = DOCS.findIndex((d) => d.slug === slug);
+      const doc = idx >= 0 ? DOCS[idx] : DOCS[0];
+      if (!doc) return;
+      state.view = "docs";
+      state.slug = doc.slug;
+      landingView.classList.add("hidden");
+      docsView.classList.remove("hidden");
+      docContent.innerHTML = doc.html;
+      docContent.querySelectorAll("[data-doc-link]").forEach((a) => {
+        a.addEventListener("click", (e) => { e.preventDefault(); openDoc(a.dataset.docLink); });
+      });
+      docContent.querySelectorAll(".copy-code-btn").forEach((btn) => {
+        btn.addEventListener("click", () => copyText(btn.dataset.copyCode, btn, "复制"));
+      });
       const prev = idx > 0 ? DOCS[idx - 1] : null;
-      const next = idx < DOCS.length - 1 ? DOCS[idx + 1] : null;
-      contentEl.innerHTML = doc.html +
-        '<div class="pager">' +
-        '<button type="button" id="prevBtn"' + (prev ? '' : ' disabled') + '>' + (prev ? '← ' + prev.title : '已是第一篇') + '</button>' +
-        '<button type="button" id="nextBtn"' + (next ? '' : ' disabled') + '>' + (next ? next.title + ' →' : '已是最后一篇') + '</button>' +
-        '</div>';
-      const prevBtn = document.getElementById('prevBtn');
-      const nextBtn = document.getElementById('nextBtn');
-      if (prev && prevBtn) prevBtn.onclick = () => selectDoc(prev.slug);
-      if (next && nextBtn) nextBtn.onclick = () => selectDoc(next.slug);
-      contentEl.querySelectorAll('[data-doc-link]').forEach(a => {
-        a.addEventListener('click', (e) => {
-          e.preventDefault();
-          selectDoc(a.getAttribute('data-doc-link'));
-        });
-      });
-      renderNav(searchEl.value);
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      const next = idx >= 0 && idx < DOCS.length - 1 ? DOCS[idx + 1] : null;
+      docPager.innerHTML = "";
+      const prevBtn = document.createElement("button");
+      prevBtn.type = "button";
+      prevBtn.className = "btn-secondary";
+      prevBtn.textContent = prev ? "← " + prev.title : "← 返回首页";
+      prevBtn.addEventListener("click", () => (prev ? openDoc(prev.slug) : openHome()));
+      docPager.appendChild(prevBtn);
+      if (next) {
+        const nextBtn = document.createElement("button");
+        nextBtn.type = "button";
+        nextBtn.className = "btn-secondary";
+        nextBtn.textContent = next.title + " →";
+        nextBtn.addEventListener("click", () => openDoc(next.slug));
+        docPager.appendChild(nextBtn);
+      }
+      renderDocNav(docSearch.value);
+      updateTopNavActive();
+      history.replaceState(null, "", "#doc/" + doc.slug);
+      window.scrollTo({ top: 0 });
     }
 
-    searchEl.addEventListener('input', () => renderNav(searchEl.value));
-    themeBtn.addEventListener('click', () => {
-      const isDark = document.documentElement.classList.toggle('dark');
-      themeBtn.textContent = isDark ? '浅色' : '深色';
-    });
-    window.addEventListener('hashchange', () => {
-      const slug = location.hash.replace(/^#doc\//, '');
-      if (DOCS.some(d => d.slug === slug)) selectDoc(slug);
-    });
+    document.getElementById("brandHome").addEventListener("click", openHome);
+    document.querySelectorAll("[data-view='home']").forEach((b) => b.addEventListener("click", openHome));
+    document.querySelectorAll("[data-doc]").forEach((b) => b.addEventListener("click", () => openDoc(b.dataset.doc)));
+    docSearch.addEventListener("input", () => renderDocNav(docSearch.value));
 
-    selectDoc(currentSlug);
+    if (location.hash && location.hash.startsWith("#doc/")) {
+      openDoc(location.hash.slice(5));
+    } else {
+      renderDocNav();
+      updateTopNavActive();
+    }
   </script>
 </body>
 </html>

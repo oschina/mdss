@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" fill="none" role="img" aria-label="MDSS — Stop prompting pixels. Ship on-brand UI with AI.">
+  <defs>
+    <pattern id="mdss-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#E4E4E7" stroke-width="0.75" stroke-opacity="0.7"/>
+    </pattern>
+  </defs>
+
+  <!-- Canvas -->
+  <rect x="1" y="1" width="1198" height="298" rx="20" fill="#FAFAFA" stroke="#E4E4E7" stroke-width="1.5"/>
+  <rect x="2" y="2" width="1196" height="296" rx="19" fill="url(#mdss-grid)"/>
+
+  <!-- Subtle Right Architectural Stack Illustration (4 Layers: Tokens / Components / Blocks / Pages) -->
+  <g transform="translate(830, 56)">
+    <!-- Layer 4: Pages -->
+    <rect x="0" y="0" width="300" height="44" rx="10" fill="#FFFFFF" stroke="#18181B" stroke-width="1.5"/>
+    <rect x="14" y="14" width="16" height="16" rx="4" fill="#2563EB"/>
+    <text x="42" y="27" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif" font-size="14" font-weight="600" fill="#18181B">Pages</text>
+    <text x="286" y="26" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#71717A">0 P0 · Ready to ship</text>
+
+    <!-- Layer 3: Blocks -->
+    <rect x="12" y="54" width="288" height="40" rx="10" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1.2"/>
+    <rect x="26" y="67" width="14" height="14" rx="3.5" fill="#18181B"/>
+    <text x="52" y="79" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif" font-size="13.5" font-weight="600" fill="#27272A">Blocks</text>
+    <text x="286" y="78" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#71717A">AppShell · Sections</text>
+
+    <!-- Layer 2: Components -->
+    <rect x="24" y="104" width="276" height="40" rx="10" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1.2"/>
+    <rect x="38" y="117" width="14" height="14" rx="3.5" fill="#52525B"/>
+    <text x="64" y="129" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif" font-size="13.5" font-weight="600" fill="#27272A">Components</text>
+    <text x="286" y="128" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#71717A">Radix · Motion · Icons</text>
+
+    <!-- Layer 1: Tokens -->
+    <rect x="36" y="154" width="264" height="38" rx="10" fill="#F4F4F5" stroke="#E4E4E7" stroke-width="1.2"/>
+    <rect x="50" y="166" width="14" height="14" rx="3.5" fill="#A1A1AA"/>
+    <text x="76" y="178" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif" font-size="13.5" font-weight="600" fill="#3F3F46">Tokens</text>
+    <text x="286" y="177" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#71717A">Color · Type · Spacing</text>
+  </g>
+
+  <!-- Left Brand Mark & Title -->
+  <g transform="translate(64, 62)">
+    <!-- Prism Mark -->
+    <rect x="0" y="0" width="52" height="52" rx="12" fill="#18181B"/>
+    <rect x="11" y="33" width="13" height="8" rx="2.5" fill="#FFFFFF" fill-opacity="0.32"/>
+    <rect x="27" y="33" width="14" height="8" rx="2.5" fill="#FFFFFF" fill-opacity="0.52"/>
+    <rect x="11" y="22" width="13" height="8" rx="2.5" fill="#FFFFFF" fill-opacity="0.72"/>
+    <rect x="27" y="22" width="14" height="8" rx="2.5" fill="#FFFFFF" fill-opacity="0.92"/>
+    <rect x="11" y="11" width="19" height="8" rx="2.5" fill="#FFFFFF"/>
+    <rect x="33" y="11" width="8" height="8" rx="2.5" fill="#2563EB"/>
+
+    <!-- Wordmark + Badge -->
+    <text x="68" y="38" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif" font-size="36" font-weight="700" letter-spacing="-0.03em" fill="#09090B">MDSS</text>
+    <rect x="184" y="14" width="116" height="24" rx="12" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+    <text x="242" y="30" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600" fill="#1D4ED8">FOR AI AGENTS</text>
+
+    <!-- English Slogan -->
+    <text x="0" y="98" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif" font-size="24" font-weight="600" letter-spacing="-0.02em" fill="#18181B">Stop prompting pixels. Ship on-brand UI with AI.</text>
+
+    <!-- Subtitle -->
+    <text x="0" y="132" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Inter', sans-serif" font-size="15" fill="#52525B">面向 AI Agent 的产品设计系统引擎 · 一个 URL 实测建档 · 6 维视觉审计自动闭环</text>
+
+    <!-- Feature Pills -->
+    <g transform="translate(0, 154)">
+      <rect x="0" y="0" width="132" height="28" rx="14" fill="#FFFFFF" stroke="#E4E4E7" stroke-width="1"/>
+      <text x="66" y="18" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="12" font-weight="500" fill="#27272A">零命令行一句话上手</text>
+
+      <rect x="142" y="0" width="152" height="28" rx="14" fill="#FFFFFF" stroke="#E4E4E7" stroke-width="1"/>
+      <text x="218" y="18" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="12" font-weight="500" fill="#27272A">4 层积木复用 · 省 Token</text>
+
+      <rect x="304" y="0" width="176" height="28" rx="14" fill="#FFFFFF" stroke="#E4E4E7" stroke-width="1"/>
+      <text x="392" y="18" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="12" font-weight="500" fill="#27272A">Codex · Claude Code · Cursor</text>
+    </g>
+  </g>
+</svg>

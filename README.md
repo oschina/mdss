@@ -1,106 +1,70 @@
-# MDSS — MoArk Design System and Skills for AI Agents & Teams
+<p align="center">
+  <img src="./assets/brand/mdss-banner.svg" alt="MDSS — Stop prompting pixels. Ship on-brand UI with AI." width="100%" />
+</p>
 
-> **正式全称**：**MoArk Design System and Skills for AI Agents & Teams**  
-> **核心定位**：面向 **产品经理、UI/UX 设计师、业务运营、前端开发与 AI Coding Agent** 的多产品 B 端页面生成与设计治理体系。
+<p align="center">
+  <strong>Stop prompting pixels. Ship on-brand UI with AI.</strong><br />
+  面向 AI Agent 的产品设计系统引擎 · 零命令行一句话上手 · 4 层积木复用
+</p>
 
-MDSS 现已从单一产品规范库演进为 **「产品无关通用底座 (`core/`) + 可插拔产品档案包 (`products/<id>/`)」** 架构：
-- **通用底座 (`core/`)**：沉淀所有 B 端后台、SaaS 与 AI 工具共通的排版手艺、四层样式契约、5 套常见页面骨架、3 套视觉预设、6 张按需加载做页诀窍卡与 4 套核心工作流技能；
-- **产品档案包 (`products/<id>/`)**：每个产品独立建档（含 MoArk 0 号样板与 `finledger`、`linear-ops` 等非 MoArk 实战样板），支持**只丢一个线上网址或零散资料 5 分钟建档**、**4 级可信度增量补料不丢人工配置**，并在日常使用中**越用越成熟**。
+<p align="center">
+  <a href="./docs/index.html">🌐 打开产品官网与交互文档站</a> ·
+  <a href="./docs/01-overview.md">⚡ 3 分钟零命令行上手</a> ·
+  <a href="./docs/02-design-standards.md">⚖️ 核心对比优势</a> ·
+  <a href="./ROADMAP.md">🗺️ 产品路线图</a>
+</p>
 
 ---
 
-## 一句话上手（面向 Codex / Claude Code / Cursor 等 AI Agent）
+## MDSS 是什么？
 
-在 `MDSS/` 目录下直接对 AI Agent 说大白话即可，**无需手敲脚本命令、无需指定产品 ID、无需在 Prompt 里罗列技术细节**——系统默认自动完成建档、渲染态校验（6 维节点审计 + 三联对比图 Auto-Repair Loop）与可点击预览生成：
+**MDSS 是一套面向 AI Agent 的产品设计系统引擎**——把产品的设计语言、业务积木与验收标准沉淀为 AI 读得懂、用得上的产品档案与自动质检闭环，让任何人用任意 AI Agent（Codex / Claude Code / Cursor），都能直接产出与原产品高度同源的新页面。
 
-| 场景 | 直接复制的最简 Prompt |
+> 一句话大白话：**传统设计系统是写给人查的规范书，MDSS 是写给 AI 照着做的“设计大脑 + 视觉质检员”。**
+
+---
+
+## 30 秒零命令行上手（非程序员友好）
+
+无需敲终端命令、无需指定产品 ID、无需在 Prompt 里罗列技术细节。打开 **Codex / Claude Code / Cursor**，直接复制一句话发送即可：
+
+| 场景 | 直接复制发送给 Agent |
 | :--- | :--- |
+| **首次体验（零命令行全包）** | `先帮我把 https://github.com/poorfish/MDSS.git 拉到本地并初始化好环境，然后参考 https://example.com 建好产品档案并生成一个「服务状态监控页」，完成后给我可点击预览。` |
+| **从 0 到 1（已有仓库）** | `参考 https://example.com，帮我建好产品档案并生成一个「服务状态监控页」` |
 | **只从 URL 建档** | `帮我根据 https://example.com 建立产品档案` |
-| **基于已有档案生成新页面** | `基于 cloudflare-plans 档案，帮我生成一个 Edge AI 服务状态监控页` |
-| **从 0 到 1（建档 + 生成新页面一条搞定）** | `参考 https://example.com，帮我建好产品档案并生成一个 Edge AI 服务状态监控页` |
-
-*(建档完成后，Agent 会自动告知生成的产品 ID、Storybook 预览命令以及新页面的静态预览路径 `preview/index.html`。)*
+| **基于已有档案生成新页** | `基于 <产品ID> 档案，帮我生成一个「账单与发票管理页」` |
+| **不知道怎么开始？** | 直接说：`我想试用 MDSS`，Agent 会自动进入 3 步交互向导带你上手。 |
 
 ---
 
-## 核心架构与工作闭环
+## 5 大核心特点
 
-```text
-1. 两阶段建档 (onboard-product.js + AI 阶段2) --> 阶段1浏览器实测 Tokens/Logo/AppShell/页面区块 -> 阶段2 AI 抽象源站专属 Blocks/Templates
-2. 编译与检索 (compile-pack / mdss-build.js) --> 唯一源头编译 CSS + 智能匹配模板或通用骨架
-3. 打包与落地 (mdss-build.js --bundle / scan-repo.js) --> 新项目一键打包带走 / 老项目扫描复用宿主
-4. 自动质检与沉淀 (verify-page.js / evolve-pack.js) --> 红黄牌拦截自修 + 纠错记规矩 + 定期体检
-```
-
-### 资产规模（全量通过 477 项自动化测试与全仓质检）
-- **通用底座 (`core/`)**：3 套标准 Schema、1 套默认兜底基线、3 套 B 端视觉预设、5 套 B 端页面骨架规范、6 张按需做页诀窍卡、4 套核心 Skills；
-- **参考组件与区块 (`03-components` / `04-blocks` / `workbench`)**：**41 个** 100% 语义化原子组件 + **23 个**可配置/可换肤业务区块（含响应式 `NavShell` 与泛型主从表 `GenericExpandableTable`）+ **5 套**单源生产级模板（`06-templates/`）；
-- **产品档案包 (`products/`)**：内置 `moark`（0 号样板）、`finledger`（企业财务对账）、`linear-ops`（研发协同工作台），随时可扩展至任意新产品。
+1. **丢一个网址就能建档**：无需先凑齐 Figma 或设计文档，系统在真实浏览器中自动测量源站配色、字体、间距、SVG 图标、双层外框、Hover 反馈与切换动效。
+2. **4 层资产架构，全站高度同源**：按 **`Tokens → Components → Blocks → Pages`** 分层沉淀；后续每做一个新页面，自动复用同一套顶栏壳层、自绘交互组件与源站默认语言，绝不“做一页像一个产品”。
+3. **一次建档，越用越省（实测省 Token 与时间）**：
+   - **上下文按需加载**：全库规范约 **435 KB（~12.4 万 Tokens）**，通过确定性检索每次生页仅注入 **20 行精准上下文（~1.6 KB / ~480 Tokens）**，输入体积压缩超过 **95%**；
+   - **积木直接 `import` 复用**：像含多列菜单与动效的 `ProductAppShell` 单个 Block 就有 **~69 KB（~2,000 行）**，后续生页直接一行 `import` 复用，无需 AI 每次从零重写，省掉海量输出 Token 与返工时间。
+4. **自动视觉闭环，不靠人肉挑刺**：内置“静态红黄牌 + 6 维全量节点审计 + 前景分区热力 + 三联对比图自动修复循环”，漏项、色差、字号、贴边与动效由系统自己修齐后再交付。
+5. **不绑平台，越用越懂你们的产品**：纯本地开放文件库，适配任意主流 Coding Agent；每次纠错沉淀成长期规则，满意页面一键入库成为官方模板，资产 100% 归团队所有。
 
 ---
 
-## 常用命令行工具箱（零第三方依赖 · 纯原生 Node.js）
+## 为什么选 MDSS？（精炼对比）
 
-```bash
-# 1. 查看所有已建档产品 / 为新产品建档（支持单网址实测或预设起步）
-node scripts/mdss-build.js --list-products
-node scripts/onboard-product.js --id acme --name "Acme 后台" --url "https://example.com"
-
-# 2. 补交新资料或改版（4 级可信度合并，绝不偷偷覆盖人工拍板项）
-node scripts/onboard-product.js --id acme --update --primary "#059669"
-
-# 3. 检索匹配模板或通用 B 端动态骨架（紧凑模式推荐喂给 AI）
-node scripts/mdss-build.js "财务对账审批列表页" --product finledger --dense
-
-# 4. 模板 + 递归依赖组件 + 产品配色一键打包带走
-node scripts/mdss-build.js template billing-invoices --scaffold ../my-app/src/demo --bundle --product finledger
-
-# 5. 页面级自动质检（拦截多主按钮、AI 廉价渐变、Emoji 图标、假文案、幽灵变量）
-node scripts/verify-page.js src/pages/MyPage.tsx --product finledger
-
-# 6. 纠错变规矩 / 收藏好积木 / 全库体检
-node scripts/evolve-pack.js add-rule --product finledger --title "规则名" --rule "具体规矩" --reason "原因"
-node scripts/evolve-pack.js audit --all
-
-# 7. 存量老项目扫描（识别 React/Vue/AntD/Element 与既有组件，生成 .design-pack/）
-node scripts/scan-repo.js --repo ../existing-app --emit-pack
-
-# 8. 给任意工程一键挂载现代 AI 规则文件（AGENTS.md / .cursor/rules/mdss.mdc / SKILL.md）
-node scripts/init-agent.js --agent modern --product moark --target ../your-app
-```
+| 对比对象 | 核心定位 / 常见痛点 | **MDSS 的优势** |
+| :--- | :--- | :--- |
+| **直接裸用 AI Agent** | 靠猜与堆长 Prompt，风格飘忽、AI 廉价感重；每页重画顶栏与组件，反复返工极耗 Token | **实测驱动 + 4 层积木复用**：按需加载 ~1.6KB 上下文、直接复用 Blocks，越用越省、越用越稳 |
+| **Open Design** | 开源本地多媒介 AI 设计画布（网页/PPT/图片），主打内置名厂风格包做创意原型 | **忠实复刻自有产品基因**：不套外部名厂皮肤，从你自己的产品 URL 实测提取 4 层资产并做 6 维视觉回归 |
+| **传统组件库 / Figma** | 规范写给人看，AI 读不懂也不会照做，落地仍强依赖人工写代码与走查 | **原生为 AI 可执行设计**：非程序员零命令行即可产出可点击预览与标准工程代码 |
+| **平台绑定型原型工具（v0 / Bolt / Google Stitch）** | 偏通用模板风，难贴合自家产品细节；即便部分开源（如 Google Stitch）也强绑定平台账号与云端 API，难沉淀私有化多页一致性 | **纯本地开放资产，零平台绑定**：无账号与 API 绑定，纯文件库适配任意 Agent，代码与设计资产 100% 归团队私有 |
 
 ---
 
-## 标准 MCP Server 一键接入
+## 产品路线图速览
 
-在 Cursor / Claude Code / Antigravity / Windsurf 的 MCP 配置中加入：
+- **✅ 已就绪（内测可用）**：URL 一键建档、4 层资产体系（`Tokens → Components → Blocks → Pages`）、6 维节点审计 + 三联图自动修复、双层框/真实 Hover/零依赖动效原语、自绘 `@radix-ui/react-select` 与分层 Focus、默认语言跟随源站、`--all-states` 批量提速、`--verify-states` 一键多态自检、零命令行环境自愈（`doctor.js --fix`）。
+- **🚧 近期规划（Next）**：登录态 Cookie / 鉴权后台抓取、多技术栈输出适配器（Vue 3 / Ant Design / 纯 HTML）、Figma 设计稿直连补料增强、暗色主题全自动视觉回归、内测反馈一键上报。
+- **🔭 远期愿景（Later）**：跨团队设计资产市场、组件级在线微调工作台、CI/CD 生产页面视觉回归门禁。
 
-```json
-{
-  "mcpServers": {
-    "mdss-design-engine": {
-      "command": "node",
-      "args": ["/你的本机路径/MDSS/scripts/mcp-server.js"]
-    }
-  }
-}
-```
-
-即刻为 AI 提供 `mdss_list_products`、`mdss_plan_page`、`mdss_verify_page`、`mdss_evolve_rule`、`mdss_scan_repo` 5 个内置工具。
-
----
-
-## 文档中心与 Storybook 可视化工作台
-
-- **通用多角色文档中心**：详见 [docs/README.md](./docs/README.md)（5 篇面向产品经理、设计师、运营与开发的纯通用精简指南，同步编译为静态网页 `docs/index.html`）；
-- **MoArk 0 号产品专属文档**：详见 [products/moark/docs/moark-playbook.md](./products/moark/docs/moark-playbook.md) 与 [products/moark/docs/templates-gallery.md](./products/moark/docs/templates-gallery.md)；
-- **静态文档站与产品独立 Storybook 展台**：
-  ```bash
-  node scripts/build-docs-site.js                # 重新编译 docs/index.html 静态文档站
-  node scripts/storybook-product.js dev moark    # 启动指定产品专属 Storybook 展台
-  ```
-- **全仓一键回归验收**：
-  ```bash
-  python3 scripts/validate-mdss.py
-  node scripts/test-build.js && node scripts/test-init-agent.js && node scripts/test-phase1.js && node scripts/test-phase2.js && node scripts/test-phase3.js
-  ```
+完整路线图见 [ROADMAP.md](./ROADMAP.md)，精简文档见 [docs/README.md](./docs/README.md)（静态官网网页版：`docs/index.html`）。

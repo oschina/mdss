@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40" fill="none" role="img" aria-label="MDSS Logo">
+  <!-- MDSS Prism Blocks: Tokens -> Components -> Blocks -> Pages -->
+  <rect x="3" y="3" width="34" height="34" rx="9" fill="#18181B"/>
+  <!-- Base Layer: Tokens -->
+  <rect x="9" y="25" width="10" height="6" rx="2" fill="#FFFFFF" fill-opacity="0.32"/>
+  <rect x="21" y="25" width="10" height="6" rx="2" fill="#FFFFFF" fill-opacity="0.52"/>
+  <!-- Mid Layer: Components & Blocks -->
+  <rect x="9" y="17" width="10" height="6" rx="2" fill="#FFFFFF" fill-opacity="0.72"/>
+  <rect x="21" y="17" width="10" height="6" rx="2" fill="#FFFFFF" fill-opacity="0.92"/>
+  <!-- Top Layer: Pages (Brand Accent Prism) -->
+  <rect x="9" y="9" width="14" height="6" rx="2" fill="#FFFFFF"/>
+  <rect x="25" y="9" width="6" height="6" rx="2" fill="#2563EB"/>
+</svg>
