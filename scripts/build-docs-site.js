@@ -1273,8 +1273,8 @@ function buildHtml(docs) {
                 <div class="bench-stat-sub">无资产沉淀，需重头再来</div>
               </div>
             </div>
-            <div class="bench-shot-wrap" data-zoom-src="./assets/case-bare-codex.jpg" data-zoom-title="对照组：在 Codex 中直接复刻风格（完整截图）" role="button" tabindex="0">
-              <img src="./assets/case-bare-codex.jpg" alt="裸用 Codex 直接复刻风格的 Edge AI 服务状态监控页截图" loading="lazy" />
+            <div class="bench-shot-wrap" data-zoom-src="./assets/case-bare-codex.png" data-zoom-title="对照组：在 Codex 中直接复刻风格（完整原图）" role="button" tabindex="0">
+              <img src="./assets/case-bare-codex.png" alt="裸用 Codex 直接复刻风格的 Edge AI 服务状态监控页截图" loading="lazy" />
               <span class="bench-zoom-hint">点击查看完整大图</span>
             </div>
             <ul class="bench-points">
@@ -1311,8 +1311,8 @@ function buildHtml(docs) {
                 <div class="bench-stat-sub">直接 import 复用 4 层资产</div>
               </div>
             </div>
-            <div class="bench-shot-wrap" data-zoom-src="./assets/case-mdss.jpg" data-zoom-title="实验组：在 Codex 中使用 MDSS（完整截图）" role="button" tabindex="0">
-              <img src="./assets/case-mdss.jpg" alt="使用 MDSS 生成的 Edge AI 服务状态监控页截图" loading="lazy" />
+            <div class="bench-shot-wrap" data-zoom-src="./assets/case-mdss.png" data-zoom-title="实验组：在 Codex 中使用 MDSS（完整原图）" role="button" tabindex="0">
+              <img src="./assets/case-mdss.png" alt="使用 MDSS 生成的 Edge AI 服务状态监控页截图" loading="lazy" />
               <span class="bench-zoom-hint">点击查看完整大图</span>
             </div>
             <ul class="bench-points">
