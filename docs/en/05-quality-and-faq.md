@@ -60,7 +60,10 @@ By design: to avoid jarring mixed-language UI (English navbar + Chinese body), M
 First-time onboarding launches a live browser to measure Tokens, SVG icons, nested frames, hover states, and motion, then runs the side-by-side auto-repair loop (a one-time investment). After that, new pages load ~1.6 KB of context and reuse thousands of lines of Blocks via `import`, slashing both time and token cost.
 
 **Q3: What if the source site requires login or has CAPTCHAs?**  
-Currently, login-gated sites gracefully fall back to presets and log missing items in `OPEN-QUESTIONS.md`. Local browser Cookie import is planned in the Next roadmap.
+Built-in headless capture runs without cookies by default, falling back cleanly to presets and logging missing items in `OPEN-QUESTIONS.md`. If your Agent has **Browser Use / Computer Use** tools, it can assist in authenticated sessions; direct local browser Cookie import is also on the Next roadmap.
 
-**Q4: How are commercial paid fonts handled?**  
+**Q4: What AI models are recommended?**  
+Because MDSS relies on multi-step tool calls and visual inspection of side-by-side diff screenshots, pair Codex / Claude Code / Cursor with a **frontier multimodal Coding model** (e.g., Claude / GPT / Gemini flagship models).
+
+**Q5: How are commercial paid fonts handled?**  
 MDSS never copies commercial font binaries. Local previews use open-source fallback stacks with `size-adjust` metric calibration. If your team owns a license, drop the `.woff2` files into `products/<id>/source/fonts/` and rebuild for seamless rendering.

@@ -60,7 +60,10 @@ node scripts/evolve-pack.js rollback --product acme
 首次建档需要用真实浏览器抓取源站 Tokens、SVG 图标、多层边框、Hover 与动效并完成三联图自动修复闭环（一次性投入）；建档完成后，后续生页按需加载 ~1.6KB 上下文并直接 `import` 复用数千行 Blocks，速度与 Token 成本都会大幅下降。
 
 **Q3：源站需要登录或有验证码怎么办？**  
-当前版本遇到登录墙会自动降级为预设起步，并在 `OPEN-QUESTIONS.md` 中标注待补项；导入本地浏览器 Cookie 抓取已在近期 Roadmap 中。
+内置无头采集脚本默认不携带登录态，遇登录墙会自动降级为预设起步并在 `OPEN-QUESTIONS.md` 中标注待补项。如果你的 Agent 本身具备 **Browser Use / Computer Use** 能力，可在已登录状态下辅助覆盖鉴权后台；同时，导入本地浏览器 Cookie 直接抓取也在近期 Roadmap 中。
 
-**Q4：源站使用了商业付费字体怎么处理？**  
+**Q4：对底层 AI 模型有什么要求？**  
+MDSS 的核心闭环依赖多步工具调用与读取三联对比图做视觉自检自修，建议在 Codex / Claude Code / Cursor 中搭配具备**多模态视觉能力的一线 Coding 模型**（如 Claude / GPT / Gemini 主力模型）使用。
+
+**Q5：源站使用了商业付费字体怎么处理？**  
 MDSS 绝不盗拷商业字体二进制；本地预览默认使用带 `size-adjust` 度量校准的开源回退字体栈。若团队已购买字体授权，将 `.woff2` 放入 `products/<id>/source/fonts/` 重新编译即可无缝生效。

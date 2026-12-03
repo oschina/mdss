@@ -9,7 +9,7 @@
 - **零命令行自动初始化**：`scripts/doctor.js --fix` 自动体检 Node / Chrome / 依赖并静默补齐，非程序员一句话开跑。
 - **4 层可复用资产体系**：`Tokens → Components → Blocks → Pages`，按需加载（435KB → ~1.6KB）直接复用壳层与业务积木。
 - **Agent 主动交互引导**：模糊指令自动进入 3 步向导，交付后主动给出下一步快捷选项。
-- **高保真浏览器实测采集**：7 维 Tokens、SVG Sprite 内联去重图标、双层嵌套 Surface 壳层、真实指针 Hover 色差（`--surface-hover`）、底栏二维切分与默认语言自动跟随。
+- **高保真浏览器实测采集**：7 维 Tokens、SVG Sprite 内联去重图标、双层嵌套 Surface 壳层、真实的 Hover / Click 交互反馈（含 `--surface-hover`）、底栏二维切分与默认语言自动跟随。
 - **可控组件与零依赖动效**：`@radix-ui/react-select` 自绘浮层、分层 Focus 契约、`AnimatedPresenceSurface` / `SharedViewportMorph` 切换动效与 Storybook 全状态矩阵。
 - **6+1 全维度视觉审计与提速**：6 维节点 1:1 审计 + 前景 3×3 热力 + 三联图 Auto-Repair Loop、`--all-states` 批量单实例提速、`--build --verify-states` 一键预览自检。
 

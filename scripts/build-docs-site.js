@@ -35,6 +35,10 @@ function renderInline(text) {
   });
 
   s = escapeHtml(s);
+  s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, src) => {
+    const normalizedSrc = src.trim().replace(/^\.\.\/assets\//, './assets/');
+    return `<figure style="margin:18px 0;text-align:center;"><img src="${normalizedSrc}" alt="${alt}" loading="lazy" style="max-width:100%;height:auto;border-radius:10px;border:1px solid var(--border);box-shadow:0 4px 16px rgba(0,0,0,0.12);" />${alt ? `<figcaption style="margin-top:8px;font-size:12.5px;color:var(--muted);">${alt}</figcaption>` : ''}</figure>`;
+  });
   s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, href) => {
     const safeHref = href.trim();
     if (/^\.\/?\d{2}-[a-z0-9-]+\.md$/i.test(safeHref) || /^\d{2}-[a-z0-9-]+\.md$/i.test(safeHref)) {
@@ -1181,7 +1185,7 @@ function buildHtml(docsByLang) {
           <div class="feature-card">
             <div class="feature-num">01 / ONE-URL ONBOARDING</div>
             <h3 data-i18n="feat.1.h">丢一个网址就能建档</h3>
-            <p data-i18n="feat.1.p">无需先凑齐 Figma 或文档，系统自动在真实浏览器中实测源站配色、字号、SVG 图标、双层外框、Hover 反馈与切换动效。</p>
+            <p data-i18n="feat.1.p">无需先凑齐 Figma 或文档，系统自动在真实浏览器中实测源站配色、字号、SVG 图标、双层外框、真实的 Hover、Click 交互反馈与切换动效。</p>
           </div>
           <div class="feature-card">
             <div class="feature-num">02 / 4-LAYER REUSE</div>
@@ -1302,9 +1306,8 @@ function buildHtml(docsByLang) {
             </div>
             <ul class="bench-points">
               <li data-i18n-html="bench.bare.p1"><strong>品牌与壳层失真</strong>：丢失原站真实矢量 Logo（改成了自画闪电图标），顶栏导航为臆造的 4 项中文，缺少源站多列下拉菜单与全局 Footer。</li>
-              <li data-i18n-html="bench.bare.p2"><strong>照搬营销结构、中英混杂</strong>：生搬原站营销大居中 Hero 与渐变胶囊，首屏监控信息密度偏低；顶部英文标签与中文正文混杂。</li>
+              <li data-i18n-html="bench.bare.p2"><strong>照搬营销结构、中英混杂</strong>：生搬原站营销大居中 Hero 与渐变胶囊，顶部英文标签与中文正文混杂。</li>
               <li data-i18n-html="bench.bare.p3"><strong>零资产复利</strong>：生成的是孤立单页，未沉淀 Tokens / Components / Blocks，做第 2 个页面仍要消耗同等时间与 Token。</li>
-              <li data-i18n-html="bench.bare.p4"><strong>预览易中断</strong>：依赖临时本地开发服务，关闭后页面无法打开（次日实测已失效）。</li>
             </ul>
           </div>
 
@@ -1373,7 +1376,7 @@ function buildHtml(docsByLang) {
             <ul>
               <li data-i18n-html="rm.s1.i1">零命令行自动环境自愈（<code>doctor.js --fix</code>）</li>
               <li data-i18n="rm.s1.i2">URL 实测 4 层建档 + 默认语言跟随源站</li>
-              <li data-i18n="rm.s1.i3">双层框 / 真实 Hover / 零依赖切换动效</li>
+              <li data-i18n="rm.s1.i3">双层框 / 真实 Hover &amp; Click 交互 / 零依赖切换动效</li>
               <li data-i18n-html="rm.s1.i4">自绘 <code>@radix-ui/react-select</code> 与分层 Focus</li>
               <li data-i18n="rm.s1.i5">6+1 全维审计 + 三联图自动修复 + 批量提速</li>
               <li data-i18n="rm.s1.i6">Agent 主动引导技能与一键交互 Prompt 生成器</li>
@@ -1474,7 +1477,7 @@ function buildHtml(docsByLang) {
       "feat.title": "5 Core Capabilities",
       "feat.desc": "Traditional design systems are manuals for humans. MDSS is an executable \\"design brain + visual QA inspector\\" for AI Agents.",
       "feat.1.h": "One-URL Onboarding",
-      "feat.1.p": "No Figma or spec docs needed upfront. MDSS measures real colors, type scales, SVG icons, double-layer frames, hover feedback, and motion in a live browser.",
+      "feat.1.p": "No Figma or spec docs needed upfront. MDSS measures real colors, type scales, SVG icons, double-layer frames, real Hover & Click interaction feedback, and motion in a live browser.",
       "feat.2.h": "4-Layer Reuse, Multi-Page Consistency",
       "feat.2.p": "Captures Tokens → Components → Blocks → Pages so every new page reuses the same AppShell, custom controls, and source locale — never drifting off-brand.",
       "feat.3.h": "Automated Visual Loop, Zero Manual Polishing",
@@ -1518,9 +1521,8 @@ function buildHtml(docsByLang) {
       "bench.bare.s3s": "No reusable assets; starts over",
       "bench.zoomHint": "Click to view full image",
       "bench.bare.p1": "<strong>Brand & Chrome Distortion</strong>: Lost the real vector logo (replaced with a drawn lightning icon), invented 4 fake Chinese nav links, and missed the multi-column dropdowns & global Footer.",
-      "bench.bare.p2": "<strong>Copied Marketing Layout & Mixed Languages</strong>: Forced a centered marketing hero onto a monitoring console with low information density and mixed English/Chinese copy.",
+      "bench.bare.p2": "<strong>Copied Marketing Layout & Mixed Languages</strong>: Forced a centered marketing hero onto a monitoring console with mixed English/Chinese copy.",
       "bench.bare.p3": "<strong>Zero Compounding Assets</strong>: Outputs an isolated one-off page with no Tokens / Components / Blocks — page #2 costs the exact same time and tokens.",
-      "bench.bare.p4": "<strong>Fragile Preview</strong>: Relies on a temporary local dev server that dies once closed.",
       "bench.mdss.h": "Experiment: Codex with MDSS",
       "bench.mdss.badge": "MDSS 4-Layer Loop",
       "bench.mdss.prompt": "Clone https://github.com/oschina/mdss.git locally and initialize the environment (or pull latest if it already exists), then use MDSS to onboard https://www.cloudflare.com/plans/ and generate an \\"Edge AI Service Status Monitor\\" page with a clickable preview.",
@@ -1540,7 +1542,7 @@ function buildHtml(docsByLang) {
       "rm.s1.h": "Phase 1: Core Loop Live",
       "rm.s1.i1": "Zero-CLI environment self-healing (<code>doctor.js --fix</code>)",
       "rm.s1.i2": "URL-measured 4-layer onboarding + source-locale matching",
-      "rm.s1.i3": "Double frames / real Hover / zero-dep motion primitives",
+      "rm.s1.i3": "Double frames / real Hover & Click interactions / zero-dep motion primitives",
       "rm.s1.i4": "Custom <code>@radix-ui/react-select</code> & layered Focus",
       "rm.s1.i5": "6+1 visual audit + side-by-side repair + batch acceleration",
       "rm.s1.i6": "Proactive Agent guide skill & interactive Prompt wizard",
