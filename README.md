@@ -12,9 +12,9 @@
 </p>
 
 <p align="center">
-  <a href="https://oschina.github.io/mdss/">🌐 打开产品官网与交互文档站</a> ·
-  <a href="https://oschina.github.io/mdss/#doc/01-overview">⚡ 3 分钟零命令行上手</a> ·
-  <a href="https://oschina.github.io/mdss/#doc/02-design-standards">⚖️ 核心对比优势</a> ·
+  <a href="https://oschina.github.io/mdss/">🌐 产品官网与交互文档</a> ·
+  <a href="https://gitee.com/oschina/mdss">🇨🇳 Gitee 仓库（国内高速）</a> ·
+  <a href="https://github.com/oschina/mdss">🐙 GitHub 仓库</a> ·
   <a href="./ROADMAP.md">🗺️ 产品路线图</a>
 </p>
 
@@ -41,12 +41,13 @@
 
 | 场景 | 直接复制发送给 Agent |
 | :--- | :--- |
-| **首次体验（零命令行全包）** | `先帮我把 https://github.com/oschina/mdss.git 拉到本地并初始化好环境，然后参考 https://example.com 建好产品档案并生成一个「服务状态监控页」，完成后给我可点击预览。` |
+| **首次体验（零命令行全包）** | `先帮我把 https://gitee.com/oschina/mdss.git 拉到本地并初始化好环境，然后参考 https://example.com 建好产品档案并生成一个「服务状态监控页」，完成后给我可点击预览。` |
 | **从 0 到 1（已有仓库）** | `参考 https://example.com，帮我建好产品档案并生成一个「服务状态监控页」` |
 | **只从 URL 建档** | `帮我根据 https://example.com 建立产品档案` |
 | **基于已有档案生成新页** | `基于 <产品ID> 档案，帮我生成一个「账单与发票管理页」` |
 | **不知道怎么开始？** | 直接说：`我想试用 MDSS`，Agent 会自动进入 3 步交互向导带你上手。 |
 
+> **镜像说明**：上方默认使用 **Gitee 国内高速源**；海外或习惯使用 GitHub 的用户，将仓库地址替换为 `https://github.com/oschina/mdss.git` 即可。  
 > **推荐模型配置**：因涉及三联对比图视觉自检与多步工具调用，建议在 Codex / Claude Code / Cursor 中搭配具备**多模态视觉能力的一线 Coding 模型**（如 Claude / GPT / Gemini 主力模型）使用。
 
 ---

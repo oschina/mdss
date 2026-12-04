@@ -13,8 +13,8 @@
 
 <p align="center">
   <a href="https://oschina.github.io/mdss/?lang=en">🌐 Interactive Docs & Website</a> ·
-  <a href="https://oschina.github.io/mdss/?lang=en#doc/01-overview">⚡ 3-Min Zero-CLI Quickstart</a> ·
-  <a href="https://oschina.github.io/mdss/?lang=en#doc/02-design-standards">⚖️ Why MDSS</a> ·
+  <a href="https://github.com/oschina/mdss">🐙 GitHub</a> ·
+  <a href="https://gitee.com/oschina/mdss">🇨🇳 Gitee Mirror</a> ·
   <a href="./ROADMAP.en.md">🗺️ Roadmap</a>
 </p>
 
@@ -47,6 +47,7 @@ No terminal commands, no product IDs, no wall-of-text prompts. Open **Codex / Cl
 | **Generate New Page from Pack** | `Using the <product-id> pack, generate a "Billing & Invoices" page.` |
 | **Not Sure Where to Start?** | Simply say: `I want to try MDSS`, and the Agent will launch a 3-step interactive guide. |
 
+> **Mirror Tip**: Users in China mainland can replace the clone URL with the high-speed Gitee mirror `https://gitee.com/oschina/mdss.git`.  
 > **Recommended Models**: Because MDSS relies on multi-step tool calls and visual inspection of side-by-side diff screenshots, pair Codex / Claude Code / Cursor with a **frontier multimodal Coding model** (e.g., Claude / GPT / Gemini flagship models).
 
 ---

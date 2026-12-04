@@ -1094,6 +1094,8 @@ function buildHtml(docsByLang) {
         <button type="button" class="nav-btn" data-doc="05-quality-and-faq" data-i18n="nav.advanced">进阶参考</button>
       </nav>
       <div class="top-actions">
+        <a class="lang-btn" href="https://gitee.com/oschina/mdss" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Gitee</a>
+        <a class="lang-btn" href="https://github.com/oschina/mdss" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">GitHub</a>
         <button type="button" class="lang-btn" id="langToggle" aria-label="Switch to English" title="Switch to English">EN</button>
         <button type="button" class="icon-btn" id="themeToggle" aria-label="切换亮暗主题" title="切换亮暗主题"></button>
       </div>
@@ -1168,7 +1170,10 @@ function buildHtml(docsByLang) {
           </div>
           <div class="prompt-output">
             <p class="prompt-text" id="promptPreview"></p>
-            <button type="button" class="copy-pill" id="copyPromptBtn" data-i18n="wiz.copyBtn">复制 Prompt</button>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+              <button type="button" class="lang-btn" id="repoSourceToggle" title="切换克隆仓库镜像源">Gitee 源</button>
+              <button type="button" class="copy-pill" id="copyPromptBtn" data-i18n="wiz.copyBtn">复制 Prompt</button>
+            </div>
           </div>
         </div>
       </div>
@@ -1451,7 +1456,10 @@ function buildHtml(docsByLang) {
 
   <script>
     const DOCS_BY_LANG = ${docsJson};
-    const REPO_URL = "https://github.com/oschina/mdss.git";
+    const REPO_URLS = {
+      gitee: "https://gitee.com/oschina/mdss.git",
+      github: "https://github.com/oschina/mdss.git"
+    };
 
     const EN_I18N = {
       "nav.home": "Overview",
@@ -1613,7 +1621,8 @@ function buildHtml(docsByLang) {
       return "zh";
     }
 
-    const state = { lang: detectInitialLang(), view: "home", slug: "", mode: "first" };
+    const initLang = detectInitialLang();
+    const state = { lang: initLang, repo: initLang === "zh" ? "gitee" : "github", view: "home", slug: "", mode: "first" };
     function getDocs() {
       const list = DOCS_BY_LANG[state.lang];
       return list && list.length ? list : (DOCS_BY_LANG.zh || []);
@@ -1675,19 +1684,27 @@ function buildHtml(docsByLang) {
     const productFieldWrap = document.getElementById("productFieldWrap");
     const pageFieldWrap = document.getElementById("pageFieldWrap");
     const promptPreview = document.getElementById("promptPreview");
+    const repoSourceToggle = document.getElementById("repoSourceToggle");
 
     function updatePrompt() {
       const url = (wizUrl.value || "https://example.com").trim();
       const prod = (wizProduct.value || "cloudflare-plans").trim();
       const page = (wizPage.value || UI_STR[state.lang].defaultPage).trim();
+      const repoUrl = REPO_URLS[state.repo] || REPO_URLS.github;
       urlFieldWrap.classList.toggle("hidden", state.mode === "existing");
       productFieldWrap.classList.toggle("hidden", state.mode !== "existing");
       pageFieldWrap.classList.toggle("hidden", state.mode === "onboard");
+      if (repoSourceToggle) {
+        repoSourceToggle.classList.toggle("hidden", state.mode !== "first");
+        repoSourceToggle.textContent = state.lang === "en"
+          ? (state.repo === "gitee" ? "Mirror: Gitee" : "Source: GitHub")
+          : (state.repo === "gitee" ? "Gitee 源" : "GitHub 源");
+      }
 
       let text = "";
       if (state.lang === "en") {
         if (state.mode === "first") {
-          text = 'Clone ' + REPO_URL + ' locally and initialize the environment (or pull latest if it already exists), then use MDSS to onboard ' + url + ' and generate a "' + page + '" page with a clickable preview.';
+          text = 'Clone ' + repoUrl + ' locally and initialize the environment (or pull latest if it already exists), then use MDSS to onboard ' + url + ' and generate a "' + page + '" page with a clickable preview.';
         } else if (state.mode === "zero-to-one") {
           text = 'Reference ' + url + ', onboard the product pack and generate a "' + page + '" page.';
         } else if (state.mode === "onboard") {
@@ -1697,7 +1714,7 @@ function buildHtml(docsByLang) {
         }
       } else {
         if (state.mode === "first") {
-          text = "先帮我把 " + REPO_URL + " 拉到本地并初始化好环境（若已存在则更新到最新），然后基于 MDSS 参考 " + url + " 建好产品档案并生成一个「" + page + "」，完成后直接给我可点击预览。";
+          text = "先帮我把 " + repoUrl + " 拉到本地并初始化好环境（若已存在则更新到最新），然后基于 MDSS 参考 " + url + " 建好产品档案并生成一个「" + page + "」，完成后直接给我可点击预览。";
         } else if (state.mode === "zero-to-one") {
           text = "参考 " + url + "，帮我建好产品档案并生成一个「" + page + "」";
         } else if (state.mode === "onboard") {
@@ -1707,6 +1724,13 @@ function buildHtml(docsByLang) {
         }
       }
       promptPreview.textContent = text;
+    }
+
+    if (repoSourceToggle) {
+      repoSourceToggle.addEventListener("click", () => {
+        state.repo = state.repo === "gitee" ? "github" : "gitee";
+        updatePrompt();
+      });
     }
 
     document.querySelectorAll(".wizard-tab").forEach((tab) => {
@@ -1783,6 +1807,7 @@ function buildHtml(docsByLang) {
       if (wizPage.value.trim() === prevDefaultPage) {
         wizPage.value = UI_STR[state.lang].defaultPage;
       }
+      state.repo = state.lang === "zh" ? "gitee" : "github";
       langToggle.textContent = UI_STR[state.lang].langBtn;
       langToggle.setAttribute("title", UI_STR[state.lang].langTitle);
       langToggle.setAttribute("aria-label", UI_STR[state.lang].langTitle);

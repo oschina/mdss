@@ -12,7 +12,7 @@ Open Codex / Claude Code / Cursor in any empty folder and send:
 ```text
 Clone https://github.com/oschina/mdss.git locally and initialize the environment (or pull latest if it already exists), then use MDSS to onboard https://www.cloudflare.com/plans/ and generate an "Edge AI Service Status Monitor" page with a clickable preview.
 ```
-*The Agent automatically clones the repo, runs `doctor.js --fix` to inspect and repair local dependencies, onboards the product pack, runs the visual auto-repair loop, and delivers a clickable preview.*
+*The Agent automatically clones the repo, runs `doctor.js --fix` to inspect and repair local dependencies, onboards the product pack, runs the visual auto-repair loop, and delivers a clickable preview. (China mainland mirror: replace the URL with `https://gitee.com/oschina/mdss.git`.)*
 
 ### Scenario 2: Repo Already Cloned — 0 to 1 Onboard + Page
 ```text
