@@ -1650,6 +1650,153 @@ async function run() {
       vPureEn.p0Count === 0 && vPureEn.p1Count === 0,
       'verify-page.js 对纯英文页面（含中文注释）零误报 (P0=0, P1=0)'
     );
+
+    // 18. 壳层/页脚防覆写门禁、字号内联 Token 时序、Footer 实测还原与旁路 CSS 巡检回归测试
+    console.log('\n[18] 测试壳层/页脚防覆写门禁、内联 Token 字号时序与 Footer 实测还原...');
+    const inlineCloudflareTokens = {
+      defaults: {
+        layout: {
+          '--text-caption': '14px',
+          '--text-label': '16px',
+          '--text-body': '16px',
+          '--text-title': '19px',
+        },
+      },
+    };
+    const mockCfAnalysis = {
+      footer: {
+        groups: [
+          { title: 'Getting started', links: [{ label: 'Plans', href: '/plans/' }] },
+          { title: 'Resources', links: [{ label: 'Docs', href: '/docs/' }] },
+          { title: 'Support', links: [{ label: 'Help', href: '/help/' }] },
+          { title: 'Company', links: [{ label: 'About', href: '/about/' }] },
+        ],
+        flatLinks: [],
+        legalLinks: [
+          { label: 'Privacy policy', href: '/privacy/' },
+          { label: 'Terms of use', href: '/terms/' },
+        ],
+        copyright: '© 2026 Cloudflare, Inc.',
+      },
+      snapshots: [
+        {
+          id: 'app-shell',
+          slots: {
+            navTrigger: { restStyles: { fontSize: '16px' } },
+            submenuPanels: {
+              Products: {
+                columns: [{ heading: 'Core', items: [{ label: 'Workers', desc: 'Edge compute', href: '/workers' }] }],
+                itemTypography: {
+                  titleFontSize: '14px',
+                  titleLineHeight: '16px',
+                  descFontSize: '14px',
+                  descLineHeight: '16px',
+                  headingFontSize: '14px',
+                },
+              },
+            },
+          },
+        },
+        {
+          id: 'footer',
+          states: {
+            rest: {
+              dom: { styles: { backgroundColor: 'rgba(0, 0, 0, 0)' } },
+              auditNodes: [
+                { kind: 'text', text: 'Getting started', relBox: { x: 295, y: 75 }, styles: { fontSize: '14px', colorHex: '#727272' } },
+                { kind: 'text', text: 'Resources', relBox: { x: 520, y: 75 }, styles: { fontSize: '14px', colorHex: '#727272' } },
+                { kind: 'text', text: 'Plans', relBox: { x: 295, y: 107 }, styles: { fontSize: '16px', colorHex: '#262626' } },
+                { kind: 'text', text: '|', relBox: { x: 893, y: 867 }, styles: { fontSize: '14px', colorHex: '#727272' } },
+              ],
+            },
+          },
+        },
+      ],
+    };
+    const cfShellCode = generateAppShellTsx(
+      { id: 'cf-demo', name: 'Cloudflare', layout: { archetype: 'top-only', navAlignment: 'center', headerHeight: '72px' } },
+      [{ id: 'products', label: 'Products', href: '/products' }],
+      [{ items: [{ id: 'products', label: 'Products', href: '/products' }] }],
+      mockCfAnalysis,
+      null,
+      inlineCloudflareTokens
+    );
+    assert(
+      cfShellCode.includes('"itemTitleClass": "text-caption leading-4"') &&
+        !cfShellCode.includes('"itemTitleClass": "text-label"'),
+      'generateAppShellTsx 在 tokens.json 尚未落盘时通过 inlineTokens 准确将 14px 映射为 text-caption'
+    );
+    const footerSectionCode = cfShellCode.slice(cfShellCode.indexOf('export function ProductFooter'));
+    assert(
+      footerSectionCode.includes('bg-background text-foreground') &&
+        footerSectionCode.includes('text-caption font-medium text-muted-foreground') &&
+        footerSectionCode.includes('text-label text-foreground') &&
+        footerSectionCode.includes('<span aria-hidden="true">|</span>') &&
+        !footerSectionCode.includes('min-h-screen'),
+      'ProductFooter 自动消费 footer 快照实测样式（浅底、浅灰标题、深色链接、| 分隔符、无 min-h-screen）'
+    );
+
+    const badOutputPage = `
+      import * as Dialog from "@radix-ui/react-dialog";
+      import { ProductAppShell, ProductFooter } from "../../../products/demo/blocks/app-shell";
+      export default function BadPage() {
+        return (
+          <ProductAppShell navGroups={[{ items: [{ id: "a", label: "Overview" }] }]} showFooter={false}>
+            <main><h1>Status</h1></main>
+            <ProductFooter groups={[]} />
+          </ProductAppShell>
+        );
+      }
+    `;
+    const badCheck = verifyPageContent(badOutputPage, {
+      filePath: 'output/demo/status/page.tsx',
+      productId: 'demo',
+      allowedTokens,
+      locale: 'en',
+      shellMeta: { archetype: 'top-only', hasAppShell: true, hasProductDialog: true, hasProductSelect: true },
+    });
+    assert(
+      badCheck.findings.some((f) => f.severity === 'P0' && f.rule === 'top-nav-overridden') &&
+        badCheck.findings.some((f) => f.severity === 'P0' && f.rule === 'shell-footer-disabled') &&
+        badCheck.findings.some((f) => f.severity === 'P1' && f.rule === 'bypass-product-component'),
+      'verify-page.js 精准拦截交付页覆写 top-only 顶栏导航、关闭/清空 Footer 与绕过 ProductDialog'
+    );
+
+    const goodOutputPage = `
+      import { ProductAppShell } from "../../../products/demo/blocks/app-shell";
+      export default function GoodPage() {
+        return <ProductAppShell><main><h1>Status</h1></main></ProductAppShell>;
+      }
+    `;
+    const goodCheck = verifyPageContent(goodOutputPage, {
+      filePath: 'output/demo/status/page.tsx',
+      productId: 'demo',
+      allowedTokens,
+      locale: 'en',
+      shellMeta: { archetype: 'top-only', hasAppShell: true, hasProductDialog: true, hasProductSelect: true },
+    });
+    assert(
+      goodCheck.p0Count === 0 && goodCheck.p1Count === 0,
+      'verify-page.js 对零覆写复用 <ProductAppShell> 的合规交付页放行 (P0=0, P1=0)'
+    );
+
+    const hackedFooterCode = `export function ProductFooter() { return <footer className="min-h-screen bg-background" />; }`;
+    const hackedFooterCheck = verifyPageContent(hackedFooterCode, {
+      filePath: 'products/demo/blocks/app-shell.tsx',
+      productId: 'demo',
+      allowedTokens,
+      locale: 'en',
+    });
+    assert(
+      hackedFooterCheck.findings.some((f) => f.severity === 'P0' && f.rule === 'footer-viewport-hack'),
+      'verify-page.js 精准拦截 <footer> 上的 min-h-screen 单体截图撑高 hack'
+    );
+
+    const previewAliasSrc = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'preview-page.js'), 'utf8');
+    assert(
+      previewAliasSrc.includes('wbPkg.dependencies') && previewAliasSrc.includes('@radix-ui/react-dialog'),
+      'preview-page.js 已动态映射 workbench/package.json 全部依赖并包含 @radix-ui/react-dialog 兜底'
+    );
   }
 
   console.log('\n====================================================');

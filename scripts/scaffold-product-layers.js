@@ -1185,7 +1185,7 @@ function parseCssLengthToPx(val) {
 /**
  * 读取当前产品生效的语义字号 Token 像素值映射（micro / caption / label / body / title）。
  */
-function resolveTokenFontSizes(packDir = null, analysis = null) {
+function resolveTokenFontSizes(packDir = null, analysis = null, inlineTokens = null) {
   const sizes = { micro: 10, caption: 12, label: 13, body: 14, title: 16 };
   const keys = ['micro', 'caption', 'label', 'body', 'title'];
   const applyLayoutMap = (layoutMap) => {
@@ -1218,6 +1218,12 @@ function resolveTokenFontSizes(packDir = null, analysis = null) {
         // ignore malformed tokens.json
       }
     }
+  }
+
+  if (inlineTokens && typeof inlineTokens === 'object') {
+    applyLayoutMap(inlineTokens.defaults && inlineTokens.defaults.layout);
+    applyLayoutMap(inlineTokens.optional && inlineTokens.optional.layout);
+    applyLayoutMap(inlineTokens.extensions && inlineTokens.extensions.layout);
   }
 
   if (analysis && analysis.tokenSizes) {
@@ -1317,10 +1323,119 @@ function resolveAppShellSnapshot(analysis = null, packDir = null) {
   return null;
 }
 
+function resolveFooterSnapshot(analysis = null, packDir = null) {
+  if (analysis && Array.isArray(analysis.snapshots)) {
+    const found = analysis.snapshots.find((s) => s && s.id === 'footer');
+    if (found) return found;
+  }
+  if (packDir) {
+    const specPath = path.join(packDir, 'source', 'snapshots', 'footer', 'spec.json');
+    if (fs.existsSync(specPath)) {
+      try {
+        return JSON.parse(fs.readFileSync(specPath, 'utf8'));
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+function hexLuminance(hex) {
+  if (!hex || typeof hex !== 'string') return null;
+  const m = hex.trim().match(/^#([0-9a-fA-F]{6})$/);
+  if (!m) return null;
+  const r = parseInt(m[1].slice(0, 2), 16) / 255;
+  const g = parseInt(m[1].slice(2, 4), 16) / 255;
+  const b = parseInt(m[1].slice(4, 6), 16) / 255;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function deriveFooterVisualProfile(footerSnapshot, footerGroups = [], tokenSizes = {}) {
+  const profile = {
+    surfaceClass: 'border-t border-border bg-surface-subtle text-foreground',
+    gridColsClass: 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6',
+    headingClass: 'text-caption font-emphasis text-foreground',
+    linkClass: 'text-caption text-muted-foreground transition-colors hover:text-foreground',
+    hasPipeLegalDivider: false,
+  };
+
+  if (footerGroups.length > 0 && footerGroups.length <= 4) {
+    profile.gridColsClass = `grid-cols-2 sm:grid-cols-2 lg:grid-cols-${footerGroups.length}`;
+  } else if (footerGroups.length === 5) {
+    profile.gridColsClass = 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5';
+  }
+
+  const rest = footerSnapshot && footerSnapshot.states && footerSnapshot.states.rest;
+  if (!rest) return profile;
+
+  const domBg = rest.dom && rest.dom.styles && rest.dom.styles.backgroundColor;
+  if (domBg && (/rgba\(\s*0,\s*0,\s*0,\s*0\s*\)/.test(domBg) || /rgb\(\s*255,\s*255,\s*255\s*\)/.test(domBg))) {
+    profile.surfaceClass = 'border-t border-border bg-background text-foreground';
+  }
+
+  const auditNodes = Array.isArray(rest.auditNodes) ? rest.auditNodes : [];
+  if (auditNodes.length === 0) return profile;
+
+  const groupTitles = new Set(footerGroups.map((g) => String(g.title || '').trim()).filter(Boolean));
+  const linkLabels = new Set(
+    footerGroups.flatMap((g) => (Array.isArray(g.links) ? g.links : []).map((l) => String(l.label || '').trim())).filter(Boolean)
+  );
+
+  const headingNodes = [];
+  const linkNodes = [];
+  for (const node of auditNodes) {
+    if (!node || node.kind !== 'text') continue;
+    const text = String(node.text || '').trim();
+    if (!text) continue;
+    if (text === '|') profile.hasPipeLegalDivider = true;
+    if (groupTitles.has(text)) headingNodes.push(node);
+    else if (linkLabels.has(text)) linkNodes.push(node);
+  }
+
+  const avgLum = (nodes) => {
+    const vals = nodes.map((n) => hexLuminance(n.styles && n.styles.colorHex)).filter((v) => v !== null);
+    return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+  };
+  const firstFontSize = (nodes) => {
+    const found = nodes.find((n) => n.styles && n.styles.fontSize);
+    return found ? found.styles.fontSize : null;
+  };
+
+  const headingLum = avgLum(headingNodes);
+  const linkLum = avgLum(linkNodes);
+  const invertedTone = headingLum !== null && linkLum !== null && headingLum - linkLum > 0.08;
+
+  const headingSizeClass = resolveTypographyClass(firstFontSize(headingNodes), tokenSizes, { fallback: 'text-caption' });
+  const linkSizeClass = resolveTypographyClass(firstFontSize(linkNodes), tokenSizes, { fallback: 'text-caption' });
+
+  profile.headingClass = invertedTone
+    ? `${headingSizeClass} font-medium text-muted-foreground`
+    : `${headingSizeClass} font-emphasis text-foreground`;
+  profile.linkClass = invertedTone
+    ? `${linkSizeClass} text-foreground transition-colors duration-fast hover:text-primary`
+    : `${linkSizeClass} text-muted-foreground transition-colors duration-fast hover:text-foreground`;
+
+  // 根据实测组标题的水平 X 坐标聚类真实列数（例如 7 组在 4 列内垂直堆叠时，识别为 4 列而非硬写 6 列）
+  if (headingNodes.length >= 2) {
+    const xBuckets = new Set(
+      headingNodes
+        .map((n) => (n.relBox && typeof n.relBox.x === 'number' ? Math.round(n.relBox.x / 80) : null))
+        .filter((v) => v !== null)
+    );
+    const colCount = xBuckets.size;
+    if (colCount >= 2 && colCount <= 6) {
+      profile.gridColsClass = `grid-cols-2 sm:grid-cols-${Math.min(colCount, 3)} lg:grid-cols-${colCount}`;
+    }
+  }
+
+  return profile;
+}
+
 // ============================================================
 // 2. BLOCKS 层（含精准 top-only / sidebar-only / inset-framed AppShell + 9 个核心业务区块）
 // ============================================================
-function generateAppShellTsx(manifest, navItems, navGroups, analysis = null, packDir = null) {
+function generateAppShellTsx(manifest, navItems, navGroups, analysis = null, packDir = null, inlineTokens = null) {
   const layout = manifest.layout || {
     archetype: 'top-and-side',
     density: 'comfortable',
@@ -1338,7 +1453,8 @@ function generateAppShellTsx(manifest, navItems, navGroups, analysis = null, pac
   const isSidebarOnly = layout.archetype === 'sidebar-only-compact';
   const isInsetFramed = layout.shellSurface === 'inset-framed';
   const appShellSnapshot = resolveAppShellSnapshot(analysis, packDir);
-  const tokenSizes = resolveTokenFontSizes(packDir, analysis);
+  const footerSnapshot = resolveFooterSnapshot(analysis, packDir);
+  const tokenSizes = resolveTokenFontSizes(packDir, analysis, inlineTokens);
   const snapSlots = (appShellSnapshot && appShellSnapshot.slots) || {};
   const snapHeaderActions = Array.isArray(snapSlots.headerActions) ? snapSlots.headerActions : [];
   const snapNavTrigger = snapSlots.navTrigger || null;
@@ -1511,6 +1627,7 @@ function generateAppShellTsx(manifest, navItems, navGroups, analysis = null, pac
     const footerFlatJson = JSON.stringify(footerFlatLinks, null, 2);
     const footerLegalJson = JSON.stringify(footerLegalLinks, null, 2);
     const footerCopyrightSafe = escapeTs(footerCopyright);
+    const footerProfile = deriveFooterVisualProfile(footerSnapshot, footerGroups, tokenSizes);
     const headerActionsJson = JSON.stringify(normalizedHeaderActions, null, 2);
     const submenuPanelsJson = JSON.stringify(normalizedSubmenuPanels, null, 2);
     const footerTsxBlock = hasMeasuredFooter ? `
@@ -1542,19 +1659,19 @@ export function ProductFooter({
   className?: string;
 }) {
   return (
-    <footer className={cn("border-t border-border bg-surface-subtle text-foreground", className)}>
+    <footer className={cn("${escapeTs(footerProfile.surfaceClass)}", className)}>
       <div className="mx-auto w-full max-w-container px-4 py-12 sm:px-6">
         {groups.length > 0 ? (
-          <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid ${escapeTs(footerProfile.gridColsClass)} gap-8">
             {groups.map((group) => (
               <div key={group.title}>
-                <h3 className="text-caption font-emphasis text-foreground">{group.title}</h3>
+                <h3 className="${escapeTs(footerProfile.headingClass)}">{group.title}</h3>
                 <ul className="mt-3 space-y-2">
                   {group.links.map((link) => (
                     <li key={link.label}>
                       <a
                         href={link.href}
-                        className="text-caption text-muted-foreground transition-colors hover:text-foreground"
+                        className="${escapeTs(footerProfile.linkClass)}"
                       >
                         {link.label}
                       </a>
@@ -1570,7 +1687,7 @@ export function ProductFooter({
               <a
                 key={link.label}
                 href={link.href}
-                className="text-caption text-muted-foreground transition-colors hover:text-foreground"
+                className="${escapeTs(footerProfile.linkClass)}"
               >
                 {link.label}
               </a>
@@ -1583,11 +1700,14 @@ export function ProductFooter({
             <span>{copyright}</span>
           </div>
           {legalLinks.length > 0 && (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              {legalLinks.map((link) => (
-                <a key={link.label} href={link.href} className="transition-colors hover:text-foreground">
-                  {link.label}
-                </a>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {legalLinks.map((link, idx) => (
+                <React.Fragment key={link.label}>
+                  ${footerProfile.hasPipeLegalDivider ? '{idx > 0 && <span aria-hidden="true">|</span>}' : ''}
+                  <a href={link.href} className="transition-colors hover:text-foreground">
+                    {link.label}
+                  </a>
+                </React.Fragment>
               ))}
             </div>
           )}
@@ -3996,7 +4116,7 @@ function scaffoldProductLayers(
   packDir,
   manifest,
   analysis = null,
-  { force = false, catalogAudit = null, includeGenericBlocksAndTemplates = true } = {}
+  { force = false, catalogAudit = null, includeGenericBlocksAndTemplates = true, tokens = null } = {}
 ) {
   const navItems = buildNavItemsFromAnalysis(analysis);
   const navGroups = buildNavGroupsFromAnalysis(analysis, navItems);
@@ -4049,7 +4169,7 @@ export const Default: StoryObj = {
     ...kitFiles,
     'components/brand-logo.tsx': generateBrandLogoTsx(manifest, analysis),
     'components/product-icons.tsx': generateProductIconsTsx(manifest, analysis, packDir),
-    'blocks/app-shell.tsx': generateAppShellTsx(manifest, navItems, navGroups, analysis, packDir),
+    'blocks/app-shell.tsx': generateAppShellTsx(manifest, navItems, navGroups, analysis, packDir, tokens),
     ...(includeGenericBlocksAndTemplates ? { 'blocks/core-blocks.tsx': generateCoreBlocksTsx(manifest) } : {}),
     ...(includeGenericBlocksAndTemplates ? generateTemplatesFiles(manifest, routeRows) : {}),
     ...generateFoundationsStories(manifest, analysis),

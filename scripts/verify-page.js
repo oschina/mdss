@@ -106,6 +106,42 @@ function loadProductInteractionExpectations(productId = 'moark', repoRoot = REPO
   }
 }
 
+function loadProductShellMeta(productId = 'moark', repoRoot = REPO_ROOT) {
+  const packDir = path.join(repoRoot, 'products', productId);
+  const meta = {
+    archetype: null,
+    hasAppShell: fs.existsSync(path.join(packDir, 'blocks', 'app-shell.tsx')),
+    hasProductDialog: false,
+    hasProductSelect: false,
+  };
+  const manifestPath = path.join(packDir, 'manifest.json');
+  if (fs.existsSync(manifestPath)) {
+    try {
+      const m = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+      meta.archetype = (m && m.layout && m.layout.archetype) || null;
+    } catch {
+      // ignore
+    }
+  }
+  const feedbackPath = path.join(packDir, 'components', 'feedback.tsx');
+  if (fs.existsSync(feedbackPath)) {
+    try {
+      meta.hasProductDialog = /export\s+function\s+ProductDialog\b/.test(fs.readFileSync(feedbackPath, 'utf8'));
+    } catch {
+      // ignore
+    }
+  }
+  const formsPath = path.join(packDir, 'components', 'forms.tsx');
+  if (fs.existsSync(formsPath)) {
+    try {
+      meta.hasProductSelect = /export\s+function\s+ProductSelect\b/.test(fs.readFileSync(formsPath, 'utf8'));
+    } catch {
+      // ignore
+    }
+  }
+  return meta;
+}
+
 function stripBlockComments(line, state) {
   let out = '';
   let i = 0;
@@ -185,13 +221,16 @@ function extractJsxOpeningTags(content) {
       continue;
     }
     if (ch === '<' && /[a-zA-Z]/.test(content[i + 1] || '')) {
-      // 排除比较运算符（如 a<b、arr[0]<len、fn()<x），其左侧紧邻标识符/数字/右括号
+      // 排除比较运算符（如 a<b、arr[0]<len、fn()<x），但放行 return <Tag / case <Tag / yield <Tag 等关键字后的 JSX
       let prevIdx = i - 1;
       while (prevIdx >= 0 && (content[prevIdx] === ' ' || content[prevIdx] === '\t')) prevIdx--;
       const prevCh = prevIdx >= 0 ? content[prevIdx] : '';
       if (/[a-zA-Z0-9_$)\]]/.test(prevCh)) {
-        i++;
-        continue;
+        const beforeSlice = content.slice(Math.max(0, prevIdx - 12), prevIdx + 1);
+        if (!/\b(?:return|case|yield|await|else|do)$/.test(beforeSlice)) {
+          i++;
+          continue;
+        }
       }
       const start = i;
       const startLine = line;
@@ -247,10 +286,24 @@ function extractJsxOpeningTags(content) {
 /**
  * 校验单个页面文件内容
  */
-function verifyPageContent(content, { filePath = '<inline>', productId = 'moark', allowedTokens = null, interactionExpectations = null, locale = null } = {}) {
-  const tokenPool = allowedTokens || loadAllowedTokens(productId);
-  const interactionsExp = interactionExpectations || loadProductInteractionExpectations(productId);
-  const effectiveLocale = locale || loadProductDefaultLocale(productId);
+function verifyPageContent(
+  content,
+  {
+    filePath = '<inline>',
+    absFilePath = null,
+    productId = 'moark',
+    repoRoot = REPO_ROOT,
+    allowedTokens = null,
+    interactionExpectations = null,
+    shellMeta = null,
+    locale = null,
+    allowCustomShell = false,
+  } = {}
+) {
+  const tokenPool = allowedTokens || loadAllowedTokens(productId, repoRoot);
+  const interactionsExp = interactionExpectations || loadProductInteractionExpectations(productId, repoRoot);
+  const resolvedShellMeta = shellMeta || loadProductShellMeta(productId, repoRoot);
+  const effectiveLocale = locale || loadProductDefaultLocale(productId, repoRoot);
   const findings = [];
   const lines = content.split(/\r?\n/);
   const commentState = { inComment: false };
@@ -658,6 +711,173 @@ function verifyPageContent(content, { filePath = '<inline>', productId = 'moark'
     }
   }
 
+  // P0-7：禁止在 <footer> 上注入 min-h-screen / h-screen 等单体截图撑高 hack（会破坏真实业务页页脚）
+  const jsxTagsAll = extractJsxOpeningTags(content);
+  const viewportFooter = jsxTagsAll.find(
+    (t) => t.tagName === 'footer' && /\b(?:min-h-screen|h-screen)\b/.test(t.raw)
+  );
+  if (viewportFooter) {
+    findings.push({
+      severity: 'P0',
+      rule: 'footer-viewport-hack',
+      file: filePath,
+      line: viewportFooter.line,
+      message: '检测到 <footer> 使用了 min-h-screen 或 h-screen（疑似为迎合单体截图硬撑高度，会破坏真实业务页排布）',
+      fix: '请移除 <footer> 上的 min-h-screen / h-screen，保持自然流式高度。',
+      snippet: viewportFooter.raw.replace(/\s+/g, ' ').trim().slice(0, 120),
+    });
+  }
+
+  // P0-8：交付页（output/）强制沿用源站真实 ProductAppShell 与 ProductFooter（支持 --allow-custom-shell 显式豁免）
+  const isOutputPage = /(?:^|[\\/])output[\\/]/.test(filePath);
+  if (isOutputPage && !allowCustomShell && resolvedShellMeta.hasAppShell) {
+    const shellTag = jsxTagsAll.find((t) => t.tagName === 'ProductAppShell');
+    if (!shellTag) {
+      findings.push({
+        severity: 'P0',
+        rule: 'missing-product-app-shell',
+        file: filePath,
+        line: 1,
+        message: `产品档案「${productId}」已提供 ProductAppShell，但页面未复用 <ProductAppShell> 包裹`,
+        fix: `请直接复用 products/${productId}/blocks/app-shell.tsx 导出的 <ProductAppShell>，保留源站真实导航与页脚。`,
+        snippet: '(全文件结构检查)',
+      });
+    } else {
+      if (/\bshowFooter\s*=\s*\{\s*false\s*\}/.test(shellTag.raw)) {
+        findings.push({
+          severity: 'P0',
+          rule: 'shell-footer-disabled',
+          file: filePath,
+          line: shellTag.line,
+          message: '禁止通过 showFooter={false} 关闭产品档案自带的源站真实页脚',
+          fix: '请移除 showFooter={false}，直接使用 <ProductAppShell> 内置的源站 <ProductFooter />。',
+          snippet: shellTag.raw.replace(/\s+/g, ' ').trim().slice(0, 120),
+        });
+      }
+      if (resolvedShellMeta.archetype === 'top-only') {
+        const overrideProp = shellTag.raw.match(/\b(navGroups|navItems|headerActions)\s*=/);
+        if (overrideProp) {
+          findings.push({
+            severity: 'P0',
+            rule: 'top-nav-overridden',
+            file: filePath,
+            line: shellTag.line,
+            message: `产品档案「${productId}」为 top-only 纯顶栏壳层，禁止通过 ${overrideProp[1]} 覆写源站真实主导航或右上角操作区`,
+            fix: '请移除自定义的 navGroups / navItems / headerActions，直接零覆写沿用源站顶栏；本页锚点或子导航请放在正文区内。',
+            snippet: shellTag.raw.replace(/\s+/g, ' ').trim().slice(0, 120),
+          });
+        }
+      }
+    }
+
+    const emptiedFooterTag = jsxTagsAll.find(
+      (t) => t.tagName === 'ProductFooter' && /\bgroups\s*=\s*\{\s*\[\s*\]\s*\}/.test(t.raw)
+    );
+    if (emptiedFooterTag) {
+      findings.push({
+        severity: 'P0',
+        rule: 'shell-footer-disabled',
+        file: filePath,
+        line: emptiedFooterTag.line,
+        message: '禁止向 <ProductFooter> 传入 groups={[]} 清空源站真实多栏页脚',
+        fix: '请移除自定义 <ProductFooter groups={[]} ... />，直接使用 <ProductAppShell> 内置的默认源站页脚。',
+        snippet: emptiedFooterTag.raw.replace(/\s+/g, ' ').trim().slice(0, 120),
+      });
+    }
+  }
+
+  // P1-5：交付页直接绕过产品组件库引入裸 Radix 原语提醒
+  if (isOutputPage) {
+    if (resolvedShellMeta.hasProductDialog && /from\s+["']@radix-ui\/react-dialog["']/.test(content)) {
+      const mIdx = lines.findIndex((l) => /from\s+["']@radix-ui\/react-dialog["']/.test(l));
+      findings.push({
+        severity: 'P1',
+        rule: 'bypass-product-component',
+        file: filePath,
+        line: mIdx >= 0 ? mIdx + 1 : 1,
+        message: `产品档案「${productId}」已提供 ProductDialog，建议优先复用而非直接引入 @radix-ui/react-dialog 重写弹窗`,
+        fix: `请从 products/${productId}/components/feedback.tsx 导入并复用 ProductDialog。`,
+        snippet: mIdx >= 0 ? lines[mIdx].trim().slice(0, 120) : '@radix-ui/react-dialog',
+      });
+    }
+    if (resolvedShellMeta.hasProductSelect && /from\s+["']@radix-ui\/react-select["']/.test(content)) {
+      const mIdx = lines.findIndex((l) => /from\s+["']@radix-ui\/react-select["']/.test(l));
+      findings.push({
+        severity: 'P1',
+        rule: 'bypass-product-component',
+        file: filePath,
+        line: mIdx >= 0 ? mIdx + 1 : 1,
+        message: `产品档案「${productId}」已提供 ProductSelect，建议优先复用而非直接引入 @radix-ui/react-select 重写选择器`,
+        fix: `请从 products/${productId}/components/forms.tsx 导入并复用 ProductSelect。`,
+        snippet: mIdx >= 0 ? lines[mIdx].trim().slice(0, 120) : '@radix-ui/react-select',
+      });
+    }
+  }
+
+  // P0/P1-6：旁路相对 CSS 文件巡检（防止将硬编码色值、幽灵变量、大面积硬编码字号藏进同目录 .css）
+  if (absFilePath && fs.existsSync(absFilePath)) {
+    const cssImports = [...content.matchAll(/^\s*import\s+["'](\.[^"']+\.css)["']\s*;?/gm)];
+    const baseDir = path.dirname(absFilePath);
+    for (const m of cssImports) {
+      const relCss = m[1];
+      const cssAbs = path.resolve(baseDir, relCss);
+      if (!fs.existsSync(cssAbs)) continue;
+      const cssRelLabel = path.relative(process.cwd(), cssAbs) || relCss;
+      const cssLines = fs.readFileSync(cssAbs, 'utf8').split(/\r?\n/);
+      const cssHardcodedColors = [];
+      const cssHardcodedFontSizes = [];
+      cssLines.forEach((rawCssLine, idx) => {
+        const lineNo = idx + 1;
+        const clean = rawCssLine.replace(/\/\*.*?\*\//g, '');
+        for (const vm of clean.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)\s*(?:,|\))/g)) {
+          const tok = vm[1];
+          if (!tokenPool.has(tok) && !tok.startsWith('--radix-')) {
+            findings.push({
+              severity: 'P0',
+              rule: 'ghost-css-var',
+              file: cssRelLabel,
+              line: lineNo,
+              message: `旁路样式 ${relCss} 引用了未注册的幽灵 CSS 变量: ${tok}`,
+              fix: `请从 products/${productId}/generated/semantic.css 选取已注册语义变量。`,
+              snippet: rawCssLine.trim().slice(0, 120),
+            });
+          }
+        }
+        if (/#[0-9a-fA-F]{3,8}\b|rgba?\s*\(\s*\d/.test(clean)) {
+          cssHardcodedColors.push({ lineNo, snippet: rawCssLine.trim().slice(0, 120) });
+        }
+        const fsMatches = clean.match(/font-size\s*:\s*\d+(?:\.\d+)?px/gi);
+        if (fsMatches) {
+          for (let k = 0; k < fsMatches.length; k++) {
+            cssHardcodedFontSizes.push({ lineNo, snippet: rawCssLine.trim().slice(0, 120) });
+          }
+        }
+      });
+      if (cssHardcodedColors.length > 0) {
+        findings.push({
+          severity: 'P1',
+          rule: 'sidecar-css-hardcoded-color',
+          file: cssRelLabel,
+          line: cssHardcodedColors[0].lineNo,
+          message: `旁路样式 ${relCss} 存在 ${cssHardcodedColors.length} 处硬编码色值（#hex / rgb）`,
+          fix: '请改用 hsl(var(--...)) 语义变量，严禁在旁路 CSS 中硬写颜色。',
+          snippet: cssHardcodedColors[0].snippet,
+        });
+      }
+      if (cssHardcodedFontSizes.length > 6) {
+        findings.push({
+          severity: 'P1',
+          rule: 'sidecar-css-hardcoded-typography',
+          file: cssRelLabel,
+          line: cssHardcodedFontSizes[0].lineNo,
+          message: `旁路样式 ${relCss} 硬编码了 ${cssHardcodedFontSizes.length} 处像素字号（绕过产品字号语义 Token）`,
+          fix: '请优先使用 Tailwind 语义字号类（text-display/heading/title/body/label/caption）或 var(--text-*)。',
+          snippet: cssHardcodedFontSizes[0].snippet,
+        });
+      }
+    }
+  }
+
   // P1-4：默认语言一致性检查（英文产品档案默认输出英文文案，除非显式传 --locale 覆盖）
   if (effectiveLocale && /^en\b/i.test(effectiveLocale)) {
     const totalCjkChars = cjkUiHits.reduce((sum, h) => sum + h.count, 0);
@@ -708,19 +928,24 @@ function collectTargetFiles(targetPath) {
   return files.sort();
 }
 
-function verifyTarget(targetPath, { productId = 'moark', repoRoot = REPO_ROOT, locale = null } = {}) {
+function verifyTarget(targetPath, { productId = 'moark', repoRoot = REPO_ROOT, locale = null, allowCustomShell = false } = {}) {
   const files = collectTargetFiles(targetPath);
   const allowedTokens = loadAllowedTokens(productId, repoRoot);
   const interactionExpectations = loadProductInteractionExpectations(productId, repoRoot);
+  const shellMeta = loadProductShellMeta(productId, repoRoot);
   const effectiveLocale = locale || loadProductDefaultLocale(productId, repoRoot);
   const results = files.map((f) => {
     const content = fs.readFileSync(f, 'utf8');
     return verifyPageContent(content, {
       filePath: path.relative(process.cwd(), f) || f,
+      absFilePath: f,
       productId,
+      repoRoot,
       allowedTokens,
       interactionExpectations,
+      shellMeta,
       locale: effectiveLocale,
+      allowCustomShell,
     });
   });
 
@@ -757,6 +982,7 @@ if (require.main === module) {
     let localeOverride = null;
     let asJson = false;
     let strict = false;
+    let allowCustomShell = false;
     let renderCheck = false;
     let snapshotId = null;
     let renderState = 'rest';
@@ -772,6 +998,8 @@ if (require.main === module) {
         asJson = true;
       } else if (args[i] === '--strict') {
         strict = true;
+      } else if (args[i] === '--allow-custom-shell') {
+        allowCustomShell = true;
       } else if (args[i] === '--render') {
         renderCheck = true;
       } else if (args[i] === '--snapshot' || args[i] === '-s') {
@@ -789,7 +1017,7 @@ if (require.main === module) {
       throw new Error('请指定待质检的页面文件或目录路径');
     }
 
-    const report = verifyTarget(target, { productId, locale: localeOverride });
+    const report = verifyTarget(target, { productId, locale: localeOverride, allowCustomShell });
     if (asJson && !renderCheck) {
       console.log(JSON.stringify(report, null, 2));
     } else if (!asJson) {

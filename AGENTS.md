@@ -39,8 +39,9 @@
 **每次生成新页面后，必须自动执行严格质检（`verify-page.js --strict`）并运行一键编译与多态自检（`node scripts/preview-page.js <tsx路径> --product <产品ID> --build --verify-states`）。**
 附带可交互的静态 `preview/index.html` 让产品经理、设计师等非程序员零门槛验收与分享；`--verify-states` 会自动叠加 `--bare` 隐去悬浮条，在单一无头浏览器实例内完成零运行报错、桌面/移动端全页防溢出截图（`desktop.png` / `mobile.png`）与交互控件探活并输出 `qa-report.json`，省去临场手写临时验收脚本。
 
-**产品档案已提供 `ProductAppShell` 时必须直接复用并通过 `navGroups` 传参扩展导航入口，严禁绕过壳层手写 `<aside>`。**
-手拼 `<aside>` 容易引入原站不存在的边框、错位宽度或漏掉侧栏折叠与窄屏适配，直接破坏原站整体视觉一致性。
+**产品档案已提供 `ProductAppShell` 时必须直接复用，且默认零覆写沿用源站真实主导航、右上角操作区与内置 `ProductFooter`。**
+- **`top-only`（官网/营销站纯顶栏）壳层**：直接写 `<ProductAppShell>` 保留源站真实顶栏主导航与完整 Footer，**严禁**传入自定义 `navGroups` / `navItems` / `headerActions` 顶掉源站导航，**严禁**传 `showFooter={false}` 或 `<ProductFooter groups={[]} />` 替换源站页脚；本页锚点或子导航应放在正文区（如面包屑、子导航条或 Tabs）。
+- **侧边栏（`top-and-side` / `sidebar-only-compact`）壳层**：需要新增侧栏菜单时，在保留源站导航组的基础上通过 `navGroups` 追加扩展，严禁绕过壳层手写 `<aside>`。
 
 **每个页面只用一个主按钮(primary)。**
 如果什么都重要,就等于什么都不重要。

@@ -948,6 +948,16 @@ function analyzeQuery(query, productPack) {
   };
 }
 
+function adaptRegionsForLayout(regions = [], layout = null) {
+  if (!Array.isArray(regions)) return [];
+  if (!layout || layout.archetype !== 'top-only') return regions;
+  return regions.map((r) =>
+    String(r)
+      .replace(/左侧导航\s*\+\s*/g, '沿用源站纯顶栏主导航 + ')
+      .replace(/^左侧导航$/g, '沿用源站纯顶栏主导航与内置 Footer')
+  );
+}
+
 // 6. 格式化输出函数
 
 // 标准 Markdown 输出 (人类可读与细致审查)
@@ -976,7 +986,7 @@ function formatStandard(res) {
 - 结构规范解构: \`${res.page.docPath}\`
 - 本地交互原型: \`${res.page.previewHtml}\``
     : `- 页面蓝图标准: \`core/schemas/blueprint.schema.json\`
-- 推荐区域布局: ${res.dynamicSkeleton.regions.join(' → ')}
+- 推荐区域布局: ${adaptRegionsForLayout(res.dynamicSkeleton.regions, res.product.layout).join(' → ')}
 - 产品档案目录: \`${res.product.packDir}/\`（样式: \`${res.product.compiledCssPath}\`）`;
 
   const sourceSection = res.figmaSources
@@ -1041,14 +1051,17 @@ function formatDense(res) {
     lines.push(`Scaffold: ${res.page.tsxPath} | Preview: ${res.page.previewHtml}`);
   } else {
     lines.push(`[MDSS Build] Product: ${res.product.id} | Query: "${res.query}" | Mode: dynamic-skeleton (${res.dynamicSkeleton.id}) ${res.confidence}`);
-    lines.push(`Blueprint: core/schemas/blueprint.schema.json | Regions: ${res.dynamicSkeleton.regions.join(' / ')}`);
+    lines.push(`Blueprint: core/schemas/blueprint.schema.json | Regions: ${adaptRegionsForLayout(res.dynamicSkeleton.regions, res.product.layout).join(' / ')}`);
   }
   const layoutMeta = res.product.layout
     ? `${res.product.layout.archetype} | navAlignment: ${res.product.layout.navAlignment || 'left'} | headerHeight: ${res.product.layout.headerHeight || '56px'}`
     : 'standard';
   lines.push(`Pack: ${res.product.packDir}/ (Theme: ${res.product.defaultTheme || 'light'} | Locale: ${res.product.defaultLocale || 'zh-CN'} [默认界面语言,除非用户指定] | Layout: ${layoutMeta})`);
   if (res.product.appShellPath || res.product.brandLogoPath) {
-    lines.push(`Must Reuse: ${[res.product.appShellPath && `ProductAppShell (${res.product.appShellPath})`, res.product.brandLogoPath && `ProductBrandLogo (${res.product.brandLogoPath})`].filter(Boolean).join(' + ')}`);
+    const shellHint = res.product.layout && res.product.layout.archetype === 'top-only'
+      ? ' [零覆写沿用源站顶栏与内置Footer，禁传navGroups/headerActions/showFooter={false}]'
+      : '';
+    lines.push(`Must Reuse: ${[res.product.appShellPath && `ProductAppShell (${res.product.appShellPath})${shellHint}`, res.product.brandLogoPath && `ProductBrandLogo (${res.product.brandLogoPath})`].filter(Boolean).join(' + ')}`);
   }
   if (res.product.domSkeletons && res.product.domSkeletons.length > 0) {
     lines.push(`Source DOM Reference: ${res.product.domSkeletons.join(', ')}`);

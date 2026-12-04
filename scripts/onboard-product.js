@@ -3012,7 +3012,7 @@ async function onboardProduct(options = {}) {
       extraRules.push('- **品牌主色约束**：全页唯一 Primary 主按钮严格使用本档案 `tokens.json` 编译出的 `bg-primary text-primary-foreground`，禁止硬写其他色阶。');
     }
     if (layoutInfo.archetype === 'top-only') {
-      extraRules.push(`- **纯顶栏壳层复刻**：必须直接复用 \`ProductAppShell\` 与 \`ProductBrandLogo\`，保持顶部导航菜单${layoutInfo.navAlignment === 'right' ? '靠右对齐' : layoutInfo.navAlignment === 'center' ? '居中对齐' : '靠左对齐'}，严禁手写侧边栏或字母方块占位 Logo。`);
+      extraRules.push(`- **纯顶栏壳层与页脚复刻**：必须直接复用 \`<ProductAppShell>\` 与 \`ProductBrandLogo\`，默认零覆写沿用源站真实主导航（${layoutInfo.navAlignment === 'right' ? '靠右对齐' : layoutInfo.navAlignment === 'center' ? '居中对齐' : '靠左对齐'}）、右上角操作区与内置 \`<ProductFooter />\`；严禁传入自定义 \`navGroups\` / \`navItems\` / \`headerActions\` 覆盖源站顶栏，严禁传 \`showFooter={false}\` 或 \`<ProductFooter groups={[]} />\` 替换源站页脚，严禁手写侧边栏或字母方块占位 Logo。`);
     }
     const rulesContent = [
       `# ${manifest.name} — 产品专属规矩 (rules.md)`,
@@ -3051,6 +3051,9 @@ async function onboardProduct(options = {}) {
     fs.writeFileSync(templatesReadmePath, inventories.templatesMd, 'utf8');
   }
 
+  // 在生成 AppShell / Components 脚手架之前先将最新 tokens 落盘并透传，确保字号语义映射与实测 Token 100% 一致
+  fs.writeFileSync(tokensPath, JSON.stringify(tokens, null, 2) + '\n', 'utf8');
+
   ensureProductStorybook(packDir, id, manifest.defaultTheme || 'light');
   const effectiveAudit =
     (latestUrlAnalysis && latestUrlAnalysis.catalogAudit) ||
@@ -3059,6 +3062,7 @@ async function onboardProduct(options = {}) {
     force: Boolean(latestUrlAnalysis && forceOverride),
     catalogAudit: effectiveAudit,
     includeGenericBlocksAndTemplates,
+    tokens,
   });
 
   let synthesisBriefPath = null;

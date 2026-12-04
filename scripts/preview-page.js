@@ -228,6 +228,29 @@ createRoot(document.getElementById("root")!).render(<PreviewHost />);
     ])
   );
 
+  const workbenchAliases = {
+    '@': path.join(WORKBENCH_DIR, 'src'),
+  };
+  try {
+    const wbPkg = JSON.parse(fs.readFileSync(path.join(WORKBENCH_DIR, 'package.json'), 'utf8'));
+    for (const dep of Object.keys((wbPkg && wbPkg.dependencies) || {})) {
+      const depPath = path.join(WORKBENCH_DIR, 'node_modules', dep);
+      if (fs.existsSync(depPath)) {
+        workbenchAliases[dep] = depPath;
+      }
+    }
+  } catch {
+    Object.assign(workbenchAliases, {
+      react: path.join(WORKBENCH_DIR, 'node_modules/react'),
+      'react-dom': path.join(WORKBENCH_DIR, 'node_modules/react-dom'),
+      'lucide-react': path.join(WORKBENCH_DIR, 'node_modules/lucide-react'),
+      '@radix-ui/react-select': path.join(WORKBENCH_DIR, 'node_modules/@radix-ui/react-select'),
+      '@radix-ui/react-dialog': path.join(WORKBENCH_DIR, 'node_modules/@radix-ui/react-dialog'),
+      clsx: path.join(WORKBENCH_DIR, 'node_modules/clsx'),
+      'tailwind-merge': path.join(WORKBENCH_DIR, 'node_modules/tailwind-merge'),
+    });
+  }
+
   const inlineConfig = {
     configFile: false,
     logLevel: opts.silent ? 'error' : 'info',
@@ -243,15 +266,7 @@ createRoot(document.getElementById("root")!).render(<PreviewHost />);
       },
     },
     resolve: {
-      alias: {
-        '@': path.join(WORKBENCH_DIR, 'src'),
-        react: path.join(WORKBENCH_DIR, 'node_modules/react'),
-        'react-dom': path.join(WORKBENCH_DIR, 'node_modules/react-dom'),
-        'lucide-react': path.join(WORKBENCH_DIR, 'node_modules/lucide-react'),
-        '@radix-ui/react-select': path.join(WORKBENCH_DIR, 'node_modules/@radix-ui/react-select'),
-        'clsx': path.join(WORKBENCH_DIR, 'node_modules/clsx'),
-        'tailwind-merge': path.join(WORKBENCH_DIR, 'node_modules/tailwind-merge'),
-      },
+      alias: workbenchAliases,
     },
     server: {
       host: '127.0.0.1',

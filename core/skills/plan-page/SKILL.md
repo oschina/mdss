@@ -26,7 +26,10 @@ description: 在写任何业务页面代码之前，先检索产品档案与通�
    - 四态与窄屏策略（正常 / 加载骨架屏 / 空状态 / 报错重试 / `< lg` 窄屏表现）。
 4. **用户确认后再生成代码（严格产出物隔离 + 语言跟随源站 + 复用官方壳层与图标资产 + 零门槛预览）**：
    - **默认界面语言跟随源站**：页面所有可见 UI 文案（标题、导航、按钮、表头、状态、提示）默认严格遵循 `products/<id>/manifest.json` 中的 `defaultLocale`（即参考 URL 源站语言，如 `en` 则全页英文），保持与 `ProductAppShell` 壳层 100% 一致；仅当用户明确要求其他语言（如“做成中文版”）时才覆盖（质检时可追加 `--locale zh-CN` 豁免）；
-   - 若产品档案已提供 `products/<id>/blocks/app-shell.tsx`（`ProductAppShell`），页面必须直接复用 `<ProductAppShell navGroups={...} />`；需要新增左侧导航入口时直接通过 `navGroups` 传参注入，**严禁为了加菜单项而绕过 `ProductAppShell` 手拼 `<aside>` 或自行添加原站不存在的分隔线**；
+   - **强制沿用源站真实壳层与页脚**：若产品档案已提供 `products/<id>/blocks/app-shell.tsx`（`ProductAppShell`），页面必须直接复用 `<ProductAppShell>`：
+     - 对于 `top-only`（纯顶栏）产品档案，**默认零覆写沿用源站真实主导航、右上角操作区与内置 `<ProductFooter />`**，**严禁**传入自定义 `navGroups` / `navItems` / `headerActions` 覆盖源站顶栏，**严禁**传 `showFooter={false}` 或手写 `<ProductFooter groups={[]} />` 替换源站页脚；页内锚点或二级导航放在正文区；
+     - 对于侧边栏（`top-and-side` / `sidebar-only-compact`）产品档案，需要新增侧栏菜单时在保留源站导航基础上通过 `navGroups` 追加扩展，**严禁绕过 `ProductAppShell` 手拼 `<aside>`**；
+   - **优先复用产品组件与语义 Token**：优先复用 `products/<id>/components/` 中已有的组件（如 `ProductDialog` / `ProductSelect` / `ProductButton`），避免直接引入 `@radix-ui/react-*` 重写或在同目录另写大量硬编码像素的独立 `.css` 绕过语义系统；
    - 页面主容器宽度优先使用 `max-w-container`（绑定 `--container-max-width`），品牌与业务矢量图标优先复用 `products/<id>/components/product-icons.tsx` 中的 `<ProductIcon name="..." />`，避免硬编码 `max-w-6xl` 或用通用图标替代源站专属图标；
    - 新生成的页面必须写入 `output/<product-id>/<page-slug>/page.tsx`（或用户指定的业务工程目录），**严禁未经用户审核直接写入 `products/<id>/templates/`、`stories/` 或修改 `products/<id>/blocks/`**；
    - 生成完代码后，自动运行静态严格门禁与一键编译多态自检（无需手写临时浏览器脚本）：
