@@ -10,8 +10,9 @@
 # 1. One-command environment health check & auto-repair (Node / Chrome / workbench deps)
 node scripts/doctor.js --fix
 
-# 2. Onboard or incrementally update a product pack from URL
+# 2. Onboard or incrementally update a product pack from URL (supports auth: --cdp-url / --storage-state / --interactive-login)
 node scripts/onboard-product.js --id acme --name "Acme" --url "https://example.com"
+node scripts/onboard-product.js --id acme --name "Acme" --url "https://console.example.com" --storage-state /tmp/auth.json
 node scripts/onboard-product.js --id acme --update --url "https://example.com" --force-override
 
 # 3. Deterministic on-demand context retrieval (--dense recommended: ~1.6 KB / 20 lines)
@@ -60,7 +61,7 @@ By design: to avoid jarring mixed-language UI (English navbar + Chinese body), M
 First-time onboarding launches a live browser to measure Tokens, SVG icons, nested frames, hover states, and motion, then runs the side-by-side auto-repair loop (a one-time investment). After that, new pages load ~1.6 KB of context and reuse thousands of lines of Blocks via `import`, slashing both time and token cost.
 
 **Q3: What if the source site requires login or has CAPTCHAs?**  
-Built-in headless capture runs without cookies by default, falling back cleanly to presets and logging missing items in `OPEN-QUESTIONS.md`. If your Agent has **Browser Use / Computer Use** tools, it can assist in authenticated sessions; direct local browser Cookie import is also on the Next roadmap.
+MDSS natively supports three authenticated capture modes for deterministic Phase 1 onboarding: pass `--cdp-url http://127.0.0.1:9222` to reuse an already logged-in Chrome session, `--storage-state /path/to/state.json` to import Cookies / LocalStorage, or `--interactive-login` to complete login/CAPTCHA manually before automatic handoff. All saved text, HTML, CSS, URLs, and JSON artifacts pass through an automatic PII & secret redaction guard (visually review screenshots before committing private console packs).
 
 **Q4: What AI models are recommended?**  
 Because MDSS relies on multi-step tool calls and visual inspection of side-by-side diff screenshots, pair Codex / Claude Code / Cursor with a **frontier multimodal Coding model** (e.g., Claude / GPT / Gemini flagship models).

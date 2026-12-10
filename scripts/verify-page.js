@@ -108,9 +108,11 @@ function loadProductInteractionExpectations(productId = 'moark', repoRoot = REPO
 
 function loadProductShellMeta(productId = 'moark', repoRoot = REPO_ROOT) {
   const packDir = path.join(repoRoot, 'products', productId);
+  const appShellPath = path.join(packDir, 'blocks', 'app-shell.tsx');
   const meta = {
     archetype: null,
-    hasAppShell: fs.existsSync(path.join(packDir, 'blocks', 'app-shell.tsx')),
+    hasAppShell: fs.existsSync(appShellPath),
+    hasSideNav: false,
     hasProductDialog: false,
     hasProductSelect: false,
   };
@@ -119,6 +121,18 @@ function loadProductShellMeta(productId = 'moark', repoRoot = REPO_ROOT) {
     try {
       const m = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
       meta.archetype = (m && m.layout && m.layout.archetype) || null;
+    } catch {
+      // ignore
+    }
+  }
+  if (meta.hasAppShell) {
+    try {
+      const shellSrc = fs.readFileSync(appShellPath, 'utf8');
+      meta.hasSideNav = /\bProductSideNav\b/.test(shellSrc);
+      if (!meta.archetype) {
+        const archMatch = shellSrc.match(/壳层范式:\s*([a-zA-Z0-9_-]+)/);
+        if (archMatch) meta.archetype = archMatch[1];
+      }
     } catch {
       // ignore
     }
@@ -767,6 +781,37 @@ function verifyPageContent(
             snippet: shellTag.raw.replace(/\s+/g, ' ').trim().slice(0, 120),
           });
         }
+      } else {
+        const isSidebarShell = Boolean(
+          resolvedShellMeta.hasSideNav || /sidebar|side|dual/i.test(resolvedShellMeta.archetype || '')
+        );
+        if (isSidebarShell) {
+          const overrideProp = shellTag.raw.match(/\b(navGroups|navItems)\s*=/);
+          if (overrideProp) {
+            findings.push({
+              severity: 'P0',
+              rule: 'sidebar-nav-overridden',
+              file: filePath,
+              line: shellTag.line,
+              message: `产品档案「${productId}」为侧边栏壳层，禁止通过 ${overrideProp[1]} 全量覆写源站原有导航组`,
+              fix: '请改用 <ProductAppShell extraNavGroups={...} /> 或 extraNavItems={...} 在保留源站原有导航的基础上增量挂载新入口。',
+              snippet: shellTag.raw.replace(/\s+/g, ' ').trim().slice(0, 120),
+            });
+          }
+          const localSidebarMatch = content.match(/<aside\b[^>]*>(?:(?!<\/aside>)[\s\S])*?<nav\b/i);
+          if (localSidebarMatch) {
+            const lineNo = content.slice(0, localSidebarMatch.index).split(/\r?\n/).length;
+            findings.push({
+              severity: 'P0',
+              rule: 'duplicate-local-sidebar-shell',
+              file: filePath,
+              line: lineNo,
+              message: '检测到交付页在复用 <ProductAppShell> 之余又私造了包含 <nav> 的本地 <aside> 侧栏壳层',
+              fix: '请删除本地侧栏壳层，直接通过 <ProductAppShell extraNavGroups={...} / extraNavItems={...} /> 统一挂载导航。',
+              snippet: localSidebarMatch[0].replace(/\s+/g, ' ').trim().slice(0, 120),
+            });
+          }
+        }
       }
     }
 
@@ -783,6 +828,54 @@ function verifyPageContent(
         fix: '请移除自定义 <ProductFooter groups={[]} ... />，直接使用 <ProductAppShell> 内置的默认源站页脚。',
         snippet: emptiedFooterTag.raw.replace(/\s+/g, ' ').trim().slice(0, 120),
       });
+    }
+  }
+
+  // P0-9：交付目录洁净门禁（严禁在 output/ 及其祖先交付目录下私建 .storybook / tsconfig.json / *.stories.tsx 等独立预览脚手架）
+  if (isOutputPage && absFilePath && fs.existsSync(absFilePath)) {
+    try {
+      const foundScaffolds = [];
+      let curDir = path.dirname(absFilePath);
+      const outputRoot = path.join(repoRoot, 'output');
+      const visited = new Set();
+      while (curDir && !visited.has(curDir)) {
+        visited.add(curDir);
+        const relFromOutput = path.relative(outputRoot, curDir);
+        const isInsideOutput =
+          relFromOutput === '' || (!relFromOutput.startsWith('..') && !path.isAbsolute(relFromOutput));
+        // 若文件在独立临时目录（非 repoRoot/output），仅检查文件所在目录及上一级含 output 的目录
+        if (!isInsideOutput && visited.size > 1) break;
+        const entries = fs.readdirSync(curDir);
+        const hits = entries.filter(
+          (name) =>
+            name === '.storybook' ||
+            name === 'tsconfig.json' ||
+            name === 'package.json' ||
+            /^vite\.config\.(?:ts|js|mjs|cjs)$/i.test(name) ||
+            /\.stories\.(?:tsx|ts|jsx|js)$/i.test(name)
+        );
+        for (const h of hits) {
+          const label = curDir === path.dirname(absFilePath) ? h : path.relative(path.dirname(absFilePath), path.join(curDir, h));
+          foundScaffolds.push(label);
+        }
+        if (relFromOutput === '' || path.basename(curDir) === 'output') break;
+        const parent = path.dirname(curDir);
+        if (parent === curDir) break;
+        curDir = parent;
+      }
+      if (foundScaffolds.length > 0) {
+        findings.push({
+          severity: 'P0',
+          rule: 'output-private-scaffold',
+          file: filePath,
+          line: 1,
+          message: `检测到交付目录下私建了独立预览/工程脚手架：${foundScaffolds.join(', ')}`,
+          fix: `请删除交付目录下的私建脚手架文件；待验收新页面统一使用 node scripts/preview-page.js ${filePath} --product ${productId} --build --verify-states 预览，官方档案浏览请使用 node scripts/storybook-product.js dev ${productId}。`,
+          snippet: foundScaffolds.join(', '),
+        });
+      }
+    } catch {
+      // ignore fs errors
     }
   }
 
@@ -826,9 +919,22 @@ function verifyPageContent(
       const cssLines = fs.readFileSync(cssAbs, 'utf8').split(/\r?\n/);
       const cssHardcodedColors = [];
       const cssHardcodedFontSizes = [];
+      const cssLayoutBypassHits = [];
+      const cssImportantHits = [];
+      const cssHackSelectorHits = [];
+      let cssEffectiveLines = 0;
+      let cssEffectiveChars = 0;
+      const cssCleanLines = [];
+      const cssCommentState = { inComment: false };
       cssLines.forEach((rawCssLine, idx) => {
         const lineNo = idx + 1;
-        const clean = rawCssLine.replace(/\/\*.*?\*\//g, '');
+        const clean = stripBlockComments(rawCssLine, cssCommentState);
+        cssCleanLines.push(clean);
+        const trimmed = clean.trim();
+        if (trimmed) {
+          cssEffectiveLines++;
+          cssEffectiveChars += trimmed.length;
+        }
         for (const vm of clean.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)\s*(?:,|\))/g)) {
           const tok = vm[1];
           if (!tokenPool.has(tok) && !tok.startsWith('--radix-')) {
@@ -852,6 +958,23 @@ function verifyPageContent(
             cssHardcodedFontSizes.push({ lineNo, snippet: rawCssLine.trim().slice(0, 120) });
           }
         }
+        const layoutMatches = clean.match(
+          /\b(?:display\s*:\s*(?:grid|flex)|grid-template-columns\s*:|position\s*:\s*(?:fixed|sticky)|(?:min-|max-)?(?:width|height)\s*:\s*\d{3,}px)\b/gi
+        );
+        if (layoutMatches) {
+          for (let k = 0; k < layoutMatches.length; k++) {
+            cssLayoutBypassHits.push({ lineNo, snippet: rawCssLine.trim().slice(0, 120) });
+          }
+        }
+        const importantMatches = clean.match(/!important\b/gi);
+        if (importantMatches) {
+          for (let k = 0; k < importantMatches.length; k++) {
+            cssImportantHits.push({ lineNo, snippet: rawCssLine.trim().slice(0, 120) });
+          }
+        }
+        if (/(?:\[class\s*\*=|#root\s+|body\s+[.#a-zA-Z])/.test(clean) && /\{/.test(clean)) {
+          cssHackSelectorHits.push({ lineNo, snippet: rawCssLine.trim().slice(0, 120) });
+        }
       });
       if (cssHardcodedColors.length > 0) {
         findings.push({
@@ -873,6 +996,67 @@ function verifyPageContent(
           message: `旁路样式 ${relCss} 硬编码了 ${cssHardcodedFontSizes.length} 处像素字号（绕过产品字号语义 Token）`,
           fix: '请优先使用 Tailwind 语义字号类（text-display/heading/title/body/label/caption）或 var(--text-*)。',
           snippet: cssHardcodedFontSizes[0].snippet,
+        });
+      }
+      // 跨行检测高权重/源站克隆覆盖选择器（避免选择器和 `{` 换行绕过）
+      const cssCleanFull = cssCleanLines.join('\n');
+      if (cssHackSelectorHits.length === 0) {
+        const multiHackRe = /(?:^|[\r\n}])([^{}@]*(?:\[class\s*\*=|#root\s+|body\s+[.#a-zA-Z])[^{}]*)\{/g;
+        let hm;
+        while ((hm = multiHackRe.exec(cssCleanFull)) !== null) {
+          const lineNo = cssCleanFull.slice(0, hm.index).split(/\r?\n/).length;
+          cssHackSelectorHits.push({ lineNo, snippet: hm[1].replace(/\s+/g, ' ').trim().slice(0, 120) });
+        }
+      }
+      if (
+        (isOutputPage && (cssEffectiveLines > 120 || cssEffectiveChars > 4000)) ||
+        (!isOutputPage && (cssEffectiveLines > 160 || cssEffectiveChars > 6000))
+      ) {
+        findings.push({
+          severity: isOutputPage ? 'P0' : 'P1',
+          rule: 'sidecar-css-bloat',
+          file: cssRelLabel,
+          line: 1,
+          message: `旁路样式 ${relCss} 体量过大（${cssEffectiveLines} 行 / ${cssEffectiveChars} 字符，疑似绕过 Tailwind 语义系统或直接拷贝源站 CSS）`,
+          fix: '请将页面布局与组件样式迁移回 Tailwind 语义类名与产品组件库，仅保留极少量无法由原子类表达的局部 keyframes/伪元素样式（建议 <= 60 行）。',
+          snippet: `(${cssEffectiveLines} effective lines, ${cssEffectiveChars} chars)`,
+        });
+      } else if (isOutputPage && (cssEffectiveLines > 60 || cssEffectiveChars > 2000)) {
+        findings.push({
+          severity: 'P1',
+          rule: 'sidecar-css-bloat',
+          file: cssRelLabel,
+          line: 1,
+          message: `交付页旁路样式 ${relCss} 体量偏高（${cssEffectiveLines} 行 / ${cssEffectiveChars} 字符）`,
+          fix: '请尽量收敛旁路 CSS，优先使用产品语义 Token 与 Tailwind 工具类表达布局与视觉。',
+          snippet: `(${cssEffectiveLines} effective lines, ${cssEffectiveChars} chars)`,
+        });
+      }
+      if (isOutputPage && cssLayoutBypassHits.length >= 5) {
+        findings.push({
+          severity: cssLayoutBypassHits.length >= 10 ? 'P0' : 'P1',
+          rule: 'sidecar-css-layout-bypass',
+          file: cssRelLabel,
+          line: cssLayoutBypassHits[0].lineNo,
+          message: `交付页旁路样式 ${relCss} 包含 ${cssLayoutBypassHits.length} 处页面布局/固定尺寸声明（疑似绕过 Tailwind 响应式与设计系统约束）`,
+          fix: '请将 grid/flex/fixed/sticky 与容器尺寸迁回 TSX 中的 Tailwind 响应式类与 max-w-container。',
+          snippet: cssLayoutBypassHits[0].snippet,
+        });
+      }
+      if (cssImportantHits.length >= 3 || cssHackSelectorHits.length > 0) {
+        const hit = cssHackSelectorHits[0] || cssImportantHits[0];
+        const reasonParts = [
+          cssImportantHits.length >= 3 && `${cssImportantHits.length} 处 !important`,
+          cssHackSelectorHits.length > 0 && `${cssHackSelectorHits.length} 处高权重/类名模糊覆盖选择器`,
+        ].filter(Boolean);
+        findings.push({
+          severity: isOutputPage ? 'P0' : 'P1',
+          rule: 'sidecar-css-specificity-hack',
+          file: cssRelLabel,
+          line: hit.lineNo,
+          message: `旁路样式 ${relCss} 存在样式权重覆盖或源站克隆 hack（${reasonParts.join('、')}）`,
+          fix: '严禁整段拷贝源站生产 CSS 或使用 !important / [class*=...] / #root 强行覆写组件库样式，请改用语义 Token 与组件 Props。',
+          snippet: hit.snippet,
         });
       }
     }

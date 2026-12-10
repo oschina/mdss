@@ -2474,6 +2474,8 @@ ${footerTsxBlock}`;
   return `import * as React from "react";
 import {
   PanelLeft,
+  Menu,
+  X,
   LayoutGrid,
   ChevronsUpDown,
   Sparkles,
@@ -2503,6 +2505,7 @@ import { ProductKbd } from "../components/data-display";
 export interface ShellNavItem {
   id: string;
   label: string;
+  href?: string;
   icon?: string;
   badge?: string;
   kbd?: string;
@@ -2516,6 +2519,67 @@ export interface ShellNavGroup {
 
 export const DEFAULT_NAV_ITEMS: ShellNavItem[] = ${navJson};
 export const DEFAULT_NAV_GROUPS: ShellNavGroup[] = ${groupsJson};
+
+/**
+ * 侧边栏导航增量合并契约：
+ * 在保留源站原有导航组的基础上追加 extraGroups / extraItems（按 id 去重，避免覆盖源站主导航）。
+ */
+export function mergeNavGroups(
+  baseGroups: ShellNavGroup[],
+  extraGroups?: ShellNavGroup[],
+  extraItems?: ShellNavItem[]
+): ShellNavGroup[] {
+  const seenIds = new Set<string>();
+  const merged: ShellNavGroup[] = baseGroups.map((group) => {
+    const items: ShellNavItem[] = [];
+    for (const item of group.items || []) {
+      if (!item || !item.id || seenIds.has(item.id)) continue;
+      seenIds.add(item.id);
+      items.push(item);
+    }
+    return { ...group, items };
+  });
+
+  if (Array.isArray(extraGroups)) {
+    for (const extraGroup of extraGroups) {
+      if (!extraGroup || !Array.isArray(extraGroup.items) || extraGroup.items.length === 0) continue;
+      const freshItems = extraGroup.items.filter((item) => {
+        if (!item || !item.id || seenIds.has(item.id)) return false;
+        seenIds.add(item.id);
+        return true;
+      });
+      if (freshItems.length === 0) continue;
+      const existing = extraGroup.title
+        ? merged.find((g) => g.title && g.title === extraGroup.title)
+        : undefined;
+      if (existing) {
+        existing.items = [...existing.items, ...freshItems];
+      } else {
+        merged.push({ ...extraGroup, items: freshItems });
+      }
+    }
+  }
+
+  if (Array.isArray(extraItems) && extraItems.length > 0) {
+    const freshItems = extraItems.filter((item) => {
+      if (!item || !item.id || seenIds.has(item.id)) return false;
+      seenIds.add(item.id);
+      return true;
+    });
+    if (freshItems.length > 0) {
+      if (merged.length > 0) {
+        merged[merged.length - 1] = {
+          ...merged[merged.length - 1],
+          items: [...merged[merged.length - 1].items, ...freshItems],
+        };
+      } else {
+        merged.push({ collapsible: false, items: freshItems });
+      }
+    }
+  }
+
+  return merged;
+}
 
 function renderNavIcon(iconName?: string, id?: string) {
   const key = (iconName || id || "").toLowerCase();
@@ -2548,24 +2612,19 @@ export function ProductSideNav({
   groups?: ShellNavGroup[];
   activeNavId?: string;
   collapsed?: boolean;
-  onSelectNav?: (id: string) => void;
+  onSelectNav?: (id: string, item?: ShellNavItem) => void;
 }) {
   const renderItem = (item: ShellNavItem) => {
     const active = item.id === activeNavId;
-    return (
-      <button
-        key={item.id}
-        type="button"
-        title={collapsed ? item.label : undefined}
-        onClick={() => onSelectNav && onSelectNav(item.id)}
-        className={cn(
-          "flex h-control w-full items-center gap-2 rounded-control px-2 text-label transition-colors duration-fast ease-smooth",
-          active
-            ? "bg-sidebar-active text-foreground font-emphasis"
-            : "text-muted-foreground hover:bg-sidebar-active hover:text-foreground",
-          collapsed && "justify-center px-0"
-        )}
-      >
+    const itemClass = cn(
+      "flex h-control w-full items-center gap-2 rounded-control px-2 text-label transition-colors duration-fast ease-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+      active
+        ? "bg-sidebar-active text-foreground font-emphasis"
+        : "text-muted-foreground hover:bg-sidebar-active hover:text-foreground",
+      collapsed && "justify-center px-0"
+    );
+    const content = (
+      <>
         {renderNavIcon(item.icon, item.id)}
         {!collapsed && (
           <>
@@ -2584,6 +2643,40 @@ export function ProductSideNav({
             )}
           </>
         )}
+      </>
+    );
+
+    if (item.href) {
+      return (
+        <a
+          key={item.id}
+          href={item.href}
+          title={collapsed ? item.label : undefined}
+          aria-current={active ? "page" : undefined}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            if (onSelectNav) {
+              e.preventDefault();
+              onSelectNav(item.id, item);
+            }
+          }}
+          className={itemClass}
+        >
+          {content}
+        </a>
+      );
+    }
+
+    return (
+      <button
+        key={item.id}
+        type="button"
+        title={collapsed ? item.label : undefined}
+        aria-current={active ? "page" : undefined}
+        onClick={() => onSelectNav && onSelectNav(item.id, item)}
+        className={itemClass}
+      >
+        {content}
       </button>
     );
   };
@@ -2615,8 +2708,13 @@ export interface ProductAppShellProps {
   workspaceName?: string;
   navItems?: ShellNavItem[];
   navGroups?: ShellNavGroup[];
+  /** 在保留源站原有导航组基础上增量追加的导航项 */
+  extraNavItems?: ShellNavItem[];
+  /** 在保留源站原有导航组基础上增量追加的导航分组 */
+  extraNavGroups?: ShellNavGroup[];
   activeNavId?: string;
-  onSelectNav?: (id: string) => void;
+  defaultCollapsed?: boolean;
+  onSelectNav?: (id: string, item?: ShellNavItem) => void;
   children: React.ReactNode;
 }
 
@@ -2627,14 +2725,47 @@ export function ProductAppShell({
   workspaceName = "${safeName}",
   navItems,
   navGroups = DEFAULT_NAV_GROUPS,
+  extraNavItems,
+  extraNavGroups,
   activeNavId,
+  defaultCollapsed = false,
   onSelectNav,
   children,
 }: ProductAppShellProps) {
-  const [collapsed, setCollapsed] = React.useState(false);
-  const resolvedGroups = navItems ? [{ collapsible: false, items: navItems }] : navGroups;
+  const [collapsed, setCollapsed] = React.useState(defaultCollapsed);
+  const [mobileOpen, setMobileOpen] = React.useState(false);
+
+  const resolvedGroups = React.useMemo(() => {
+    const baseGroups = navItems ? [{ collapsible: false, items: navItems }] : navGroups;
+    return mergeNavGroups(baseGroups, extraNavGroups, extraNavItems);
+  }, [navItems, navGroups, extraNavGroups, extraNavItems]);
+
   const firstId = resolvedGroups[0]?.items[0]?.id || "";
-  const currentId = activeNavId || firstId;
+  const [internalActiveId, setInternalActiveId] = React.useState<string>(activeNavId || firstId);
+  const currentId = activeNavId !== undefined ? activeNavId : internalActiveId || firstId;
+
+  React.useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen]);
+
+  const handleSelectNav = (id: string, item?: ShellNavItem) => {
+    setInternalActiveId(id);
+    setMobileOpen(false);
+    if (onSelectNav) {
+      onSelectNav(id, item);
+    } else if (item?.href && typeof window !== "undefined") {
+      if (item.href.startsWith("#")) {
+        window.location.hash = item.href;
+      } else {
+        window.location.assign(item.href);
+      }
+    }
+  };
 
   return (
     <div
@@ -2645,9 +2776,33 @@ export function ProductAppShell({
     >
       ${
         isSidebarOnly
-          ? ''
+          ? `<header className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-background px-3 md:hidden">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            aria-label="打开导航菜单"
+            aria-expanded={mobileOpen}
+            className="flex h-control w-control items-center justify-center rounded-control text-muted-foreground transition-colors duration-fast ease-smooth hover:bg-sidebar-active hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
+          <ProductBrandLogo label={workspaceName} />
+        </div>
+      </header>`
           : `<header className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-background px-4">
-        <ProductBrandLogo label={workspaceName} />
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            aria-label="打开导航菜单"
+            aria-expanded={mobileOpen}
+            className="flex h-control w-control items-center justify-center rounded-control text-muted-foreground transition-colors duration-fast ease-smooth hover:bg-sidebar-active hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
+          <ProductBrandLogo label={workspaceName} />
+        </div>
         ${showCmd ? '<div className="w-56"><ProductCommandTrigger /></div>' : '<div />'}
       </header>`
       }
@@ -2655,7 +2810,7 @@ export function ProductAppShell({
         <aside
           style={{ width: collapsed ? "52px" : "var(--sidebar-width, ${layout.sidebarWidth || '224px'})" }}
           className={cn(
-            "flex h-full shrink-0 flex-col bg-sidebar-bg transition-[width] duration-panel",
+            "hidden h-full shrink-0 flex-col bg-sidebar-bg transition-[width] duration-panel md:flex",
             ${isInsetFramed ? '"py-2 px-1"' : '"border-r border-border"'}
           )}
         >
@@ -2663,7 +2818,7 @@ export function ProductAppShell({
             {!collapsed && (
               <button
                 type="button"
-                className="flex min-w-0 flex-1 items-center gap-2 rounded-control px-1.5 py-1 text-left transition-colors hover:bg-sidebar-active"
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-control px-1.5 py-1 text-left transition-colors duration-fast ease-smooth hover:bg-sidebar-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ProductBrandLogo label={workspaceName} className="min-w-0 flex-1" />
                 <ChevronsUpDown className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -2673,7 +2828,8 @@ export function ProductAppShell({
               type="button"
               onClick={() => setCollapsed((v) => !v)}
               aria-label="切换侧边栏"
-              className="flex h-control w-7 shrink-0 items-center justify-center rounded-control text-muted-foreground hover:bg-sidebar-active hover:text-foreground"
+              aria-expanded={!collapsed}
+              className="flex h-control w-7 shrink-0 items-center justify-center rounded-control text-muted-foreground transition-colors duration-fast ease-smooth hover:bg-sidebar-active hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <PanelLeft className="h-4 w-4" />
             </button>
@@ -2691,9 +2847,48 @@ export function ProductAppShell({
             groups={resolvedGroups}
             activeNavId={currentId}
             collapsed={collapsed}
-            onSelectNav={onSelectNav}
+            onSelectNav={handleSelectNav}
           />
         </aside>
+        {mobileOpen && (
+          <div className="fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true" aria-label="侧边导航">
+            <button
+              type="button"
+              aria-label="关闭导航遮罩"
+              onClick={() => setMobileOpen(false)}
+              className="fixed inset-0 bg-foreground/40 transition-opacity duration-fast ease-smooth"
+            />
+            <aside
+              style={{ width: "var(--sidebar-width, ${layout.sidebarWidth || '248px'})" }}
+              className="relative z-10 flex h-full max-w-[82vw] flex-col border-r border-border bg-sidebar-bg shadow-high"
+            >
+              <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-3">
+                <ProductBrandLogo label={workspaceName} />
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen(false)}
+                  aria-label="关闭导航菜单"
+                  className="flex h-control w-control items-center justify-center rounded-control text-muted-foreground transition-colors duration-fast ease-smooth hover:bg-sidebar-active hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              ${
+                showCmd
+                  ? `<div className="px-2 pb-2 pt-2">
+                <ProductCommandTrigger />
+              </div>`
+                  : ''
+              }
+              <ProductSideNav
+                groups={resolvedGroups}
+                activeNavId={currentId}
+                collapsed={false}
+                onSelectNav={handleSelectNav}
+              />
+            </aside>
+          </div>
+        )}
         <main
           style={${isInsetFramed ? `{ margin: "${escapeTs(layout.mainMargin || '8px 8px 8px 0')}", borderRadius: "${escapeTs(layout.mainRadius || '8px')}" }` : '{}'}}
           className={cn(

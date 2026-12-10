@@ -83,8 +83,8 @@ No terminal commands, no product IDs, no wall-of-text prompts. Open **Codex / Cl
 
 ## Roadmap Overview
 
-- **✅ Available Now (Beta)**: One-URL onboarding, 4-layer asset system (`Tokens → Components → Blocks → Pages`), 6D node audit + side-by-side auto-repair, double-frame / real Hover & Click interactions / zero-dep motion primitives, custom `@radix-ui/react-select` & layered focus contract, automatic source-locale matching, `--all-states` batch acceleration, `--verify-states` preview self-check, zero-CLI environment self-healing (`doctor.js --fix`).
-- **🚧 Next**: Authenticated Cookie / Storage State capture, multi-stack output adapters (Vue 3 / Ant Design / Vanilla HTML), direct Figma sync enhancement, direct frontend repo sync enhancement, automated dark-mode visual regression, one-click beta feedback bundling.
+- **✅ Available Now (Beta)**: One-URL onboarding, authenticated console capture (`--cdp-url` / `--storage-state` / `--interactive-login` + automatic PII/secret redaction), 4-layer asset system (`Tokens → Components → Blocks → Pages`), incremental sidebar shell mounting (`extraNavItems` / `extraNavGroups`), 6D node audit + side-by-side auto-repair, double-frame / real Hover & Click interactions / zero-dep motion primitives, custom `@radix-ui/react-select` & layered focus contract, automatic source-locale matching, `--all-states` batch acceleration, `--verify-states` preview self-check, zero-CLI environment self-healing (`doctor.js --fix`).
+- **🚧 Next**: Multi-stack output adapters (Vue 3 / Ant Design / Vanilla HTML), direct Figma sync enhancement, direct frontend repo sync enhancement, automated dark-mode visual regression, one-click beta feedback bundling.
 - **🔭 Later**: Cross-team design asset marketplace, visual point-and-tweak browser workbench, CI/CD visual regression gates.
 
 See the full roadmap in [ROADMAP.en.md](./ROADMAP.en.md), explore the interactive docs at [https://oschina.github.io/mdss/?lang=en](https://oschina.github.io/mdss/?lang=en), and view the [MIT License](./LICENSE).

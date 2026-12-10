@@ -18,6 +18,13 @@ const path = require('path');
 const { compileProductPack } = require('./compile-pack.js');
 const { scaffoldProductLayers } = require('./scaffold-product-layers.js');
 const { probeUrlWithBrowser, probeMultiPagesSections, isBrowserProbeAvailable, computeColorDeltaE } = require('./browser-probe.js');
+const {
+  createSanitizeStats,
+  sanitizeUrl,
+  sanitizeHtmlSnapshot,
+  sanitizeObject,
+  formatSanitizeSummary,
+} = require('./lib/sanitize-probe.js');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const PRODUCTS_DIR = path.join(REPO_ROOT, 'products');
@@ -1394,24 +1401,28 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
     return { ok: false, error: '请求失败' };
   };
 
+  const hasAuthBridge = Boolean(opts.cdpUrl || opts.storageState || opts.interactiveLogin);
+  const sanitizeEnabled = opts.sanitize !== false;
+  const sanitizeStats = createSanitizeStats();
+
   const entryRes = await fetchText(targetUrl, opts.timeoutMs, 1);
-  if (!entryRes.ok) {
+  if (!entryRes.ok && !hasAuthBridge) {
     return {
       ok: false,
       reason: entryRes.status
-        ? `目标页面返回 HTTP ${entryRes.status}（可能存在登录墙或防爬限制，已自动降级，请补充主色或截图）`
+        ? `目标页面返回 HTTP ${entryRes.status}（可能存在登录墙或防爬限制，已自动降级；需登录的后台请使用 --cdp-url / --storage-state / --interactive-login）`
         : `无法抓取目标网址 (${entryRes.error})，已自动降级为预设方案`,
     };
   }
 
-  const html = entryRes.text;
+  let html = entryRes.ok ? entryRes.text : '';
 
   // 提取外链 CSS（兼容 rel 与 href 任意先后顺序）
   const cssLinks = [];
   const linkRe =
     /<link[^>]+rel=["']stylesheet["'][^>]+href=["']([^"']+)["']|<link[^>]+href=["']([^"']+)["'][^>]+rel=["']stylesheet["']/gi;
   let lm;
-  while ((lm = linkRe.exec(html)) !== null && cssLinks.length < 4) {
+  while (html && (lm = linkRe.exec(html)) !== null && cssLinks.length < 4) {
     try {
       const resolved = new URL(lm[1] || lm[2], targetUrl).toString();
       if (!cssLinks.includes(resolved)) cssLinks.push(resolved);
@@ -1426,24 +1437,67 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
     if (cssRes.ok) cssChunks.push(cssRes.text);
   }
 
-  const analysis = analyzeHtmlAndCss(html, cssChunks, targetUrl);
-  analysis.probeMode = 'static-fallback';
-
-  // Headless 浏览器渲染态实测（可用时自动启用，不可用或失败时优雅降级）
+  // Headless 浏览器渲染态实测（可用时自动启用，鉴权模式必走浏览器会话采集）
   let browserProbeData = null;
-  if (opts.useBrowser !== false && isBrowserProbeAvailable()) {
+  let capturedStorageState = null;
+  const canUseBrowser = opts.useBrowser !== false && (Boolean(opts.cdpUrl) || isBrowserProbeAvailable());
+  if (canUseBrowser) {
     const probeRes = await probeUrlWithBrowser(targetUrl, {
       timeoutMs: Math.max(opts.timeoutMs, 20000),
       screenshotPath: opts.screenshotPath || null,
       fullPageScreenshotPath: opts.fullPageScreenshotPath || null,
       snapshotsDir: opts.snapshotsDir || null,
+      cdpUrl: opts.cdpUrl || null,
+      storageState: opts.storageState || null,
+      interactiveLogin: Boolean(opts.interactiveLogin),
+      loginTimeoutMs: opts.loginTimeoutMs || 120000,
+      saveStorageState: opts.saveStorageState || null,
+      sanitize: sanitizeEnabled,
+      captureHtml: hasAuthBridge || !html,
     });
     if (probeRes.ok && probeRes.data) {
       browserProbeData = probeRes.data;
-      applyBrowserProbeToAnalysis(analysis, browserProbeData);
+      capturedStorageState = probeRes.capturedStorageState || null;
+      if ((!html || hasAuthBridge) && browserProbeData.renderedHtml) {
+        html = browserProbeData.renderedHtml;
+      }
+      if (Array.isArray(browserProbeData.renderedCssChunks) && browserProbeData.renderedCssChunks.length > 0) {
+        cssChunks.push(...browserProbeData.renderedCssChunks);
+      }
     } else if (probeRes.reason) {
-      analysis.browserFallbackReason = probeRes.reason;
+      if (!entryRes.ok) {
+        return {
+          ok: false,
+          reason: `鉴权浏览器采集失败：${probeRes.reason}`,
+        };
+      }
+      browserProbeData = { _fallbackReason: probeRes.reason };
     }
+  } else if (hasAuthBridge && !entryRes.ok) {
+    return {
+      ok: false,
+      reason: '当前环境未检测到 playwright-core 或本机 Chrome，无法执行鉴权浏览器采集（请先运行 node scripts/doctor.js --fix）',
+    };
+  }
+
+  const safeTargetUrl = sanitizeEnabled ? sanitizeUrl(targetUrl, sanitizeStats) : targetUrl;
+  const analysis = analyzeHtmlAndCss(html, cssChunks, safeTargetUrl);
+  analysis.probeMode = 'static-fallback';
+  analysis.authMode = (browserProbeData && browserProbeData.authMode) || (hasAuthBridge ? 'auth-attempted' : 'anonymous');
+  analysis.loginWallDetected = Boolean(browserProbeData && browserProbeData.loginWallDetected);
+
+  if (browserProbeData && !browserProbeData._fallbackReason) {
+    applyBrowserProbeToAnalysis(analysis, browserProbeData);
+    if (browserProbeData.sanitization) {
+      sanitizeStats.totalRedactions += browserProbeData.sanitization.totalRedactions || 0;
+      for (const [k, v] of Object.entries(browserProbeData.sanitization.byCategory || {})) {
+        if (typeof sanitizeStats.byCategory[k] === 'number') {
+          sanitizeStats.byCategory[k] += v || 0;
+        }
+      }
+    }
+  } else if (browserProbeData && browserProbeData._fallbackReason) {
+    analysis.browserFallbackReason = browserProbeData._fallbackReason;
   } else if (opts.useBrowser !== false) {
     analysis.browserFallbackReason = '当前环境未检测到 playwright-core 或本机 Chrome，已自动降级到静态 HTML/CSS 解析';
   }
@@ -1484,21 +1538,24 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
 
       const scannedPages = [analysis.entryPage];
       const scannedHtmls = [{ route: analysis.entryPage.route, html }];
-      const concurrency = 4;
-      for (let i = 0; i < queue.length; i += concurrency) {
-        const batch = queue.slice(i, i + concurrency);
-        const results = await Promise.all(
-          batch.map(async (routePath) => {
-            const pageUrl = new URL(routePath, origin).toString();
-            const r = await fetchText(pageUrl, Math.min(opts.timeoutMs, 6000));
-            if (!r.ok) return null;
-            return { info: inspectPageStructure(r.text, pageUrl), html: r.text };
-          })
-        );
-        for (const item of results) {
-          if (item) {
-            scannedPages.push(item.info);
-            scannedHtmls.push({ route: item.info.route, html: item.html });
+      // 鉴权模式下跳过匿名 fetchText 批量扫描子路由，避免未登录请求拉回 HTTP 200 登录页污染 sitePages
+      if (!hasAuthBridge) {
+        const concurrency = 4;
+        for (let i = 0; i < queue.length; i += concurrency) {
+          const batch = queue.slice(i, i + concurrency);
+          const results = await Promise.all(
+            batch.map(async (routePath) => {
+              const pageUrl = new URL(routePath, origin).toString();
+              const r = await fetchText(pageUrl, Math.min(opts.timeoutMs, 6000));
+              if (!r.ok) return null;
+              return { info: inspectPageStructure(r.text, pageUrl), html: r.text };
+            })
+          );
+          for (const item of results) {
+            if (item) {
+              scannedPages.push(item.info);
+              scannedHtmls.push({ route: item.info.route, html: item.html });
+            }
           }
         }
       }
@@ -1516,8 +1573,8 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
         skeleton: extractDomSkeleton(p.html),
       }));
 
-      // 多页复用 Headless Chrome 实测：自动扩展同源一级导航与代表页面区块及长截图
-      if (opts.useBrowser !== false && isBrowserProbeAvailable() && (opts.probePages || 1) > 1 && origin) {
+      // 多页复用 Headless Chrome（或已登录会话）实测：自动扩展同源一级导航与代表页面区块及长截图
+      if (canUseBrowser && (opts.probePages || 1) > 1 && origin) {
         const entryRouteNorm = (analysis.entryPage.route || '/').replace(/\/+$/, '') || '/';
         const picked = [];
         const seenNorm = new Set([entryRouteNorm]);
@@ -1534,7 +1591,7 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
             slug,
           });
         };
-        // 1. 优先顶栏一级导航页
+        // 1. 优先顶栏/侧栏一级导航页
         for (const nav of (analysis.entryPage.navItems || [])) {
           tryAdd(nav.href);
         }
@@ -1551,16 +1608,23 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
         for (const sp of scannedPages) {
           tryAdd(sp.route);
         }
+        // 4. 鉴权模式下将渲染态发现的子路由也纳入多页会话探测候选
+        for (const qPath of queue) {
+          tryAdd(qPath);
+        }
 
         if (picked.length > 0) {
           const extraPageProbes = await probeMultiPagesSections(picked, {
             timeoutMs: Math.min(opts.timeoutMs, 15000),
             screenshotsDir: opts.screenshotsDir || null,
+            cdpUrl: opts.cdpUrl || null,
+            storageState: capturedStorageState || opts.storageState || null,
+            sanitize: sanitizeEnabled,
           });
           analysis.multiPageSections = [
             {
               route: analysis.entryPage.route || '/',
-              url: targetUrl,
+              url: safeTargetUrl,
               slug: entryRouteNorm === '/' ? 'index' : entryRouteNorm.replace(/^\/+/, '').replace(/[^a-zA-Z0-9_-]+/g, '_'),
               title: analysis.title,
               screenshot: analysis.referenceFullPageScreenshot || analysis.referenceScreenshot || null,
@@ -1589,6 +1653,13 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
     }));
   }
 
+  if (sanitizeEnabled) {
+    const sanitizedAnalysis = sanitizeObject(analysis, sanitizeStats);
+    sanitizedAnalysis.sanitization = sanitizeStats;
+    return { ok: true, analysis: sanitizedAnalysis };
+  }
+
+  analysis.sanitization = sanitizeStats;
   return { ok: true, analysis };
 }
 
@@ -1711,6 +1782,16 @@ function renderEvidenceMarkdown(analysis, fallbackReason = null) {
     `- **默认主题 (defaultTheme)**：\`${analysis.defaultTheme || 'light'}\``,
     `- **默认语言 (defaultLocale)**：\`${analysis.defaultLocale || 'zh-CN'}\``,
     `- **实测引擎模式**：\`${analysis.probeMode || 'static-fallback'}\`${analysis.browserFallbackReason ? `（${analysis.browserFallbackReason}）` : ''}`,
+    `- **鉴权采集模式**：\`${analysis.authMode || 'anonymous'}\``,
+    `- **自动脱敏守卫**：${formatSanitizeSummary(analysis.sanitization)}`,
+    ...(analysis.loginWallDetected && (!analysis.authMode || analysis.authMode === 'anonymous')
+      ? [
+          '> ⚠️ **检测到登录墙 / 认证页**：当前匿名采集疑似落在登录页。请改用鉴权会话桥接重新执行 Phase 1 确定性采集：',
+          '> - 复用已登录 Chrome：`--cdp-url http://127.0.0.1:9222`',
+          '> - 导入登录态快照：`--storage-state /path/to/storage-state.json`',
+          '> - 交互式登录后自动接管：`--interactive-login [--save-storage-state /path/to/state.json]`',
+        ]
+      : []),
     ...(analysis.referenceScreenshot ? [`- **桌面参考截图**：\`${analysis.referenceScreenshot}\``] : []),
     ...(analysis.fontAudit && analysis.fontAudit.isCustomWebFont
       ? [`- **商业 / 自定义字体提示**：检测到源站使用自定义字体 \`${analysis.fontAudit.primaryFontFamily}\`，本地离线预览缺少授权字体文件时将降级至系统无衬线字体。`]
@@ -1970,10 +2051,13 @@ function renderSynthesisBriefMarkdown(manifest, analysis, tokens) {
     `1. **全站真实业务区块 (\`products/${manifest.id}/blocks/\`)**：通读上述所有代表页面的实测区块与截图，跨页去重并归并同类区块——源站有多少种真实可复用的业务区块（Hero、定价卡、特性对比矩阵、客户证言/Logo 墙、解决方案/产品能力网格、资源卡片、FAQ 折叠、CTA 横幅等），就完整抽象出多少个高复用 TSX 区块，100% 消费本产品 \`components/\` 与 \`semantic.css\` 语义 Token，并配套创建 \`stories/blocks/<BlockName>.stories.tsx\` 与更新 \`blocks/README.md\`。`,
     `2. **覆盖核心路由的真实页面模板 (\`products/${manifest.id}/templates/\`)**：用 \`ProductAppShell\`（含实测 Header 与 Footer）+ 上述真实 Blocks，为每个实测代表页面拼装对应的完整页面模板，并配套创建 \`stories/templates/<TemplateName>.stories.tsx\` 与更新 \`templates/README.md\`。`,
     `3. **真实业务词典 (\`products/${manifest.id}/domain.md\`)**：根据多页实测内容补齐核心业务实体、真实术语与文案风格，替换默认占位说明。`,
-    `4. **像素级还原与双层门禁**：`,
-    `   - 优先复用 \`components/product-icons.tsx\`（共 ${(analysis.svgAssets || []).length} 个源站去重 SVG 图标）与 \`max-w-container\` 容器宽度，参考 \`source/snapshots/<id>/{spec.json, *.png}\` 还原真实布局、圆角、阴影与交互态；`,
+    `4. **像素级还原、建档收敛预算与双层门禁**：`,
+    `   - **建档边界（资产提炼 ≠ 存量页面复刻）**：建档目标是提炼可复用的设计系统资产，**单次建档的视觉回归 Snapshot 基准建议收敛在 3~4 个核心骨架/浮层基准**（如 AppShell/主导航、核心数据容器、关键弹窗/抽屉、页脚），避免把整站所有存量页面逐一做像素克隆；`,
+    `   - **高频图标分层入库**：优先复用 \`components/product-icons.tsx\`（共 ${(analysis.svgAssets || []).length} 个源站去重 SVG 图标）中的高频导航/核心业务图标，通用 UI 图标统一使用 \`lucide-react\`，避免把一次性营销插画全量堆进图标组件；`,
+    `   - **反 DOM/CSS 克隆红线**：严禁整段拷贝源站生产 CSS 样式表到旁路 \`.css\`，严禁使用 \`!important\` 或高权重选择器 hack（\`[class*=...]\` / \`#root ...\`）替代语义 Token 与组件 Props；`,
+    `   - **双轨预览分工**：官方档案库浏览走 \`node scripts/storybook-product.js dev ${manifest.id}\`；待验收新页面交付预览走 \`node scripts/preview-page.js output/${manifest.id}/<page-slug>/page.tsx --product ${manifest.id} --build --verify-states\`，严禁在 \`output/\` 下私建 \`.storybook/\`、\`tsconfig.json\` 或 \`*.stories.tsx\`；`,
     `   - 静态门禁：对新建的 Blocks / Templates 逐个运行 \`node scripts/verify-page.js <文件> --product ${manifest.id} --strict\` 确保零 P0/P1 违规；`,
-    `   - 渲染态门禁：运行 \`node scripts/verify-render.js <文件> --product ${manifest.id} --snapshot <snapshot-id>\` 完成 L1 DOM + L2 ComputedStyle + L3 Pixel Diff 校验（最多 2~3 轮自修）。`,
+    `   - 渲染态门禁：运行 \`node scripts/verify-render.js <文件> --product ${manifest.id} --snapshot <snapshot-id> --all-states --verify-motion\` 完成全量节点审计 + 三联对比图校验（最多 3~5 轮自修）。`,
     ''
   );
   return lines.join('\n');
@@ -2242,6 +2326,12 @@ async function onboardProduct(options = {}) {
     maxPages = 20,
     probePages = 6,
     withGenericScaffolds = false,
+    cdpUrl = null,
+    storageState = null,
+    interactiveLogin = false,
+    loginTimeoutMs = 120000,
+    saveStorageState = null,
+    sanitize = true,
     productsDir = PRODUCTS_DIR,
     presetsDir = PRESETS_DIR,
     urlFetchFn = extractFromUrl,
@@ -2357,7 +2447,21 @@ async function onboardProduct(options = {}) {
     const fullPageScreenshotPath = path.join(sourceDir, 'reference-fullpage.png');
     const screenshotsDir = path.join(sourceDir, 'screenshots');
     const snapshotsDir = path.join(sourceDir, 'snapshots');
-    const res = await urlFetchFn(url, { crawl, maxPages, probePages, screenshotPath, fullPageScreenshotPath, screenshotsDir, snapshotsDir });
+    const res = await urlFetchFn(url, {
+      crawl,
+      maxPages,
+      probePages,
+      screenshotPath,
+      fullPageScreenshotPath,
+      screenshotsDir,
+      snapshotsDir,
+      cdpUrl,
+      storageState,
+      interactiveLogin,
+      loginTimeoutMs,
+      saveStorageState,
+      sanitize,
+    });
     mergeReport.urlResult = res;
 
     if (res.ok && res.analysis) {
@@ -2370,8 +2474,9 @@ async function onboardProduct(options = {}) {
           JSON.stringify(
             {
               crawledAt: todayStr(),
-              entryUrl: url,
+              entryUrl: sanitize ? sanitizeUrl(url) : url,
               probeMode: a.probeMode || 'static-fallback',
+              authMode: a.authMode || 'anonymous',
               layout: a.layout || null,
               pageCount: a.sitePages.length,
               pages: a.sitePages,
@@ -2400,12 +2505,13 @@ async function onboardProduct(options = {}) {
           'utf8'
         );
       }
+      const safeUrl = sanitize ? sanitizeUrl(url) : url;
       if ((a.multiPageSections && a.multiPageSections.length > 0) || (a.pageSections && a.pageSections.length > 0)) {
         const pageEntries = a.multiPageSections && a.multiPageSections.length > 0
           ? a.multiPageSections
           : [{
               route: (a.entryPage && a.entryPage.route) || '/',
-              url,
+              url: safeUrl,
               title: a.title,
               screenshot: a.referenceFullPageScreenshot || a.referenceScreenshot || null,
               sectionCount: a.pageSections.length,
@@ -2416,7 +2522,7 @@ async function onboardProduct(options = {}) {
           JSON.stringify(
             {
               probedAt: todayStr(),
-              entryUrl: url,
+              entryUrl: safeUrl,
               probedPageCount: pageEntries.length,
               footer: a.footer || null,
               pages: pageEntries,
@@ -2433,7 +2539,7 @@ async function onboardProduct(options = {}) {
           JSON.stringify(
             {
               probedAt: todayStr(),
-              entryUrl: url,
+              entryUrl: safeUrl,
               ...a.interactions,
             },
             null,
@@ -2835,11 +2941,12 @@ async function onboardProduct(options = {}) {
         }
       }
 
+      const safeDisplayUrl = sanitize ? sanitizeUrl(url) : url;
       manifest.sources.push({
         type: 'url',
         trustLevel: 'measured',
-        label: `线上网址实测 (${url}) [${a.probeMode || 'static-fallback'}]`,
-        url,
+        label: `线上网址实测 (${safeDisplayUrl}) [${a.probeMode || 'static-fallback'}]`,
+        url: safeDisplayUrl,
         capturedAt: todayStr(),
       });
 
@@ -2850,7 +2957,7 @@ async function onboardProduct(options = {}) {
           manifest,
           updates: inferredUpdates,
           incomingTrust: 'inferred',
-          sourceLabel: `源站同色系派生兜底 (${url})`,
+          sourceLabel: `源站同色系派生兜底 (${safeDisplayUrl})`,
           forceOverride: false,
         });
       }
@@ -2860,7 +2967,7 @@ async function onboardProduct(options = {}) {
         manifest,
         updates: urlUpdates,
         incomingTrust: 'measured',
-        sourceLabel: `网址实测 ${url}`,
+        sourceLabel: `网址实测 ${safeDisplayUrl}`,
         forceOverride,
       });
       mergeReport.applied.push(...r.applied);
@@ -2887,14 +2994,15 @@ async function onboardProduct(options = {}) {
         });
       }
     } else {
+      const safeDisplayUrl = sanitize ? sanitizeUrl(url) : url;
       fs.writeFileSync(
         path.join(sourceDir, 'evidence.md'),
-        renderEvidenceMarkdown({ sourceUrl: url }, res.reason),
+        renderEvidenceMarkdown({ sourceUrl: safeDisplayUrl }, res.reason),
         'utf8'
       );
       openQuestions.push({
         role: '开发 / 设计师',
-        question: `目标网址 ${url} 未能直接抓取成功（${res.reason}），请补充品牌主色（--primary）或 Figma 链接。`,
+        question: `目标网址 ${safeDisplayUrl} 未能直接抓取成功（${res.reason}），请补充品牌主色（--primary）或 Figma 链接。`,
       });
     }
   }
@@ -3013,6 +3121,8 @@ async function onboardProduct(options = {}) {
     }
     if (layoutInfo.archetype === 'top-only') {
       extraRules.push(`- **纯顶栏壳层与页脚复刻**：必须直接复用 \`<ProductAppShell>\` 与 \`ProductBrandLogo\`，默认零覆写沿用源站真实主导航（${layoutInfo.navAlignment === 'right' ? '靠右对齐' : layoutInfo.navAlignment === 'center' ? '居中对齐' : '靠左对齐'}）、右上角操作区与内置 \`<ProductFooter />\`；严禁传入自定义 \`navGroups\` / \`navItems\` / \`headerActions\` 覆盖源站顶栏，严禁传 \`showFooter={false}\` 或 \`<ProductFooter groups={[]} />\` 替换源站页脚，严禁手写侧边栏或字母方块占位 Logo。`);
+    } else if (layoutInfo.archetype) {
+      extraRules.push('- **侧边栏壳层增量挂载**：必须直接复用 `<ProductAppShell>` 与 `ProductBrandLogo`；新增业务导航入口时，通过 `extraNavGroups` / `extraNavItems` 在保留源站原有导航组的基础上增量挂载，并统一处理激活态与跳转，严禁传入 `navGroups` / `navItems` 全量覆写源站侧栏或在页面内私造本地 `<aside>` 壳层。');
     }
     const rulesContent = [
       `# ${manifest.name} — 产品专属规矩 (rules.md)`,
@@ -3223,6 +3333,12 @@ function parseCliArgs(argv) {
     else if (a === '--domain-file') opts.domainFile = nextVal('--domain-file');
     else if (a === '--notes') opts.notes = nextVal('--notes');
     else if (a === '--trust') opts.trust = nextVal('--trust');
+    else if (a === '--cdp-url') opts.cdpUrl = nextVal('--cdp-url');
+    else if (a === '--storage-state') opts.storageState = nextVal('--storage-state');
+    else if (a === '--interactive-login') opts.interactiveLogin = true;
+    else if (a === '--login-timeout') opts.loginTimeoutMs = parseInt(nextVal('--login-timeout'), 10) || 120000;
+    else if (a === '--save-storage-state') opts.saveStorageState = nextVal('--save-storage-state');
+    else if (a === '--no-sanitize') opts.sanitize = false;
     else throw new Error(`未知参数: ${a}`);
   }
   return opts;
@@ -3240,24 +3356,34 @@ function printHelp() {
   node scripts/onboard-product.js --id finledger --name "金账通" --preset enterprise-neutral --primary "#059669"
   node scripts/onboard-product.js --id acme --name "Acme" --url "https://example.com"
 
-  # 3. 冷启动后补交新资料（绝不偷偷覆盖人工拍板项，冲突自动生成对比单）
+  # 3. 需登录的后台系统建档（自动脱敏敏感凭据与隐私数据）
+  node scripts/onboard-product.js --id console-app --name "Console" --url "https://admin.example.com" --cdp-url "http://127.0.0.1:9222"
+  node scripts/onboard-product.js --id console-app --name "Console" --url "https://admin.example.com" --storage-state "/tmp/auth-state.json"
+  node scripts/onboard-product.js --id console-app --name "Console" --url "https://admin.example.com" --interactive-login --save-storage-state "/tmp/auth-state.json"
+
+  # 4. 冷启动后补交新资料（绝不偷偷覆盖人工拍板项，冲突自动生成对比单）
   node scripts/onboard-product.js --id finledger --update --figma "https://www.figma.com/design/..." --primary "#047857"
 
 参数:
-  --id <slug>           产品英文标识 (kebab-case，必填)
-  --name <title>        产品中文/英文名称
-  --category <type>     分类: b2b-console | saas | ai-tool | dev-platform | data-platform | other
-  --preset <id>         绿地预设: enterprise-neutral | high-density-pro | dark-tech
-  --url <https://...>   线上网址（程序实测抓取真实配色、字体与 Logo）
-  --figma <url>         Figma 设计稿链接
-  --primary <color>     品牌主色 (#RRGGBB 或 HSL 三元组)
-  --bg <color>          页面背景色
-  --fg <color>          主文字色
-  --font <stack>        主字体栈
-  --domain-file <path>  已有业务词典/PRD Markdown 文件路径
-  --trust <level>       显式指定可信度: human | official | measured | inferred
-  --update              增量更新模式（保护已有人工拍板配置）
-  --force-override      确认后强制覆盖人工拍板冲突项
+  --id <slug>                 产品英文标识 (kebab-case，必填)
+  --name <title>              产品中文/英文名称
+  --category <type>           分类: b2b-console | saas | ai-tool | dev-platform | data-platform | other
+  --preset <id>               绿地预设: enterprise-neutral | high-density-pro | dark-tech
+  --url <https://...>         线上网址（程序实测抓取真实配色、字体与 Logo）
+  --cdp-url <http://...>      复用已登录浏览器的 CDP 调试端点（采集结束不关闭用户浏览器）
+  --storage-state <path>      导入 Playwright storageState JSON 登录态快照
+  --interactive-login         打开交互式浏览器等待人工登录后自动接管 Phase 1 确定性采集
+  --login-timeout <ms>        交互式登录超时毫秒数（默认 120000）
+  --save-storage-state <path> 交互式登录后将登录态导出为 JSON 供后续复用（请勿提交至 Git）
+  --figma <url>               Figma 设计稿链接
+  --primary <color>           品牌主色 (#RRGGBB 或 HSL 三元组)
+  --bg <color>                页面背景色
+  --fg <color>                主文字色
+  --font <stack>              主字体栈
+  --domain-file <path>        已有业务词典/PRD Markdown 文件路径
+  --trust <level>             显式指定可信度: human | official | measured | inferred
+  --update                    增量更新模式（保护已有人工拍板配置）
+  --force-override            确认后强制覆盖人工拍板冲突项
 `);
 }
 

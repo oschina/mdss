@@ -13,8 +13,8 @@ description: 在 AI 写完或改完任何产品业务页面后，运行自动化
    ```bash
    node scripts/verify-page.js <页面文件或目录路径> --product <product-id> --strict
    ```
-   - **P0（阻断级，必须全清零）**：多 Primary 主按钮、AI 廉价紫蓝/蓝青渐变、Emoji 充当图标、编造假指标/Lorem 占位文案、幽灵 CSS 变量、非法错版 Tailwind 类名、死交互按钮、非脱离文档流下拉菜单；
-   - **P1（建议级，强烈建议清零）**：硬编码原始 Tailwind 色阶、内联裸十六进制色值、数据列表页疑似遗漏骨架屏/空状态、缺失过渡动效。
+   - **P0（阻断级，必须全清零）**：多 Primary 主按钮、AI 廉价紫蓝/蓝青渐变、Emoji 充当图标、编造假指标/Lorem 占位文案、幽灵 CSS 变量、非法错版 Tailwind 类名、死交互按钮、非脱离文档流下拉菜单、未复用 `ProductAppShell` / 覆写顶栏或全量覆写侧栏（`sidebar-nav-overridden` / `duplicate-local-sidebar-shell`）、交付目录私建预览脚手架（`output-private-scaffold`：`.storybook/`、`tsconfig.json`、`*.stories.tsx`）、交付页旁路 CSS 臃肿/布局绕过/权重 hack（`sidecar-css-bloat` / `sidecar-css-layout-bypass` / `sidecar-css-specificity-hack`）；
+   - **P1（建议级，强烈建议清零）**：硬编码原始 Tailwind 色阶、内联裸十六进制色值、旁路 CSS 硬编码色值或像素字号、数据列表页疑似遗漏骨架屏/空状态、缺失过渡动效、语言不一致。
 2. **第 2 层：渲染态 6+1 全维度审计与三联图多模态视觉门禁（有 Snapshot 基准时强制执行）**：
    ```bash
    node scripts/verify-render.js <TSX或Story文件路径> --product <product-id> --snapshot <snapshot-id> [--state rest|open:Solutions] [--verify-motion]

@@ -10,6 +10,8 @@
 - **4-Layer Reusable Asset System**: `Tokens → Components → Blocks → Pages`, compressing 435 KB specs to ~1.6 KB on demand and reusing AppShells & blocks via direct `import`.
 - **Proactive Agent Guidance**: Vague prompts trigger a 3-step wizard, and deliveries proactively suggest next-step refinements.
 - **High-Fidelity Live Browser Capture**: 7D Tokens, deduplicated inline SVG sprites, double-layer surface frames, real Hover & Click interaction feedback (including `--surface-hover`), 2D footer grids, and automatic source-locale matching.
+- **Authenticated Console Capture**: Supports `--cdp-url`, `--storage-state`, and `--interactive-login` to onboard login-gated internal consoles and SaaS dashboards, with built-in PII & secret redaction before saving artifacts.
+- **Incremental Sidebar Shell & Strict QA Gates**: Sidebar `ProductAppShell` supports `extraNavItems` / `extraNavGroups` mounting; `verify-page.js` enforces sidebar reuse, `output/` scaffold hygiene, and sidecar CSS guardrails.
 - **Controllable Components & Zero-Dep Motion**: `@radix-ui/react-select` custom menus, layered Focus contract, `AnimatedPresenceSurface` / `SharedViewportMorph` transitions, and full Storybook state matrix.
 - **6+1 Visual Audit & Batch Speedup**: 6D 1:1 node audit + 3×3 foreground heatmap + side-by-side Auto-Repair Loop, `--all-states` single-instance batching, and `--build --verify-states` preview self-checks.
 
@@ -17,12 +19,11 @@
 
 ## 🚧 Next
 
-1. **Authenticated Console Capture**: Import local browser Cookies / Storage State to cover login-gated internal admin panels.
-2. **Multi-Stack Output Adapters (`--stack`)**: Keep one canonical reference stack while outputting **Vue 3 + Tailwind / Element Plus**, **React + Ant Design**, **Next.js**, and **Vanilla HTML/CSS**.
-3. **Direct Figma Sync Enhancement**: Automatically merge Figma specs with live URL measurements under 4-tier authority without overwriting human locks.
-4. **Direct Frontend Repo Sync Enhancement**: Connect directly to existing frontend repositories to scan real components, design tokens, and routes, syncing them back into the product pack.
-5. **Automated Dark-Mode Visual Regression**: Extend 6+1 full-node audit and side-by-side diffs natively to `dark` themes.
-6. **One-Click Beta Feedback Bundling**: Automatically package repro URLs, side-by-side diffs, and `qa-report.json`.
+1. **Multi-Stack Output Adapters (`--stack`)**: Keep one canonical reference stack while outputting **Vue 3 + Tailwind / Element Plus**, **React + Ant Design**, **Next.js**, and **Vanilla HTML/CSS**.
+2. **Direct Figma Sync Enhancement**: Automatically merge Figma specs with live URL measurements under 4-tier authority without overwriting human locks.
+3. **Direct Frontend Repo Sync Enhancement**: Connect directly to existing frontend repositories to scan real components, design tokens, and routes, syncing them back into the product pack.
+4. **Automated Dark-Mode Visual Regression**: Extend 6+1 full-node audit and side-by-side diffs natively to `dark` themes.
+5. **One-Click Beta Feedback Bundling**: Automatically package repro URLs, side-by-side diffs, and `qa-report.json`.
 
 ---
 

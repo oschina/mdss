@@ -26,8 +26,10 @@
 
 **通过 `--url` 为新产品建档时必须按场景分流执行“两阶段闭环”与“渲染态 Auto-Repair Loop”，绝不允许跑完阶段 1 脚本就直接汇报“档案已就绪”。**
 阶段 1（`onboard-product.js`）仅负责确定性实测（Foundations Token、源站真实 `brand-logo.tsx`、`components/product-icons.tsx`、`components/motion.tsx`、`blocks/app-shell.tsx`、`source/snapshots/`、`source/page-sections.json`、整页参考截图与 `source/synthesis-brief.md`）；若生成了 `source/synthesis-brief.md`，必须紧接着按用户意图分流执行阶段 2：
-- **全站完整建档**（用户明确要求“为某 URL 建立完整产品档案”）：读取 `source/snapshots/`、实测区块与截图为该产品完整抽象全站真实专属的 `blocks/`、`templates/`、对应 Stories 并补齐 `domain.md`。
+- **全站完整建档**（用户明确要求“为某 URL 建立完整产品档案”）：读取 `source/snapshots/`、实测区块与截图为该产品抽象可复用的专属 `blocks/`、`templates/`、对应 Stories 并补齐 `domain.md`。
 - **从 0 到 1 轻量极速建档**（用户意图是“参考某 URL 直接做一个新页面”）：在阶段 1 完整底座（`Foundations + BrandLogo + ProductIcons + Motion + AppShell + Footer`）基础上，阶段 2 仅按需抽象与目标页面强相关的区块，跳过无关营销长页区块，避免无谓消耗时间与上下文。
+- **需登录的后台系统建档**：严禁因登录墙而放弃 Phase 1 确定性实测，直接通过 `onboard-product.js` 的 `--cdp-url`（复用已登录 Chrome）、`--storage-state`（导入登录态快照）或 `--interactive-login`（人工登录后自动接管）走通标准确定性采集；采集素材落盘前自动触发敏感凭据（Cookie / Bearer Token / JWT / API Key / URL Token）与隐私数据（真实邮箱 / 手机号 / 身份证号）脱敏守卫。
+- **建档收敛预算与反克隆红线（资产提炼 ≠ 存量页面复刻）**：单次建档的渲染态视觉回归 Snapshot 基准建议控制在 **3~4 个核心骨架/浮层基准**（如 AppShell、核心数据容器、关键弹窗/抽屉、页脚），高频导航与业务图标分层入库 `components/product-icons.tsx`（通用 UI 图标用 `lucide-react`）；**严禁整段拷贝源站生产 CSS 或使用 `!important` / 高权重选择器 hack（`[class*=...]`、`#root ...`）替代语义 Token 与组件抽象**。
 所有新建/修改的 Blocks 与 Templates 除通过静态门禁 `verify-page.js --strict`（0 P0 / 0 P1）外，凡有对应 `source/snapshots/<id>/` 基准的，默认优先运行批量复用命令 `node scripts/verify-render.js <文件> --product <产品ID> --snapshot <id> --all-states --verify-motion`（多快照连续校验可用 `--batch <manifest.json>`），亲自读取生成的 `side-by-side.png` 三联对比图并结合 6 维全量节点审计与 3×3 分区热力报告执行 **Auto-Repair Loop（最多 3~5 轮）**，直至全量审计 0 P0 且三联图肉眼无明显视觉差异才算建档完成。
 
 **新生成页面的界面文案语言默认严格跟随产品档案 `manifest.json` 的 `defaultLocale`（即参考 URL 源站的语言），仅当用户在 Prompt 中明确指定其他语言时才覆盖。**
@@ -36,12 +38,12 @@
 **日常使用 MDSS 生成的新页面必须输出到独立交付区（`output/<产品ID>/<page-slug>/page.tsx` 或用户指定的业务工程路径），严禁未经审核直接写入 `products/<产品ID>/templates/`、`stories/` 或擅自修改 `products/<产品ID>/blocks/` 官方积木。**
 `products/<产品ID>/` 是团队共享的官方设计系统资产库，而日常需求画出的页面是待验收交付物；只有用户在预览满意并明确同意沉淀时，才通过 `node scripts/evolve-pack.js promote-template|promote-block|promote-component` 经门禁正式入库（每次变更会自动递增 `manifest.json` 版本号并保存本地回退快照，随时可用 `history` / `rollback` 复原；团队多人协作时优先使用 `node scripts/evolve-pack.js ... --propose` 切出提案分支提 PR 经 Owner 审批合入）。
 
-**每次生成新页面后，必须自动执行严格质检（`verify-page.js --strict`）并运行一键编译与多态自检（`node scripts/preview-page.js <tsx路径> --product <产品ID> --build --verify-states`）。**
-附带可交互的静态 `preview/index.html` 让产品经理、设计师等非程序员零门槛验收与分享；`--verify-states` 会自动叠加 `--bare` 隐去悬浮条，在单一无头浏览器实例内完成零运行报错、桌面/移动端全页防溢出截图（`desktop.png` / `mobile.png`）与交互控件探活并输出 `qa-report.json`，省去临场手写临时验收脚本。
+**每次生成新页面后，必须自动执行严格质检（`verify-page.js --strict`）并运行一键编译与多态自检（`node scripts/preview-page.js <tsx路径> --product <产品ID> --build --verify-states`），严格遵守双轨预览分工。**
+- **双轨预览入口边界**：浏览官方产品设计系统档案库（`products/<产品ID>/`）统一使用 `node scripts/storybook-product.js dev|build <产品ID>`；待验收新业务页面（`output/<产品ID>/<page-slug>/page.tsx`）统一使用 `node scripts/preview-page.js <tsx路径> --product <产品ID> --build --verify-states` 产出可独立打开的 `preview/index.html` 与 `qa-report.json` / `desktop.png` / `mobile.png`。**严禁在 `output/` 交付目录下私建 `.storybook/`、`tsconfig.json`、`package.json`、`vite.config.*` 或 `*.stories.tsx` 等独立预览脚手架**（会被门禁 P0 阻断）。
 
-**产品档案已提供 `ProductAppShell` 时必须直接复用，且默认零覆写沿用源站真实主导航、右上角操作区与内置 `ProductFooter`。**
+**产品档案已提供 `ProductAppShell` 时必须直接复用，且保留源站真实主导航、右上角操作区与内置 `ProductFooter`。**
 - **`top-only`（官网/营销站纯顶栏）壳层**：直接写 `<ProductAppShell>` 保留源站真实顶栏主导航与完整 Footer，**严禁**传入自定义 `navGroups` / `navItems` / `headerActions` 顶掉源站导航，**严禁**传 `showFooter={false}` 或 `<ProductFooter groups={[]} />` 替换源站页脚；本页锚点或子导航应放在正文区（如面包屑、子导航条或 Tabs）。
-- **侧边栏（`top-and-side` / `sidebar-only-compact`）壳层**：需要新增侧栏菜单时，在保留源站导航组的基础上通过 `navGroups` 追加扩展，严禁绕过壳层手写 `<aside>`。
+- **侧边栏（`top-and-side` / `sidebar-only` / `sidebar-only-compact` / `dual-nav`）壳层**：需要新增侧栏入口时，**必须通过 `extraNavGroups` / `extraNavItems` 增量挂载**（保留源站原有导航组并统一处理激活与跳转，自动兼容桌面、折叠与窄屏抽屉），**严禁传入 `navGroups` / `navItems` 全量覆写源站侧栏，严禁绕过壳层手写本地 `<aside>` 导航**。
 
 **每个页面只用一个主按钮(primary)。**
 如果什么都重要,就等于什么都不重要。

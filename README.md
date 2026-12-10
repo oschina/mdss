@@ -83,8 +83,8 @@
 
 ## 产品路线图速览
 
-- **✅ 已就绪（内测可用）**：URL 一键建档、4 层资产体系（`Tokens → Components → Blocks → Pages`）、6 维节点审计 + 三联图自动修复、双层框/真实 Hover & Click 交互/零依赖动效原语、自绘 `@radix-ui/react-select` 与分层 Focus、默认语言跟随源站、`--all-states` 批量提速、`--verify-states` 一键多态自检、零命令行环境自愈（`doctor.js --fix`）。
-- **🚧 近期规划（Next）**：登录态 Cookie / 鉴权后台抓取、多技术栈输出适配器（Vue 3 / Ant Design / 纯 HTML）、Figma 设计稿直连补料增强、前端仓库直连补料增强、暗色主题全自动视觉回归、内测反馈一键上报。
+- **✅ 已就绪（内测可用）**：URL 一键建档、登录态与鉴权后台抓取（`--cdp-url` / `--storage-state` / `--interactive-login` + 自动脱敏守卫）、4 层资产体系（`Tokens → Components → Blocks → Pages`）、侧栏壳层增量挂载（`extraNavItems` / `extraNavGroups`）、6 维节点审计 + 三联图自动修复、双层框/真实 Hover & Click 交互/零依赖动效原语、自绘 `@radix-ui/react-select` 与分层 Focus、默认语言跟随源站、`--all-states` 批量提速、`--verify-states` 一键多态自检、零命令行环境自愈（`doctor.js --fix`）。
+- **🚧 近期规划（Next）**：多技术栈输出适配器（Vue 3 / Ant Design / 纯 HTML）、Figma 设计稿直连补料增强、前端仓库直连补料增强、暗色主题全自动视觉回归、内测反馈一键上报。
 - **🔭 远期愿景（Later）**：跨团队设计资产市场、组件级在线微调工作台、CI/CD 生产页面视觉回归门禁。
 
 完整路线图见 [ROADMAP.md](./ROADMAP.md)，在线产品官网与交互文档见 [https://oschina.github.io/mdss/](https://oschina.github.io/mdss/)，开源协议见 [MIT License](./LICENSE)。

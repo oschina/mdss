@@ -10,8 +10,9 @@
 # 1. 环境一键体检与自动初始化（Node / Chrome / workbench 依赖）
 node scripts/doctor.js --fix
 
-# 2. 从 URL 建立或增量更新产品档案
+# 2. 从 URL 建立或增量更新产品档案（支持登录态后台：--cdp-url / --storage-state / --interactive-login）
 node scripts/onboard-product.js --id acme --name "Acme" --url "https://example.com"
+node scripts/onboard-product.js --id acme --name "Acme" --url "https://console.example.com" --storage-state /tmp/auth.json
 node scripts/onboard-product.js --id acme --update --url "https://example.com" --force-override
 
 # 3. 确定性按需检索（推荐 --dense 紧凑模式，仅 ~1.6KB / 20 行上下文）
@@ -60,7 +61,7 @@ node scripts/evolve-pack.js rollback --product acme
 首次建档需要用真实浏览器抓取源站 Tokens、SVG 图标、多层边框、Hover 与动效并完成三联图自动修复闭环（一次性投入）；建档完成后，后续生页按需加载 ~1.6KB 上下文并直接 `import` 复用数千行 Blocks，速度与 Token 成本都会大幅下降。
 
 **Q3：源站需要登录或有验证码怎么办？**  
-内置无头采集脚本默认不携带登录态，遇登录墙会自动降级为预设起步并在 `OPEN-QUESTIONS.md` 中标注待补项。如果你的 Agent 本身具备 **Browser Use / Computer Use** 能力，可在已登录状态下辅助覆盖鉴权后台；同时，导入本地浏览器 Cookie 直接抓取也在近期 Roadmap 中。
+已原生支持三种登录态采集方式，均可直接走通 Phase 1 确定性建档：传 `--cdp-url http://127.0.0.1:9222` 复用你已登录的 Chrome 会话；传 `--storage-state /path/to/state.json` 导入 Cookie / LocalStorage 快照；或传 `--interactive-login` 在可见浏览器中由你手动完成登录/验证码后自动接管。所有落盘文本、HTML、CSS、URL 与 JSON 档案会自动触发敏感凭据与隐私数据脱敏守卫（截图仍建议人工目视确认后再入库）。
 
 **Q4：对底层 AI 模型有什么要求？**  
 MDSS 的核心闭环依赖多步工具调用与读取三联对比图做视觉自检自修，建议在 Codex / Claude Code / Cursor 中搭配具备**多模态视觉能力的一线 Coding 模型**（如 Claude / GPT / Gemini 主力模型）使用。

@@ -1385,6 +1385,7 @@ function buildHtml(docsByLang) {
               <li data-i18n-html="rm.s1.i4">自绘 <code>@radix-ui/react-select</code> 与分层 Focus</li>
               <li data-i18n="rm.s1.i5">6+1 全维审计 + 三联图自动修复 + 批量提速</li>
               <li data-i18n="rm.s1.i6">Agent 主动引导技能与一键交互 Prompt 生成器</li>
+              <li data-i18n-html="rm.s1.i7">登录态与鉴权后台抓取（<code>--cdp-url</code> / <code>--storage-state</code> / <code>--interactive-login</code>）+ 自动脱敏守卫</li>
             </ul>
           </div>
           <div class="roadmap-step">
@@ -1394,7 +1395,6 @@ function buildHtml(docsByLang) {
               <h3 data-i18n="rm.s2.h">阶段二：扩展覆盖与多技术栈输出</h3>
             </div>
             <ul>
-              <li data-i18n="rm.s2.i1">登录态 Cookie / 鉴权后台页面抓取</li>
               <li data-i18n="rm.s2.i2">多技术栈输出适配器（Vue 3 / AntD / 纯 HTML）</li>
               <li data-i18n="rm.s2.i3">Figma 设计稿直连补料增强</li>
               <li data-i18n="rm.s2.i4">前端仓库直连补料增强</li>
@@ -1554,9 +1554,9 @@ function buildHtml(docsByLang) {
       "rm.s1.i4": "Custom <code>@radix-ui/react-select</code> & layered Focus",
       "rm.s1.i5": "6+1 visual audit + side-by-side repair + batch acceleration",
       "rm.s1.i6": "Proactive Agent guide skill & interactive Prompt wizard",
+      "rm.s1.i7": "Authenticated console capture (<code>--cdp-url</code> / <code>--storage-state</code> / <code>--interactive-login</code>) + PII redaction",
       "rm.s2.badge": "🚧 Next",
       "rm.s2.h": "Phase 2: Broader Coverage & Multi-Stack Output",
-      "rm.s2.i1": "Authenticated Cookie / login-gated console capture",
       "rm.s2.i2": "Multi-stack adapters (Vue 3 / AntD / Vanilla HTML)",
       "rm.s2.i3": "Direct Figma design sync enhancement",
       "rm.s2.i4": "Direct frontend repo sync enhancement",

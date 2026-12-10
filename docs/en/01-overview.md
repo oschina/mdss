@@ -50,7 +50,7 @@ Using the <product-id> pack, generate an "API Keys Management" page.
 | Dimension | Current Status |
 | :--- | :--- |
 | **Best-Fit Sites** | Public marketing sites, SaaS product pages, developer portals, and public consoles (light/dark themes, EN/ZH) |
-| **Login / CAPTCHA Portals** | Built-in headless capture runs without cookies by default (falls back to presets on login walls); if your Agent has **Browser Use / Computer Use** tools, it can assist in authenticated sessions; direct Cookie import is on the Next roadmap |
+| **Login / CAPTCHA Portals** | Natively supports authenticated capture via `--cdp-url` (reuse a logged-in Chrome session), `--storage-state` (import Cookies / Storage State), or `--interactive-login` (human login/CAPTCHA handoff), with automatic PII & secret redaction before saving artifacts |
 | **Recommended AI Models** | Because MDSS relies on multi-step tool calls and visual inspection of side-by-side diff screenshots, pair Codex / Claude Code / Cursor with a **frontier multimodal Coding model** (e.g., Claude / GPT / Gemini flagship models) |
 | **Commercial Paid Fonts** | Never pirates commercial font binaries; local previews use metric-calibrated open-source fallbacks |
 | **Default Output Stack** | **React 18 + Tailwind CSS v3** (bundled with a standalone clickable HTML preview) |

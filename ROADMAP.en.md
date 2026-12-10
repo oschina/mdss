@@ -16,6 +16,8 @@
 
 ### 2. High-Fidelity Capture & Restoration
 - **Live Browser Measurement**: Extracts 7-dimension Tokens, deduplicated inline SVG sprites, metric-calibrated font fallbacks (Strategy A), nested surface frames, real pointer hover deltas (`--surface-hover`), and 2D footer grids (`panelFooter`).
+- **Authenticated Console Capture**: Supports `--cdp-url` (reuse a logged-in Chrome session), `--storage-state` (import Cookies / Storage State snapshots), and `--interactive-login` (human login handoff), with built-in PII & secret redaction before saving probe artifacts.
+- **Incremental Sidebar Shell & Strict QA Gates**: Sidebar `ProductAppShell` natively supports `extraNavItems` / `extraNavGroups` mounting; `verify-page.js` enforces sidebar reuse, `output/` scaffold hygiene, and sidecar CSS guardrails.
 - **Zero-Dependency Motion Primitives**: Built-in `AnimatedPresenceSurface` (enter/exit) and `SharedViewportMorph` (smooth shared viewport resizing + directional horizontal transitions).
 - **Custom Controllable Component Base**: `ProductSelect` powered by `@radix-ui/react-select`, layered Focus contract (0px fused form inputs vs 2px keyboard focus rings on buttons), and full Storybook state matrix (`Default / Focus / OpenMenu / Error / Disabled`).
 
@@ -28,7 +30,6 @@
 
 ## 🚧 Next
 
-- [ ] **Authenticated Console Capture**: Import local browser Cookies / Storage State to onboard login-gated internal consoles and admin dashboards.
 - [ ] **Multi-Stack Output Adapters (`--stack`)**: Keep one canonical reference stack while outputting **Vue 3 + Tailwind / Element Plus**, **React + Ant Design**, **Next.js**, or **Vanilla HTML/CSS** on demand.
 - [ ] **Direct Figma Sync Enhancement**: Merge Figma Variables & component specs with live URL measurements via 4-tier authority without overwriting human-locked decisions.
 - [ ] **Direct Frontend Repo Sync Enhancement**: Connect directly to existing frontend repositories to extract real component APIs, design tokens, and routing structures back into the product pack.

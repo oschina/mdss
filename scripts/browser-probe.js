@@ -19,6 +19,13 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const readline = require('readline');
+const {
+  createSanitizeStats,
+  sanitizeText,
+  sanitizeHtmlSnapshot,
+  sanitizeObject,
+} = require('./lib/sanitize-probe.js');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 
@@ -3702,7 +3709,213 @@ function isBrowserProbeAvailable() {
 }
 
 /**
- * 在 Headless Chrome 中对单个 URL 执行完整渲染态实测
+ * 校验并规范化鉴权采集参数（通用，不耦合具体站点）
+ */
+function parseAuthOptions(options = {}) {
+  const cdpUrl = typeof options.cdpUrl === 'string' && options.cdpUrl.trim() ? options.cdpUrl.trim() : null;
+  const storageState = options.storageState || null;
+  const interactiveLogin = Boolean(options.interactiveLogin);
+  const loginTimeoutMs = Math.max(10000, Number(options.loginTimeoutMs) || 120000);
+  const saveStorageState =
+    typeof options.saveStorageState === 'string' && options.saveStorageState.trim()
+      ? options.saveStorageState.trim()
+      : null;
+  const sanitize = options.sanitize !== false;
+
+  if (cdpUrl && !/^(?:https?|wss?):\/\//i.test(cdpUrl)) {
+    throw new Error(`--cdp-url 必须为合法的 http(s):// 或 ws(s):// 地址，收到: ${cdpUrl}`);
+  }
+  if (typeof storageState === 'string') {
+    const resolvedStatePath = path.resolve(storageState);
+    if (!fs.existsSync(resolvedStatePath)) {
+      throw new Error(`--storage-state 指定的文件不存在: ${resolvedStatePath}`);
+    }
+  }
+  const activeModes = [cdpUrl ? 'cdp-reuse' : null, storageState ? 'storage-state' : null, interactiveLogin ? 'interactive-login' : null].filter(Boolean);
+  if (activeModes.length > 1) {
+    throw new Error(`鉴权采集模式互斥，请仅选择其一（当前同时传入了: ${activeModes.join(', ')}）`);
+  }
+
+  return {
+    cdpUrl,
+    storageState: typeof storageState === 'string' ? path.resolve(storageState) : storageState,
+    interactiveLogin,
+    loginTimeoutMs,
+    saveStorageState: saveStorageState ? path.resolve(saveStorageState) : null,
+    sanitize,
+    authMode: activeModes[0] || 'anonymous',
+  };
+}
+
+/**
+ * 通用检测当前页面是否停留在登录墙 / SSO 认证页
+ */
+function looksLikeLoginWall(currentUrl = '', pageTitle = '', signals = {}) {
+  const urlStr = String(currentUrl || '').toLowerCase();
+  const titleStr = String(pageTitle || '').toLowerCase();
+  const urlLooksAuth = /(?:\/|^)(?:login|signin|sign-in|log-in|sso|oauth|auth\/login|account\/login|passport|cas\/login)(?:[/?#]|$)/i.test(urlStr);
+  const titleLooksAuth = /\b(?:sign in|log in|login|sso|authenticate|single sign-on)\b|登录|统一认证|身份验证/i.test(titleStr);
+  const hasPasswordInput = Boolean(signals.hasPasswordInput);
+  const visibleTextLength = Number(signals.visibleTextLength || 0);
+  if (urlLooksAuth && (hasPasswordInput || titleLooksAuth || visibleTextLength < 1200)) return true;
+  if (hasPasswordInput && titleLooksAuth && visibleTextLength < 1600) return true;
+  return false;
+}
+
+/**
+ * 交互式登录等待器：等待用户完成登录后自动接管，支持 URL 离开登录页自动检测或终端回车确认。
+ */
+async function waitForInteractiveLogin(page, targetUrl, loginTimeoutMs = 120000) {
+  let targetOrigin = '';
+  try {
+    targetOrigin = new URL(targetUrl).origin;
+  } catch {
+    targetOrigin = '';
+  }
+
+  console.error(
+    `\n🔐 [MDSS Interactive Login] 已打开浏览器，请在 ${Math.round(loginTimeoutMs / 1000)} 秒内完成登录。登录完成后程序将自动接管采集（也可在此终端直接按 Enter 立即开始）...`
+  );
+
+  let settled = false;
+  let rl = null;
+  let enterPromise = new Promise(() => {});
+  if (process.stdin && process.stdin.isTTY) {
+    rl = readline.createInterface({ input: process.stdin, output: process.stderr });
+    enterPromise = new Promise((resolve) => {
+      rl.once('line', () => resolve('manual-enter'));
+    });
+  }
+
+  const deadline = Date.now() + loginTimeoutMs;
+  const pollPromise = (async () => {
+    // 初始等待 2 秒，让页面完成可能的 SSO 重定向
+    await page.waitForTimeout(2000).catch(() => {});
+    while (!settled && Date.now() < deadline) {
+      try {
+        const curUrl = page.url();
+        const sig = await page
+          .evaluate(() => ({
+            title: document.title || '',
+            hasPasswordInput: Boolean(document.querySelector('input[type="password"]')),
+            visibleTextLength: (document.body && document.body.innerText ? document.body.innerText.trim().length : 0),
+          }))
+          .catch(() => ({ title: '', hasPasswordInput: true, visibleTextLength: 0 }));
+
+        const onLoginWall = looksLikeLoginWall(curUrl, sig.title, sig);
+        const sameOrigin = !targetOrigin || curUrl.startsWith(targetOrigin);
+        if (!onLoginWall && sameOrigin && sig.visibleTextLength > 80) {
+          return 'auto-detected';
+        }
+      } catch {
+        // 页面导航跳转中，继续轮询
+      }
+      await page.waitForTimeout(1000).catch(() => {});
+    }
+    return 'timeout';
+  })();
+
+  const result = await Promise.race([pollPromise, enterPromise]);
+  settled = true;
+  if (rl) rl.close();
+  if (result === 'timeout') {
+    throw new Error(`等待交互式登录超时（${Math.round(loginTimeoutMs / 1000)}s），请重试或改用 --cdp-url / --storage-state`);
+  }
+}
+
+/**
+ * 统一获取浏览器会话（支持 anonymous / cdp-reuse / storage-state / interactive-login）
+ * 注意：cdp-reuse 模式仅关闭自己新建的探测 tab，绝不关闭用户已登录的浏览器！
+ */
+async function acquireBrowserSession(pw, executablePath, options = {}) {
+  const {
+    viewport = { width: 1440, height: 900 },
+    auth = parseAuthOptions(options),
+  } = options;
+
+  const defaultUserAgent =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+  if (auth.authMode === 'cdp-reuse') {
+    const browser = await pw.chromium.connectOverCDP(auth.cdpUrl);
+    try {
+      const existingContexts = browser.contexts();
+      const reusedExistingContext = existingContexts.length > 0;
+      const context = reusedExistingContext
+        ? existingContexts[0]
+        : await browser.newContext({ viewport, deviceScaleFactor: 1, userAgent: defaultUserAgent, colorScheme: 'light' });
+      const page = await context.newPage();
+      await page.setViewportSize(viewport).catch(() => {});
+      return {
+        browser,
+        context,
+        page,
+        authMode: 'cdp-reuse',
+        ownsBrowser: false,
+        ownsContext: !reusedExistingContext,
+        cleanup: async () => {
+          await page.close().catch(() => {});
+          if (!reusedExistingContext) {
+            await context.close().catch(() => {});
+          }
+          // Playwright 对 connectOverCDP 的 browser.close() 仅断开 CDP 连接，不会关闭用户的 Chrome 进程，且可避免 Node 进程挂起
+          await browser.close().catch(() => {});
+        },
+      };
+    } catch (err) {
+      await browser.close().catch(() => {});
+      throw err;
+    }
+  }
+
+  const headless = auth.authMode !== 'interactive-login';
+  const launchArgs = [
+    '--no-sandbox',
+    '--disable-setuid-sandbox',
+    '--disable-dev-shm-usage',
+    '--disable-blink-features=AutomationControlled',
+  ];
+  if (headless) launchArgs.push('--disable-gpu');
+
+  const browser = await pw.chromium.launch({
+    headless,
+    executablePath,
+    args: launchArgs,
+  });
+
+  try {
+    const contextOptions = {
+      viewport,
+      deviceScaleFactor: 1,
+      userAgent: defaultUserAgent,
+      colorScheme: 'light',
+    };
+    if (auth.authMode === 'storage-state' && auth.storageState) {
+      contextOptions.storageState = auth.storageState;
+    }
+
+    const context = await browser.newContext(contextOptions);
+    const page = await context.newPage();
+    return {
+      browser,
+      context,
+      page,
+      authMode: auth.authMode,
+      ownsBrowser: true,
+      ownsContext: true,
+      cleanup: async () => {
+        await context.close().catch(() => {});
+        await browser.close().catch(() => {});
+      },
+    };
+  } catch (err) {
+    await browser.close().catch(() => {});
+    throw err;
+  }
+}
+
+/**
+ * 在 Headless Chrome（或鉴权会话）中对单个 URL 执行完整渲染态实测
  * @param {string} targetUrl
  * @param {object} options
  * @returns {Promise<{available: boolean, ok: boolean, reason?: string, data?: object}>}
@@ -3714,40 +3927,30 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
     fullPageScreenshotPath = null,
     snapshotsDir = null,
     viewport = { width: 1440, height: 900 },
+    captureHtml = false,
   } = options;
+
+  let auth;
+  try {
+    auth = parseAuthOptions(options);
+  } catch (err) {
+    return { available: true, ok: false, reason: err.message };
+  }
 
   const pw = loadPlaywrightCore();
   if (!pw) {
     return { available: false, ok: false, reason: '未安装 playwright-core' };
   }
-  const executablePath = findChromeExecutable();
-  if (!executablePath) {
+  const executablePath = auth.authMode === 'cdp-reuse' ? null : findChromeExecutable();
+  if (auth.authMode !== 'cdp-reuse' && !executablePath) {
     return { available: false, ok: false, reason: '未检测到本机 Chrome/Chromium 可执行文件' };
   }
 
-  let browser = null;
+  let session = null;
+  let capturedStorageState = null;
   try {
-    browser = await pw.chromium.launch({
-      headless: true,
-      executablePath,
-      args: [
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
-        '--disable-dev-shm-usage',
-        '--disable-gpu',
-        '--disable-blink-features=AutomationControlled',
-      ],
-    });
-
-    const context = await browser.newContext({
-      viewport,
-      deviceScaleFactor: 1,
-      userAgent:
-        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-      colorScheme: 'light',
-    });
-
-    const page = await context.newPage();
+    session = await acquireBrowserSession(pw, executablePath, { viewport, auth });
+    const { context, page } = session;
     page.setDefaultTimeout(timeoutMs);
 
     const response = await page.goto(targetUrl, {
@@ -3755,14 +3958,32 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
       timeout: timeoutMs,
     });
 
-    const status = response ? response.status() : 0;
-    if (status >= 400) {
-      return {
-        available: true,
-        ok: false,
-        status,
-        reason: `浏览器访问目标页面返回 HTTP ${status}`,
-      };
+    if (auth.authMode === 'interactive-login') {
+      await waitForInteractiveLogin(page, targetUrl, auth.loginTimeoutMs);
+      // 登录后若当前页不是目标页，再导航回目标页确保采集目标路由
+      const curAfterLogin = page.url();
+      if (curAfterLogin !== targetUrl && looksLikeLoginWall(curAfterLogin, await page.title().catch(() => ''), {})) {
+        await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: timeoutMs }).catch(() => {});
+      }
+      capturedStorageState = await context.storageState().catch(() => null);
+      if (auth.saveStorageState && capturedStorageState) {
+        fs.mkdirSync(path.dirname(auth.saveStorageState), { recursive: true });
+        fs.writeFileSync(auth.saveStorageState, JSON.stringify(capturedStorageState, null, 2) + '\n', {
+          encoding: 'utf8',
+          mode: 0o600,
+        });
+      }
+    } else {
+      const status = response ? response.status() : 0;
+      if (status >= 400) {
+        return {
+          available: true,
+          ok: false,
+          status,
+          authMode: auth.authMode,
+          reason: `浏览器访问目标页面返回 HTTP ${status}`,
+        };
+      }
     }
 
     // 等待网络基本稳定 + 字体加载（带短超时兜底，防止长轮询卡死）
@@ -3785,6 +4006,36 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
     // 隐藏常见 Cookie Consent / 隐私浮层，防止污染基准截图与交互探测
     await dismissCookieBanners(page);
     await page.waitForTimeout(120);
+
+    // 检测是否停留在登录墙
+    const loginSignals = await page
+      .evaluate(() => ({
+        title: document.title || '',
+        hasPasswordInput: Boolean(document.querySelector('input[type="password"]')),
+        visibleTextLength: document.body && document.body.innerText ? document.body.innerText.trim().length : 0,
+      }))
+      .catch(() => ({ title: '', hasPasswordInput: false, visibleTextLength: 0 }));
+    const loginWallDetected = looksLikeLoginWall(page.url(), loginSignals.title, loginSignals);
+
+    let renderedHtml = null;
+    let renderedCssChunks = [];
+    if (captureHtml || auth.authMode !== 'anonymous') {
+      renderedHtml = await page.content().catch(() => null);
+      renderedCssChunks = await page
+        .evaluate(() => {
+          const chunks = [];
+          for (const sheet of Array.from(document.styleSheets || [])) {
+            try {
+              const rules = Array.from(sheet.cssRules || []).map((r) => r.cssText).join('\n');
+              if (rules) chunks.push(rules);
+            } catch {
+              // 跨域 stylesheet 不可读时跳过
+            }
+          }
+          return chunks.slice(0, 8);
+        })
+        .catch(() => []);
+    }
 
     // 采集桌面端首屏与整页参考截图
     if (screenshotPath) {
@@ -6404,39 +6655,59 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
       loadedFonts: lightMeasurement.fonts.loadedFonts || [],
     };
 
-    await context.close();
+    const sanitizeStats = createSanitizeStats();
+    let payloadData = {
+      ...lightMeasurement,
+      lightSupported,
+      fontAudit,
+      fontFaces,
+      interactions,
+      snapshots: snapshotBundle.snapshots,
+      svgAssets: snapshotBundle.svgAssets,
+      dark: darkMeasurement,
+      authMode: auth.authMode,
+      loginWallDetected,
+      finalUrl: page.url(),
+      screenshotSaved: Boolean(screenshotPath && fs.existsSync(screenshotPath)),
+      fullPageScreenshotSaved: Boolean(fullPageScreenshotPath && fs.existsSync(fullPageScreenshotPath)),
+    };
+
+    if (auth.sanitize) {
+      payloadData = sanitizeObject(payloadData, sanitizeStats);
+      if (renderedHtml) {
+        renderedHtml = sanitizeHtmlSnapshot(renderedHtml, sanitizeStats);
+      }
+      if (renderedCssChunks.length > 0) {
+        renderedCssChunks = renderedCssChunks.map((chunk) => sanitizeText(chunk, sanitizeStats));
+      }
+    }
+    payloadData.sanitization = sanitizeStats;
+    if (renderedHtml) payloadData.renderedHtml = renderedHtml;
+    if (renderedCssChunks.length > 0) payloadData.renderedCssChunks = renderedCssChunks;
 
     return {
       available: true,
       ok: true,
-      data: {
-        ...lightMeasurement,
-        lightSupported,
-        fontAudit,
-        fontFaces,
-        interactions,
-        snapshots: snapshotBundle.snapshots,
-        svgAssets: snapshotBundle.svgAssets,
-        dark: darkMeasurement,
-        screenshotSaved: Boolean(screenshotPath && fs.existsSync(screenshotPath)),
-        fullPageScreenshotSaved: Boolean(fullPageScreenshotPath && fs.existsSync(fullPageScreenshotPath)),
-      },
+      authMode: auth.authMode,
+      capturedStorageState,
+      data: payloadData,
     };
   } catch (err) {
     return {
       available: true,
       ok: false,
-      reason: `Headless 浏览器实测失败 (${err.message})`,
+      authMode: auth.authMode,
+      reason: `浏览器实测失败 (${err.message})`,
     };
   } finally {
-    if (browser) {
-      await browser.close().catch(() => {});
+    if (session) {
+      await session.cleanup().catch(() => {});
     }
   }
 }
 
 /**
- * 复用单个 Headless Chrome 实例，对多个同源代表页批量扫描真实业务区块并保存整页参考截图
+ * 复用单个 Chrome 实例（或已登录会话），对多个同源代表页批量扫描真实业务区块并保存整页参考截图
  * @param {Array<{route: string, url: string, slug: string}>} targets
  * @param {object} options
  */
@@ -6444,30 +6715,28 @@ async function probeMultiPagesSections(targets = [], options = {}) {
   const { timeoutMs = 15000, screenshotsDir = null, viewport = { width: 1440, height: 900 } } = options;
   if (!Array.isArray(targets) || targets.length === 0) return [];
   const pw = loadPlaywrightCore();
-  const executablePath = findChromeExecutable();
-  if (!pw || !executablePath) return [];
-
-  let browser = null;
-  const results = [];
+  let auth;
   try {
-    browser = await pw.chromium.launch({
-      headless: true,
-      executablePath,
-      args: [
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
-        '--disable-dev-shm-usage',
-        '--disable-gpu',
-        '--disable-blink-features=AutomationControlled',
-      ],
+    auth = parseAuthOptions({
+      cdpUrl: options.cdpUrl,
+      storageState: options.storageState,
+      interactiveLogin: false,
+      sanitize: options.sanitize,
     });
-    const context = await browser.newContext({
-      viewport,
-      deviceScaleFactor: 1,
-      userAgent:
-        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-      colorScheme: 'light',
-    });
+  } catch {
+    return [];
+  }
+  const executablePath = auth.authMode === 'cdp-reuse' ? null : findChromeExecutable();
+  if (!pw || (auth.authMode !== 'cdp-reuse' && !executablePath)) return [];
+
+  let session = null;
+  const results = [];
+  const sanitizeStats = createSanitizeStats();
+  try {
+    session = await acquireBrowserSession(pw, executablePath, { viewport, auth });
+    const { context } = session;
+    // 多页扫描会为每个目标单独开 tab，先关闭 acquireBrowserSession 预建的空白 tab
+    await session.page.close().catch(() => {});
 
     for (const target of targets) {
       const page = await context.newPage();
@@ -6620,19 +6889,57 @@ async function probeMultiPagesSections(targets = [], options = {}) {
       }
     }
 
-    await context.close();
   } catch {
     // ignore
   } finally {
-    if (browser) await browser.close().catch(() => {});
+    if (session) await session.cleanup().catch(() => {});
   }
-  return results;
+  return auth.sanitize ? sanitizeObject(results, sanitizeStats) : results;
+}
+
+function parseProbeCliArgs(argv) {
+  const opts = {
+    url: null,
+    screenshotPath: null,
+    cdpUrl: null,
+    storageState: null,
+    interactiveLogin: false,
+    loginTimeoutMs: 120000,
+    saveStorageState: null,
+    sanitize: true,
+  };
+  const positional = [];
+  for (let i = 2; i < argv.length; i++) {
+    const a = argv[i];
+    const nextVal = (flag) => {
+      const v = argv[i + 1];
+      if (!v || v.startsWith('--')) throw new Error(`参数 ${flag} 缺少取值`);
+      i++;
+      return v;
+    };
+    if (a === '--cdp-url') opts.cdpUrl = nextVal('--cdp-url');
+    else if (a === '--storage-state') opts.storageState = nextVal('--storage-state');
+    else if (a === '--interactive-login') opts.interactiveLogin = true;
+    else if (a === '--login-timeout') opts.loginTimeoutMs = parseInt(nextVal('--login-timeout'), 10) || 120000;
+    else if (a === '--save-storage-state') opts.saveStorageState = nextVal('--save-storage-state');
+    else if (a === '--screenshot') opts.screenshotPath = nextVal('--screenshot');
+    else if (a === '--no-sanitize') opts.sanitize = false;
+    else if (!a.startsWith('--')) positional.push(a);
+    else throw new Error(`未知参数: ${a}`);
+  }
+  if (positional[0]) opts.url = positional[0];
+  if (positional[1] && !opts.screenshotPath) opts.screenshotPath = positional[1];
+  return opts;
 }
 
 module.exports = {
   findChromeExecutable,
   loadPlaywrightCore,
   isBrowserProbeAvailable,
+  parseAuthOptions,
+  looksLikeLoginWall,
+  acquireBrowserSession,
+  parseProbeCliArgs,
   rewriteSvgIds,
   extractCleanSvgAsset,
   dismissCookieBanners,
@@ -6658,15 +6965,28 @@ module.exports = {
 };
 
 if (require.main === module) {
-  const url = process.argv[2];
-  const screenshot = process.argv[3] || null;
-  if (!url) {
-    console.error('用法: node scripts/browser-probe.js <url> [screenshotPath]');
+  let cliOpts;
+  try {
+    cliOpts = parseProbeCliArgs(process.argv);
+  } catch (err) {
+    console.error(`❌ 参数错误: ${err.message}`);
     process.exit(1);
   }
-  probeUrlWithBrowser(url, { screenshotPath: screenshot })
+  if (!cliOpts.url) {
+    console.error(
+      '用法: node scripts/browser-probe.js <url> [screenshotPath] [--cdp-url <url> | --storage-state <file> | --interactive-login] [--login-timeout <ms>] [--save-storage-state <file>]'
+    );
+    process.exit(1);
+  }
+  probeUrlWithBrowser(cliOpts.url, cliOpts)
     .then((res) => {
-      console.log(JSON.stringify(res, null, 2));
+      // CLI stdout 绝不回显明文 capturedStorageState（Cookie/localStorage 凭据）
+      const safeCliOutput = { ...res };
+      if ('capturedStorageState' in safeCliOutput) {
+        safeCliOutput.storageStateCaptured = Boolean(safeCliOutput.capturedStorageState);
+        delete safeCliOutput.capturedStorageState;
+      }
+      console.log(JSON.stringify(safeCliOutput, null, 2));
       process.exit(res.ok ? 0 : 1);
     })
     .catch((err) => {

@@ -1058,9 +1058,12 @@ function formatDense(res) {
     : 'standard';
   lines.push(`Pack: ${res.product.packDir}/ (Theme: ${res.product.defaultTheme || 'light'} | Locale: ${res.product.defaultLocale || 'zh-CN'} [默认界面语言,除非用户指定] | Layout: ${layoutMeta})`);
   if (res.product.appShellPath || res.product.brandLogoPath) {
-    const shellHint = res.product.layout && res.product.layout.archetype === 'top-only'
+    const archetype = res.product.layout && res.product.layout.archetype;
+    const shellHint = archetype === 'top-only'
       ? ' [零覆写沿用源站顶栏与内置Footer，禁传navGroups/headerActions/showFooter={false}]'
-      : '';
+      : archetype
+        ? ' [保留源站侧栏，新增入口用extraNavGroups/extraNavItems增量挂载，禁传navGroups/navItems全量覆写或手写侧栏]'
+        : '';
     lines.push(`Must Reuse: ${[res.product.appShellPath && `ProductAppShell (${res.product.appShellPath})${shellHint}`, res.product.brandLogoPath && `ProductBrandLogo (${res.product.brandLogoPath})`].filter(Boolean).join(' + ')}`);
   }
   if (res.product.domSkeletons && res.product.domSkeletons.length > 0) {

@@ -16,6 +16,16 @@ description: 接手任意新产品时，根据用户手头的零散资料（线�
      ```bash
      node scripts/onboard-product.js --id <product-id> --name "<产品名>" --preset <预设> [--url <网址>] [--primary <#主色>]
      ```
+   - 需登录的后台系统建档（原生鉴权会话桥接 + 自动脱敏守卫，绝不因登录墙放弃确定性采集）：
+     ```bash
+     # 方式 1：复用本机已登录 Chrome 的 CDP 调试端点（采集结束不关闭用户浏览器）
+     node scripts/onboard-product.js --id <product-id> --name "<产品名>" --url <后台网址> --cdp-url "http://127.0.0.1:9222"
+     # 方式 2：导入 Playwright storageState JSON 登录态快照
+     node scripts/onboard-product.js --id <product-id> --name "<产品名>" --url <后台网址> --storage-state "/path/to/auth-state.json"
+     # 方式 3：打开交互式浏览器人工登录后自动接管（可选保存快照供后续复用，切勿提交到 Git）
+     node scripts/onboard-product.js --id <product-id> --name "<产品名>" --url <后台网址> --interactive-login [--save-storage-state "/tmp/auth-state.json"]
+     ```
+     > **自动脱敏守卫**：采集结果与落盘文件（`evidence.md`、`site-map.json`、`page-sections.json`、`interactions.json`、`snapshots/`、`dom-skeletons/`）在写入前会自动检测并脱敏 Cookie、Bearer Token / JWT、API Key、URL 敏感参数及真实邮箱/手机号/身份证号，并在 `evidence.md` 记录脱敏统计（绝不回显原始值）。
    - 补交新资料增量更新运行：
      ```bash
      node scripts/onboard-product.js --id <product-id> --update [--url <新网址>] [--figma <链接>] [--primary <#新主色>] [--trust official|human]
@@ -25,9 +35,14 @@ description: 接手任意新产品时，根据用户手头的零散资料（线�
    - 先根据用户意图区分两种建档模式：
      - **全站完整建档**（用户明确要求“为某 URL 建立完整产品档案”）：执行下方完整 4 项交付，跨页归并抽象全站真实业务区块与核心路由模板。
      - **从 0 到 1 轻量极速建档**（用户意图是“参考某 URL 直接做一个新页面”）：在阶段 1 已产出的完整底座（`Foundations + BrandLogo + ProductIcons + Motion + AppShell + Footer`）之上，阶段 2 仅按需抽象与目标页面强相关的区块并补齐最小必需 `domain.md` 术语，**跳过无关的营销长页区块**，待用户直接进入 `plan-page` 生页与验收。
+   - **建档收敛预算与反 DOM/CSS 克隆红线（划清“设计系统资产提炼”与“存量页面复刻”边界）**：
+     - **视觉回归基准数量上限**：单次建档的渲染态 Snapshot 基准收敛在 **3~4 个核心骨架/浮层基准**（如 `app-shell` / 主导航、核心列表或卡片网格、关键弹窗或抽屉、`footer`），严禁把整站所有存量页面逐一做成像素克隆回归；
+     - **高频图标分层入库策略**：仅将导航、操作栏与核心业务的高频专属矢量图标入库 `components/product-icons.tsx`，通用 UI 图标一律复用 `lucide-react`，一次性营销大图/插画不堆进图标组件；
+     - **反 DOM/CSS 克隆红线**：严禁整段拷贝源站生产 CSS 样式表到旁路 `.css`，严禁使用 `!important` 或高权重选择器 hack（如 `[class*=...]`、`#root ...`）替代语义 Token 与组件抽象；
+     - **双轨预览分工**：官方产品档案库浏览统一用 `node scripts/storybook-product.js dev <product-id>`；待验收新页面交付预览统一用 `node scripts/preview-page.js <page.tsx> --product <product-id> --build --verify-states`。
    - 当阶段 1 生成了 `products/<id>/source/synthesis-brief.md` 时，Agent **必须**完成对应范围的以下 4 项交付：
      1. **通读多页实测素材与 Snapshot 基准**：读取 `products/<id>/tokens.json`、`source/synthesis-brief.md`、`source/snapshots/index.json` 及各 `source/snapshots/<id>/{spec.json, *.png}`、`source/icons/index.json`、`source/fonts/fonts.json`、`source/page-sections.json`、`source/interactions.json`、`source/dom-skeletons/` 以及各代表页参考截图 `source/screenshots/*.png`。
-     2. **编写源站真实业务区块（`blocks/` + `stories/blocks/`）**：全站完整建档模式下按全站覆盖率跨页归并去重（不设人为数量上限）；轻量极速建档模式下仅抽象目标页强相关区块与 `Footer`。凡有对应 `source/snapshots/<id>/` 的区块，必须严格对照 `spec.json` 与基准截图还原布局、多层嵌套 `surfaceLayers`、真实 Hover（使用 `hover:bg-surface-hover` 与局部圆角）、SVG 图标（优先复用 `components/product-icons.tsx` 与 `max-w-container`）以及状态迁移动效（优先复用 `components/motion.tsx` 的 `AnimatedPresenceSurface` / `SharedViewportMorph`）；100% 消费本产品 `components/`、`semantic.css` 全 7 维语义 Token 与实测动效曲线，并系统落地 **7 类交互事件与状态矩阵**。配齐对应 `stories/blocks/*.stories.tsx` 并更新 `blocks/README.md`。严禁复制无关的合同台账或 Quick Chat 假积木。
+     2. **编写源站真实业务区块（`blocks/` + `stories/blocks/`）**：全站完整建档模式下按核心可复用区块跨页归并去重（遵循上述 3~4 个视觉回归基准收敛预算）；轻量极速建档模式下仅抽象目标页强相关区块与 `Footer`。凡有对应 `source/snapshots/<id>/` 的区块，必须严格对照 `spec.json` 与基准截图还原布局、多层嵌套 `surfaceLayers`、真实 Hover（使用 `hover:bg-surface-hover` 与局部圆角）、SVG 图标（优先复用 `components/product-icons.tsx` 与 `max-w-container`）以及状态迁移动效（优先复用 `components/motion.tsx` 的 `AnimatedPresenceSurface` / `SharedViewportMorph`）；100% 消费本产品 `components/`、`semantic.css` 全 7 维语义 Token 与实测动效曲线，并系统落地 **7 类交互事件与状态矩阵**。配齐对应 `stories/blocks/*.stories.tsx` 并更新 `blocks/README.md`。严禁复制无关的合同台账或 Quick Chat 假积木。
      3. **拼装页面模板（`templates/` + `stories/templates/`）**：全站完整建档模式下复用 `ProductAppShell`（含实测 Header + Footer）与上述真实 Blocks 为核心路由拼装真实页面模板；轻量极速建档模式可跳过无关全站模板，直接进入目标新页面构建。
      4. **填实业务词典与强制 Auto-Repair Loop 闭环（未达标严禁交付）**：根据实测页面内容补齐 `products/<id>/domain.md` 中的真实核心业务实体、常见状态与文案风格；对新建的 Blocks / Templates 逐个运行静态门禁 `node scripts/verify-page.js <文件> --product <id> --strict` 确保零 P0/P1 违规，并对有 Snapshot 基准的组件/区块强制执行 **Auto-Repair Loop（最多 3~5 轮）**：
         - **默认优先使用批量复用命令**一次性校验全部状态与动效（仅启动 1 次 Vite + 1 次 Chromium）：
