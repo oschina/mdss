@@ -19,12 +19,13 @@ description: 接手任意新产品时，根据用户手头的零散资料（线�
    - 需登录的后台系统建档（原生鉴权会话桥接 + 自动脱敏守卫，绝不因登录墙放弃确定性采集）：
      ```bash
      # 方式 1：复用本机已登录 Chrome 的 CDP 调试端点（采集结束不关闭用户浏览器）
-     node scripts/onboard-product.js --id <product-id> --name "<产品名>" --url <后台网址> --cdp-url "http://127.0.0.1:9222"
+     node scripts/onboard-product.js --id <product-id> --name "<产品名>" --url <后台网址> --cdp-url "http://127.0.0.1:9222" [--locale zh-CN]
      # 方式 2：导入 Playwright storageState JSON 登录态快照
-     node scripts/onboard-product.js --id <product-id> --name "<产品名>" --url <后台网址> --storage-state "/path/to/auth-state.json"
-     # 方式 3：打开交互式浏览器人工登录后自动接管（可选保存快照供后续复用，切勿提交到 Git）
-     node scripts/onboard-product.js --id <product-id> --name "<产品名>" --url <后台网址> --interactive-login [--save-storage-state "/tmp/auth-state.json"]
+     node scripts/onboard-product.js --id <product-id> --name "<产品名>" --url <后台网址> --storage-state "/path/to/auth-state.json" [--locale zh-CN]
+     # 方式 3：打开交互式浏览器人工登录后自动接管（登录成功后默认自动落盘临时快照到系统 tmp 目录便于重试与复采，切勿提交到 Git）
+     node scripts/onboard-product.js --id <product-id> --name "<产品名>" --url <后台网址> --interactive-login [--save-storage-state "/tmp/auth-state.json"] [--locale zh-CN]
      ```
+     > **一步登录与语言继承提示**：若目标站点需要登录且 Agent 内置浏览器无法共享会话给 CLI，**不要先让用户在内置浏览器里白登一次再切换窗口**，请直接启动 `--interactive-login`（或复用 `--cdp-url`）一步登录到位；采集窗口默认自动继承宿主机系统 Locale（也可传 `--locale zh-CN` / `--locale en-US` 显式指定）。
      > **自动脱敏守卫**：采集结果与落盘文件（`evidence.md`、`site-map.json`、`page-sections.json`、`interactions.json`、`snapshots/`、`dom-skeletons/`）在写入前会自动检测并脱敏 Cookie、Bearer Token / JWT、API Key、URL 敏感参数及真实邮箱/手机号/身份证号，并在 `evidence.md` 记录脱敏统计（绝不回显原始值）。
    - 补交新资料增量更新运行：
      ```bash

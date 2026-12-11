@@ -17,6 +17,7 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const readline = require('readline');
@@ -3709,6 +3710,50 @@ function isBrowserProbeAvailable() {
 }
 
 /**
+ * 解析并规范化浏览器采集 Locale（显式指定 > 宿主机系统环境 > Intl 默认值）
+ */
+function resolveBrowserLocale(explicitLocale = null) {
+  const normalize = (raw) => {
+    if (!raw || typeof raw !== 'string') return null;
+    const cleaned = raw.trim().split('.')[0].split('@')[0].replace(/_/g, '-');
+    if (!cleaned || /^(c|posix)$/i.test(cleaned)) return null;
+    const m = cleaned.match(/^([a-zA-Z]{2,3})(?:-([a-zA-Z]{4}))?(?:-([a-zA-Z]{2}|\d{3}))?$/);
+    if (!m) return null;
+    const lang = m[1].toLowerCase();
+    const script = m[2] ? `${m[2][0].toUpperCase()}${m[2].slice(1).toLowerCase()}` : null;
+    const region = m[3] ? m[3].toUpperCase() : null;
+    return [lang, script, region].filter(Boolean).join('-');
+  };
+
+  const fromExplicit = normalize(explicitLocale);
+  if (fromExplicit) return fromExplicit;
+
+  const fromEnv = normalize(process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || '');
+  if (fromEnv) return fromEnv;
+
+  try {
+    const intlLocale = Intl.DateTimeFormat().resolvedOptions().locale;
+    const fromIntl = normalize(intlLocale);
+    if (fromIntl) return fromIntl;
+  } catch {
+    // ignore
+  }
+  return 'en-US';
+}
+
+function buildAcceptLanguageHeader(locale) {
+  const norm = resolveBrowserLocale(locale);
+  const baseLang = norm.split('-')[0];
+  if (baseLang === 'en') return `${norm},en;q=0.9`;
+  return `${norm},${baseLang};q=0.9,en-US;q=0.7,en;q=0.6`;
+}
+
+function buildDefaultTempAuthPath(targetUrl = '') {
+  const hash = crypto.createHash('sha1').update(String(targetUrl || 'mdss')).digest('hex').slice(0, 10);
+  return path.join(os.tmpdir(), `mdss-auth-state-${hash}.json`);
+}
+
+/**
  * 校验并规范化鉴权采集参数（通用，不耦合具体站点）
  */
 function parseAuthOptions(options = {}) {
@@ -3720,6 +3765,7 @@ function parseAuthOptions(options = {}) {
     typeof options.saveStorageState === 'string' && options.saveStorageState.trim()
       ? options.saveStorageState.trim()
       : null;
+  const locale = resolveBrowserLocale(options.locale || null);
   const sanitize = options.sanitize !== false;
 
   if (cdpUrl && !/^(?:https?|wss?):\/\//i.test(cdpUrl)) {
@@ -3742,6 +3788,7 @@ function parseAuthOptions(options = {}) {
     interactiveLogin,
     loginTimeoutMs,
     saveStorageState: saveStorageState ? path.resolve(saveStorageState) : null,
+    locale,
     sanitize,
     authMode: activeModes[0] || 'anonymous',
   };
@@ -3884,11 +3931,16 @@ async function acquireBrowserSession(pw, executablePath, options = {}) {
   });
 
   try {
+    const browserLocale = resolveBrowserLocale(auth.locale || options.locale || null);
     const contextOptions = {
       viewport,
       deviceScaleFactor: 1,
       userAgent: defaultUserAgent,
       colorScheme: 'light',
+      locale: browserLocale,
+      extraHTTPHeaders: {
+        'Accept-Language': buildAcceptLanguageHeader(browserLocale),
+      },
     };
     if (auth.authMode === 'storage-state' && auth.storageState) {
       contextOptions.storageState = auth.storageState;
@@ -3948,6 +4000,7 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
 
   let session = null;
   let capturedStorageState = null;
+  let savedStorageStatePath = null;
   try {
     session = await acquireBrowserSession(pw, executablePath, { viewport, auth });
     const { context, page } = session;
@@ -3966,12 +4019,15 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: timeoutMs }).catch(() => {});
       }
       capturedStorageState = await context.storageState().catch(() => null);
-      if (auth.saveStorageState && capturedStorageState) {
-        fs.mkdirSync(path.dirname(auth.saveStorageState), { recursive: true });
-        fs.writeFileSync(auth.saveStorageState, JSON.stringify(capturedStorageState, null, 2) + '\n', {
+      if (capturedStorageState) {
+        // 默认持久化到系统临时目录（0600 权限，绝不放仓库内），防止后续任意步骤报错导致用户反复重新登录
+        const targetStateFile = auth.saveStorageState || buildDefaultTempAuthPath(targetUrl);
+        fs.mkdirSync(path.dirname(targetStateFile), { recursive: true });
+        fs.writeFileSync(targetStateFile, JSON.stringify(capturedStorageState, null, 2) + '\n', {
           encoding: 'utf8',
           mode: 0o600,
         });
+        savedStorageStatePath = targetStateFile;
       }
     } else {
       const status = response ? response.status() : 0;
@@ -4312,16 +4368,92 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         });
         hasHeaderCta = headerButtons.length > 0;
 
-        // --- 无损自包含 SVG Logo 提取（剔除隐藏图层，固化真实渲染色）---
+        // --- 无损自包含 SVG Logo 提取（剔除隐藏图层与通用 UI 图标，固化真实渲染色）---
         const headerLeftLimit = hRect.left + hRect.width * 0.38;
-        const logoCandidates = Array.from(headerEl.querySelectorAll('a svg, [class*="logo" i] svg, svg[id*="logo" i], svg[aria-label*="logo" i], svg[aria-label*="wordmark" i]'))
+        const UI_ICON_NOISE_RE = /\b(?:search|magnif|find|close|dismiss|chevron|caret|arrow|bell|notif|help|question|setting|gear|cog|menu|hamburger|sidebar|collapse|expand|toggle|theme|sun|moon|globe|lang|plus|add|user|avatar|profile|filter|sort)\b|搜索|查找|关闭|菜单|通知|设置|帮助/i;
+        const BRAND_HINT_RE = /\b(?:logo|brand|wordmark|home)\b/i;
+
+        const isLikelyUiIcon = (svg) => {
+          const ownMeta = [
+            svg.getAttribute('id') || '',
+            svg.getAttribute('class') || '',
+            svg.getAttribute('aria-label') || '',
+            svg.getAttribute('data-icon') || '',
+            svg.getAttribute('data-testid') || '',
+          ].join(' ');
+          if (BRAND_HINT_RE.test(ownMeta)) return false;
+
+          // 排除搜索框、输入框容器及通用动作按钮内的图标（如搜索放大镜）
+          if (svg.closest('[role="search"], form[role="search"], [class*="search" i], [id*="search" i]')) {
+            return true;
+          }
+          const nearInteractive = svg.closest('button, a, label, [role="button"], [role="combobox"]');
+          if (nearInteractive) {
+            if (nearInteractive.querySelector('input, textarea')) return true;
+            const pMeta = [
+              nearInteractive.getAttribute('class') || '',
+              nearInteractive.getAttribute('id') || '',
+              nearInteractive.getAttribute('aria-label') || '',
+              nearInteractive.getAttribute('title') || '',
+              nearInteractive.getAttribute('data-testid') || '',
+            ].join(' ');
+            if (BRAND_HINT_RE.test(pMeta)) return false;
+            if (UI_ICON_NOISE_RE.test(pMeta)) return true;
+          }
+          if (UI_ICON_NOISE_RE.test(ownMeta)) return true;
+          return false;
+        };
+
+        const scoreLogoCandidate = (svg) => {
+          const r = svg.getBoundingClientRect();
+          let score = 0;
+          const chainMeta = [
+            svg.getAttribute('id') || '',
+            svg.getAttribute('class') || '',
+            svg.getAttribute('aria-label') || '',
+            svg.parentElement ? `${svg.parentElement.getAttribute('class') || ''} ${svg.parentElement.getAttribute('aria-label') || ''}` : '',
+          ].join(' ');
+          if (BRAND_HINT_RE.test(chainMeta)) score += 60;
+          const anchor = svg.closest('a');
+          if (anchor) {
+            const href = (anchor.getAttribute('href') || '').trim();
+            if (href === '/' || href === './' || /^https?:\/\/[^/]+\/?$/.test(href) || /dashboard|home|workspace/i.test(href)) {
+              score += 35;
+            } else {
+              score += 15;
+            }
+          }
+          if (r.width / Math.max(1, r.height) >= 1.6) score += 25; // 横向 wordmark 标志
+          if (r.left < 160 && r.top < 88) score += 20;
+          if (r.width >= 24 || r.height >= 24) score += 10;
+          return score;
+        };
+
+        const rawHeaderCandidates = Array.from(
+          headerEl.querySelectorAll('a svg, [class*="logo" i] svg, [class*="brand" i] svg, svg[id*="logo" i], svg[aria-label*="logo" i], svg[aria-label*="wordmark" i]')
+        );
+        // 兼容侧边栏架构（如 B 端工作台 Logo 位于左侧 <aside> 顶部而非 header 内）
+        const sidebarLogoRoots = Array.from(document.querySelectorAll('aside, [role="navigation"]')).filter((el) => {
+          if (!isVisible(el)) return false;
+          const r = el.getBoundingClientRect();
+          return r.left < 80 && r.top < 120 && r.width >= 48 && r.width <= 360;
+        });
+        const rawSidebarCandidates = sidebarLogoRoots.flatMap((root) =>
+          Array.from(
+            root.querySelectorAll('a svg, [class*="logo" i] svg, [class*="brand" i] svg, svg[id*="logo" i], svg[aria-label*="logo" i], svg[aria-label*="wordmark" i]')
+          )
+        );
+
+        const logoCandidates = [...rawHeaderCandidates, ...rawSidebarCandidates]
           .filter((svg) => {
             if (!isVisible(svg)) return false;
+            if (isLikelyUiIcon(svg)) return false;
             const r = svg.getBoundingClientRect();
-            return r.left < headerLeftLimit && r.width >= 14 && r.width <= 320 && r.height >= 10 && r.height <= 80;
-          });
+            return r.top < 120 && r.left < headerLeftLimit && r.width >= 14 && r.width <= 320 && r.height >= 10 && r.height <= 80;
+          })
+          .sort((a, b) => scoreLogoCandidate(b) - scoreLogoCandidate(a));
 
-        // 去重并按 DOM 顺序保留属于同一品牌链接（或顶栏最左侧）的 SVG
+        // 去重并按最高置信度保留属于同一品牌链接（或最左上角品牌容器）的 SVG
         const seenSvgs = new Set();
         const primaryLogoAnchor = logoCandidates[0] ? logoCandidates[0].closest('a') : null;
         const pickedSvgs = [];
@@ -6689,6 +6821,8 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
       available: true,
       ok: true,
       authMode: auth.authMode,
+      browserLocale: auth.locale,
+      savedStorageStatePath,
       capturedStorageState,
       data: payloadData,
     };
@@ -6906,6 +7040,7 @@ function parseProbeCliArgs(argv) {
     interactiveLogin: false,
     loginTimeoutMs: 120000,
     saveStorageState: null,
+    locale: null,
     sanitize: true,
   };
   const positional = [];
@@ -6922,6 +7057,7 @@ function parseProbeCliArgs(argv) {
     else if (a === '--interactive-login') opts.interactiveLogin = true;
     else if (a === '--login-timeout') opts.loginTimeoutMs = parseInt(nextVal('--login-timeout'), 10) || 120000;
     else if (a === '--save-storage-state') opts.saveStorageState = nextVal('--save-storage-state');
+    else if (a === '--locale') opts.locale = nextVal('--locale');
     else if (a === '--screenshot') opts.screenshotPath = nextVal('--screenshot');
     else if (a === '--no-sanitize') opts.sanitize = false;
     else if (!a.startsWith('--')) positional.push(a);
@@ -6936,6 +7072,9 @@ module.exports = {
   findChromeExecutable,
   loadPlaywrightCore,
   isBrowserProbeAvailable,
+  resolveBrowserLocale,
+  buildAcceptLanguageHeader,
+  buildDefaultTempAuthPath,
   parseAuthOptions,
   looksLikeLoginWall,
   acquireBrowserSession,

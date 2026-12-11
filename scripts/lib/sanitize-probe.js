@@ -261,14 +261,18 @@ function sanitizeObject(value, stats = null, keyName = '', seen = new WeakSet())
   if (value instanceof Date || value instanceof RegExp) return value;
   if (seen.has(value)) return '[CIRCULAR]';
   seen.add(value);
-  if (Array.isArray(value)) {
-    return value.map((item) => sanitizeObject(item, stats, keyName, seen));
+  try {
+    if (Array.isArray(value)) {
+      return value.map((item) => sanitizeObject(item, stats, keyName, seen));
+    }
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      out[k] = sanitizeObject(v, stats, k, seen);
+    }
+    return out;
+  } finally {
+    seen.delete(value);
   }
-  const out = {};
-  for (const [k, v] of Object.entries(value)) {
-    out[k] = sanitizeObject(v, stats, k, seen);
-  }
-  return out;
 }
 
 function formatSanitizeSummary(stats) {

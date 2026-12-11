@@ -1452,12 +1452,16 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
       interactiveLogin: Boolean(opts.interactiveLogin),
       loginTimeoutMs: opts.loginTimeoutMs || 120000,
       saveStorageState: opts.saveStorageState || null,
+      locale: opts.locale || null,
       sanitize: sanitizeEnabled,
       captureHtml: hasAuthBridge || !html,
     });
     if (probeRes.ok && probeRes.data) {
       browserProbeData = probeRes.data;
       capturedStorageState = probeRes.capturedStorageState || null;
+      if (probeRes.savedStorageStatePath && !opts.saveStorageState) {
+        opts.savedStorageStatePath = probeRes.savedStorageStatePath;
+      }
       if ((!html || hasAuthBridge) && browserProbeData.renderedHtml) {
         html = browserProbeData.renderedHtml;
       }
@@ -2331,6 +2335,7 @@ async function onboardProduct(options = {}) {
     interactiveLogin = false,
     loginTimeoutMs = 120000,
     saveStorageState = null,
+    locale = null,
     sanitize = true,
     productsDir = PRODUCTS_DIR,
     presetsDir = PRESETS_DIR,
@@ -2460,6 +2465,7 @@ async function onboardProduct(options = {}) {
       interactiveLogin,
       loginTimeoutMs,
       saveStorageState,
+      locale,
       sanitize,
     });
     mergeReport.urlResult = res;
@@ -3338,6 +3344,7 @@ function parseCliArgs(argv) {
     else if (a === '--interactive-login') opts.interactiveLogin = true;
     else if (a === '--login-timeout') opts.loginTimeoutMs = parseInt(nextVal('--login-timeout'), 10) || 120000;
     else if (a === '--save-storage-state') opts.saveStorageState = nextVal('--save-storage-state');
+    else if (a === '--locale') opts.locale = nextVal('--locale');
     else if (a === '--no-sanitize') opts.sanitize = false;
     else throw new Error(`未知参数: ${a}`);
   }

@@ -55,6 +55,35 @@ export function ProductToast({
   );
 }
 
+function useDialogFocusRestore(open: boolean, onClose: () => void) {
+  const triggerRef = React.useRef<HTMLElement | null>(null);
+  const panelRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    if (open) {
+      triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const frame = requestAnimationFrame(() => {
+        panelRef.current?.focus();
+      });
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Escape") onClose();
+      };
+      window.addEventListener("keydown", onKeyDown);
+      return () => {
+        cancelAnimationFrame(frame);
+        window.removeEventListener("keydown", onKeyDown);
+      };
+    }
+    const prev = triggerRef.current;
+    if (prev && prev.isConnected) {
+      requestAnimationFrame(() => prev.focus());
+    }
+    triggerRef.current = null;
+  }, [open, onClose]);
+
+  return panelRef;
+}
+
 export function ProductDialog({
   open,
   title,
@@ -70,10 +99,11 @@ export function ProductDialog({
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
+  const panelRef = useDialogFocusRestore(open, onClose);
   if (!open) return null;
   return (
     <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/20 p-4">
-      <div className="w-full max-w-md rounded-card border border-border bg-background shadow-high">
+      <div ref={panelRef} tabIndex={-1} className="w-full max-w-md rounded-card border border-border bg-background shadow-high outline-none">
         <div className="flex items-start justify-between border-b border-border px-4 py-3">
           <div>
             <div className="text-body font-emphasis text-foreground">{title}</div>
@@ -105,10 +135,11 @@ export function ProductAlertDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const panelRef = useDialogFocusRestore(open, onCancel);
   if (!open) return null;
   return (
     <div role="alertdialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/25 p-4">
-      <div className="w-full max-w-sm rounded-card border border-border bg-background p-4 shadow-high space-y-3">
+      <div ref={panelRef} tabIndex={-1} className="w-full max-w-sm rounded-card border border-border bg-background p-4 shadow-high space-y-3 outline-none">
         <div className="text-body font-emphasis text-foreground">{title}</div>
         <p className="text-label text-muted-foreground">{description}</p>
         <div className="flex justify-end gap-2 pt-1">
@@ -131,10 +162,11 @@ export function ProductDrawer({
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  const panelRef = useDialogFocusRestore(open, onClose);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-foreground/20">
-      <div className="flex h-full w-full max-w-sm flex-col border-l border-border bg-background shadow-high">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex justify-end bg-foreground/20">
+      <div ref={panelRef} tabIndex={-1} className="flex h-full w-full max-w-sm flex-col border-l border-border bg-background shadow-high outline-none">
         <div className="flex h-toolbar items-center justify-between border-b border-border px-4">
           <span className="text-body font-emphasis text-foreground">{title}</span>
           <button type="button" onClick={onClose} aria-label="关闭抽屉" className="rounded-chip p-1 text-muted-foreground hover:bg-surface-panel">

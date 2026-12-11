@@ -30,6 +30,8 @@ const {
   parseAuthOptions,
   looksLikeLoginWall,
   parseProbeCliArgs,
+  resolveBrowserLocale,
+  buildAcceptLanguageHeader,
   probeUrlWithBrowser,
   isBrowserProbeAvailable,
   findChromeExecutable,
@@ -547,6 +549,74 @@ export default function MinifiedPage() {
           } finally {
             chrome.kill('SIGKILL');
           }
+        }
+        // 7. 复测发现的 5 项通用改进回归测试
+        console.log('\n[7/7] 测试 DAG 共享引用脱敏、系统 Locale 继承、Logo 排除搜索图标与弹窗焦点恢复...');
+        // 7.1 DAG 共享对象引用不被误判为 [CIRCULAR]
+        const sharedBlock = { id: 'sec-1', title: 'Workspace Overview', contact: 'ops@real-corp.cn' };
+        const dagPayload = { primary: sharedBlock, duplicateRef: sharedBlock, list: [sharedBlock] };
+        const cleanDag = sanitizeObject(dagPayload, createSanitizeStats());
+        assert(
+          cleanDag.primary && cleanDag.duplicateRef && cleanDag.list[0] && cleanDag.duplicateRef !== '[CIRCULAR]' && cleanDag.list[0] !== '[CIRCULAR]',
+          'sanitizeObject 正常处理同对象多处共享引用（DAG），绝不误判为 [CIRCULAR]'
+        );
+        assert(
+          cleanDag.primary.contact === '[REDACTED_EMAIL]' && cleanDag.duplicateRef.contact === '[REDACTED_EMAIL]',
+          'DAG 共享引用的每一处副本均完成脱敏'
+        );
+
+        // 7.2 Locale 解析与 Accept-Language 生成
+        assert(resolveBrowserLocale('zh_CN.UTF-8') === 'zh-CN', 'resolveBrowserLocale 将 zh_CN.UTF-8 规范化为 zh-CN');
+        assert(resolveBrowserLocale('en-US') === 'en-US', 'resolveBrowserLocale 保留显式 en-US');
+        assert(buildAcceptLanguageHeader('zh-CN').startsWith('zh-CN,zh;q=0.9'), 'buildAcceptLanguageHeader 为 zh-CN 生成标准 Accept-Language');
+        const cliLocaleOpts = parseProbeCliArgs(['node', 'browser-probe.js', 'https://app.example.com', '--locale', 'zh-CN']);
+        assert(cliLocaleOpts.locale === 'zh-CN', 'parseProbeCliArgs 准确解析 --locale 参数');
+
+        // 7.3 ProductDialog 底座包含焦点恢复与 Escape 关闭
+        const feedbackTsx = fs.readFileSync(path.join(mockProductsDir, 'corp-admin', 'components', 'feedback.tsx'), 'utf8');
+        assert(
+          feedbackTsx.includes('document.activeElement') && feedbackTsx.includes('prev.focus()') && feedbackTsx.includes('Escape'),
+          'ProductDialog 底座内置关闭焦点恢复与 Escape 快捷键'
+        );
+
+        // 7.4 无头实测：品牌 Logo 排除搜索框放大镜图标并精准识别侧栏品牌 Logo + Accept-Language 透传
+        let receivedAcceptLang = '';
+        const logoServer = http.createServer((req, res) => {
+          receivedAcceptLang = req.headers['accept-language'] || '';
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+          res.end(`<!doctype html><html lang="zh-CN"><head><title>Workspace</title></head><body>
+            <div style="display:flex;min-height:900px">
+              <aside style="width:220px;padding:16px;background:#f8fafc">
+                <a href="/" class="sidebar-brand-logo" aria-label="Acme Brand Logo" style="display:inline-flex;align-items:center">
+                  <svg id="real-brand-svg" width="96" height="28" viewBox="0 0 96 28"><rect width="96" height="28" fill="#2563eb"/></svg>
+                </a>
+              </aside>
+              <div style="flex:1">
+                <header style="height:56px;display:flex;align-items:center;padding:0 16px;border-bottom:1px solid #e2e8f0">
+                  <a href="#search" role="search" class="header-search-trigger" aria-label="Search records" style="display:inline-flex;align-items:center">
+                    <svg id="fake-search-svg" width="20" height="20" viewBox="0 0 20 20"><circle cx="9" cy="9" r="7" stroke="#64748b" fill="none"/></svg>
+                  </a>
+                </header>
+                <main style="padding:24px"><h1>控制台</h1></main>
+              </div>
+            </div>
+          </body></html>`);
+        });
+        await new Promise((r) => logoServer.listen(0, '127.0.0.1', r));
+        try {
+          const logoPort = logoServer.address().port;
+          const logoProbe = await probeUrlWithBrowser(`http://127.0.0.1:${logoPort}/`, {
+            locale: 'zh-CN',
+            timeoutMs: 10000,
+          });
+          const pickedBrandHtml = (logoProbe.data && logoProbe.data.brandLogoSvgs && logoProbe.data.brandLogoSvgs[0] && logoProbe.data.brandLogoSvgs[0].html) || '';
+          assert(receivedAcceptLang.startsWith('zh-CN'), '无头采集正确透传 Accept-Language: zh-CN 请求头');
+          assert(
+            logoProbe.ok && pickedBrandHtml.includes('width="96"') && !pickedBrandHtml.includes('viewBox="0 0 20 20"'),
+            '品牌 Logo 启发式精准跳过 header 搜索图标并选中侧栏真实品牌 Logo'
+          );
+        } finally {
+          logoServer.close();
         }
       } finally {
         server.close();

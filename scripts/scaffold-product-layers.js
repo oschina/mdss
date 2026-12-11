@@ -781,10 +781,35 @@ export function ProductDialog({
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
+  const triggerRef = React.useRef<HTMLElement | null>(null);
+  const dialogRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    if (open) {
+      triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const frame = requestAnimationFrame(() => {
+        dialogRef.current?.focus();
+      });
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Escape") onClose();
+      };
+      window.addEventListener("keydown", onKeyDown);
+      return () => {
+        cancelAnimationFrame(frame);
+        window.removeEventListener("keydown", onKeyDown);
+      };
+    }
+    const prev = triggerRef.current;
+    if (prev && prev.isConnected) {
+      requestAnimationFrame(() => prev.focus());
+    }
+    triggerRef.current = null;
+  }, [open, onClose]);
+
   if (!open) return null;
   return (
     <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/20 p-4">
-      <div className="w-full max-w-md rounded-card border border-border bg-background shadow-high">
+      <div ref={dialogRef} tabIndex={-1} className="w-full max-w-md rounded-card border border-border bg-background shadow-high outline-none">
         <div className="flex items-start justify-between border-b border-border px-4 py-3">
           <div>
             <div className="text-body font-emphasis text-foreground">{title}</div>

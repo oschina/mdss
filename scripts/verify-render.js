@@ -1382,6 +1382,7 @@ async function verifySingleStateWithSession(params) {
     stateSpec,
     packDir,
     resolvedOutDir,
+    selector = null,
     maxDiffRatio = null,
     verifyMotion = undefined,
   } = params;
@@ -1437,8 +1438,13 @@ async function verifySingleStateWithSession(params) {
     }
 
     // 采集实际 DOM、ComputedStyle 与 6 维全量审计节点指标
+    const resolvedRootSelector =
+      (typeof selector === 'string' && selector.trim()) ||
+      (stateSpec && (stateSpec.rootSelector || stateSpec.selector)) ||
+      (spec && (spec.rootSelector || spec.selector)) ||
+      null;
     const actualMetrics = await page.evaluate(
-      ({ snapId, stateName, extractSurfaceFnSrc, extractAuditFnSrc }) => {
+      ({ snapId, stateName, customRootSelector, extractSurfaceFnSrc, extractAuditFnSrc }) => {
         const extractLayers = new Function(`return (${extractSurfaceFnSrc});`)();
         const extractAudit = new Function(`return (${extractAuditFnSrc});`)();
         const isRenderableSvg = (svg) => {
@@ -1458,12 +1464,22 @@ async function verifySingleStateWithSession(params) {
           }
         };
 
-        const root =
-          snapId === 'app-shell'
-            ? document.querySelector('header, [role="banner"]')
-            : snapId === 'footer'
-              ? document.querySelector('footer, [role="contentinfo"]')
-              : document.querySelector('main > *, #root > div > *');
+        let root = null;
+        if (customRootSelector) {
+          try {
+            root = document.querySelector(customRootSelector);
+          } catch {
+            root = null;
+          }
+        }
+        if (!root) {
+          root =
+            snapId === 'app-shell'
+              ? document.querySelector('header, [role="banner"]')
+              : snapId === 'footer'
+                ? document.querySelector('footer, [role="contentinfo"]')
+                : document.querySelector('[role="dialog"], main > *, #root > div > *');
+        }
         if (!root) return { rootPresent: false };
         const r = root.getBoundingClientRect();
         const out = {
@@ -1665,6 +1681,7 @@ async function verifySingleStateWithSession(params) {
       {
         snapId: snapshot,
         stateName: state,
+        customRootSelector: resolvedRootSelector,
         extractSurfaceFnSrc: extractSurfaceLayerStack.toString(),
         extractAuditFnSrc: extractFullAuditNodesInDom.toString(),
       }
@@ -1788,6 +1805,7 @@ async function verifyRender(options = {}) {
     state = 'rest',
     exportName = null,
     outDir = null,
+    selector = null,
     maxDiffRatio = null,
     verifyMotion = undefined,
     productsDir = PRODUCTS_DIR,
@@ -1845,6 +1863,7 @@ async function verifyRender(options = {}) {
       stateSpec,
       packDir,
       resolvedOutDir,
+      selector,
       maxDiffRatio,
       verifyMotion,
     });
@@ -1910,6 +1929,7 @@ async function verifyRenderAllStates(options = {}) {
     states = null,
     exportName = null,
     outDir = null,
+    selector = null,
     maxDiffRatio = null,
     verifyMotion = undefined,
     productsDir = PRODUCTS_DIR,
@@ -1995,6 +2015,7 @@ async function verifyRenderAllStates(options = {}) {
         stateSpec,
         packDir,
         resolvedOutDir: stateOutDir,
+        selector,
         maxDiffRatio,
         verifyMotion: stateVerifyMotion,
       });
@@ -2141,6 +2162,7 @@ function parseCliArgs(argv) {
     batchFile: null,
     exportName: null,
     outDir: null,
+    selector: null,
     maxDiffRatio: null,
     verifyMotion: undefined,
     json: false,
@@ -2156,6 +2178,7 @@ function parseCliArgs(argv) {
     else if (a === '--batch') opts.batchFile = argv[++i];
     else if (a === '--export') opts.exportName = argv[++i];
     else if (a === '--out' || a === '-o') opts.outDir = argv[++i];
+    else if (a === '--selector') opts.selector = argv[++i];
     else if (a === '--max-diff') opts.maxDiffRatio = parseFloat(argv[++i]);
     else if (a === '--verify-motion') opts.verifyMotion = true;
     else if (a === '--no-motion') opts.verifyMotion = false;
