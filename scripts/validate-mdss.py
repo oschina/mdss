@@ -92,8 +92,19 @@ CLI_FLAGS = {
     "--dense", "--skeleton", "--scaffold", "--list", "--target", "--agent",
     "--dry-run", "--product", "--url", "--verify-states", "--bare", "--build",
     "--strict", "--force-override", "--update", "--bundle", "--emit-pack",
-    "--list-products",
+    "--list-products", "--cdp-url", "--storage-state", "--interactive-login",
+    "--save-storage-state", "--no-sanitize", "--login-timeout",
+    "--all-states", "--verify-motion", "--batch", "--propose", "--fix",
+    "--locale", "--allow-custom-shell",
 }
+# 动态补充非测试脚本中真实声明的 CLI 参数（避免今后新增参数被误判为幽灵 CSS Token）
+for script_path in glob.glob(os.path.join(REPO_ROOT, "scripts", "*.js")):
+    if os.path.basename(script_path).startswith("test-"):
+        continue
+    with open(script_path, "r", encoding="utf-8") as sf:
+        script_src = sf.read()
+    for flag in re.findall(r"(?:===|case|startsWith\()\s*['\"](--[a-z][a-z0-9-]+)['\"]", script_src):
+        CLI_FLAGS.add(flag)
 unknown_tokens_count = 0
 for fpath in comp_and_block_files:
     if not os.path.exists(fpath) or fpath.endswith("README.md"):
