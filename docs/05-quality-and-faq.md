@@ -33,7 +33,50 @@ node scripts/evolve-pack.js rollback --product acme
 
 ---
 
-## 二、标准 MCP Server 接入
+## 二、多技术栈输出适配器（`--stack`）用法指南
+
+### 1. 怎么自然语言使用（零门槛推荐）
+- **非程序员 / 先看效果**：直接说需求（如“基于 `moark` 做一个账单管理页”），系统默认生成可双击打开的高保真预览；验收满意后直接回复：“**页面效果满意了，帮我转成 Vue 3 + Element Plus / Vue 3 + Ant Design Vue / React + Ant Design / Next.js / 原生 HTML 代码（含配色主题配置）**”。转译产物会独立写入 `output/<product>/<slug>/<stack>/`，不覆盖原参考栈预览。
+- **开发者直通**：直接说“在 `../admin-web` 里按 `moark` 风格加一个账单明细页”或“用 **React + Ant Design** 做一个结算单页”，Agent 自动识别或命中目标栈并执行桥接编译与静态质检。若仅说“用 React 写”或“用 Vue 写”，Agent 仅追问 1 轮极简数字选项（含 Ant Design / Element Plus / Tailwind / Next.js）。
+
+### 2. 7 大标准栈与主题桥接接入方式
+| Stack ID | 常用别名 | 默认入口 | 主题桥接文件（`products/<id>/generated/adapters/`） | 宿主工程 3 步接入要点 |
+| :--- | :--- | :--- | :--- | :--- |
+| `react-tailwind` | `react`, `tailwind`, `shadcn` | `page.tsx` | 复用 `generated/semantic.css` | 引入 `semantic.css` → 拷贝页面 → 复用 `ProductAppShell` |
+| `nextjs` | `next`, `next.js` | `page.tsx` | 复用 `generated/semantic.css` | 在 `app/globals.css` 引入 `semantic.css` → 放入 `app/.../page.tsx` → 壳层提升至 `layout.tsx` |
+| `html` | `vanilla`, `static` | `index.html` | `vanilla-tokens.css` + `shell-config.json` | 同目录放置 `index.html` 与 `vanilla-tokens.css` → 直接浏览器打开或部署静态托管 |
+| `vue-tailwind` | `vue`, `vue3`, `vue-tw` | `Page.vue` | 复用 `semantic.css` + `shell-config.json` | 在 `main.ts` 引入 `semantic.css` → 拷贝 `Page.vue` → 挂载路由 |
+| `vue-element-plus` | `element`, `element-plus`, `ep` | `Page.vue` | `element-plus.css` + `shell-config.json` | 在 `element-plus/dist/index.css` **之后**引入 `element-plus.css` → 拷贝 `Page.vue` → 接入路由 |
+| `vue-antd` | `antdv`, `ant-design-vue`, `antd-vue` | `Page.vue` | `antd-theme.json` + `shell-config.json` | 在根组件 `<a-config-provider :theme="antdTheme.light">` 注入 → 拷贝 `Page.vue` → 接入路由 |
+| `react-antd` | `antd`, `ant-design` | `Page.tsx` | `antd-theme.json` + `shell-config.json` | 在根组件 `<ConfigProvider theme={antdTheme.light}>` 注入 → 拷贝 `Page.tsx` → 接入路由 |
+
+### 3. 多栈 CLI 速查
+```bash
+# 按需编译某产品的指定栈（或 all）主题桥接文件与 shell-config.json
+node scripts/compile-pack.js --product moark --stack vue-element-plus
+node scripts/compile-pack.js --product moark --stack all
+
+# 自动扫描宿主前端仓库并推断推荐 --stack
+node scripts/scan-repo.js --repo ../my-admin-web
+
+# 单入口检索目标栈规范卡与紧凑上下文（支持 --stack 或 --repo 自动推断）
+node scripts/mdss-build.js "账单明细列表" --product moark --stack react-antd --dense
+
+# 多栈静态严格质检（支持单文件或页面目录，自动识别 .tsx / .vue / .html 并放行 --el-* / --ant-*）
+node scripts/verify-page.js output/moark/billing --product moark --stack vue-element-plus --strict
+
+# 全部 7 大栈一键预览构建与 Playwright 双视口自检（外部框架栈首次自动缓存至 ~/.cache/mdss/preview-runtimes/，离线可加 --no-install 优雅降级）
+node scripts/preview-page.js output/moark/billing/Page.vue --product moark --stack vue-element-plus --build --verify-states
+
+# 为外部业务仓库注入带默认 --stack 的 Agent 规则（自动扫描宿主栈或显式指定）
+node scripts/init-agent.js --target ../my-admin-web --product moark --stack react-antd
+```
+
+> **单一真源原则**：官方产品档案库（`products/<id>/`）始终保持 `react-tailwind` 单一参考栈真源，`evolve-pack.js` 会自动拦截 `.vue` / `.html` 晋升，确保资产库长期可维护且不产生重型依赖膨胀。
+
+---
+
+## 三、标准 MCP Server 接入
 
 在 Cursor / Claude Code / Codex / Antigravity 的 MCP 配置中加入：
 
@@ -52,7 +95,7 @@ node scripts/evolve-pack.js rollback --product acme
 
 ---
 
-## 三、高频问答（FAQ）
+## 四、高频问答（FAQ）
 
 **Q1：源站是英文的，但我用中文提问，为什么生成了英文页面？**  
 这是刻意设计：为避免顶栏英文 + 正文中文的割裂感，MDSS 默认跟随产品档案 `manifest.defaultLocale`（源站语言）。如果你想出中文版，直接在 Prompt 里说“做成中文版”即可（质检时传 `--locale zh-CN` 豁免）。

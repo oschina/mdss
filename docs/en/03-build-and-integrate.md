@@ -27,49 +27,6 @@
 
 ---
 
-## 🛠️ Multi-Stack Output Adapters (`--stack`) Guide
-
-### 1. Natural-Language Workflow (Recommended)
-- **Non-Engineers / Preview First**: Simply describe the page (e.g. *"Generate a Billing Management page using the `moark` pack"*). MDSS defaults silently to `react-tailwind` with a clickable preview. Once approved, say: *"Transpile this page to Vue 3 + Element Plus / Vue 3 + Ant Design Vue / React + Ant Design / Next.js / Vanilla HTML with theme config."* Transpiled files are isolated under `output/<product>/<slug>/<stack>/` without overwriting the original preview.
-- **Engineers**: Mention your stack explicitly (e.g. *"Build a Settlement page in React + Ant Design"*) or pass your repo path (e.g. `../admin-web`) so MDSS auto-detects the stack via `scan-repo.js`. If only a framework is mentioned (*"in React"* or *"in Vue"*), the Agent asks at most 1 concise numbered question (including Ant Design, Element Plus, Tailwind, and Next.js).
-
-### 2. Seven Standard Stacks & Theme Bridge Integration
-| Stack ID | Aliases | Default Entry | Theme Bridges (`products/<id>/generated/adapters/`) | 3-Step Host Integration |
-| :--- | :--- | :--- | :--- | :--- |
-| `react-tailwind` | `react`, `tailwind`, `shadcn` | `page.tsx` | `generated/semantic.css` | Import `semantic.css` → copy page → reuse `ProductAppShell` |
-| `nextjs` | `next`, `next.js` | `page.tsx` | `generated/semantic.css` | Import `semantic.css` in `app/globals.css` → place in `app/.../page.tsx` → lift shell to `layout.tsx` |
-| `html` | `vanilla`, `static` | `index.html` | `vanilla-tokens.css` + `shell-config.json` | Keep `index.html` & `vanilla-tokens.css` side by side → open directly or deploy statically |
-| `vue-tailwind` | `vue`, `vue3`, `vue-tw` | `Page.vue` | `semantic.css` + `shell-config.json` | Import `semantic.css` in `main.ts` → copy `Page.vue` → wire route |
-| `vue-element-plus` | `element`, `element-plus`, `ep` | `Page.vue` | `element-plus.css` + `shell-config.json` | Import `element-plus.css` **after** `element-plus/dist/index.css` → copy `Page.vue` → wire route |
-| `vue-antd` | `antdv`, `ant-design-vue`, `antd-vue` | `Page.vue` | `antd-theme.json` + `shell-config.json` | Wrap root with `<a-config-provider :theme="antdTheme.light">` → copy `Page.vue` → wire route |
-| `react-antd` | `antd`, `ant-design` | `Page.tsx` | `antd-theme.json` + `shell-config.json` | Wrap root with `<ConfigProvider theme={antdTheme.light}>` → copy `Page.tsx` → wire route |
-
-### 3. CLI Cheat Sheet
-```bash
-# Compile stack-specific theme bridges & shell-config.json on demand
-node scripts/compile-pack.js --product moark --stack vue-element-plus
-node scripts/compile-pack.js --product moark --stack all
-
-# Auto-scan a host frontend repo and infer its recommended --stack
-node scripts/scan-repo.js --repo ../my-admin-web
-
-# Retrieve stack-aware context & adapter card (supports --stack or --repo auto-inference)
-node scripts/mdss-build.js "Billing Details" --product moark --stack react-antd --dense
-
-# Multi-stack strict static QA (auto-detects .tsx / .vue / .html; allows --el-* / --ant-*)
-node scripts/verify-page.js output/moark/billing/Page.vue --product moark --stack vue-element-plus --strict
-
-# Preview & Playwright dual-viewport QA (full for react-tailwind / nextjs / html; graceful source handoff for vue/antd)
-node scripts/preview-page.js output/moark/billing/index.html --product moark --stack html --build --verify-states
-
-# Inject stack-aware Agent rules into a host repo
-node scripts/init-agent.js --target ../my-admin-web --product moark --stack react-antd
-```
-
-> **Single Source of Truth**: Official product packs (`products/<id>/`) remain canonical `react-tailwind` assets. `evolve-pack.js` blocks `.vue` / `.html` promotions so the official library stays maintainable with zero heavy dependency bloat.
-
----
-
 ## 🔭 Later
 
 1. **Cross-Team Design Asset Marketplace**: Share and subscribe to official Blocks / Templates / Rules across multiple product lines.

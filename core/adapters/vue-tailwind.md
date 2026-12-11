@@ -1,6 +1,6 @@
 # Adapter: Vue 3 (`<script setup>`) + Tailwind CSS (`vue-tailwind`)
 
-> 面向 Vue 3 + Tailwind CSS 工程栈（单文件组件 `.vue`）。复用 `products/<id>/generated/semantic.css` 与 `shell-config.json`，支持 `verify-page.js --stack vue-tailwind --strict` 严格静态质检。
+> 面向 Vue 3 + Tailwind CSS 工程栈（单文件组件 `.vue`）。复用 `products/<id>/generated/semantic.css` 与 `shell-config.json`，支持 `verify-page.js --stack vue-tailwind --strict` 严格静态质检与 `preview-page.js --build --verify-states` 隔离缓存运行时一键预览。
 
 ## 1. 样式与 Token 接入方式
 - 在宿主 Vue 项目入口 `main.ts`（或全局 `style.css`）引入 `products/<id>/generated/semantic.css`（及可选 `generated/fonts.css`），Tailwind 配置沿用 `hsl(var(--primary))` 等语义色映射。
@@ -41,3 +41,8 @@
 ## 6. 常见反模式红线
 - 严禁在 `.vue` 中 `import` `.tsx` 参考栈壳层；严禁硬编码 `#hex` 色值。
 - 严禁超长 `<style>` 布局绕过（>120 行）或使用 `!important` 覆盖主题；严禁无 `@click`/`v-model` 的死控件。
+
+## 7. 单页 KISS 耗时预算、轻量图表与质检预览
+- **文件数护栏**：单页默认控制在 **1~3 个文件**内（`Page.vue` + 可选数据/子组件），严禁过度拆成 6~10 个碎片文件；严禁在 `output/` 下私建临时 Vite/Vue 预览工程、单测或自定义 verifier。
+- **轻量图表**：趋势/占比图表默认用**纯 SVG + `hsl(var(--chart-1..5))`**直接渲染，不引入重型图表库。
+- **质检与预览**：拆分了子组件时传入页面目录路径一次性校验：`node scripts/verify-page.js <dir-or-file> --product <id> --stack vue-tailwind --strict`；预览统一走 `node scripts/preview-page.js <entry> --product <id> --stack vue-tailwind --build --verify-states`（本机缓存运行时秒级复用，离线可加 `--no-install` 优雅降级）。

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.0.0",
+  "schemaVersion": "2.0.0",
   "defaultStack": "react-tailwind",
   "stacks": [
     {
@@ -14,6 +14,8 @@
       "usesSemanticCss": true,
       "allowedCssVarPrefixes": [],
       "previewSupport": "full",
+      "previewDriver": "builtin-vite-react",
+      "previewRuntime": null,
       "requiresReactShellImport": true,
       "description": "MDSS 默认参考栈，完整支持 Vite 本地预览、Playwright 双视口交互体检与资产晋升。"
     },
@@ -29,6 +31,8 @@
       "usesSemanticCss": true,
       "allowedCssVarPrefixes": [],
       "previewSupport": "full",
+      "previewDriver": "builtin-vite-react",
+      "previewRuntime": null,
       "requiresReactShellImport": true,
       "description": "Next.js App Router（'use client'）页面输出，本地预览自动注入 next/link、next/image、next/navigation 轻量虚拟 alias。"
     },
@@ -44,6 +48,8 @@
       "usesSemanticCss": false,
       "allowedCssVarPrefixes": [],
       "previewSupport": "static",
+      "previewDriver": "builtin-static-html",
+      "previewRuntime": null,
       "requiresReactShellImport": false,
       "description": "零框架依赖单页原生 HTML5 + 自包含语义 CSS 变量，支持内置静态 HTTP 服务与 Playwright 双视口交互体检。"
     },
@@ -58,9 +64,26 @@
       "bridgeFiles": ["shell-config.json"],
       "usesSemanticCss": true,
       "allowedCssVarPrefixes": [],
-      "previewSupport": "source-only",
+      "previewSupport": "cached",
+      "previewDriver": "cached-vite-runtime",
+      "previewRuntime": {
+        "runtimeKey": "vue-tailwind",
+        "hostTemplate": "vue-tailwind",
+        "vitePlugin": "@vitejs/plugin-vue",
+        "usesTailwind": true,
+        "themeBridge": "semantic.css",
+        "packages": {
+          "vite": "5.4.11",
+          "vue": "3.5.13",
+          "@vitejs/plugin-vue": "5.2.1",
+          "tailwindcss": "3.4.15",
+          "postcss": "8.4.49",
+          "autoprefixer": "10.4.20",
+          "lucide-vue-next": "0.468.0"
+        }
+      },
       "requiresReactShellImport": false,
-      "description": "Vue 3 SFC（<script setup lang=\"ts\">）+ Tailwind CSS，复用 semantic.css 与 shell-config.json，支持严格静态质检。"
+      "description": "Vue 3 SFC（<script setup lang=\"ts\">）+ Tailwind CSS，复用 semantic.css 与 shell-config.json，支持本机缓存运行时一键预览与双视口交互体检。"
     },
     {
       "id": "vue-element-plus",
@@ -73,9 +96,24 @@
       "bridgeFiles": ["element-plus.css", "shell-config.json"],
       "usesSemanticCss": false,
       "allowedCssVarPrefixes": ["--el-"],
-      "previewSupport": "source-only",
+      "previewSupport": "cached",
+      "previewDriver": "cached-vite-runtime",
+      "previewRuntime": {
+        "runtimeKey": "vue-element-plus",
+        "hostTemplate": "vue-element-plus",
+        "vitePlugin": "@vitejs/plugin-vue",
+        "usesTailwind": false,
+        "themeBridge": "element-plus.css",
+        "packages": {
+          "vite": "5.4.11",
+          "vue": "3.5.13",
+          "@vitejs/plugin-vue": "5.2.1",
+          "element-plus": "2.9.1",
+          "@element-plus/icons-vue": "2.3.1"
+        }
+      },
       "requiresReactShellImport": false,
-      "description": "Vue 3 SFC + Element Plus 企业中后台栈，自动编译含完整明暗派生色阶的 element-plus.css 主题覆写文件。"
+      "description": "Vue 3 SFC + Element Plus 企业中后台栈，自动编译含完整明暗派生色阶与组件变量的 element-plus.css，支持本机缓存运行时一键预览与双视口交互体检。"
     },
     {
       "id": "vue-antd",
@@ -88,9 +126,24 @@
       "bridgeFiles": ["antd-theme.json", "shell-config.json"],
       "usesSemanticCss": false,
       "allowedCssVarPrefixes": ["--ant-"],
-      "previewSupport": "source-only",
+      "previewSupport": "cached",
+      "previewDriver": "cached-vite-runtime",
+      "previewRuntime": {
+        "runtimeKey": "vue-antd",
+        "hostTemplate": "vue-antd",
+        "vitePlugin": "@vitejs/plugin-vue",
+        "usesTailwind": false,
+        "themeBridge": "antd-theme.json",
+        "packages": {
+          "vite": "5.4.11",
+          "vue": "3.5.13",
+          "@vitejs/plugin-vue": "5.2.1",
+          "ant-design-vue": "4.2.6",
+          "@ant-design/icons-vue": "7.0.1"
+        }
+      },
       "requiresReactShellImport": false,
-      "description": "Vue 3 SFC + Ant Design Vue v4 企业中后台栈，复用含 light/dark 静态 Hex 与组件 Token 的 antd-theme.json（a-config-provider）。"
+      "description": "Vue 3 SFC + Ant Design Vue v4 企业中后台栈，复用含 16 组件族 Token 与图表色的 antd-theme.json（a-config-provider），支持本机缓存运行时一键预览与双视口交互体检。"
     },
     {
       "id": "react-antd",
@@ -103,9 +156,25 @@
       "bridgeFiles": ["antd-theme.json", "shell-config.json"],
       "usesSemanticCss": false,
       "allowedCssVarPrefixes": ["--ant-"],
-      "previewSupport": "source-only",
+      "previewSupport": "cached",
+      "previewDriver": "cached-vite-runtime",
+      "previewRuntime": {
+        "runtimeKey": "react-antd",
+        "hostTemplate": "react-antd",
+        "vitePlugin": "@vitejs/plugin-react",
+        "usesTailwind": false,
+        "themeBridge": "antd-theme.json",
+        "packages": {
+          "vite": "5.4.11",
+          "react": "18.3.1",
+          "react-dom": "18.3.1",
+          "@vitejs/plugin-react": "4.3.4",
+          "antd": "5.22.5",
+          "@ant-design/icons": "5.5.2"
+        }
+      },
       "requiresReactShellImport": false,
-      "description": "React 18 + Ant Design v5 工程栈，自动编译含 light/dark 静态 Hex 色值与组件 Token 的 antd-theme.json（ConfigProvider）。"
+      "description": "React 18 + Ant Design v5 工程栈，自动编译含 16 组件族 Token 与图表色的 antd-theme.json（ConfigProvider），支持本机缓存运行时一键预览与双视口交互体检。"
     }
   ]
 }

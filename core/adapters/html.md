@@ -41,3 +41,8 @@
 ## 6. 常见反模式红线
 - 严禁依赖外部未托管 CDN（确保离线可打开）；严禁内联样式或 `<style>` 中硬编码十六进制色值。
 - 严禁超过 1 个 `btn-primary` / `data-variant="primary"`；严禁保留无事件监听的静态假按钮。
+
+## 7. 单页 KISS 耗时预算、轻量图表与质检预览
+- **文件数护栏**：单页默认控制在 **1~3 个文件**内（`index.html` + 配套 `vanilla-tokens.css` / 可选脚本），严禁过度拆分或自建外部脚手架。
+- **轻量图表**：趋势/占比图表默认用**纯 SVG + `var(--chart-1..5)`**直接渲染，不引入外部图表 CDN。
+- **质检与预览**：目录内多文件一次性校验：`node scripts/verify-page.js <dir-or-file> --product <id> --stack html --strict`；预览执行 `node scripts/preview-page.js <entry> --product <id> --stack html --build --verify-states`。

@@ -91,18 +91,20 @@ MDSS 保持 **`react-tailwind` 单一参考栈真源**，同时支持按需输�
 | `react-tailwind` | React 18 + Tailwind（默认参考栈） | `generated/semantic.css` | 完整 Vite 预览 + Playwright `--verify-states` |
 | `nextjs` | Next.js App Router + Tailwind | `generated/semantic.css` | 完整预览（自动注入 `next/link`、`next/image`、`next/navigation` 虚拟 alias）+ `--verify-states` |
 | `html` | 原生 HTML5 + 语义 CSS + ES6 | `adapters/vanilla-tokens.css` + `shell-config.json` | 零 Vite 内置静态 HTTP 预览 + `--verify-states` |
-| `vue-tailwind` | Vue 3 (`<script setup>`) + Tailwind | `semantic.css` + `adapters/shell-config.json` | 源码交付 + `verify-page.js --stack vue-tailwind --strict` |
-| `vue-element-plus` | Vue 3 (`<script setup>`) + Element Plus | `adapters/element-plus.css`（含明暗派生色阶）+ `shell-config.json` | 源码交付 + `verify-page.js --stack vue-element-plus --strict` |
-| `vue-antd` | Vue 3 (`<script setup>`) + Ant Design Vue v4 | `adapters/antd-theme.json`（静态 Hex + `a-config-provider` Token）+ `shell-config.json` | 源码交付 + `verify-page.js --stack vue-antd --strict` |
-| `react-antd` | React 18 + Ant Design v5 | `adapters/antd-theme.json`（静态 Hex + `ConfigProvider` Token）+ `shell-config.json` | 源码交付 + `verify-page.js --stack react-antd --strict` |
+| `vue-tailwind` | Vue 3 (`<script setup>`) + Tailwind | `semantic.css` + `adapters/shell-config.json` | 隔离缓存运行时一键预览 + Playwright `--verify-states` + 静态质检 |
+| `vue-element-plus` | Vue 3 (`<script setup>`) + Element Plus | `adapters/element-plus.css`（全语义+组件变量+明暗色阶+图表色）+ `shell-config.json` | 隔离缓存运行时一键预览 + Playwright `--verify-states` + 静态质检 |
+| `vue-antd` | Vue 3 (`<script setup>`) + Ant Design Vue v4 | `adapters/antd-theme.json`（全 16 组件族 Token + 图表色）+ `shell-config.json` | 隔离缓存运行时一键预览 + Playwright `--verify-states` + 静态质检 |
+| `react-antd` | React 18 + Ant Design v5 | `adapters/antd-theme.json`（全 16 组件族 Token + 图表色）+ `shell-config.json` | 隔离缓存运行时一键预览 + Playwright `--verify-states` + 静态质检 |
 
 ```bash
 # 1. 按需编译目标栈主题桥接与壳层配置（默认 --all 不膨胀仓库，传入 --stack 时按需生成）
 node scripts/compile-pack.js --product moark --stack vue-element-plus
 # 2. 按目标栈检索上下文与规范卡（也可用 --repo ../your-web 自动识别宿主技术栈）
 node scripts/mdss-build.js "账单明细页" --product moark --stack react-antd --dense
-# 3. 多栈严格静态质检（自动按后缀与源码特征推断，或显式 --stack）
-node scripts/verify-page.js output/moark/billing/Page.vue --product moark --stack vue-element-plus --strict
+# 3. 多栈严格静态质检（支持单文件或目录批量校验，自动推断或显式 --stack）
+node scripts/verify-page.js output/moark/billing --product moark --stack vue-element-plus --strict
+# 4. 全部 7 大栈一键编译预览 + Playwright 双视口自检（外部框架栈首次自动缓存运行时，离线可加 --no-install 降级）
+node scripts/preview-page.js output/moark/billing/Page.vue --product moark --stack vue-element-plus --build --verify-states
 ```
 
 > **体验约定**：非程序员默认零负担走 `react-tailwind` 出可点击预览，验收满意后可一键转译导出至 `output/<product>/<slug>/<stack>/`；开发者提供项目路径时自动识别技术栈零废话直通。更多细节见 [docs/03-build-and-integrate.md](./docs/03-build-and-integrate.md)。

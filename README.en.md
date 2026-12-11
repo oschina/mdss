@@ -91,18 +91,20 @@ MDSS keeps **`react-tailwind` as the single canonical source of truth** while ou
 | `react-tailwind` | React 18 + Tailwind (default) | `generated/semantic.css` | Full Vite preview + Playwright `--verify-states` |
 | `nextjs` | Next.js App Router + Tailwind | `generated/semantic.css` | Full preview (virtual `next/link`, `next/image`, `next/navigation` aliases) + `--verify-states` |
 | `html` | Vanilla HTML5 + Semantic CSS + ES6 | `adapters/vanilla-tokens.css` + `shell-config.json` | Built-in static HTTP preview + `--verify-states` |
-| `vue-tailwind` | Vue 3 (`<script setup>`) + Tailwind | `semantic.css` + `adapters/shell-config.json` | Source delivery + `verify-page.js --stack vue-tailwind --strict` |
-| `vue-element-plus` | Vue 3 (`<script setup>`) + Element Plus | `adapters/element-plus.css` (full tint/shade scales) + `shell-config.json` | Source delivery + `verify-page.js --stack vue-element-plus --strict` |
-| `vue-antd` | Vue 3 (`<script setup>`) + Ant Design Vue v4 | `adapters/antd-theme.json` (static Hex + `a-config-provider` tokens) + `shell-config.json` | Source delivery + `verify-page.js --stack vue-antd --strict` |
-| `react-antd` | React 18 + Ant Design v5 | `adapters/antd-theme.json` (static Hex + `ConfigProvider` tokens) + `shell-config.json` | Source delivery + `verify-page.js --stack react-antd --strict` |
+| `vue-tailwind` | Vue 3 (`<script setup>`) + Tailwind | `semantic.css` + `adapters/shell-config.json` | Cached Vite runtime preview + Playwright `--verify-states` + static QA |
+| `vue-element-plus` | Vue 3 (`<script setup>`) + Element Plus | `adapters/element-plus.css` (full semantic + component vars + tint/shade scales) + `shell-config.json` | Cached Vite runtime preview + Playwright `--verify-states` + static QA |
+| `vue-antd` | Vue 3 (`<script setup>`) + Ant Design Vue v4 | `adapters/antd-theme.json` (16 component families + chart palette) + `shell-config.json` | Cached Vite runtime preview + Playwright `--verify-states` + static QA |
+| `react-antd` | React 18 + Ant Design v5 | `adapters/antd-theme.json` (16 component families + chart palette) + `shell-config.json` | Cached Vite runtime preview + Playwright `--verify-states` + static QA |
 
 ```bash
 # 1. Compile target-stack theme bridges on demand
 node scripts/compile-pack.js --product moark --stack vue-element-plus
 # 2. Retrieve stack-aware context & adapter card (or pass --repo ../your-web to auto-detect)
 node scripts/mdss-build.js "Billing Details" --product moark --stack react-antd --dense
-# 3. Run strict multi-stack static QA
-node scripts/verify-page.js output/moark/billing/Page.vue --product moark --stack vue-element-plus --strict
+# 3. Run strict multi-stack static QA (accepts single file or page directory)
+node scripts/verify-page.js output/moark/billing --product moark --stack vue-element-plus --strict
+# 4. Build standalone preview & run Playwright dual-viewport QA for all 7 stacks (pass --no-install for offline graceful fallback)
+node scripts/preview-page.js output/moark/billing/Page.vue --product moark --stack vue-element-plus --build --verify-states
 ```
 
 > **UX Principle**: Non-engineers default silently to `react-tailwind` for instant clickable previews and can transpile to any stack in one sentence after approval (`output/<product>/<slug>/<stack>/`). Developers pointing to a repo get automatic stack inference with zero extra prompts. See [docs/en/03-build-and-integrate.md](./docs/en/03-build-and-integrate.md) for full details.

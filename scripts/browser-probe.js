@@ -6856,6 +6856,7 @@ async function probeMultiPagesSections(targets = [], options = {}) {
       storageState: options.storageState,
       interactiveLogin: false,
       sanitize: options.sanitize,
+      locale: options.locale,
     });
   } catch {
     return [];
@@ -7058,6 +7059,7 @@ function parseProbeCliArgs(argv) {
     else if (a === '--login-timeout') opts.loginTimeoutMs = parseInt(nextVal('--login-timeout'), 10) || 120000;
     else if (a === '--save-storage-state') opts.saveStorageState = nextVal('--save-storage-state');
     else if (a === '--locale') opts.locale = nextVal('--locale');
+    else if (a.startsWith('--locale=')) opts.locale = a.slice('--locale='.length);
     else if (a === '--screenshot') opts.screenshotPath = nextVal('--screenshot');
     else if (a === '--no-sanitize') opts.sanitize = false;
     else if (!a.startsWith('--')) positional.push(a);

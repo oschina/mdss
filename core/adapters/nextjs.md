@@ -40,3 +40,8 @@
 ## 6. 常见反模式红线
 - 严禁在客户端交互页遗漏 `'use client'`；严禁混用 Pages Router 的 `next/router`（应使用 `next/navigation`）。
 - 严禁硬编码色值、严禁私建 `next.config.*` / `package.json`、严禁多 Primary 按钮或死按钮。
+
+## 7. 单页 KISS 耗时预算、轻量图表与质检预览
+- **文件数护栏**：单页默认控制在 **1~3 个文件**内，严禁过度拆成 6~10 个碎片文件；严禁自建单测、自定义 verifier 或临时预览工程。
+- **轻量图表**：趋势/占比图表默认用**纯 SVG + `hsl(var(--chart-1..5))`**直接渲染，不引入重型图表库。
+- **质检与预览**：拆分了子组件时传入页面目录路径一次性校验：`node scripts/verify-page.js <dir-or-file> --product <id> --stack nextjs --strict`；预览执行 `node scripts/preview-page.js <entry> --product <id> --stack nextjs --build --verify-states`。

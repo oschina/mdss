@@ -659,64 +659,357 @@ function parsePxNumber(raw, fallback) {
   return fallback;
 }
 
-function buildElementPlusColorScale(prefix, baseHex, isDark, bgRgb) {
+function mixHex(hexA, hexB, weightB) {
+  const rgbA = parseColorToRgb(hexA) || [0, 0, 0];
+  const rgbB = parseColorToRgb(hexB) || [255, 255, 255];
+  const mixed = mixRgb(rgbA, rgbB, weightB);
+  return rgbToHex(mixed[0], mixed[1], mixed[2]);
+}
+
+function pickContrastText(bgHex) {
+  const rgb = parseColorToRgb(bgHex);
+  if (!rgb) return '#ffffff';
+  const [r, g, b] = rgb.map((c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return luminance > 0.45 ? '#0f172a' : '#ffffff';
+}
+
+function buildColorScale(baseHex, isDark, bgRgb) {
   const baseRgb = parseColorToRgb(baseHex) || [37, 99, 235];
   const lightMixTarget = isDark ? bgRgb : [255, 255, 255];
   const darkMixTarget = isDark ? [255, 255, 255] : [0, 0, 0];
-  const levels = [3, 5, 7, 8, 9];
-  const lines = [`  --el-color-${prefix}: ${rgbToHex(...baseRgb)};`];
-  for (const lv of levels) {
-    const mixed = mixRgb(baseRgb, lightMixTarget, lv / 10);
-    lines.push(`  --el-color-${prefix}-light-${lv}: ${rgbToHex(...mixed)};`);
-  }
-  const dark2 = mixRgb(baseRgb, darkMixTarget, 0.2);
-  lines.push(`  --el-color-${prefix}-dark-2: ${rgbToHex(...dark2)};`);
-  return lines;
+  return {
+    base: rgbToHex(...baseRgb),
+    light3: rgbToHex(...mixRgb(baseRgb, lightMixTarget, 0.3)),
+    light5: rgbToHex(...mixRgb(baseRgb, lightMixTarget, 0.5)),
+    light7: rgbToHex(...mixRgb(baseRgb, lightMixTarget, 0.7)),
+    light8: rgbToHex(...mixRgb(baseRgb, lightMixTarget, 0.8)),
+    light9: rgbToHex(...mixRgb(baseRgb, lightMixTarget, 0.9)),
+    dark2: rgbToHex(...mixRgb(baseRgb, darkMixTarget, 0.2)),
+  };
+}
+
+/**
+ * 统一标准语义 IR（Canonical Design Token IR）：
+ * 将产品 tokens.json + defaults + primitives 归约为 6 大完整语义维度，
+ * 缺失项全部由主色/文字色/背景色通过统一色彩算法自动派生，
+ * 供 AntD / AntD Vue / Element Plus / Vanilla CSS 及未来任意 UI 库 Emitter 共用。
+ */
+function buildCanonicalTokenIR(resolvedMap, isDark) {
+  const map = resolvedMap || {};
+  const bgBase = hslTupleToHex(map['--background'], isDark ? '#0f172a' : '#ffffff');
+  const bgRgb = parseColorToRgb(bgBase) || (isDark ? [15, 23, 42] : [255, 255, 255]);
+  const bgContainer = hslTupleToHex(map['--card'] || map['--background'], bgBase);
+  const bgElevated = hslTupleToHex(map['--popover'] || map['--card'], bgContainer);
+  const bgSubtle = hslTupleToHex(map['--surface-subtle'] || map['--muted'], isDark ? '#1e293b' : '#f8fafc');
+  const bgPanel = hslTupleToHex(map['--surface-panel'] || map['--secondary'] || map['--muted'], bgSubtle);
+  const bgLayout = hslTupleToHex(map['--surface-subtle'] || map['--sidebar-bg'] || map['--background'], bgSubtle);
+  const sidebarBg = hslTupleToHex(map['--sidebar-bg'] || map['--surface-subtle'], bgLayout);
+
+  const textPrimary = hslTupleToHex(map['--foreground'], isDark ? '#f8fafc' : '#0f172a');
+  const textSecondary = hslTupleToHex(map['--muted-foreground'], isDark ? '#94a3b8' : '#64748b');
+  const textTertiary = hslTupleToHex(map['--text-tertiary'], mixHex(textSecondary, bgBase, 0.35));
+  const textQuaternary = hslTupleToHex(map['--text-quaternary'], mixHex(textSecondary, bgBase, 0.55));
+  const textDisabled = hslTupleToHex(map['--text-disabled'], textQuaternary);
+  const textInverse = hslTupleToHex(map['--primary-foreground'], '#ffffff');
+
+  const primaryBase = hslTupleToHex(map['--primary'], '#2563eb');
+  const primaryScale = buildColorScale(primaryBase, isDark, bgRgb);
+  const rawPrimaryHover = map['--primary-hover'] ? hslTupleToHex(map['--primary-hover'], primaryBase) : null;
+  const primaryHover =
+    rawPrimaryHover && rawPrimaryHover.toLowerCase() !== primaryBase.toLowerCase()
+      ? rawPrimaryHover
+      : isDark
+        ? primaryScale.light3
+        : primaryScale.dark2;
+  const primaryActive = primaryScale.dark2;
+  const primarySoftBg = primaryScale.light9;
+  const primarySoftHoverBg = primaryScale.light8;
+  const primaryBorder = primaryScale.light7;
+
+  const sidebarActiveBg = hslTupleToHex(map['--sidebar-active'], primarySoftBg);
+  const bgHover = hslTupleToHex(
+    map['--surface-hover'],
+    mixHex(bgContainer, textPrimary, isDark ? 0.08 : 0.04)
+  );
+  const bgActive = hslTupleToHex(
+    map['--surface-active'],
+    mixHex(bgContainer, textPrimary, isDark ? 0.14 : 0.08)
+  );
+  const fillSecondary = mixHex(bgContainer, textPrimary, isDark ? 0.1 : 0.06);
+  const fillTertiary = mixHex(bgContainer, textPrimary, isDark ? 0.06 : 0.04);
+  const fillQuaternary = mixHex(bgContainer, textPrimary, isDark ? 0.04 : 0.02);
+
+  const buildStatusTuple = (fgVar, bgVar, borderVar, fallbackHex) => {
+    const fg = hslTupleToHex(map[fgVar], fallbackHex);
+    const scale = buildColorScale(fg, isDark, bgRgb);
+    const bg = hslTupleToHex(map[bgVar], scale.light9);
+    const border = hslTupleToHex(map[borderVar], scale.light7);
+    return {
+      fg,
+      bg,
+      border,
+      hover: isDark ? scale.light3 : scale.dark2,
+      active: scale.dark2,
+      scale,
+    };
+  };
+
+  const success = buildStatusTuple('--status-success-fg', '--status-success-bg', '--status-success-border', '#16a34a');
+  const warning = buildStatusTuple('--status-warning-fg', '--status-warning-bg', '--status-warning-border', '#d97706');
+  const errorFgRaw = map['--destructive'] || map['--status-danger-fg'];
+  const errorFg = hslTupleToHex(errorFgRaw, '#dc2626');
+  const errorScale = buildColorScale(errorFg, isDark, bgRgb);
+  const error = {
+    fg: errorFg,
+    bg: hslTupleToHex(map['--status-danger-bg'], errorScale.light9),
+    border: hslTupleToHex(map['--status-danger-border'], errorScale.light7),
+    hover: hslTupleToHex(map['--destructive-hover'], isDark ? errorScale.light3 : errorScale.dark2),
+    active: errorScale.dark2,
+    scale: errorScale,
+  };
+  const infoFgRaw = map['--status-info-fg'] || map['--primary'];
+  const infoFg = hslTupleToHex(infoFgRaw, primaryBase);
+  const infoScale = buildColorScale(infoFg, isDark, bgRgb);
+  const info = {
+    fg: infoFg,
+    bg: hslTupleToHex(map['--status-info-bg'], infoScale.light9),
+    border: hslTupleToHex(map['--status-info-border'], infoScale.light7),
+    hover: isDark ? infoScale.light3 : infoScale.dark2,
+    active: infoScale.dark2,
+    scale: infoScale,
+  };
+  const neutralFgRaw = map['--status-neutral-fg'] || map['--muted-foreground'];
+  const neutralFg = hslTupleToHex(neutralFgRaw, textSecondary);
+  const neutralScale = buildColorScale(neutralFg, isDark, bgRgb);
+  const neutral = {
+    fg: neutralFg,
+    bg: hslTupleToHex(map['--status-neutral-bg'], neutralScale.light9),
+    border: hslTupleToHex(map['--status-neutral-border'], neutralScale.light7),
+    hover: isDark ? neutralScale.light3 : neutralScale.dark2,
+    active: neutralScale.dark2,
+    scale: neutralScale,
+  };
+
+  const borderBase = hslTupleToHex(map['--border'], isDark ? '#334155' : '#e2e8f0');
+  const rawBorderHairline = map['--border-hairline'] ? hslTupleToHex(map['--border-hairline'], borderBase) : null;
+  const borderSecondary =
+    rawBorderHairline && rawBorderHairline.toLowerCase() !== borderBase.toLowerCase()
+      ? rawBorderHairline
+      : mixHex(borderBase, bgContainer, 0.35);
+  const rawBorderHover = map['--control-hover-border'] ? hslTupleToHex(map['--control-hover-border'], borderBase) : null;
+  const borderHover =
+    rawBorderHover && rawBorderHover.toLowerCase() !== borderBase.toLowerCase()
+      ? rawBorderHover
+      : mixHex(borderBase, textPrimary, 0.2);
+  const inputBorder = hslTupleToHex(map['--input'], borderBase);
+  const focusRing = hslTupleToHex(map['--ring'], primaryBase);
+
+  const radiusSm = parsePxNumber(map['--radius-chip'], 4);
+  const radiusBase = parsePxNumber(map['--radius-control'] || map['--radius'], 6);
+  const radiusLg = parsePxNumber(map['--radius-card'] || map['--radius'], 8);
+  const radiusPanel = parsePxNumber(map['--radius-panel'], 12);
+
+  const controlHeight = parsePxNumber(map['--control-height'], 36);
+  const toolbarHeight = parsePxNumber(map['--toolbar-height'], 44);
+
+  const fontSizeMicro = parsePxNumber(map['--text-micro'], 10);
+  const fontSizeCaption = parsePxNumber(map['--text-caption'], 12);
+  const fontSizeLabel = parsePxNumber(map['--text-label'], 13);
+  const fontSizeBody = parsePxNumber(map['--text-body'], 14);
+  const fontSizeTitle = parsePxNumber(map['--text-title'], 16);
+  const fontSizeHeading = parsePxNumber(map['--text-heading'], 20);
+  const fontSizeDisplay = parsePxNumber(map['--text-display'], 28);
+
+  const defaultCharts = isDark
+    ? ['#3b82f6', '#2dd4bf', '#fbbf24', '#c084fc', '#f472b6']
+    : ['#2563eb', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'];
+  const charts = [1, 2, 3, 4, 5].map((idx) =>
+    hslTupleToHex(map[`--chart-${idx}`], defaultCharts[idx - 1])
+  );
+
+  return {
+    isDark: Boolean(isDark),
+    brand: {
+      primary: primaryBase,
+      primaryFg: textInverse,
+      primaryHover,
+      primaryActive,
+      primarySoftBg,
+      primarySoftHoverBg,
+      primaryBorder,
+      scale: primaryScale,
+    },
+    status: {
+      success,
+      warning,
+      error,
+      info,
+      neutral,
+    },
+    surface: {
+      bgBase,
+      bgLayout,
+      bgContainer,
+      bgElevated,
+      bgSubtle,
+      bgPanel,
+      bgHover,
+      bgActive,
+      sidebarBg,
+      sidebarActiveBg,
+      fillSecondary,
+      fillTertiary,
+      fillQuaternary,
+    },
+    text: {
+      primary: textPrimary,
+      secondary: textSecondary,
+      tertiary: textTertiary,
+      quaternary: textQuaternary,
+      disabled: textDisabled,
+      inverse: textInverse,
+    },
+    border: {
+      base: borderBase,
+      secondary: borderSecondary,
+      hover: borderHover,
+      input: inputBorder,
+      focusRing,
+    },
+    metrics: {
+      radius: {
+        xs: 2,
+        sm: radiusSm,
+        base: radiusBase,
+        lg: radiusLg,
+        panel: radiusPanel,
+        full: 9999,
+      },
+      height: {
+        sm: Math.max(24, controlHeight - 8),
+        control: controlHeight,
+        lg: controlHeight + 6,
+        toolbar: toolbarHeight,
+        sidebarItem: 38,
+      },
+      fontSize: {
+        micro: fontSizeMicro,
+        caption: fontSizeCaption,
+        label: fontSizeLabel,
+        body: fontSizeBody,
+        title: fontSizeTitle,
+        heading: fontSizeHeading,
+        display: fontSizeDisplay,
+      },
+      fontFamily: map['--font-sans'] || 'system-ui, sans-serif',
+      fontFamilyCode: map['--font-mono'] || '"SFMono-Regular", Menlo, Monaco, Consolas, ui-monospace, monospace',
+      shadows: {
+        low: map['--shadow-low'] || '0 1px 2px rgba(0, 0, 0, 0.05)',
+        med: map['--shadow-med'] || '0 4px 12px rgba(0, 0, 0, 0.08)',
+        high: map['--shadow-high'] || '0 12px 28px rgba(0, 0, 0, 0.14)',
+      },
+      motion: {
+        fast: map['--duration-fast'] || '120ms',
+        normal: map['--duration-normal'] || '180ms',
+        slow: map['--duration-slow'] || '240ms',
+        ease: map['--ease-smooth'] || 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+      charts,
+    },
+  };
+}
+
+function buildElementPlusColorScale(prefix, scale) {
+  return [
+    `  --el-color-${prefix}: ${scale.base};`,
+    `  --el-color-${prefix}-light-3: ${scale.light3};`,
+    `  --el-color-${prefix}-light-5: ${scale.light5};`,
+    `  --el-color-${prefix}-light-7: ${scale.light7};`,
+    `  --el-color-${prefix}-light-8: ${scale.light8};`,
+    `  --el-color-${prefix}-light-9: ${scale.light9};`,
+    `  --el-color-${prefix}-dark-2: ${scale.dark2};`,
+  ];
 }
 
 function renderElementPlusBlock(resolvedMap, isDark) {
-  const bgHex = hslTupleToHex(resolvedMap['--background'], isDark ? '#0f172a' : '#ffffff');
-  const cardHex = hslTupleToHex(resolvedMap['--card'] || resolvedMap['--background'], bgHex);
-  const popoverHex = hslTupleToHex(resolvedMap['--popover'] || resolvedMap['--card'], cardHex);
-  const surfaceHex = hslTupleToHex(resolvedMap['--surface-subtle'] || resolvedMap['--muted'], isDark ? '#1e293b' : '#f8fafc');
-  const fgHex = hslTupleToHex(resolvedMap['--foreground'], isDark ? '#f8fafc' : '#0f172a');
-  const mutedFgHex = hslTupleToHex(resolvedMap['--muted-foreground'], isDark ? '#94a3b8' : '#64748b');
-  const borderHex = hslTupleToHex(resolvedMap['--border'], isDark ? '#334155' : '#e2e8f0');
-  const bgRgb = parseColorToRgb(bgHex) || (isDark ? [15, 23, 42] : [255, 255, 255]);
-
-  const primaryHex = hslTupleToHex(resolvedMap['--primary'], '#2563eb');
-  const successHex = hslTupleToHex(resolvedMap['--status-success-fg'], '#16a34a');
-  const warningHex = hslTupleToHex(resolvedMap['--status-warning-fg'], '#d97706');
-  const dangerHex = hslTupleToHex(resolvedMap['--destructive'] || resolvedMap['--status-danger-fg'], '#dc2626');
-  const infoHex = hslTupleToHex(resolvedMap['--status-neutral-fg'] || resolvedMap['--muted-foreground'], '#64748b');
+  const ir = buildCanonicalTokenIR(resolvedMap, isDark);
+  const { brand, status, surface, text, border, metrics } = ir;
 
   const lines = [];
-  lines.push(...buildElementPlusColorScale('primary', primaryHex, isDark, bgRgb));
-  lines.push(...buildElementPlusColorScale('success', successHex, isDark, bgRgb));
-  lines.push(...buildElementPlusColorScale('warning', warningHex, isDark, bgRgb));
-  lines.push(...buildElementPlusColorScale('danger', dangerHex, isDark, bgRgb));
-  lines.push(...buildElementPlusColorScale('error', dangerHex, isDark, bgRgb));
-  lines.push(...buildElementPlusColorScale('info', infoHex, isDark, bgRgb));
-  lines.push(`  --el-bg-color: ${cardHex};`);
-  lines.push(`  --el-bg-color-page: ${surfaceHex};`);
-  lines.push(`  --el-bg-color-overlay: ${popoverHex};`);
-  lines.push(`  --el-text-color-primary: ${fgHex};`);
-  lines.push(`  --el-text-color-regular: ${fgHex};`);
-  lines.push(`  --el-text-color-secondary: ${mutedFgHex};`);
-  lines.push(`  --el-text-color-placeholder: ${mutedFgHex};`);
-  lines.push(`  --el-border-color: ${borderHex};`);
-  lines.push(`  --el-border-color-light: ${borderHex};`);
-  lines.push(`  --el-border-color-lighter: ${borderHex};`);
-  lines.push(`  --el-fill-color-blank: ${cardHex};`);
-  lines.push(`  --el-fill-color-light: ${surfaceHex};`);
+  lines.push(...buildElementPlusColorScale('primary', brand.scale));
+  lines.push(...buildElementPlusColorScale('success', status.success.scale));
+  lines.push(...buildElementPlusColorScale('warning', status.warning.scale));
+  lines.push(...buildElementPlusColorScale('danger', status.error.scale));
+  lines.push(...buildElementPlusColorScale('error', status.error.scale));
+  lines.push(...buildElementPlusColorScale('info', status.neutral.scale));
+
+  // 背景表面
+  lines.push(`  --el-bg-color: ${surface.bgContainer};`);
+  lines.push(`  --el-bg-color-page: ${surface.bgLayout};`);
+  lines.push(`  --el-bg-color-overlay: ${surface.bgElevated};`);
+
+  // 文字阶梯
+  lines.push(`  --el-text-color-primary: ${text.primary};`);
+  lines.push(`  --el-text-color-regular: ${text.primary};`);
+  lines.push(`  --el-text-color-secondary: ${text.secondary};`);
+  lines.push(`  --el-text-color-placeholder: ${text.tertiary};`);
+  lines.push(`  --el-text-color-disabled: ${text.disabled};`);
+
+  // 边框阶梯
+  lines.push(`  --el-border-color: ${border.base};`);
+  lines.push(`  --el-border-color-light: ${border.secondary};`);
+  lines.push(`  --el-border-color-lighter: ${border.secondary};`);
+  lines.push(`  --el-border-color-extra-light: ${surface.fillTertiary};`);
+  lines.push(`  --el-border-color-hover: ${border.hover};`);
+
+  // 填充阶梯
+  lines.push(`  --el-fill-color: ${surface.fillSecondary};`);
+  lines.push(`  --el-fill-color-light: ${surface.bgSubtle};`);
+  lines.push(`  --el-fill-color-lighter: ${surface.fillTertiary};`);
+  lines.push(`  --el-fill-color-extra-light: ${surface.fillQuaternary};`);
+  lines.push(`  --el-fill-color-blank: ${surface.bgContainer};`);
+
+  // 高频组件语义变量（Menu / Table / Card / Tabs / Shadow）
+  lines.push(`  --el-menu-bg-color: ${surface.sidebarBg};`);
+  lines.push(`  --el-menu-text-color: ${text.primary};`);
+  lines.push(`  --el-menu-hover-bg-color: ${surface.bgHover};`);
+  lines.push(`  --el-menu-active-color: ${brand.primary};`);
+  lines.push(`  --el-menu-border-color: ${border.secondary};`);
+  lines.push(`  --el-menu-item-height: ${metrics.height.sidebarItem}px;`);
+
+  lines.push(`  --el-table-bg-color: ${surface.bgContainer};`);
+  lines.push(`  --el-table-tr-bg-color: ${surface.bgContainer};`);
+  lines.push(`  --el-table-header-bg-color: ${surface.bgSubtle};`);
+  lines.push(`  --el-table-header-text-color: ${text.secondary};`);
+  lines.push(`  --el-table-row-hover-bg-color: ${surface.bgHover};`);
+  lines.push(`  --el-table-border-color: ${border.secondary};`);
+
+  lines.push(`  --el-card-bg-color: ${surface.bgContainer};`);
+  lines.push(`  --el-card-border-color: ${border.secondary};`);
+  lines.push(`  --el-card-border-radius: ${metrics.radius.lg}px;`);
+
+  lines.push(`  --el-box-shadow-light: ${metrics.shadows.low};`);
+  lines.push(`  --el-box-shadow: ${metrics.shadows.med};`);
+  lines.push(`  --el-box-shadow-lighter: ${metrics.shadows.low};`);
+
+  // 图表色板（供轻量 SVG 图表直接复用）
+  metrics.charts.forEach((hex, idx) => {
+    lines.push(`  --mdss-chart-${idx + 1}: ${hex};`);
+  });
+
   if (!isDark) {
-    const radiusBase = `${parsePxNumber(resolvedMap['--radius-control'] || resolvedMap['--radius'], 6)}px`;
-    const radiusSmall = `${parsePxNumber(resolvedMap['--radius-chip'], 4)}px`;
-    lines.push(`  --el-border-radius-base: ${radiusBase};`);
-    lines.push(`  --el-border-radius-small: ${radiusSmall};`);
-    if (resolvedMap['--font-sans']) {
-      lines.push(`  --el-font-family: ${resolvedMap['--font-sans']};`);
-    }
+    lines.push(`  --el-border-radius-base: ${metrics.radius.base}px;`);
+    lines.push(`  --el-border-radius-small: ${metrics.radius.sm}px;`);
+    lines.push(`  --el-border-radius-round: ${metrics.radius.panel}px;`);
+    lines.push(`  --el-component-size: ${metrics.height.control}px;`);
+    lines.push(`  --el-font-size-base: ${metrics.fontSize.body}px;`);
+    lines.push(`  --el-font-size-small: ${metrics.fontSize.caption}px;`);
+    lines.push(`  --el-font-size-medium: ${metrics.fontSize.title}px;`);
+    lines.push(`  --el-font-family: ${metrics.fontFamily};`);
   }
   return lines;
 }
@@ -727,7 +1020,7 @@ function generateElementPlusCss(resolvedLight, resolvedDark, hasDark, manifest) 
     `   [AUTO-GENERATED] ${manifest.name} (${manifest.id}) Element Plus Theme Bridge`,
     `   唯一源头: products/${manifest.id}/tokens.json + core/defaults/tokens-defaults.json`,
     `   编译命令: node scripts/compile-pack.js --product ${manifest.id} --stack vue-element-plus`,
-    '   用法: 在 element-plus/dist/index.css 之后引入本文件即可自动覆盖主题色与明暗派生色阶。',
+    '   用法: 在 element-plus/dist/index.css 之后引入本文件即可自动覆盖主题色、组件变量与明暗派生色阶。',
     '   ============================================================ */',
     '',
     ':root {',
@@ -747,87 +1040,264 @@ function generateElementPlusCss(resolvedLight, resolvedDark, hasDark, manifest) 
 }
 
 function buildAntdModeTheme(resolvedMap, isDark) {
-  const bgHex = hslTupleToHex(resolvedMap['--background'], isDark ? '#0f172a' : '#ffffff');
-  const cardHex = hslTupleToHex(resolvedMap['--card'] || resolvedMap['--background'], bgHex);
-  const popoverHex = hslTupleToHex(resolvedMap['--popover'] || resolvedMap['--card'], cardHex);
-  const layoutBgHex = hslTupleToHex(resolvedMap['--surface-subtle'] || resolvedMap['--sidebar-bg'] || resolvedMap['--background'], bgHex);
-  const fgHex = hslTupleToHex(resolvedMap['--foreground'], isDark ? '#f8fafc' : '#0f172a');
-  const mutedFgHex = hslTupleToHex(resolvedMap['--muted-foreground'], isDark ? '#94a3b8' : '#64748b');
-  const borderHex = hslTupleToHex(resolvedMap['--border'], isDark ? '#334155' : '#e2e8f0');
-
-  const primaryHex = hslTupleToHex(resolvedMap['--primary'], '#2563eb');
-  const successHex = hslTupleToHex(resolvedMap['--status-success-fg'], '#16a34a');
-  const warningHex = hslTupleToHex(resolvedMap['--status-warning-fg'], '#d97706');
-  const errorHex = hslTupleToHex(resolvedMap['--destructive'] || resolvedMap['--status-danger-fg'], '#dc2626');
-  const infoHex = hslTupleToHex(resolvedMap['--status-info-fg'] || resolvedMap['--primary'], primaryHex);
-
-  const radiusBase = parsePxNumber(resolvedMap['--radius-control'] || resolvedMap['--radius'], 6);
-  const radiusLg = parsePxNumber(resolvedMap['--radius-card'] || resolvedMap['--radius'], 8);
-  const radiusSm = parsePxNumber(resolvedMap['--radius-chip'], 4);
-  const controlHeight = parsePxNumber(resolvedMap['--control-height'], 36);
-  const fontSize = parsePxNumber(resolvedMap['--text-body'], 14);
-  const fontFamily = resolvedMap['--font-sans'] || 'system-ui, sans-serif';
+  const ir = buildCanonicalTokenIR(resolvedMap, isDark);
+  const { brand, status, surface, text, border, metrics } = ir;
+  const spotlightBg = isDark ? surface.bgElevated : text.primary;
+  const spotlightText = pickContrastText(spotlightBg);
 
   return {
     token: {
-      colorPrimary: primaryHex,
-      colorSuccess: successHex,
-      colorWarning: warningHex,
-      colorError: errorHex,
-      colorInfo: infoHex,
-      colorBgBase: bgHex,
-      colorBgContainer: cardHex,
-      colorBgElevated: popoverHex,
-      colorBgLayout: layoutBgHex,
-      colorTextBase: fgHex,
-      colorText: fgHex,
-      colorTextSecondary: mutedFgHex,
-      colorBorder: borderHex,
-      colorBorderSecondary: borderHex,
-      borderRadius: radiusBase,
-      borderRadiusLG: radiusLg,
-      borderRadiusSM: radiusSm,
-      controlHeight,
-      fontSize,
-      fontFamily,
+      // 品牌与交互态
+      colorPrimary: brand.primary,
+      colorPrimaryHover: brand.primaryHover,
+      colorPrimaryActive: brand.primaryActive,
+      colorPrimaryBg: brand.primarySoftBg,
+      colorPrimaryBgHover: brand.primarySoftHoverBg,
+      colorPrimaryBorder: brand.primaryBorder,
+      colorLink: brand.primary,
+      colorLinkHover: brand.primaryHover,
+      colorLinkActive: brand.primaryActive,
+
+      // 四态语义色
+      colorSuccess: status.success.fg,
+      colorSuccessBg: status.success.bg,
+      colorSuccessBorder: status.success.border,
+      colorWarning: status.warning.fg,
+      colorWarningBg: status.warning.bg,
+      colorWarningBorder: status.warning.border,
+      colorError: status.error.fg,
+      colorErrorBg: status.error.bg,
+      colorErrorBorder: status.error.border,
+      colorInfo: status.info.fg,
+      colorInfoBg: status.info.bg,
+      colorInfoBorder: status.info.border,
+
+      // 表面与填充阶梯
+      colorBgBase: surface.bgBase,
+      colorBgContainer: surface.bgContainer,
+      colorBgElevated: surface.bgElevated,
+      colorBgLayout: surface.bgLayout,
+      colorBgSpotlight: spotlightBg,
+      colorBgTextHover: surface.bgHover,
+      colorBgTextActive: surface.bgActive,
+      colorFill: surface.fillSecondary,
+      colorFillSecondary: surface.fillSecondary,
+      colorFillTertiary: surface.fillTertiary,
+      colorFillQuaternary: surface.fillQuaternary,
+
+      // 文字阶梯
+      colorTextBase: text.primary,
+      colorText: text.primary,
+      colorTextSecondary: text.secondary,
+      colorTextTertiary: text.tertiary,
+      colorTextQuaternary: text.quaternary,
+      colorTextDisabled: text.disabled,
+      colorTextLightSolid: text.inverse,
+
+      // 边框与分割线
+      colorBorder: border.base,
+      colorBorderSecondary: border.secondary,
+      colorSplit: border.secondary,
+
+      // 圆角与尺寸度量
+      borderRadiusXS: metrics.radius.xs,
+      borderRadiusSM: metrics.radius.sm,
+      borderRadius: metrics.radius.base,
+      borderRadiusLG: metrics.radius.lg,
+      controlHeightSM: metrics.height.sm,
+      controlHeight: metrics.height.control,
+      controlHeightLG: metrics.height.lg,
+
+      // 字体与排版
+      fontSizeSM: metrics.fontSize.caption,
+      fontSize: metrics.fontSize.body,
+      fontSizeLG: metrics.fontSize.title,
+      fontSizeXL: metrics.fontSize.heading,
+      fontSizeHeading1: metrics.fontSize.display,
+      fontSizeHeading2: Math.max(metrics.fontSize.heading + 4, 24),
+      fontSizeHeading3: metrics.fontSize.heading,
+      fontSizeHeading4: metrics.fontSize.title,
+      fontSizeHeading5: metrics.fontSize.body,
+      fontFamily: metrics.fontFamily,
+      fontFamilyCode: metrics.fontFamilyCode,
+
+      // 阴影与动效
+      boxShadow: metrics.shadows.low,
+      boxShadowSecondary: metrics.shadows.med,
+      motionDurationFast: metrics.motion.fast,
+      motionDurationMid: metrics.motion.normal,
+      motionDurationSlow: metrics.motion.slow,
+      motionEaseInOut: metrics.motion.ease,
     },
     components: {
+      Layout: {
+        bodyBg: surface.bgLayout,
+        headerBg: surface.bgContainer,
+        headerHeight: metrics.height.toolbar + 16,
+        siderBg: surface.sidebarBg,
+        triggerBg: surface.bgPanel,
+        triggerColor: text.primary,
+      },
+      Menu: {
+        itemBg: surface.sidebarBg,
+        subMenuItemBg: surface.sidebarBg,
+        itemSelectedBg: surface.sidebarActiveBg,
+        itemSelectedColor: brand.primary,
+        itemHoverBg: surface.bgHover,
+        itemHoverColor: text.primary,
+        itemActiveBg: surface.bgActive,
+        itemColor: text.secondary,
+        itemHeight: metrics.height.sidebarItem,
+        itemBorderRadius: metrics.radius.base,
+        activeBarBorderWidth: 0,
+        horizontalItemSelectedColor: brand.primary,
+        groupTitleColor: text.tertiary,
+      },
       Button: {
-        controlHeight,
-        borderRadius: radiusBase,
+        controlHeight: metrics.height.control,
+        controlHeightSM: metrics.height.sm,
+        controlHeightLG: metrics.height.lg,
+        borderRadius: metrics.radius.base,
+        borderRadiusSM: metrics.radius.sm,
+        borderRadiusLG: metrics.radius.lg,
+        primaryColor: brand.primaryFg,
+        defaultBg: surface.bgContainer,
+        defaultColor: text.primary,
+        defaultBorderColor: border.base,
       },
       Input: {
-        controlHeight,
-        borderRadius: radiusBase,
+        controlHeight: metrics.height.control,
+        controlHeightSM: metrics.height.sm,
+        controlHeightLG: metrics.height.lg,
+        borderRadius: metrics.radius.base,
+        activeBorderColor: border.focusRing,
+        hoverBorderColor: border.hover,
+        colorBgContainer: surface.bgContainer,
       },
       Select: {
-        controlHeight,
-        borderRadius: radiusBase,
+        controlHeight: metrics.height.control,
+        controlHeightSM: metrics.height.sm,
+        controlHeightLG: metrics.height.lg,
+        borderRadius: metrics.radius.base,
+        optionSelectedBg: brand.primarySoftBg,
+        optionSelectedColor: brand.primary,
+        optionActiveBg: surface.bgHover,
+      },
+      Table: {
+        headerBg: surface.bgSubtle,
+        headerColor: text.secondary,
+        headerSplitColor: border.secondary,
+        borderColor: border.secondary,
+        rowHoverBg: surface.bgHover,
+        rowSelectedBg: brand.primarySoftBg,
+        rowSelectedHoverBg: brand.primarySoftHoverBg,
+        cellPaddingBlock: 12,
+        cellPaddingInline: 16,
+        footerBg: surface.bgSubtle,
+      },
+      Tabs: {
+        itemColor: text.secondary,
+        itemSelectedColor: brand.primary,
+        itemHoverColor: text.primary,
+        inkBarColor: brand.primary,
+        cardBg: surface.bgSubtle,
       },
       Card: {
-        borderRadiusLG: radiusLg,
+        borderRadiusLG: metrics.radius.lg,
+        headerBg: surface.bgContainer,
+        colorBorderSecondary: border.secondary,
+        paddingLG: 20,
       },
-      Layout: {
-        bodyBg: layoutBgHex,
-        headerBg: cardHex,
-        siderBg: hslTupleToHex(resolvedMap['--sidebar-bg'] || resolvedMap['--surface-subtle'], layoutBgHex),
+      Tag: {
+        defaultBg: surface.bgSubtle,
+        defaultColor: text.secondary,
+        borderRadiusSM: metrics.radius.sm,
+      },
+      Modal: {
+        contentBg: surface.bgElevated,
+        headerBg: surface.bgElevated,
+        footerBg: surface.bgElevated,
+        titleColor: text.primary,
+        borderRadiusLG: metrics.radius.panel,
+      },
+      Drawer: {
+        colorBgElevated: surface.bgElevated,
+      },
+      Dropdown: {
+        controlItemBgHover: surface.bgHover,
+        controlItemBgActive: brand.primarySoftBg,
+        borderRadiusLG: metrics.radius.lg,
+      },
+      Pagination: {
+        itemActiveBg: surface.bgContainer,
+        itemBg: surface.bgContainer,
+        borderRadius: metrics.radius.base,
+      },
+      Alert: {
+        borderRadiusLG: metrics.radius.lg,
+        colorInfoBg: status.info.bg,
+        colorSuccessBg: status.success.bg,
+        colorWarningBg: status.warning.bg,
+        colorErrorBg: status.error.bg,
+      },
+      Tooltip: {
+        colorBgSpotlight: spotlightBg,
+        colorTextLightSolid: spotlightText,
+        borderRadius: metrics.radius.base,
+      },
+      Segmented: {
+        trackBg: surface.bgSubtle,
+        itemSelectedBg: surface.bgContainer,
+        itemSelectedColor: text.primary,
+        itemHoverBg: surface.bgHover,
+        itemColor: text.secondary,
       },
     },
+    charts: metrics.charts,
   };
 }
 
 function generateAntdThemeJson(resolvedLight, resolvedDark, hasDark, manifest) {
+  const lightTheme = buildAntdModeTheme(resolvedLight, false);
   const payload = {
-    schemaVersion: '1.0.0',
+    schemaVersion: '2.0.0',
     productId: manifest.id,
     productName: manifest.name,
-    usage: 'React 通过 <ConfigProvider theme={antdTheme.light}> 注入，Vue 通过 <a-config-provider :theme="antdTheme.light"> 注入；暗色模式组合 theme.darkAlgorithm 与 antdTheme.dark。',
-    light: buildAntdModeTheme(resolvedLight, false),
+    usage: 'React 通过 <ConfigProvider theme={antdTheme.light}> 注入，Vue 通过 <a-config-provider :theme="antdTheme.light"> 注入；暗色模式组合 theme.darkAlgorithm 与 antdTheme.dark；图表取色直接读取 antdTheme.charts 或 antdTheme.light.charts。',
+    charts: lightTheme.charts,
+    light: lightTheme,
   };
   if (hasDark) {
     payload.dark = buildAntdModeTheme(resolvedDark, true);
   }
   return JSON.stringify(payload, null, 2) + '\n';
+}
+
+function appendVanillaDerivedVars(lines, resolvedMap, isDark) {
+  const ir = buildCanonicalTokenIR(resolvedMap, isDark);
+  const derived = {
+    '--text-tertiary': ir.text.tertiary,
+    '--text-quaternary': ir.text.quaternary,
+    '--text-disabled': ir.text.disabled,
+    '--surface-hover': ir.surface.bgHover,
+    '--surface-active': ir.surface.bgActive,
+    '--fill-secondary': ir.surface.fillSecondary,
+    '--fill-tertiary': ir.surface.fillTertiary,
+    '--fill-quaternary': ir.surface.fillQuaternary,
+    '--border-hover': ir.border.hover,
+    '--primary-active': ir.brand.primaryActive,
+    '--primary-soft-bg': ir.brand.primarySoftBg,
+    '--primary-soft-hover-bg': ir.brand.primarySoftHoverBg,
+    '--primary-border': ir.brand.primaryBorder,
+  };
+  ir.metrics.charts.forEach((hex, idx) => {
+    derived[`--chart-${idx + 1}`] = hex;
+  });
+  for (const [k, v] of Object.entries(derived)) {
+    if (!Object.prototype.hasOwnProperty.call(resolvedMap, k)) {
+      lines.push(`  ${k}: ${v};`);
+    }
+  }
 }
 
 function generateVanillaTokensCss(resolvedLight, resolvedDark, hasDark, manifest) {
@@ -836,7 +1306,7 @@ function generateVanillaTokensCss(resolvedLight, resolvedDark, hasDark, manifest
     `   [AUTO-GENERATED] ${manifest.name} (${manifest.id}) Vanilla Semantic Tokens`,
     `   唯一源头: products/${manifest.id}/tokens.json + core/defaults/tokens-defaults.json`,
     `   编译命令: node scripts/compile-pack.js --product ${manifest.id} --stack html`,
-    '   已递归展开全部基元引用与 HSL 色值，零外部依赖，可直接被原生 HTML 引入。',
+    '   已递归展开全部基元引用与 HSL 色值，并自动派生文字/表面/填充阶梯与图表色，零外部依赖。',
     '   ============================================================ */',
     '',
     ':root {',
@@ -846,6 +1316,7 @@ function generateVanillaTokensCss(resolvedLight, resolvedDark, hasDark, manifest
   for (const [k, v] of Object.entries(resolvedLight)) {
     lines.push(`  ${k}: ${hslTupleToCss(v)};`);
   }
+  appendVanillaDerivedVars(lines, resolvedLight, false);
   lines.push('}');
 
   if (hasDark) {
@@ -855,6 +1326,7 @@ function generateVanillaTokensCss(resolvedLight, resolvedDark, hasDark, manifest
     for (const [k, v] of Object.entries(resolvedDark)) {
       lines.push(`  ${k}: ${hslTupleToCss(v)};`);
     }
+    appendVanillaDerivedVars(lines, resolvedDark, true);
     lines.push('}');
   }
 
@@ -1283,6 +1755,7 @@ module.exports = {
   hslTupleToHex,
   hslTupleToCss,
   mixRgb,
+  buildCanonicalTokenIR,
   generateElementPlusCss,
   generateAntdThemeJson,
   generateVanillaTokensCss,

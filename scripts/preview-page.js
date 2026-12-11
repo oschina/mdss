@@ -17,8 +17,11 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const http = require('http');
+const crypto = require('crypto');
+const { spawnSync } = require('child_process');
 const { pathToFileURL } = require('url');
-const { resolveStack, inferStackFromFile } = require('./lib/adapters');
+const { resolveStack, inferStackFromFile, getPreviewDriver, getPreviewRuntime } = require('./lib/adapters');
+const { compileProductPack } = require('./compile-pack');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const WORKBENCH_DIR = path.join(REPO_ROOT, 'workbench');
@@ -34,6 +37,7 @@ function parseArgs(argv) {
     build: false,
     bare: false,
     verifyStates: false,
+    noInstall: false,
     qaOutDir: null,
     exportName: null,
     port: 5178,
@@ -44,6 +48,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === '--build') opts.build = true;
     else if (a === '--bare') opts.bare = true;
+    else if (a === '--no-install') opts.noInstall = true;
     else if (a === '--verify-states') {
       // 仅开启多态自检，不污染 --build 交付物的 opts.bare（verifyPageStates 内部独立启用 bare: true 截图）
       opts.verifyStates = true;
@@ -461,17 +466,756 @@ createRoot(document.getElementById("root")!).render(<PreviewHost />);
   return { viteMod, inlineConfig, tmpRoot, outDir };
 }
 
-async function startBarePreviewServer(opts) {
+function getPreviewCacheRoot() {
+  if (process.env.MDSS_PREVIEW_CACHE_DIR && process.env.MDSS_PREVIEW_CACHE_DIR.trim()) {
+    return path.resolve(process.env.MDSS_PREVIEW_CACHE_DIR.trim());
+  }
+  return path.join(os.homedir(), '.cache', 'mdss', 'preview-runtimes');
+}
+
+function computeRuntimeHash(runtime) {
+  const canonical = JSON.stringify({
+    runtimeKey: runtime.runtimeKey,
+    packages: runtime.packages || {},
+  });
+  return crypto.createHash('sha256').update(canonical).digest('hex').slice(0, 16);
+}
+
+function isRuntimeCacheValid(runtimeDir, runtime, expectedHash) {
+  const hashFile = path.join(runtimeDir, '.runtime-hash');
+  const nmDir = path.join(runtimeDir, 'node_modules');
+  if (!fs.existsSync(hashFile) || !fs.existsSync(nmDir)) return false;
+  try {
+    if (fs.readFileSync(hashFile, 'utf8').trim() !== expectedHash) return false;
+  } catch {
+    return false;
+  }
+  for (const pkg of Object.keys(runtime.packages || {})) {
+    const pkgJson = path.join(nmDir, ...pkg.split('/'), 'package.json');
+    if (!fs.existsSync(pkgJson)) return false;
+  }
+  return true;
+}
+
+/**
+ * 确保外部框架栈的隔离缓存运行时已就绪：
+ * - 命中 ~/.cache/mdss/preview-runtimes/<runtimeKey>/（支持 MDSS_PREVIEW_CACHE_DIR 覆盖）时秒级复用；
+ * - 未命中且未传 --no-install 时自动执行一次 npm install 并写入 .runtime-hash；
+ * - 传入 --no-install 或离线安装失败时返回 { ready: false, degraded: true, reason } 供优雅降级。
+ */
+function ensureCachedRuntime(stackMeta, opts = {}) {
+  const runtime = getPreviewRuntime(stackMeta);
+  if (!runtime || !runtime.runtimeKey) {
+    return {
+      ready: false,
+      degraded: true,
+      runtimeDir: null,
+      reason: `技术栈 ${stackMeta.id} 未配置 previewRuntime 元数据。`,
+    };
+  }
+
+  const cacheRoot = getPreviewCacheRoot();
+  const runtimeDir = path.join(cacheRoot, runtime.runtimeKey);
+  const expectedHash = computeRuntimeHash(runtime);
+
+  if (isRuntimeCacheValid(runtimeDir, runtime, expectedHash)) {
+    return { ready: true, degraded: false, cached: true, runtimeDir, runtime };
+  }
+
+  if (opts.noInstall) {
+    return {
+      ready: false,
+      degraded: true,
+      cached: false,
+      runtimeDir,
+      runtime,
+      reason: `已启用 --no-install 且本机尚未缓存 ${stackMeta.id} 预览运行时 (${runtimeDir})，已平滑降级为源码接入提示。`,
+    };
+  }
+
+  fs.mkdirSync(runtimeDir, { recursive: true });
+  const pkgPayload = {
+    name: `mdss-preview-runtime-${runtime.runtimeKey}`,
+    private: true,
+    version: '1.0.0',
+    dependencies: runtime.packages || {},
+  };
+  fs.writeFileSync(path.join(runtimeDir, 'package.json'), JSON.stringify(pkgPayload, null, 2) + '\n', 'utf8');
+
+  if (!opts.silent && !opts.json) {
+    console.log(`\n📦 [${stackMeta.id}] 首次预览正在初始化隔离缓存运行时: ${runtimeDir}`);
+    console.log('   （仅首次安装约 15~30s，后续同栈页面永久秒级复用；离线可加 --no-install 降级）\n');
+  }
+
+  const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  const installRes = spawnSync(
+    npmCmd,
+    ['install', '--no-audit', '--no-fund', '--prefer-offline'],
+    {
+      cwd: runtimeDir,
+      encoding: 'utf8',
+      stdio: opts.silent || opts.json ? 'pipe' : 'inherit',
+      env: { ...process.env, NODE_ENV: 'development' },
+    }
+  );
+
+  if (installRes.status !== 0) {
+    const rawErr = (installRes.stderr || installRes.stdout || (installRes.error && installRes.error.message) || '').trim();
+    const errText = rawErr.split('\n').slice(-5).join(' | ');
+    return {
+      ready: false,
+      degraded: true,
+      cached: false,
+      runtimeDir,
+      runtime,
+      reason: `缓存运行时安装失败（可能处于离线环境）: ${errText || `exit ${installRes.status}`}`,
+    };
+  }
+
+  fs.writeFileSync(path.join(runtimeDir, '.runtime-hash'), expectedHash + '\n', 'utf8');
+  return { ready: true, degraded: false, cached: false, runtimeDir, runtime };
+}
+
+function buildDegradedPreviewPayload(stackMeta, opts, runtimeCheck) {
+  const bridgeHint = (stackMeta.bridgeFiles || [])
+    .filter((f) => f !== 'shell-config.json')
+    .map((f) => `products/${opts.product}/generated/adapters/${f}`)
+    .join(', ');
+  return {
+    supported: false,
+    degraded: true,
+    driver: getPreviewDriver(stackMeta),
+    stack: stackMeta.id,
+    displayName: stackMeta.displayName,
+    product: opts.product,
+    file: opts.file,
+    cacheDir: runtimeCheck.runtimeDir || null,
+    reason: runtimeCheck.reason,
+    nextSteps: [
+      `执行静态质检: node scripts/verify-page.js ${opts.file} --product ${opts.product} --stack ${stackMeta.id} --strict`,
+      bridgeHint ? `配套主题桥接: ${bridgeHint}` : `配套壳层配置: products/${opts.product}/generated/adapters/shell-config.json`,
+      `联网后去掉 --no-install 重跑本命令即可自动缓存运行时并生成独立 preview/index.html 与双视口自检。`,
+    ],
+  };
+}
+
+function buildGoogleFontsLink(tokens) {
+  const KNOWN_GOOGLE_FONTS = [
+    { match: /\bGeist Mono\b/i, query: 'family=Geist+Mono:wght@400;500;600;700' },
+    { match: /\bGeist\b/i, query: 'family=Geist:wght@400;500;600;700' },
+    { match: /\bInter\b/i, query: 'family=Inter:wght@400;500;600;700' },
+    { match: /\bIBM Plex Sans\b/i, query: 'family=IBM+Plex+Sans:wght@400;500;600;700' },
+    { match: /\bJetBrains Mono\b/i, query: 'family=JetBrains+Mono:wght@400;500;600' },
+    { match: /\bPlus Jakarta Sans\b/i, query: 'family=Plus+Jakarta+Sans:wght@400;500;600;700' },
+  ];
+  const fontText = Object.values((tokens.required && tokens.required.fonts) || {}).join(' ');
+  const fontQueries = KNOWN_GOOGLE_FONTS.filter((f) => f.match.test(fontText)).map((f) => f.query);
+  return fontQueries.length > 0
+    ? `\n    <link rel="preconnect" href="https://fonts.googleapis.com" />\n    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />\n    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?${fontQueries.join('&')}&display=swap" />`
+    : '';
+}
+
+/**
+ * 自定义 Vite 解析插件：
+ * 1. 让位于缓存目录之外的多文件页面（如 output/<product>/<slug>/components/*.vue）
+ *    也能透明解析缓存运行时 node_modules 里的任意裸包及子路径；
+ * 2. 若页面相对引用了 antd-theme.json / element-plus.css / shell-config.json / vanilla-tokens.css
+ *    但同目录尚未复制该文件，自动回退指向 products/<product>/generated/adapters/<filename>。
+ */
+function createCachedRuntimeResolvePlugin(tmpRoot, entryFileName, runtimeDir, adaptersDir) {
+  const tmpAnchor = path.join(tmpRoot, entryFileName);
+  const runtimeNm = path.join(runtimeDir, 'node_modules');
+  const ADAPTER_FALLBACK_FILES = new Set([
+    'antd-theme.json',
+    'element-plus.css',
+    'vanilla-tokens.css',
+    'shell-config.json',
+  ]);
+
+  return {
+    name: 'mdss-cached-runtime-resolve',
+    enforce: 'pre',
+    async resolveId(source, importer, options) {
+      if (!source || source.startsWith('\0') || source.startsWith('virtual:')) return null;
+
+      // 相对路径桥接文件兜底：当页面目录未拷贝 bridge 文件时自动指向产品编译产物
+      if ((source.startsWith('./') || source.startsWith('../')) && importer) {
+        const cleanSource = source.split('?')[0];
+        const base = path.basename(cleanSource);
+        if (ADAPTER_FALLBACK_FILES.has(base)) {
+          const cleanImporter = importer.split('?')[0];
+          const localCandidate = path.resolve(path.dirname(cleanImporter), cleanSource);
+          if (!fs.existsSync(localCandidate)) {
+            const fallbackPath = path.join(adaptersDir, base);
+            if (fs.existsSync(fallbackPath)) {
+              return fallbackPath;
+            }
+          }
+        }
+        return null;
+      }
+
+      // 绝对路径/协议路径跳过
+      if (path.isAbsolute(source) || source.startsWith('http://') || source.startsWith('https://')) {
+        return null;
+      }
+
+      // 若 importer 已在 tmpRoot 或 runtimeDir 内部，交给 Vite 原生解析与 optimizeDeps 管线
+      if (importer) {
+        const absImp = path.resolve(importer.split('?')[0]);
+        if (absImp.startsWith(tmpRoot + path.sep) || absImp.startsWith(runtimeDir + path.sep)) {
+          return null;
+        }
+      }
+
+      // 位于外部页面目录（如 output/<product>/<slug>/Page.vue）的裸包导入，
+      // 委派给 Vite 以 tmpRoot 入口为起点解析（tmpRoot/node_modules 已软链至 runtimeDir/node_modules）
+      const cleanSource = source.split('?')[0];
+      const parts = cleanSource.split('/');
+      const pkgName = cleanSource.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
+      const pkgRoot = path.join(runtimeNm, ...pkgName.split('/'));
+      if (!fs.existsSync(pkgRoot)) return null;
+
+      return this.resolve(source, tmpAnchor, { ...options, skipSelf: true });
+    },
+  };
+}
+
+async function createCachedVitePreviewContext(opts, stackMeta, runtimeCheck) {
+  const absPageFile = path.resolve(process.cwd(), opts.file);
+  if (!fs.existsSync(absPageFile)) {
+    throw new Error(`找不到目标页面文件: ${absPageFile}`);
+  }
+
+  const resolvedProductsDir = opts.productsDir || PRODUCTS_DIR;
+  const productDir = path.join(resolvedProductsDir, opts.product);
+  const semanticCss = path.join(productDir, 'generated', 'semantic.css');
+  const adaptersDir = path.join(productDir, 'generated', 'adapters');
+  const runtime = runtimeCheck.runtime;
+  const runtimeDir = runtimeCheck.runtimeDir;
+  const runtimeNm = path.join(runtimeDir, 'node_modules');
+
+  // 若所需桥接产物缺失，按需自动编译一次（确保开箱即用）
+  const neededBridge = runtime.themeBridge && runtime.themeBridge !== 'semantic.css' ? runtime.themeBridge : null;
+  if (!fs.existsSync(semanticCss) || (neededBridge && !fs.existsSync(path.join(adaptersDir, neededBridge)))) {
+    compileProductPack(opts.product, { productsDir: resolvedProductsDir, stack: stackMeta.id });
+  }
+
+  const fontsCss = path.join(productDir, 'generated', 'fonts.css');
+  const hasFontsCss = fs.existsSync(fontsCss);
+  const manifestPath = path.join(productDir, 'manifest.json');
+  const tokensPath = path.join(productDir, 'tokens.json');
+  const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : {};
+  const tokens = fs.existsSync(tokensPath) ? JSON.parse(fs.readFileSync(tokensPath, 'utf8')) : {};
+  const defaultDark = manifest.defaultTheme === 'dark';
+  const defaultLocale = manifest.defaultLocale || 'zh-CN';
+  const isEnglish = /^en\b/i.test(defaultLocale);
+  const googleFontsLink = buildGoogleFontsLink(tokens);
+  const bareStyleTag = opts.bare
+    ? `\n    <style id="mdss-bare-disable-motion">*, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; }</style>`
+    : '';
+
+  const tmpRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `mdss-preview-${stackMeta.id}-${opts.product}-`)));
+  // 将隔离缓存运行时的 node_modules 与 package.json 软链至临时构建根，
+  // 使 Vite 原生模块解析与 optimizeDeps 预构建 100% 正常工作且不污染原目录
+  fs.symlinkSync(runtimeNm, path.join(tmpRoot, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
+  fs.copyFileSync(path.join(runtimeDir, 'package.json'), path.join(tmpRoot, 'package.json'));
+  const outDir = opts.outDir
+    ? path.resolve(process.cwd(), opts.outDir)
+    : path.join(path.dirname(absPageFile), 'preview');
+  const pageName = path.basename(absPageFile, path.extname(absPageFile));
+  const fontsImportLine = hasFontsCss ? `import "${toPosix(fontsCss)}";\n` : '';
+  const mountId = stackMeta.framework === 'vue' ? 'app' : 'root';
+  const entryFileName = stackMeta.framework === 'vue' ? 'entry.ts' : 'entry.tsx';
+
+  fs.writeFileSync(
+    path.join(tmpRoot, 'index.html'),
+    `<!DOCTYPE html>
+<html lang="${defaultLocale}"${defaultDark ? ' class="dark"' : ''}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
+    <title>${opts.product} · ${stackMeta.id} · ${pageName} ${isEnglish ? 'Preview' : '预览'}</title>${googleFontsLink}${bareStyleTag}
+  </head>
+  <body>
+    <div id="${mountId}"></div>
+    <script type="module" src="/${entryFileName}"></script>
+  </body>
+</html>
+`,
+    'utf8'
+  );
+
+  // 生成对应框架的宿主入口文件
+  const hostTemplate = runtime.hostTemplate;
+  const pagePosix = toPosix(absPageFile);
+  const darkLabelLight = isEnglish ? 'Light' : '切换浅色';
+  const darkLabelDark = isEnglish ? 'Dark' : '切换深色';
+
+  if (hostTemplate === 'vue-tailwind') {
+    const entryCssPath = path.join(tmpRoot, 'entry.css');
+    fs.writeFileSync(
+      entryCssPath,
+      `@tailwind base;\n@tailwind components;\n@tailwind utilities;\n`,
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(tmpRoot, entryFileName),
+      `import { createApp, defineComponent, h, ref, watchEffect } from "vue";
+import "./entry.css";
+import "${toPosix(semanticCss)}";
+${fontsImportLine}import PageComp from "${pagePosix}";
+
+const isBare = ${Boolean(opts.bare)};
+const PreviewHost = defineComponent({
+  name: "MdssVueTailwindHost",
+  setup() {
+    const dark = ref(${defaultDark});
+    watchEffect(() => {
+      document.documentElement.classList.toggle("dark", dark.value);
+      document.body.style.backgroundColor = "hsl(var(--background))";
+      document.body.style.color = "hsl(var(--foreground))";
+    });
+    return () => {
+      const children: any[] = [h(PageComp)];
+      if (!isBare) {
+        children.push(
+          h(
+            "div",
+            {
+              style: {
+                position: "fixed",
+                bottom: "12px",
+                left: "12px",
+                zIndex: 9999,
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                padding: "4px 10px",
+                borderRadius: "9999px",
+                border: "1px solid hsl(var(--border))",
+                background: "hsl(var(--popover))",
+                color: "hsl(var(--popover-foreground))",
+                fontSize: "12px",
+                boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
+              },
+            },
+            [
+              h("span", { style: { fontFamily: "monospace", opacity: 0.7 } }, "${opts.product} · vue-tailwind"),
+              h(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => { dark.value = !dark.value; },
+                  style: { cursor: "pointer", background: "transparent", border: "none", color: "inherit", fontWeight: 600 },
+                },
+                dark.value ? "${darkLabelLight}" : "${darkLabelDark}"
+              ),
+            ]
+          )
+        );
+      }
+      return h(
+        "div",
+        {
+          style: {
+            position: "relative",
+            minHeight: "100vh",
+            width: "100%",
+            backgroundColor: "hsl(var(--background))",
+            color: "hsl(var(--foreground))",
+          },
+        },
+        children
+      );
+    };
+  },
+});
+
+createApp(PreviewHost).mount("#app");
+`,
+      'utf8'
+    );
+  } else if (hostTemplate === 'vue-element-plus') {
+    const epCssPath = path.join(adaptersDir, 'element-plus.css');
+    const epDarkVars = path.join(runtimeNm, 'element-plus', 'theme-chalk', 'dark', 'css-vars.css');
+    const epDarkImport = fs.existsSync(epDarkVars)
+      ? `import "element-plus/theme-chalk/dark/css-vars.css";\n`
+      : '';
+    fs.writeFileSync(
+      path.join(tmpRoot, entryFileName),
+      `import { createApp, defineComponent, h, ref, watchEffect } from "vue";
+import ElementPlus from "element-plus";
+import "element-plus/dist/index.css";
+${epDarkImport}import "${toPosix(epCssPath)}";
+${fontsImportLine}import PageComp from "${pagePosix}";
+
+const isBare = ${Boolean(opts.bare)};
+const PreviewHost = defineComponent({
+  name: "MdssVueElementPlusHost",
+  setup() {
+    const dark = ref(${defaultDark});
+    watchEffect(() => {
+      document.documentElement.classList.toggle("dark", dark.value);
+      document.body.style.backgroundColor = "var(--el-bg-color-page)";
+      document.body.style.color = "var(--el-text-color-primary)";
+    });
+    return () => {
+      const children: any[] = [h(PageComp)];
+      if (!isBare) {
+        children.push(
+          h(
+            "div",
+            {
+              style: {
+                position: "fixed",
+                bottom: "12px",
+                left: "12px",
+                zIndex: 9999,
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                padding: "4px 10px",
+                borderRadius: "9999px",
+                border: "1px solid var(--el-border-color, #e2e8f0)",
+                background: "var(--el-bg-color-overlay, #ffffff)",
+                color: "var(--el-text-color-primary, #0f172a)",
+                fontSize: "12px",
+                boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
+              },
+            },
+            [
+              h("span", { style: { fontFamily: "monospace", opacity: 0.7 } }, "${opts.product} · vue-element-plus"),
+              h(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => { dark.value = !dark.value; },
+                  style: { cursor: "pointer", background: "transparent", border: "none", color: "inherit", fontWeight: 600 },
+                },
+                dark.value ? "${darkLabelLight}" : "${darkLabelDark}"
+              ),
+            ]
+          )
+        );
+      }
+      return h(
+        "div",
+        {
+          style: {
+            position: "relative",
+            minHeight: "100vh",
+            width: "100%",
+            backgroundColor: "var(--el-bg-color-page)",
+            color: "var(--el-text-color-primary)",
+          },
+        },
+        children
+      );
+    };
+  },
+});
+
+const app = createApp(PreviewHost);
+app.use(ElementPlus);
+app.mount("#app");
+`,
+      'utf8'
+    );
+  } else if (hostTemplate === 'vue-antd') {
+    const antdThemePath = path.join(adaptersDir, 'antd-theme.json');
+    fs.writeFileSync(
+      path.join(tmpRoot, entryFileName),
+      `import { createApp, defineComponent, computed, h, ref, watchEffect } from "vue";
+import Antd, { ConfigProvider, theme as antdThemeApi } from "ant-design-vue";
+import "ant-design-vue/dist/reset.css";
+import antdThemeJson from "${toPosix(antdThemePath)}";
+${fontsImportLine}import PageComp from "${pagePosix}";
+
+const isBare = ${Boolean(opts.bare)};
+const PreviewHost = defineComponent({
+  name: "MdssVueAntdHost",
+  setup() {
+    const dark = ref(${defaultDark});
+    const activeTheme = computed(() => {
+      const raw: any = antdThemeJson;
+      if (dark.value && raw.dark) {
+        return {
+          ...raw.dark,
+          algorithm: antdThemeApi.darkAlgorithm,
+        };
+      }
+      return raw.light || {};
+    });
+    watchEffect(() => {
+      document.documentElement.classList.toggle("dark", dark.value);
+      const tk = (activeTheme.value && (activeTheme.value as any).token) || {};
+      const bg = tk.colorBgLayout || tk.colorBgBase || (dark.value ? "#0f172a" : "#ffffff");
+      const fg = tk.colorText || (dark.value ? "#f8fafc" : "#0f172a");
+      document.body.style.backgroundColor = bg;
+      document.body.style.color = fg;
+    });
+    return () => {
+      const tk = (activeTheme.value && (activeTheme.value as any).token) || {};
+      const hostBg = tk.colorBgLayout || tk.colorBgBase || (dark.value ? "#0f172a" : "#ffffff");
+      const hostFg = tk.colorText || (dark.value ? "#f8fafc" : "#0f172a");
+      const children: any[] = [
+        h(ConfigProvider, { theme: activeTheme.value }, { default: () => h(PageComp) }),
+      ];
+      if (!isBare) {
+        children.push(
+          h(
+            "div",
+            {
+              style: {
+                position: "fixed",
+                bottom: "12px",
+                left: "12px",
+                zIndex: 9999,
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                padding: "4px 10px",
+                borderRadius: "9999px",
+                border: "1px solid #d9d9d9",
+                background: dark.value ? "#1f1f1f" : "#ffffff",
+                color: dark.value ? "#f8fafc" : "#0f172a",
+                fontSize: "12px",
+                boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
+              },
+            },
+            [
+              h("span", { style: { fontFamily: "monospace", opacity: 0.7 } }, "${opts.product} · vue-antd"),
+              h(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => { dark.value = !dark.value; },
+                  style: { cursor: "pointer", background: "transparent", border: "none", color: "inherit", fontWeight: 600 },
+                },
+                dark.value ? "${darkLabelLight}" : "${darkLabelDark}"
+              ),
+            ]
+          )
+        );
+      }
+      return h(
+        "div",
+        { style: { position: "relative", minHeight: "100vh", width: "100%", backgroundColor: hostBg, color: hostFg } },
+        children
+      );
+    };
+  },
+});
+
+const app = createApp(PreviewHost);
+app.use(Antd);
+app.mount("#app");
+`,
+      'utf8'
+    );
+  } else if (hostTemplate === 'react-antd') {
+    const antdThemePath = path.join(adaptersDir, 'antd-theme.json');
+    const requestedExport = opts.exportName ? JSON.stringify(opts.exportName) : 'null';
+    fs.writeFileSync(
+      path.join(tmpRoot, entryFileName),
+      `import * as React from "react";
+import { createRoot } from "react-dom/client";
+import { ConfigProvider, theme as antdThemeApi } from "antd";
+import "antd/dist/reset.css";
+import antdThemeJson from "${toPosix(antdThemePath)}";
+${fontsImportLine}import * as PageMod from "${pagePosix}";
+
+const modObj = PageMod as Record<string, unknown>;
+const requestedExportName: string | null = ${requestedExport};
+const isBare = ${Boolean(opts.bare)};
+
+function resolveComponent(): React.ComponentType | null {
+  if (requestedExportName && typeof modObj[requestedExportName] === "function") {
+    return modObj[requestedExportName] as React.ComponentType;
+  }
+  if (typeof modObj.default === "function") return modObj.default as React.ComponentType;
+  const firstFn = Object.values(modObj).find((v) => typeof v === "function") as React.ComponentType | undefined;
+  return firstFn || null;
+}
+
+const ResolvedPage = resolveComponent();
+
+function PreviewHost() {
+  const [dark, setDark] = React.useState(${defaultDark});
+  const raw: any = antdThemeJson;
+  const activeTheme = React.useMemo(() => {
+    if (dark && raw.dark) {
+      return { ...raw.dark, algorithm: antdThemeApi.darkAlgorithm };
+    }
+    return raw.light || {};
+  }, [dark]);
+  const hostBg = (activeTheme.token && (activeTheme.token.colorBgLayout || activeTheme.token.colorBgBase)) || (dark ? "#0f172a" : "#ffffff");
+  const hostFg = (activeTheme.token && activeTheme.token.colorText) || (dark ? "#f8fafc" : "#0f172a");
+
+  React.useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+    document.body.style.backgroundColor = hostBg;
+    document.body.style.color = hostFg;
+  }, [dark, hostBg, hostFg]);
+
+  if (!ResolvedPage) {
+    return <div style={{ padding: 32, color: "#dc2626" }}>未在目标 TSX 中找到可渲染的 React 页面组件。</div>;
+  }
+
+  return (
+    <ConfigProvider theme={activeTheme}>
+      <div style={{ position: "relative", minHeight: "100vh", width: "100%", backgroundColor: hostBg, color: hostFg }}>
+        <ResolvedPage />
+        {!isBare && (
+          <div
+            style={{
+              position: "fixed",
+              bottom: 12,
+              left: 12,
+              zIndex: 9999,
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "4px 10px",
+              borderRadius: 9999,
+              border: "1px solid #d9d9d9",
+              background: dark ? "#1f1f1f" : "#ffffff",
+              color: dark ? "#f8fafc" : "#0f172a",
+              fontSize: 12,
+              boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
+            }}
+          >
+            <span style={{ fontFamily: "monospace", opacity: 0.7 }}>${opts.product} · react-antd</span>
+            <button
+              type="button"
+              onClick={() => setDark((d) => !d)}
+              style={{ cursor: "pointer", background: "transparent", border: "none", color: "inherit", fontWeight: 600 }}
+            >
+              {dark ? "${darkLabelLight}" : "${darkLabelDark}"}
+            </button>
+          </div>
+        )}
+      </div>
+    </ConfigProvider>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(<PreviewHost />);
+`,
+      'utf8'
+    );
+  } else {
+    throw new Error(`未知的缓存运行时宿主模板类型: ${hostTemplate}`);
+  }
+
+  const viteMod = await import(pathToFileURL(path.join(runtimeNm, 'vite', 'dist', 'node', 'index.js')).href);
+  const pluginPkgPath = path.join(runtimeNm, ...runtime.vitePlugin.split('/'));
+  const pluginMod = require(pluginPkgPath);
+  const frameworkPlugin = pluginMod.default || pluginMod;
+
+  const plugins = [
+    createCachedRuntimeResolvePlugin(tmpRoot, entryFileName, runtimeDir, adaptersDir),
+    frameworkPlugin(),
+  ];
+
+  let cssConfig = undefined;
+  if (runtime.usesTailwind) {
+    const tailwindcss = require(path.join(runtimeNm, 'tailwindcss'));
+    const autoprefixer = require(path.join(runtimeNm, 'autoprefixer'));
+    const twConfigMod = await import(pathToFileURL(path.join(WORKBENCH_DIR, 'tailwind.config.js')).href);
+    const pageDir = path.dirname(absPageFile);
+    const twConfig = {
+      ...(twConfigMod.default || twConfigMod),
+      content: [
+        toPosix(path.join(tmpRoot, '*.{html,ts,tsx,vue}')),
+        toPosix(path.join(pageDir, '**/*.{vue,ts,tsx,js,jsx,html}')),
+        `!${toPosix(path.join(pageDir, 'preview/**'))}`,
+        toPosix(absPageFile),
+      ],
+    };
+    cssConfig = {
+      postcss: {
+        plugins: [tailwindcss(twConfig), autoprefixer()],
+      },
+    };
+  }
+
+  const fsAllowDirs = Array.from(
+    new Set([
+      REPO_ROOT,
+      tmpRoot,
+      runtimeDir,
+      resolvedProductsDir,
+      path.dirname(absPageFile),
+      path.resolve(path.dirname(absPageFile), '..'),
+    ])
+  );
+
+  const inlineConfig = {
+    configFile: false,
+    logLevel: opts.silent ? 'error' : 'info',
+    root: tmpRoot,
+    cacheDir: path.join(runtimeDir, '.vite-cache'),
+    base: './',
+    plugins,
+    ...(cssConfig ? { css: cssConfig } : {}),
+    resolve: {
+      dedupe: Object.keys(runtime.packages || {}),
+    },
+    optimizeDeps: {
+      noDiscovery: false,
+      include: Object.keys(runtime.packages || {}).filter(
+        (p) => !p.startsWith('@vitejs/') && p !== 'vite' && p !== 'tailwindcss' && p !== 'postcss' && p !== 'autoprefixer'
+      ),
+    },
+    server: {
+      host: '127.0.0.1',
+      port: opts.port || 0,
+      strictPort: false,
+      fs: { allow: fsAllowDirs },
+    },
+    build: {
+      outDir,
+      emptyOutDir: true,
+    },
+  };
+
+  return { viteMod, inlineConfig, tmpRoot, outDir };
+}
+
+async function createPreviewContextForStack(opts, stackMeta, cachedRuntimeCheck = null) {
+  const driver = getPreviewDriver(stackMeta);
+  if (driver === 'cached-vite-runtime') {
+    const runtimeCheck = cachedRuntimeCheck || ensureCachedRuntime(stackMeta, opts);
+    if (!runtimeCheck.ready) {
+      const err = new Error(runtimeCheck.reason);
+      err.degraded = true;
+      err.runtimeCheck = runtimeCheck;
+      throw err;
+    }
+    return createCachedVitePreviewContext(opts, stackMeta, runtimeCheck);
+  }
+  return createPreviewContext(opts);
+}
+
+async function startBarePreviewServer(opts, cachedRuntimeCheck = null) {
   const stackMeta = resolvePreviewStack(opts);
-  if (stackMeta.id === 'html') {
+  const driver = getPreviewDriver(stackMeta);
+  if (driver === 'builtin-static-html') {
     return startStaticHtmlServer({ ...opts, port: opts.port || 0 });
   }
-  const { viteMod, inlineConfig, tmpRoot } = await createPreviewContext({
-    ...opts,
-    bare: true,
-    silent: true,
-    port: opts.port || 0,
-  });
+  const { viteMod, inlineConfig, tmpRoot } = await createPreviewContextForStack(
+    {
+      ...opts,
+      bare: true,
+      silent: true,
+      port: opts.port || 0,
+    },
+    stackMeta,
+    cachedRuntimeCheck
+  );
   const server = await viteMod.createServer(inlineConfig);
   await server.listen();
   const addr = server.httpServer.address();
@@ -494,7 +1238,7 @@ async function startBarePreviewServer(opts) {
  *   3. 常见交互控件（Tab / 按钮 / 搜索框）无报错探活；
  *   4. 输出结构化 qa-report.json。
  */
-async function verifyPageStates(opts) {
+async function verifyPageStates(opts, cachedRuntimeCheck = null) {
   const { loadPlaywrightCore, findChromeExecutable } = require('./browser-probe');
   const pw = loadPlaywrightCore();
   const executablePath = findChromeExecutable();
@@ -509,12 +1253,15 @@ async function verifyPageStates(opts) {
   fs.mkdirSync(qaOutDir, { recursive: true });
 
   const startMs = Date.now();
-  const server = await startBarePreviewServer({
-    ...opts,
-    bare: true,
-    silent: true,
-    port: 0,
-  });
+  const server = await startBarePreviewServer(
+    {
+      ...opts,
+      bare: true,
+      silent: true,
+      port: 0,
+    },
+    cachedRuntimeCheck
+  );
 
   const consoleErrors = [];
   const pageErrors = [];
@@ -726,32 +1473,41 @@ async function main() {
   const opts = parseArgs(process.argv);
   if (!opts.file || !opts.product) {
     console.error(
-      '用法: node MDSS/scripts/preview-page.js <页面文件路径> --product <产品ID> [--stack <栈ID>] [--build] [--bare] [--verify-states] [--qa-out <目录>] [--export <名称>] [--port 5178] [--out <输出目录>] [--json]'
+      '用法: node MDSS/scripts/preview-page.js <页面文件路径> --product <产品ID> [--stack <栈ID>] [--build] [--bare] [--verify-states] [--no-install] [--qa-out <目录>] [--export <名称>] [--port 5178] [--out <输出目录>] [--json]'
     );
     process.exit(1);
   }
 
-  const stackMeta = resolvePreviewStack(opts);
+  const absTargetFile = path.resolve(process.cwd(), opts.file);
+  if (!fs.existsSync(absTargetFile)) {
+    console.error(`❌ 找不到目标页面文件: ${absTargetFile}`);
+    process.exit(1);
+  }
 
-  // Vue / Ant Design 栈走轻量源码交付 + 静态质检策略（保持 workbench 零重型依赖膨胀）
-  if (stackMeta.previewSupport === 'source-only') {
-    const bridgeHint = (stackMeta.bridgeFiles || [])
-      .filter((f) => f !== 'shell-config.json')
-      .map((f) => `products/${opts.product}/generated/adapters/${f}`)
-      .join(', ');
-    const payload = {
-      supported: false,
-      stack: stackMeta.id,
-      displayName: stackMeta.displayName,
-      product: opts.product,
-      file: opts.file,
-      reason: `${stackMeta.displayName} 采用轻量源码交付模式（workbench 不安装重型 Vue/AntD 依赖），请直接拷贝源码与主题桥接文件至宿主工程。`,
-      nextSteps: [
-        `执行静态质检: node scripts/verify-page.js ${opts.file} --product ${opts.product} --stack ${stackMeta.id} --strict`,
-        bridgeHint ? `配套主题桥接: ${bridgeHint}` : `配套壳层配置: products/${opts.product}/generated/adapters/shell-config.json`,
-        '如需先在浏览器中点击验收效果，可先生成 react-tailwind 参考栈预览版验收后再一键转译。',
-      ],
-    };
+  const stackMeta = resolvePreviewStack(opts);
+  const driver = getPreviewDriver(stackMeta);
+  let cachedRuntimeCheck = null;
+
+  // 外部框架栈走通用隔离缓存运行时（首次按需安装，后续秒级复用；--no-install 或离线失败优雅降级）
+  if (driver === 'cached-vite-runtime') {
+    cachedRuntimeCheck = ensureCachedRuntime(stackMeta, opts);
+    if (!cachedRuntimeCheck.ready) {
+      const payload = buildDegradedPreviewPayload(stackMeta, opts, cachedRuntimeCheck);
+      if (opts.json) {
+        console.log(JSON.stringify(payload, null, 2));
+      } else {
+        console.log(`\nℹ️  [${stackMeta.id}] ${payload.reason}`);
+        console.log('   建议后续操作:');
+        payload.nextSteps.forEach((step, idx) => console.log(`   ${idx + 1}. ${step}`));
+        console.log('');
+      }
+      process.exit(0);
+    }
+  } else if (stackMeta.previewSupport === 'source-only') {
+    const payload = buildDegradedPreviewPayload(stackMeta, opts, {
+      runtimeDir: null,
+      reason: `${stackMeta.displayName} 采用轻量源码交付模式，请直接拷贝源码与主题桥接文件至宿主工程。`,
+    });
     if (opts.json) {
       console.log(JSON.stringify(payload, null, 2));
     } else {
@@ -764,13 +1520,17 @@ async function main() {
   }
 
   if (opts.build) {
-    if (stackMeta.id === 'html') {
+    if (driver === 'builtin-static-html') {
       const { indexHtml } = buildStaticHtmlPreview(opts);
       if (!opts.json) {
         console.log(`\n✅ [html] 原生静态预览已就绪: ${path.relative(process.cwd(), indexHtml)}\n`);
       }
     } else {
-      const { viteMod, inlineConfig, tmpRoot, outDir } = await createPreviewContext(opts);
+      const { viteMod, inlineConfig, tmpRoot, outDir } = await createPreviewContextForStack(
+        opts,
+        stackMeta,
+        cachedRuntimeCheck
+      );
       if (!opts.json) {
         console.log(`\n🚀 [${opts.product} · ${stackMeta.id}] 正在编译独立静态预览网页...\n`);
       }
@@ -787,12 +1547,12 @@ async function main() {
   }
 
   if (opts.verifyStates) {
-    const report = await verifyPageStates(opts);
+    const report = await verifyPageStates(opts, cachedRuntimeCheck);
     if (opts.json) {
       console.log(JSON.stringify(report, null, 2));
     } else {
       const icon = report.passed ? '✅' : '❌';
-      console.log(`\n🧪 MDSS 单页多态自检 | 产品: ${report.product} | 耗时: ${(report.elapsedMs / 1000).toFixed(2)}s`);
+      console.log(`\n🧪 MDSS 单页多态自检 | 产品: ${report.product} | 栈: ${report.stack} | 耗时: ${(report.elapsedMs / 1000).toFixed(2)}s`);
       console.log('====================================================');
       console.log(
         `  ${report.checks.zeroErrors.passed ? '✅' : '❌'} 零运行报错: console.error=${report.checks.zeroErrors.consoleErrorCount}, pageerror=${report.checks.zeroErrors.pageErrorCount}`
@@ -819,7 +1579,7 @@ async function main() {
   }
 
   if (!opts.build) {
-    if (stackMeta.id === 'html') {
+    if (driver === 'builtin-static-html') {
       const server = await startStaticHtmlServer(opts);
       console.log(`\n🚀 [${opts.product} · html] 正在启动原生静态预览 (${server.url})...\n`);
       process.on('SIGINT', async () => {
@@ -828,7 +1588,11 @@ async function main() {
       });
       return;
     }
-    const { viteMod, inlineConfig, tmpRoot } = await createPreviewContext(opts);
+    const { viteMod, inlineConfig, tmpRoot } = await createPreviewContextForStack(
+      opts,
+      stackMeta,
+      cachedRuntimeCheck
+    );
     console.log(`\n🚀 [${opts.product} · ${stackMeta.id}] 正在启动单页预览 (http://localhost:${opts.port})...\n`);
     const server = await viteMod.createServer(inlineConfig);
     await server.listen();
@@ -842,7 +1606,12 @@ async function main() {
 
 module.exports = {
   parseArgs,
+  getPreviewCacheRoot,
+  computeRuntimeHash,
+  ensureCachedRuntime,
   createPreviewContext,
+  createCachedVitePreviewContext,
+  createPreviewContextForStack,
   startBarePreviewServer,
   verifyPageStates,
 };

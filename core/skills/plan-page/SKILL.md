@@ -10,7 +10,13 @@ description: 在写任何业务页面代码之前，先检索产品档案、目�
 
 ### 需求分流（防前置确认过重）
 - **模糊 / 复杂多模块需求**（目标、字段或交互边界不清晰）：严格执行下方步骤 1→3，输出精简页面小蓝图待用户确认后再写代码。
-- **明确单页需求**（用户已给出清晰页面目标、参考产品/URL、核心模块或交互诉求）：无需反复多轮追问，直接先输出 5 行极简蓝图摘要（骨架 / 目标技术栈回显 / 唯一 Primary / 核心区块 / 四态与壳层策略），随即进入步骤 4 完成编码、`verify-page.js --stack <id> --strict` 质检与预览闭环。
+- **明确单页需求**（用户已给出清晰页面目标、参考产品/URL、核心模块或交互诉求）：无需反复多轮追问，直接先输出 5 行极简蓝图摘要（语言/跨语言提示 / 骨架与目标技术栈回显 / 唯一 Primary / 核心区块 / 四态与壳层策略），随即进入步骤 4 完成编码、`verify-page.js <dir-or-file> --stack <id> --strict` 质检与 `preview-page.js --build --verify-states` 预览闭环。
+- **跨语言冲突显式提醒**：当用户 Prompt 语言与 `products/<id>/manifest.json` 中的 `defaultLocale` 不一致时（例如中文提问但档案为 `en`），**必须在 5 行极简蓝图第 1 行显式醒目标注**：「当前按档案默认英文输出，如需中文请直接说明」（反之亦然），绝不静默切换造成体验割裂。
+
+### 单页 KISS 耗时预算护栏（严禁过度工程化）
+- **文件数护栏**：单个功能页默认控制在 **1~3 个文件**内（入口页 + 可选数据/子组件文件），禁止未经用户要求过度拆成 6~10 个碎片组件。
+- **轻量图表约定**：涉及趋势/占比/分布图表时，默认使用**轻量纯 SVG + 语义图表色**（`--chart-1..5` / `antdTheme.charts` / `--mdss-chart-1..5`）直接渲染，不引入外部重型图表包、不从零造通用图表引擎。
+- **严禁自造周边脚手架**：禁止为单页自建单元测试套件、自定义 verifier 脚本、完整游标分页 SDK 或临时预览工程——质检统一走 `verify-page.js <dir-or-file> --product <id> --stack <id> --strict`（拆分了子组件时传入页面目录路径一次性校验全部文件），预览统一走 `preview-page.js <entry> --product <id> --stack <id> --build --verify-states`。
 
 ## 执行步骤
 0. **若目标产品尚未建档（从 0 到 1 直接生页场景）**：
@@ -45,17 +51,17 @@ description: 在写任何业务页面代码之前，先检索产品档案、目�
    - **输出目录组织约定**：
      - 单栈新建页面：写入 `output/<product-id>/<page-slug>/<entry>`（`page.tsx` / `Page.tsx` / `Page.vue` / `index.html`）+ 同目录主题桥接文件（如 `element-plus.css` / `antd-theme.json` / `vanilla-tokens.css`）；
      - **严禁**未经审核写入 `products/<id>/templates/`，**严禁**在 `output/` 下私建 `.storybook/`、`tsconfig.json`、`package.json`、`vite.config.*`、`*.stories.tsx`；
-   - **质检与预览闭环**：
+   - **质检与预览闭环（7 大标准栈统一支持）**：
      ```bash
-     node scripts/verify-page.js output/<product-id>/<page-slug>/<entry> --product <product-id> --stack <stack-id> --strict
-     # react-tailwind / nextjs / html 同步执行本地编译与 Playwright 双视口自检：
+     # 单文件传入口文件路径；若拆分了子组件（1~3 个文件），传页面目录路径一次性校验全部组件：
+     node scripts/verify-page.js output/<product-id>/<page-slug> --product <product-id> --stack <stack-id> --strict
+     # 全部 7 大标准栈统一执行本地编译与 Playwright 双视口自检（外部框架栈首次自动在 ~/.cache/mdss/preview-runtimes/ 缓存运行时，后续秒级复用；离线或加 --no-install 自动优雅降级）：
      node scripts/preview-page.js output/<product-id>/<page-slug>/<entry> --product <product-id> --stack <stack-id> --build --verify-states
      ```
-     - 对 `vue-*` 与 `react-antd` 栈：完成严格静态质检后，交付页面源码 + 主题桥接文件 + 3 步简明接入说明（无需强跑 Vite 预览）。
    - **验收后沉淀**：仅当用户验收满意并明确确认时，基于 **`react-tailwind` 参考栈 `.tsx`** 通过 `node scripts/evolve-pack.js promote-template|promote-block|promote-component [--update]` 正式沉淀进 `products/<id>/` 官方档案库（非 `.tsx`/`.jsx` 会被真源守卫自动拦截）。
 
 ## 两阶段一键转译协议（参考栈预览验收后导出其他技术栈）
 当用户在参考栈 `preview/index.html` 验收满意后，触发“帮我转成 Vue 3 + Element Plus / Vue 3 + Ant Design Vue / React + Ant Design / Vue + Tailwind / Next.js / 原生 HTML 代码”时：
 1. **唯一真源**：以已验收的 `output/<product>/<slug>/page.tsx` + `products/<id>/generated/adapters/shell-config.json` + 目标栈规范卡 `core/adapters/<stack>.md` 为输入，保证业务字段、文案语言、模块布局与 4 态（正常/加载/空态/报错）100% 一致，禁止重新发散；
 2. **输出目录隔离**：保留根目录 `page.tsx` 与 `preview/index.html` 不被覆盖，将转译产物输出至 `output/<product>/<slug>/<stack>/<entry>`，同步复制配套主题桥接文件（`element-plus.css` / `antd-theme.json` / `vanilla-tokens.css`）并附带 3 步接入说明；
-3. **自动体检**：强制执行 `node scripts/verify-page.js output/<product>/<slug>/<stack>/<entry> --product <product> --stack <stack> --strict`（若目标栈为 `html` 或 `nextjs`，同步运行 `preview-page.js --build --verify-states`）。
+3. **自动体检**：强制执行 `node scripts/verify-page.js output/<product>/<slug>/<stack> --product <product> --stack <stack> --strict` 与 `node scripts/preview-page.js output/<product>/<slug>/<stack>/<entry> --product <product> --stack <stack> --build --verify-states`（离线时可加 `--no-install` 优雅降级）。

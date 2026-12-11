@@ -151,6 +151,19 @@ function inferStackFromFiles(filePaths) {
   return getDefaultStack();
 }
 
+function getPreviewDriver(stackOrId) {
+  const stack = typeof stackOrId === 'string' ? resolveStack(stackOrId) : stackOrId;
+  if (!stack) return 'builtin-vite-react';
+  if (stack.previewDriver) return stack.previewDriver;
+  if (stack.id === 'html') return 'builtin-static-html';
+  return 'builtin-vite-react';
+}
+
+function getPreviewRuntime(stackOrId) {
+  const stack = typeof stackOrId === 'string' ? resolveStack(stackOrId) : stackOrId;
+  return (stack && stack.previewRuntime) || null;
+}
+
 module.exports = {
   REGISTRY_PATH,
   loadRegistry,
@@ -161,4 +174,6 @@ module.exports = {
   tryResolveStack,
   inferStackFromFile,
   inferStackFromFiles,
+  getPreviewDriver,
+  getPreviewRuntime,
 };

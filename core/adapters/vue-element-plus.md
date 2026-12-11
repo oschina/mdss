@@ -1,6 +1,6 @@
 # Adapter: Vue 3 (`<script setup>`) + Element Plus (`vue-element-plus`)
 
-> 面向 Vue 3 + Element Plus 企业中后台栈。配套编译产物 `products/<id>/generated/adapters/element-plus.css`（含完整明暗派生色阶）与 `shell-config.json`。
+> 面向 Vue 3 + Element Plus 企业中后台栈。配套编译产物 `products/<id>/generated/adapters/element-plus.css`（含全语义与 Menu/Table/Card 等高频组件变量、明暗派生色阶与 `--mdss-chart-1..5`）与 `shell-config.json`，支持 `preview-page.js --build --verify-states` 隔离缓存运行时一键预览。
 
 ## 1. 样式与 Token 接入方式
 - 在宿主 Vue 入口 `main.ts` 中，**在 `element-plus/dist/index.css` 之后**引入 `./element-plus.css`（覆盖 `--el-color-primary` 及 `-light-3/5/7/8/9`、`-dark-2`、背景/边框/文字/圆角与 `html.dark` 暗色变量）。
@@ -41,3 +41,8 @@
 ## 6. 常见反模式红线
 - 严禁遗漏引入 `element-plus.css` 导致页面退化为 Element 默认蓝 `#409eff`。
 - 严禁硬编码 `#hex` 色值、严禁超过 1 个页级 `type="primary"` 按钮、严禁 `!important` 暴力覆写 `.el-*` 内部结构。
+
+## 7. 单页 KISS 耗时预算、轻量图表与质检预览
+- **文件数护栏**：单页默认控制在 **1~3 个文件**内（`Page.vue` + 可选数据/子组件），严禁过度拆成 6~10 个碎片文件；严禁私建临时 Vite 预览工程、单测或自定义 verifier。
+- **轻量图表**：趋势/占比图表默认用**纯 SVG + `var(--mdss-chart-1..5)`**直接渲染，不引入重型图表库。
+- **质检与预览**：拆分了子组件时传入页面目录路径一次性校验：`node scripts/verify-page.js <dir-or-file> --product <id> --stack vue-element-plus --strict`；预览统一走 `node scripts/preview-page.js <entry> --product <id> --stack vue-element-plus --build --verify-states`（本机缓存运行时秒级复用，离线可加 `--no-install` 优雅降级）。

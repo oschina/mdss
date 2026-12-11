@@ -1623,6 +1623,7 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
             screenshotsDir: opts.screenshotsDir || null,
             cdpUrl: opts.cdpUrl || null,
             storageState: capturedStorageState || opts.storageState || null,
+            locale: opts.locale || null,
             sanitize: sanitizeEnabled,
           });
           analysis.multiPageSections = [
@@ -3345,6 +3346,7 @@ function parseCliArgs(argv) {
     else if (a === '--login-timeout') opts.loginTimeoutMs = parseInt(nextVal('--login-timeout'), 10) || 120000;
     else if (a === '--save-storage-state') opts.saveStorageState = nextVal('--save-storage-state');
     else if (a === '--locale') opts.locale = nextVal('--locale');
+    else if (a.startsWith('--locale=')) opts.locale = a.slice('--locale='.length);
     else if (a === '--no-sanitize') opts.sanitize = false;
     else throw new Error(`未知参数: ${a}`);
   }
@@ -3382,6 +3384,7 @@ function printHelp() {
   --interactive-login         打开交互式浏览器等待人工登录后自动接管 Phase 1 确定性采集
   --login-timeout <ms>        交互式登录超时毫秒数（默认 120000）
   --save-storage-state <path> 交互式登录后将登录态导出为 JSON 供后续复用（请勿提交至 Git）
+  --locale <lang>             浏览器采集语言（如 zh-CN / en-US；默认跟随系统 locale）
   --figma <url>               Figma 设计稿链接
   --primary <color>           品牌主色 (#RRGGBB 或 HSL 三元组)
   --bg <color>                页面背景色

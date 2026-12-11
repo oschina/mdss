@@ -33,7 +33,50 @@ node scripts/evolve-pack.js rollback --product acme
 
 ---
 
-## 2. Standard MCP Server Integration
+## 2. Multi-Stack Output Adapters (`--stack`) Guide
+
+### 1. Natural-Language Workflow (Recommended)
+- **Non-Engineers / Preview First**: Simply describe the page (e.g. *"Generate a Billing Management page using the `moark` pack"*). MDSS defaults silently to `react-tailwind` with a clickable preview. Once approved, say: *"Transpile this page to Vue 3 + Element Plus / Vue 3 + Ant Design Vue / React + Ant Design / Next.js / Vanilla HTML with theme config."* Transpiled files are isolated under `output/<product>/<slug>/<stack>/` without overwriting the original preview.
+- **Engineers**: Mention your stack explicitly (e.g. *"Build a Settlement page in React + Ant Design"*) or pass your repo path (e.g. `../admin-web`) so MDSS auto-detects the stack via `scan-repo.js`. If only a framework is mentioned (*"in React"* or *"in Vue"*), the Agent asks at most 1 concise numbered question (including Ant Design, Element Plus, Tailwind, and Next.js).
+
+### 2. Seven Standard Stacks & Theme Bridge Integration
+| Stack ID | Aliases | Default Entry | Theme Bridges (`products/<id>/generated/adapters/`) | 3-Step Host Integration |
+| :--- | :--- | :--- | :--- | :--- |
+| `react-tailwind` | `react`, `tailwind`, `shadcn` | `page.tsx` | `generated/semantic.css` | Import `semantic.css` → copy page → reuse `ProductAppShell` |
+| `nextjs` | `next`, `next.js` | `page.tsx` | `generated/semantic.css` | Import `semantic.css` in `app/globals.css` → place in `app/.../page.tsx` → lift shell to `layout.tsx` |
+| `html` | `vanilla`, `static` | `index.html` | `vanilla-tokens.css` + `shell-config.json` | Keep `index.html` & `vanilla-tokens.css` side by side → open directly or deploy statically |
+| `vue-tailwind` | `vue`, `vue3`, `vue-tw` | `Page.vue` | `semantic.css` + `shell-config.json` | Import `semantic.css` in `main.ts` → copy `Page.vue` → wire route |
+| `vue-element-plus` | `element`, `element-plus`, `ep` | `Page.vue` | `element-plus.css` + `shell-config.json` | Import `element-plus.css` **after** `element-plus/dist/index.css` → copy `Page.vue` → wire route |
+| `vue-antd` | `antdv`, `ant-design-vue`, `antd-vue` | `Page.vue` | `antd-theme.json` + `shell-config.json` | Wrap root with `<a-config-provider :theme="antdTheme.light">` → copy `Page.vue` → wire route |
+| `react-antd` | `antd`, `ant-design` | `Page.tsx` | `antd-theme.json` + `shell-config.json` | Wrap root with `<ConfigProvider theme={antdTheme.light}>` → copy `Page.tsx` → wire route |
+
+### 3. Multi-Stack CLI Cheat Sheet
+```bash
+# Compile stack-specific theme bridges & shell-config.json on demand
+node scripts/compile-pack.js --product moark --stack vue-element-plus
+node scripts/compile-pack.js --product moark --stack all
+
+# Auto-scan a host frontend repo and infer its recommended --stack
+node scripts/scan-repo.js --repo ../my-admin-web
+
+# Retrieve stack-aware context & adapter card (supports --stack or --repo auto-inference)
+node scripts/mdss-build.js "Billing Details" --product moark --stack react-antd --dense
+
+# Multi-stack strict static QA (accepts file or directory; auto-detects .tsx / .vue / .html; allows --el-* / --ant-*)
+node scripts/verify-page.js output/moark/billing --product moark --stack vue-element-plus --strict
+
+# Standalone preview & Playwright dual-viewport QA for all 7 stacks (external stacks auto-cache in ~/.cache/mdss/preview-runtimes/; pass --no-install for offline fallback)
+node scripts/preview-page.js output/moark/billing/Page.vue --product moark --stack vue-element-plus --build --verify-states
+
+# Inject stack-aware Agent rules into a host repo
+node scripts/init-agent.js --target ../my-admin-web --product moark --stack react-antd
+```
+
+> **Single Source of Truth**: Official product packs (`products/<id>/`) remain canonical `react-tailwind` assets. `evolve-pack.js` blocks `.vue` / `.html` promotions so the official library stays maintainable with zero heavy dependency bloat.
+
+---
+
+## 3. Standard MCP Server Integration
 
 Add to your Cursor / Claude Code / Codex / Antigravity MCP config:
 
@@ -52,7 +95,7 @@ This immediately exposes 5 standard tools: `mdss_list_products`, `mdss_plan_page
 
 ---
 
-## 3. Frequently Asked Questions (FAQ)
+## 4. Frequently Asked Questions (FAQ)
 
 **Q1: The reference site is in English, I prompted in Chinese, why was an English page generated?**  
 By design: to avoid jarring mixed-language UI (English navbar + Chinese body), MDSS defaults to `manifest.defaultLocale` (the source site's language). To generate a Chinese version, simply say *"Make it in Chinese"* in your prompt (pass `--locale zh-CN` during QA).

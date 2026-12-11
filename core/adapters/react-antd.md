@@ -1,6 +1,6 @@
 # Adapter: React 18 + Ant Design v5 (`react-antd`)
 
-> 面向 React 18 + Ant Design v5 工程栈。配套编译产物 `products/<id>/generated/adapters/antd-theme.json`（含 `light`/`dark` 静态 Hex 与组件 Token）与 `shell-config.json`。
+> 面向 React 18 + Ant Design v5 工程栈。配套编译产物 `products/<id>/generated/adapters/antd-theme.json`（含 `light`/`dark` 全量 16 组件族 Token 与 `charts` 图表色板）与 `shell-config.json`，支持 `preview-page.js --build --verify-states` 隔离缓存运行时一键预览。
 
 ## 1. 样式与 Token 接入方式
 - 在页面或应用根部导入 `./antd-theme.json`，通过 `<ConfigProvider theme={isDark ? antdTheme.dark : antdTheme.light}>` 注入产品专属主题（暗色模式组合 `theme.darkAlgorithm`）。
@@ -41,3 +41,8 @@
 ## 6. 常见反模式红线
 - 严禁绕过 `<ConfigProvider theme={...}>` 导致页面退化为 AntD 默认蓝 `#1677ff`。
 - 严禁使用 AntD v4 废弃写法（`TabPane` / `overlay`）；严禁硬编码 `#hex` 色值、多 Primary 按钮或无交互死按钮。
+
+## 7. 单页 KISS 耗时预算、轻量图表与质检预览
+- **文件数护栏**：单页默认控制在 **1~3 个文件**内（`Page.tsx` + 可选数据/子组件），严禁过度拆成 6~10 个碎片文件；严禁私建临时 Vite 预览工程、单测或自定义 verifier。
+- **轻量图表**：趋势/占比图表默认用**纯 SVG + `antdTheme.charts`**直接渲染，不引入重型图表库。
+- **质检与预览**：拆分了子组件时传入页面目录路径一次性校验：`node scripts/verify-page.js <dir-or-file> --product <id> --stack react-antd --strict`；预览统一走 `node scripts/preview-page.js <entry> --product <id> --stack react-antd --build --verify-states`（本机缓存运行时秒级复用，离线可加 `--no-install` 优雅降级）。
