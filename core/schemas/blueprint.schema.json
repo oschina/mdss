@@ -24,6 +24,20 @@
       "type": "string",
       "description": "所选产品档案 ID"
     },
+    "targetStack": {
+      "type": "string",
+      "enum": [
+        "react-tailwind",
+        "nextjs",
+        "html",
+        "vue-tailwind",
+        "vue-element-plus",
+        "vue-antd",
+        "react-antd"
+      ],
+      "default": "react-tailwind",
+      "description": "本次页面生成的目标技术栈"
+    },
     "pageTitle": {
       "type": "string",
       "minLength": 1,

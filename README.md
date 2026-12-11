@@ -45,6 +45,7 @@
 | **从 0 到 1（已有仓库）** | `参考 https://example.com，帮我建好产品档案并生成一个「服务状态监控页」` |
 | **只从 URL 建档** | `帮我根据 https://example.com 建立产品档案` |
 | **基于已有档案生成新页** | `基于 <产品ID> 档案，帮我生成一个「账单与发票管理页」` |
+| **按指定技术栈输出 / 转译** | `基于 moark 档案，用 Vue 3 + Element Plus（或 React + Ant Design / Next.js / 纯 HTML）生成「账单明细页」`；或预览满意后直接说：`帮我把这页转成 React + Ant Design 代码（含配色主题配置）` |
 | **不知道怎么开始？** | 直接说：`我想试用 MDSS`，Agent 会自动进入 3 步交互向导带你上手。 |
 
 > **镜像说明**：上方默认使用 **Gitee 国内高速源**；海外或习惯使用 GitHub 的用户，将仓库地址替换为 `https://github.com/oschina/mdss.git` 即可。  
@@ -81,10 +82,37 @@
 
 ---
 
+## 多技术栈输出适配器（`--stack`）速查
+
+MDSS 保持 **`react-tailwind` 单一参考栈真源**，同时支持按需输出 7 大主流前端技术栈（统一注册于 `core/adapters/registry.json`）：
+
+| Stack ID | 目标技术栈 | 自动编译主题桥接产物 | 预览与质检能力 |
+| :--- | :--- | :--- | :--- |
+| `react-tailwind` | React 18 + Tailwind（默认参考栈） | `generated/semantic.css` | 完整 Vite 预览 + Playwright `--verify-states` |
+| `nextjs` | Next.js App Router + Tailwind | `generated/semantic.css` | 完整预览（自动注入 `next/link`、`next/image`、`next/navigation` 虚拟 alias）+ `--verify-states` |
+| `html` | 原生 HTML5 + 语义 CSS + ES6 | `adapters/vanilla-tokens.css` + `shell-config.json` | 零 Vite 内置静态 HTTP 预览 + `--verify-states` |
+| `vue-tailwind` | Vue 3 (`<script setup>`) + Tailwind | `semantic.css` + `adapters/shell-config.json` | 源码交付 + `verify-page.js --stack vue-tailwind --strict` |
+| `vue-element-plus` | Vue 3 (`<script setup>`) + Element Plus | `adapters/element-plus.css`（含明暗派生色阶）+ `shell-config.json` | 源码交付 + `verify-page.js --stack vue-element-plus --strict` |
+| `vue-antd` | Vue 3 (`<script setup>`) + Ant Design Vue v4 | `adapters/antd-theme.json`（静态 Hex + `a-config-provider` Token）+ `shell-config.json` | 源码交付 + `verify-page.js --stack vue-antd --strict` |
+| `react-antd` | React 18 + Ant Design v5 | `adapters/antd-theme.json`（静态 Hex + `ConfigProvider` Token）+ `shell-config.json` | 源码交付 + `verify-page.js --stack react-antd --strict` |
+
+```bash
+# 1. 按需编译目标栈主题桥接与壳层配置（默认 --all 不膨胀仓库，传入 --stack 时按需生成）
+node scripts/compile-pack.js --product moark --stack vue-element-plus
+# 2. 按目标栈检索上下文与规范卡（也可用 --repo ../your-web 自动识别宿主技术栈）
+node scripts/mdss-build.js "账单明细页" --product moark --stack react-antd --dense
+# 3. 多栈严格静态质检（自动按后缀与源码特征推断，或显式 --stack）
+node scripts/verify-page.js output/moark/billing/Page.vue --product moark --stack vue-element-plus --strict
+```
+
+> **体验约定**：非程序员默认零负担走 `react-tailwind` 出可点击预览，验收满意后可一键转译导出至 `output/<product>/<slug>/<stack>/`；开发者提供项目路径时自动识别技术栈零废话直通。更多细节见 [docs/03-build-and-integrate.md](./docs/03-build-and-integrate.md)。
+
+---
+
 ## 产品路线图速览
 
-- **✅ 已就绪（内测可用）**：URL 一键建档、登录态与鉴权后台抓取（`--cdp-url` / `--storage-state` / `--interactive-login` + 自动脱敏守卫）、4 层资产体系（`Tokens → Components → Blocks → Pages`）、侧栏壳层增量挂载（`extraNavItems` / `extraNavGroups`）、6 维节点审计 + 三联图自动修复、双层框/真实 Hover & Click 交互/零依赖动效原语、自绘 `@radix-ui/react-select` 与分层 Focus、默认语言跟随源站、`--all-states` 批量提速、`--verify-states` 一键多态自检、零命令行环境自愈（`doctor.js --fix`）。
-- **🚧 近期规划（Next）**：多技术栈输出适配器（Vue 3 / Ant Design / 纯 HTML）、Figma 设计稿直连补料增强、前端仓库直连补料增强、暗色主题全自动视觉回归、内测反馈一键上报。
+- **✅ 已就绪（内测可用）**：URL 一键建档、多技术栈输出适配器（`--stack` 覆盖 React+Tailwind / Next.js / 原生 HTML / Vue 3+Tailwind / Vue 3+Element Plus / Vue 3+Ant Design Vue / React+Ant Design 及自动主题桥接与问答引导）、登录态与鉴权后台抓取（`--cdp-url` / `--storage-state` / `--interactive-login` + 自动脱敏守卫）、4 层资产体系（`Tokens → Components → Blocks → Pages`）、侧栏壳层增量挂载（`extraNavItems` / `extraNavGroups`）、6 维节点审计 + 三联图自动修复、双层框/真实 Hover & Click 交互/零依赖动效原语、自绘 `@radix-ui/react-select` 与分层 Focus、默认语言跟随源站、`--all-states` 批量提速、`--verify-states` 一键多态自检、零命令行环境自愈（`doctor.js --fix`）。
+- **🚧 近期规划（Next）**：Figma 设计稿直连补料增强、前端仓库直连补料增强、暗色主题全自动视觉回归、内测反馈一键上报。
 - **🔭 远期愿景（Later）**：跨团队设计资产市场、组件级在线微调工作台、CI/CD 生产页面视觉回归门禁。
 
 完整路线图见 [ROADMAP.md](./ROADMAP.md)，在线产品官网与交互文档见 [https://oschina.github.io/mdss/](https://oschina.github.io/mdss/)，开源协议见 [MIT License](./LICENSE)。

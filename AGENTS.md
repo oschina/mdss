@@ -6,8 +6,8 @@
 >
 > 每条规则 = 一句话 + 紧跟的理由。理由帮助你处理没被明确写到的边界情况。
 > **首次运行或环境自愈**：执行任何建档、预览或渲染验证前，若发现 `workbench/node_modules` 缺失，**必须先自动运行 `node scripts/doctor.js --fix` 完成环境初始化与体检**，绝不要把依赖缺失或命令行报错甩给非程序员用户自己处理。
-> **主动交互引导**：当用户发出模糊指令（如“我想试用 MDSS”“帮我做个页面”但未提供网址或产品 ID）时，遵循 `core/skills/guide/SKILL.md` 用大白话提供 3 选 1 快捷向导，执行中按 3 阶段播报进展，交付后主动给出下一步快捷选项。
-> 构建/修改任何页面前，先运行 `node scripts/mdss-build.js "<需求>" --product <产品ID> --dense`，再按需读取对应 `core/craft/` 卡片与 `products/<产品ID>/rules.md`。
+> **主动交互引导**：当用户发出模糊指令（如“我想试用 MDSS”“帮我做个页面”但未提供网址或产品 ID）时，遵循 `core/skills/guide/SKILL.md` 用大白话提供 3 选 1 快捷向导，执行中按 3 阶段播报进展，交付后主动给出下一步快捷选项（含“第 5 快捷动作：一键转译导出其他技术栈”）；严禁向非程序员反问技术栈选型。
+> 构建/修改任何页面前，先运行 `node scripts/mdss-build.js "<需求>" --product <产品ID> [--stack <栈ID>] --dense`，再按需读取对应 `core/adapters/<栈ID>.md`、`core/craft/` 卡片与 `products/<产品ID>/rules.md`。
 
 ## 一、通用底座规则（所有 B 端产品适用，详见 `core/craft/`）
 
@@ -38,8 +38,9 @@
 **日常使用 MDSS 生成的新页面必须输出到独立交付区（`output/<产品ID>/<page-slug>/page.tsx` 或用户指定的业务工程路径），严禁未经审核直接写入 `products/<产品ID>/templates/`、`stories/` 或擅自修改 `products/<产品ID>/blocks/` 官方积木。**
 `products/<产品ID>/` 是团队共享的官方设计系统资产库，而日常需求画出的页面是待验收交付物；只有用户在预览满意并明确同意沉淀时，才通过 `node scripts/evolve-pack.js promote-template|promote-block|promote-component` 经门禁正式入库（每次变更会自动递增 `manifest.json` 版本号并保存本地回退快照，随时可用 `history` / `rollback` 复原；团队多人协作时优先使用 `node scripts/evolve-pack.js ... --propose` 切出提案分支提 PR 经 Owner 审批合入）。
 
-**每次生成新页面后，必须自动执行严格质检（`verify-page.js --strict`）并运行一键编译与多态自检（`node scripts/preview-page.js <tsx路径> --product <产品ID> --build --verify-states`），严格遵守双轨预览分工。**
-- **双轨预览入口边界**：浏览官方产品设计系统档案库（`products/<产品ID>/`）统一使用 `node scripts/storybook-product.js dev|build <产品ID>`；待验收新业务页面（`output/<产品ID>/<page-slug>/page.tsx`）统一使用 `node scripts/preview-page.js <tsx路径> --product <产品ID> --build --verify-states` 产出可独立打开的 `preview/index.html` 与 `qa-report.json` / `desktop.png` / `mobile.png`。**严禁在 `output/` 交付目录下私建 `.storybook/`、`tsconfig.json`、`package.json`、`vite.config.*` 或 `*.stories.tsx` 等独立预览脚手架**（会被门禁 P0 阻断）。
+**每次生成新页面后，必须自动执行严格质检（`verify-page.js --strict`），并按目标技术栈执行对应的预览或源码交付闭环。**
+- **双轨预览入口边界**：浏览官方产品设计系统档案库（`products/<产品ID>/`）统一使用 `node scripts/storybook-product.js dev|build <产品ID>`；待验收新业务页面（`output/<产品ID>/<page-slug>/<entry>`）统一使用 `node scripts/preview-page.js <页面路径> --product <产品ID> [--stack <栈ID>] --build --verify-states` 产出可独立打开的 `preview/index.html` 与 `qa-report.json` / `desktop.png` / `mobile.png`。**严禁在 `output/` 交付目录下私建 `.storybook/`、`tsconfig.json`、`package.json`、`vite.config.*` 或 `*.stories.tsx` 等独立预览脚手架**（会被门禁 P0 阻断）。
+- **多技术栈输出适配器（`--stack`）与单一参考栈真源**：MDSS 支持按需输出 `react-tailwind`（默认参考栈）、`nextjs`、`html`、`vue-tailwind`、`vue-element-plus`、`vue-antd`、`react-antd` 七大技术栈（统一注册于 `core/adapters/registry.json`）。非参考栈输出前先运行 `node scripts/compile-pack.js --product <产品ID> --stack <栈ID>` 生成主题桥接文件与 `shell-config.json`；`react-tailwind`、`nextjs`、`html` 完整支持本地预览与 `--verify-states`，`vue-*` 与 `react-antd` 走“源码 + 主题桥接 + `verify-page.js --stack <栈ID> --strict` 严格静态质检”轻量化交付（推荐先出参考栈预览验收后再两阶段一键转译至 `output/<产品ID>/<page-slug>/<stack>/`）。官方产品档案库（`products/<产品ID>/`）始终保持 `react-tailwind` 单一参考栈真源，仅允许 `.tsx`/`.jsx` 晋升入库。
 
 **产品档案已提供 `ProductAppShell` 时必须直接复用，且保留源站真实主导航、右上角操作区与内置 `ProductFooter`。**
 - **`top-only`（官网/营销站纯顶栏）壳层**：直接写 `<ProductAppShell>` 保留源站真实顶栏主导航与完整 Footer，**严禁**传入自定义 `navGroups` / `navItems` / `headerActions` 顶掉源站导航，**严禁**传 `showFooter={false}` 或 `<ProductFooter groups={[]} />` 替换源站页脚；本页锚点或子导航应放在正文区（如面包屑、子导航条或 Tabs）。

@@ -173,7 +173,14 @@ function renderMarkdown(md) {
         items.push(lines[i].replace(/^\s*[-*]\s+/, ''));
         i++;
       }
-      out.push(`<ul>${items.map((it) => `<li>${renderInline(it)}</li>`).join('')}</ul>`);
+      out.push(`<ul>${items.map((it) => {
+        const cbMatch = it.match(/^\[(x|X| )\]\s+(.*)$/);
+        if (cbMatch) {
+          const icon = cbMatch[1].toLowerCase() === 'x' ? '✅' : '⬜';
+          return `<li style="list-style:none;margin-left:-1.25rem;">${icon} ${renderInline(cbMatch[2])}</li>`;
+        }
+        return `<li>${renderInline(it)}</li>`;
+      }).join('')}</ul>`);
       continue;
     }
 
@@ -1385,7 +1392,6 @@ function buildHtml(docsByLang) {
               <li data-i18n-html="rm.s1.i4">自绘 <code>@radix-ui/react-select</code> 与分层 Focus</li>
               <li data-i18n="rm.s1.i5">6+1 全维审计 + 三联图自动修复 + 批量提速</li>
               <li data-i18n="rm.s1.i6">Agent 主动引导技能与一键交互 Prompt 生成器</li>
-              <li data-i18n-html="rm.s1.i7">登录态与鉴权后台抓取（<code>--cdp-url</code> / <code>--storage-state</code> / <code>--interactive-login</code>）+ 自动脱敏守卫</li>
             </ul>
           </div>
           <div class="roadmap-step">
@@ -1394,12 +1400,13 @@ function buildHtml(docsByLang) {
               <span class="rm-badge next" data-i18n="rm.s2.badge">🚧 近期规划 · Next</span>
               <h3 data-i18n="rm.s2.h">阶段二：扩展覆盖与多技术栈输出</h3>
             </div>
-            <ul>
-              <li data-i18n="rm.s2.i2">多技术栈输出适配器（Vue 3 / AntD / 纯 HTML）</li>
-              <li data-i18n="rm.s2.i3">Figma 设计稿直连补料增强</li>
-              <li data-i18n="rm.s2.i4">前端仓库直连补料增强</li>
-              <li data-i18n="rm.s2.i5">暗色主题全自动视觉回归闭环</li>
-              <li data-i18n="rm.s2.i6">内测反馈与复现包一键导出</li>
+            <ul style="list-style:none;padding-left:0;">
+              <li data-i18n-html="rm.s2.i1">✅ 登录态与鉴权后台抓取（<code>--cdp-url</code> / <code>--storage-state</code> / <code>--interactive-login</code>）+ 自动脱敏守卫</li>
+              <li data-i18n-html="rm.s2.i2">✅ 多技术栈输出适配器（Vue 3 + Element Plus / AntD Vue / Tailwind、React + AntD、Next.js、原生 HTML）</li>
+              <li data-i18n="rm.s2.i3">⬜ Figma 设计稿直连补料增强</li>
+              <li data-i18n="rm.s2.i4">⬜ 前端仓库直连补料增强</li>
+              <li data-i18n="rm.s2.i5">⬜ 暗色主题全自动视觉回归闭环</li>
+              <li data-i18n="rm.s2.i6">⬜ 内测反馈与复现包一键导出</li>
             </ul>
           </div>
           <div class="roadmap-step">
@@ -1554,14 +1561,14 @@ function buildHtml(docsByLang) {
       "rm.s1.i4": "Custom <code>@radix-ui/react-select</code> & layered Focus",
       "rm.s1.i5": "6+1 visual audit + side-by-side repair + batch acceleration",
       "rm.s1.i6": "Proactive Agent guide skill & interactive Prompt wizard",
-      "rm.s1.i7": "Authenticated console capture (<code>--cdp-url</code> / <code>--storage-state</code> / <code>--interactive-login</code>) + PII redaction",
       "rm.s2.badge": "🚧 Next",
       "rm.s2.h": "Phase 2: Broader Coverage & Multi-Stack Output",
-      "rm.s2.i2": "Multi-stack adapters (Vue 3 / AntD / Vanilla HTML)",
-      "rm.s2.i3": "Direct Figma design sync enhancement",
-      "rm.s2.i4": "Direct frontend repo sync enhancement",
-      "rm.s2.i5": "Automated dark-mode visual regression loop",
-      "rm.s2.i6": "One-click Beta feedback & repro bundle export",
+      "rm.s2.i1": "✅ Authenticated console capture (<code>--cdp-url</code> / <code>--storage-state</code> / <code>--interactive-login</code>) + PII redaction",
+      "rm.s2.i2": "✅ Multi-stack adapters (Vue 3 + Element Plus / AntD Vue / Tailwind, React + AntD, Next.js, Vanilla HTML)",
+      "rm.s2.i3": "⬜ Direct Figma design sync enhancement",
+      "rm.s2.i4": "⬜ Direct frontend repo sync enhancement",
+      "rm.s2.i5": "⬜ Automated dark-mode visual regression loop",
+      "rm.s2.i6": "⬜ One-click Beta feedback & repro bundle export",
       "rm.s3.badge": "🔭 Later",
       "rm.s3.h": "Phase 3: Enterprise Design Asset Platform",
       "rm.s3.i1": "Cross-team design asset marketplace & subscriptions",

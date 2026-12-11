@@ -11,12 +11,11 @@
 ### 1. Zero-Barrier Onboarding & 4-Layer Asset System
 - **Zero-CLI Auto Initialization**: `scripts/doctor.js --fix` checks Node / Chrome / workbench dependencies and repairs them silently so non-engineers only need natural language.
 - **4-Layer Asset Architecture**: `Tokens → Components → Blocks → Pages`. Full 435 KB specs compress to ~1.6 KB (20 lines) on demand, while new pages `import` existing AppShells and business blocks directly.
-- **Proactive Agent Guidance**: Vague requests trigger a 3-step interactive wizard, and every delivery suggests next-step tweaks.
+- **Proactive Agent Guidance**: Vague requests trigger a 3-step interactive wizard, and every delivery suggests 5 next-step actions (including one-click transpile to other stacks) without burdening non-engineers with stack choices.
 - **Source-Locale Matching**: Automatically reads `manifest.defaultLocale` so English source sites default to English pages, preventing mixed-language UI.
 
 ### 2. High-Fidelity Capture & Restoration
 - **Live Browser Measurement**: Extracts 7-dimension Tokens, deduplicated inline SVG sprites, metric-calibrated font fallbacks (Strategy A), nested surface frames, real pointer hover deltas (`--surface-hover`), and 2D footer grids (`panelFooter`).
-- **Authenticated Console Capture**: Supports `--cdp-url` (reuse a logged-in Chrome session), `--storage-state` (import Cookies / Storage State snapshots), and `--interactive-login` (human login handoff), with built-in PII & secret redaction before saving probe artifacts.
 - **Incremental Sidebar Shell & Strict QA Gates**: Sidebar `ProductAppShell` natively supports `extraNavItems` / `extraNavGroups` mounting; `verify-page.js` enforces sidebar reuse, `output/` scaffold hygiene, and sidecar CSS guardrails.
 - **Zero-Dependency Motion Primitives**: Built-in `AnimatedPresenceSurface` (enter/exit) and `SharedViewportMorph` (smooth shared viewport resizing + directional horizontal transitions).
 - **Custom Controllable Component Base**: `ProductSelect` powered by `@radix-ui/react-select`, layered Focus contract (0px fused form inputs vs 2px keyboard focus rings on buttons), and full Storybook state matrix (`Default / Focus / OpenMenu / Error / Disabled`).
@@ -30,7 +29,8 @@
 
 ## 🚧 Next
 
-- [ ] **Multi-Stack Output Adapters (`--stack`)**: Keep one canonical reference stack while outputting **Vue 3 + Tailwind / Element Plus**, **React + Ant Design**, **Next.js**, or **Vanilla HTML/CSS** on demand.
+- [x] **Authenticated Console Capture**: Supports `--cdp-url` (reuse a logged-in Chrome session), `--storage-state` (import Cookies / Storage State snapshots), and `--interactive-login` (human login handoff), with built-in PII & secret redaction before saving probe artifacts.
+- [x] **Multi-Stack Output Adapters (`--stack`)**: Keep one canonical `react-tailwind` source of truth while outputting `react-tailwind`, `nextjs`, `html`, `vue-tailwind`, `vue-element-plus`, `vue-antd`, and `react-antd` on demand — with recursive token compilation (`element-plus.css`, `antd-theme.json`, `vanilla-tokens.css`, `shell-config.json`) and full-pipeline `scan-repo` / `mdss-build` / `verify-page` / `preview-page` / `evolve-pack` / MCP integration.
 - [ ] **Direct Figma Sync Enhancement**: Merge Figma Variables & component specs with live URL measurements via 4-tier authority without overwriting human-locked decisions.
 - [ ] **Direct Frontend Repo Sync Enhancement**: Connect directly to existing frontend repositories to extract real component APIs, design tokens, and routing structures back into the product pack.
 - [ ] **Automated Dark-Mode Visual Regression**: Extend 6+1 full-node audits and side-by-side repair natively to dual light/dark themes.

@@ -10,6 +10,7 @@ import os
 import re
 import sys
 import glob
+import json
 import subprocess
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -255,16 +256,55 @@ required_core_files = [
     "core/archetypes/multi-step-form.md",
     "core/archetypes/workspace-split.md",
     "core/archetypes/ai-chat-workbench.md",
+    "core/skills/guide/SKILL.md",
     "core/skills/onboard-product/SKILL.md",
     "core/skills/plan-page/SKILL.md",
     "core/skills/evolve-pack/SKILL.md",
     "core/skills/verify-page/SKILL.md",
+    "core/adapters/registry.json",
+    "core/adapters/react-tailwind.md",
+    "core/adapters/nextjs.md",
+    "core/adapters/html.md",
+    "core/adapters/vue-tailwind.md",
+    "core/adapters/vue-element-plus.md",
+    "core/adapters/vue-antd.md",
+    "core/adapters/react-antd.md",
 ]
 missing_core = [f for f in required_core_files if not os.path.exists(os.path.join(REPO_ROOT, f))]
 if missing_core:
     log_error(f"core/ 通用底座缺失关键文件: {', '.join(missing_core)}")
 else:
-    log_pass(f"core/ 通用底座完整（{len(required_core_files)} 个标准 Schema / 默认基线 / 做页诀窍卡全部就位）。")
+    log_pass(f"core/ 通用底座完整（{len(required_core_files)} 个标准 Schema / 默认基线 / 适配器规范卡 / 做页诀窍卡全部就位）。")
+
+# 校验多技术栈适配器注册表 core/adapters/registry.json 结构与路径完整性
+registry_path = os.path.join(REPO_ROOT, "core", "adapters", "registry.json")
+if os.path.exists(registry_path):
+    try:
+        with open(registry_path, "r", encoding="utf-8") as rf:
+            reg_data = json.load(rf)
+        stacks = reg_data.get("stacks", [])
+        if not isinstance(stacks, list) or len(stacks) < 7:
+            log_error("core/adapters/registry.json 的 stacks 必须至少包含 7 个标准技术栈。")
+        else:
+            seen_ids = set()
+            reg_ok = True
+            for st in stacks:
+                sid = st.get("id")
+                gpath = st.get("guidePath")
+                if not sid or sid in seen_ids:
+                    log_error(f"core/adapters/registry.json 存在缺失或重复的 stack id: {sid}")
+                    reg_ok = False
+                seen_ids.add(sid)
+                if not gpath or not os.path.exists(os.path.join(REPO_ROOT, gpath)):
+                    log_error(f"core/adapters/registry.json 栈 {sid} 的规范卡不存在: {gpath}")
+                    reg_ok = False
+            if reg_data.get("defaultStack") not in seen_ids:
+                log_error(f"core/adapters/registry.json 的 defaultStack 未在 stacks 中注册: {reg_data.get('defaultStack')}")
+                reg_ok = False
+            if reg_ok:
+                log_pass(f"core/adapters/registry.json 多技术栈注册表校验通过（{len(stacks)} 个标准栈全部有效）。")
+    except Exception as exc:
+        log_error(f"core/adapters/registry.json 解析失败: {exc}")
 
 compile_script = os.path.join(REPO_ROOT, "scripts", "compile-pack.js")
 if not os.path.exists(compile_script):

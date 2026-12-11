@@ -14,6 +14,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { resolveStack, inferStackFromFile } = require('./lib/adapters');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const PRIMITIVES_CSS = path.join(REPO_ROOT, '01-primitives', 'primitives.css');
@@ -216,6 +217,15 @@ function extractJsxOpeningTags(content) {
       i += 2;
       continue;
     }
+    if (ch === '<' && content.slice(i, i + 4) === '<!--') {
+      i += 4;
+      while (i < len && content.slice(i, i + 3) !== '-->') {
+        if (content[i] === '\n') line++;
+        i++;
+      }
+      i += 3;
+      continue;
+    }
     // 跳过外层字符串/模板字面量，避免文案里的 "<button role='tab'>" 误报
     if (ch === '"' || ch === "'" || ch === '`') {
       const q = ch;
@@ -298,6 +308,76 @@ function extractJsxOpeningTags(content) {
 }
 
 /**
+ * 将 Vue SFC 拆分为 template / script / style 片段（附带起始行号偏移），
+ * 防止 <script setup lang="ts"> 中的泛型被误判为 HTML 标签。
+ */
+function splitVueSfc(content) {
+  const result = {
+    template: null,
+    scripts: [],
+    styles: [],
+  };
+  const getStartLine = (index) => content.slice(0, index).split(/\r?\n/).length;
+
+  const tplMatch = content.match(/<template\b[^>]*>([\s\S]*)<\/template>/i);
+  if (tplMatch) {
+    const innerStart = tplMatch.index + tplMatch[0].indexOf('>') + 1;
+    result.template = {
+      content: tplMatch[1],
+      startLine: getStartLine(innerStart),
+    };
+  }
+
+  for (const m of content.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
+    const innerStart = m.index + m[0].indexOf('>') + 1;
+    result.scripts.push({
+      content: m[1],
+      startLine: getStartLine(innerStart),
+    });
+  }
+
+  for (const m of content.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
+    const innerStart = m.index + m[0].indexOf('>') + 1;
+    result.styles.push({
+      content: m[1],
+      startLine: getStartLine(innerStart),
+    });
+  }
+
+  return result;
+}
+
+function isAllowedCssVar(tok, tokenPool, allowedPrefixes = []) {
+  if (tokenPool.has(tok) || tok.startsWith('--radix-')) return true;
+  return allowedPrefixes.some((prefix) => tok.startsWith(prefix));
+}
+
+function isPrimaryButtonTag(tag, stackId) {
+  const { tagName, raw } = tag;
+  const lower = tagName.toLowerCase();
+  if (stackId === 'vue-element-plus') {
+    return lower === 'el-button' && /\btype\s*=\s*["']primary["']/i.test(raw);
+  }
+  if (stackId === 'vue-antd') {
+    return lower === 'a-button' && /\btype\s*=\s*["']primary["']/i.test(raw);
+  }
+  if (stackId === 'react-antd') {
+    return tagName === 'Button' && /\btype\s*=\s*(?:["']primary["']|\{\s*["']primary["']\s*\})/.test(raw);
+  }
+  if (stackId === 'html') {
+    return (
+      (lower === 'button' || lower === 'a') &&
+      (/\bdata-variant\s*=\s*["']primary["']/i.test(raw) ||
+        /\bclass\s*=\s*["'][^"']*\bbtn-primary\b/i.test(raw))
+    );
+  }
+  return (
+    (tagName === 'Button' && /\bvariant\s*=\s*(?:["']default["']|\{\s*["']default["']\s*\})/.test(raw)) ||
+    (lower === 'button' && /\bbg-primary\b/.test(raw))
+  );
+}
+
+/**
  * 校验单个页面文件内容
  */
 function verifyPageContent(
@@ -312,8 +392,20 @@ function verifyPageContent(
     shellMeta = null,
     locale = null,
     allowCustomShell = false,
+    stack = null,
   } = {}
 ) {
+  const stackMeta = stack ? resolveStack(stack) : inferStackFromFile(filePath, content);
+  const stackSource = stack ? 'explicit' : 'inferred';
+  const stackId = stackMeta.id;
+  const allowedCssVarPrefixes = Array.isArray(stackMeta.allowedCssVarPrefixes)
+    ? stackMeta.allowedCssVarPrefixes
+    : [];
+  const isTailwindStack = ['react-tailwind', 'nextjs', 'vue-tailwind'].includes(stackId);
+  const isVueFile = /\.vue$/i.test(filePath) || stackMeta.framework === 'vue';
+  const isHtmlFile = /\.html?$/i.test(filePath) || stackId === 'html';
+  const vueSfc = isVueFile ? splitVueSfc(content) : null;
+
   const tokenPool = allowedTokens || loadAllowedTokens(productId, repoRoot);
   const interactionsExp = interactionExpectations || loadProductInteractionExpectations(productId, repoRoot);
   const resolvedShellMeta = shellMeta || loadProductShellMeta(productId, repoRoot);
@@ -323,6 +415,7 @@ function verifyPageContent(
   const commentState = { inComment: false };
 
   let inSvg = false;
+  let inStyleBlock = false;
   const primaryButtonLines = [];
   const hardcodedColorHits = [];
   const rawHexHits = [];
@@ -334,6 +427,7 @@ function verifyPageContent(
     if (!line.trim()) return;
 
     if (/<svg\b/i.test(line)) inSvg = true;
+    if (/<style\b/i.test(line)) inStyleBlock = true;
 
     // 收集非注释、非 import/console 行中的中文界面文案，供英文产品档案做 P1 语言一致性校验
     if (!/^\s*import\b/.test(line) && !/\bconsole\.(?:log|warn|error|info)\b/.test(line)) {
@@ -359,15 +453,15 @@ function verifyPageContent(
     }
 
     // P0-2: Emoji 充当 UI 图标
-    if (/<(?:h[1-6]|button|Button|li|span|div)[^>]*>[^<]*[✨🚀🎯⚡🔥💡📈🎨🛡️🌟💪🎉👋🙌✅⭐🏆]/u.test(line) ||
-        (SLOP_EMOJI_RE.test(line) && /<(?:h[1-6]|button|Button|li)\b/.test(line))) {
+    if (/<(?:h[1-6]|button|Button|el-button|a-button|li|span|div)[^>]*>[^<]*[✨🚀🎯⚡🔥💡📈🎨🛡️🌟💪🎉👋🙌✅⭐🏆]/u.test(line) ||
+        (SLOP_EMOJI_RE.test(line) && /<(?:h[1-6]|button|Button|el-button|a-button|li)\b/.test(line))) {
       findings.push({
         severity: 'P0',
         rule: 'ai-slop-emoji-icon',
         file: filePath,
         line: lineNo,
         message: '检测到使用 Emoji 充当界面/按钮/标题图标',
-        fix: '请改用 lucide-react 统一线性矢量图标，并携带 shrink-0。',
+        fix: '请改用栈对应的统一线性矢量图标库（lucide-react / lucide-vue-next / @element-plus/icons-vue / @ant-design/icons / 内联 SVG）。',
         snippet: rawLine.trim().slice(0, 120),
       });
     }
@@ -387,70 +481,61 @@ function verifyPageContent(
       }
     }
 
-    // P0-4: 幽灵 CSS 变量（引用了 var(--xxx) 但未在基元+产品语义表中定义；放行 Radix 运行时布局变量 --radix-*）
+    // P0-4: 幽灵 CSS 变量（引用了 var(--xxx) 但未在基元+产品语义表中定义；放行 --radix-* 及栈白名单前缀如 --el-* / --ant-*）
     for (const m of line.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)\s*(?:,|\))/g)) {
       const tok = m[1];
-      if (!tokenPool.has(tok) && !tok.startsWith('--radix-')) {
+      if (!isAllowedCssVar(tok, tokenPool, allowedCssVarPrefixes)) {
         findings.push({
           severity: 'P0',
           rule: 'ghost-css-var',
           file: filePath,
           line: lineNo,
-          message: `引用了当前产品档案「${productId}」中不存在的幽灵变量: ${tok}`,
-          fix: `请从 products/${productId}/generated/semantic.css 或 01-primitives/primitives.css 中选取已注册变量。`,
+          message: `引用了当前产品档案「${productId}」(${stackId}) 中不存在的幽灵变量: ${tok}`,
+          fix: `请从 products/${productId}/generated/semantic.css 或对应栈桥接变量中选取已注册变量。`,
           snippet: rawLine.trim().slice(0, 120),
         });
       }
     }
 
-    // P0-5: 错版/非法 Tailwind 类名
-    const invMatch = line.match(INVALID_TW_RE);
-    if (invMatch) {
-      findings.push({
-        severity: 'P0',
-        rule: 'invalid-tailwind-class',
-        file: filePath,
-        line: lineNo,
-        message: `使用了无效或错版 Tailwind 类名: "${invMatch[1]}"`,
-        fix: 'Tailwind v3 请使用 py-0.5 / shadow-sm 等标准类名。',
-        snippet: rawLine.trim().slice(0, 120),
-      });
+    // P0-5: 错版/非法 Tailwind 类名（仅 Tailwind 栈）
+    if (isTailwindStack) {
+      const invMatch = line.match(INVALID_TW_RE);
+      if (invMatch) {
+        findings.push({
+          severity: 'P0',
+          rule: 'invalid-tailwind-class',
+          file: filePath,
+          line: lineNo,
+          message: `使用了无效或错版 Tailwind 类名: "${invMatch[1]}"`,
+          fix: 'Tailwind v3 请使用 py-0.5 / shadow-sm 等标准类名。',
+          snippet: rawLine.trim().slice(0, 120),
+        });
+      }
     }
 
-    // P0-6 采集：显式 Primary 主按钮计数
-    if (/<Button\b[^>]*variant=["']default["']/.test(line) || /<button\b[^>]*bg-primary\b/.test(line)) {
-      primaryButtonLines.push({ line: lineNo, snippet: rawLine.trim().slice(0, 120) });
+    // P1-1 采集：硬编码原始 Tailwind 色阶（仅 Tailwind 栈）
+    if (isTailwindStack) {
+      const twColors = line.match(HARDCODED_TW_COLOR_RE);
+      if (twColors) {
+        hardcodedColorHits.push({ line: lineNo, tokens: twColors, snippet: rawLine.trim().slice(0, 120) });
+      }
     }
 
-    // P1-1 采集：硬编码原始 Tailwind 色阶
-    const twColors = line.match(HARDCODED_TW_COLOR_RE);
-    if (twColors) {
-      hardcodedColorHits.push({ line: lineNo, tokens: twColors, snippet: rawLine.trim().slice(0, 120) });
-    }
-
-    // P1-2 采集：非 SVG 内的裸十六进制颜色
-    if (!inSvg && /(?:className|style)\s*=/.test(line)) {
-      const hexes = line.match(/#[0-9a-fA-F]{6}\b/g);
-      if (hexes) {
-        rawHexHits.push({ line: lineNo, hexes, snippet: rawLine.trim().slice(0, 120) });
+    // P1-2 采集：非 SVG 内的裸十六进制颜色（兼容 className / class / :class / style / :style 及 <style> 块）
+    if (!inSvg) {
+      const hasStyleOrClassAttr = /(?:className|:?class|:?style|v-bind:style)\s*=/.test(line);
+      const isCssStyleDecl = inStyleBlock && /:[^;]*#[0-9a-fA-F]{6}\b/.test(line) && !/^\s*--[a-zA-Z0-9_-]+\s*:/.test(line);
+      if (hasStyleOrClassAttr || isCssStyleDecl) {
+        const hexes = line.match(/#[0-9a-fA-F]{6}\b/g);
+        if (hexes) {
+          rawHexHits.push({ line: lineNo, hexes, snippet: rawLine.trim().slice(0, 120) });
+        }
       }
     }
 
     if (/<\/svg>/i.test(line)) inSvg = false;
+    if (/<\/style>/i.test(line)) inStyleBlock = false;
   });
-
-  // 汇总多 Primary 按钮检查（超过 1 个即报 P0）
-  if (primaryButtonLines.length > 1) {
-    findings.push({
-      severity: 'P0',
-      rule: 'multi-primary-button',
-      file: filePath,
-      line: primaryButtonLines[1].line,
-      message: `同一页面检测到 ${primaryButtonLines.length} 个显式 Primary 主按钮（位于行 ${primaryButtonLines.map((p) => p.line).join(', ')}），违反「单页唯一 Primary」铁律`,
-      fix: '仅保留页面唯一核心动作使用 variant="default"，其余次要/辅助动作降级为 variant="outline" 或 "ghost"。',
-      snippet: primaryButtonLines[1].snippet,
-    });
-  }
 
   // 汇总硬编码 Tailwind 色阶（P1）
   if (hardcodedColorHits.length > 0) {
@@ -479,7 +564,13 @@ function verifyPageContent(
   }
 
   // P0-7 / P0-8 / P1-4 / P1-8 / P1-9：交互活性、浮层定位、裸原生 select 与表单焦点外扩质检
-  const jsxTags = extractJsxOpeningTags(content);
+  const jsxTags = vueSfc && vueSfc.template
+    ? extractJsxOpeningTags(vueSfc.template.content).map((t) => ({
+        ...t,
+        line: t.line + vueSfc.template.startLine - 1,
+      }))
+    : extractJsxOpeningTags(content);
+  const htmlHasScriptListener = isHtmlFile && /addEventListener\s*\(/i.test(content);
   const missingTransitionHits = [];
   const nativeSelectHits = [];
   const formFocusOffsetHits = [];
@@ -488,12 +579,19 @@ function verifyPageContent(
     const { tagName, raw, line: tagLine } = tag;
     const snippet = raw.replace(/\s+/g, ' ').trim().slice(0, 120);
 
+    // P0-6 采集：显式 Primary 主按钮计数（基于跨行开标签统一判定，防止多行属性绕过）
+    if (isPrimaryButtonTag(tag, stackId)) {
+      primaryButtonLines.push({ line: tagLine, snippet });
+    }
+
     // P0-7: 静态死交互（任意标签的 role="tab"，或带 aria-selected / aria-pressed / aria-expanded 的 <button> 缺少事件处理）
     const isTabRole = /\brole\s*=\s*(?:["']tab["']|\{\s*["']tab["']\s*\})/.test(raw);
     const isStatefulButton = tagName === 'button' && /\baria-(?:selected|pressed|expanded)\s*=/.test(raw);
     if ((isTabRole || isStatefulButton) && !/\bdisabled\b/.test(raw)) {
       const hasHandler =
-        /\bon(?:Click|KeyDown|PointerDown|MouseDown|Change|MouseEnter|Focus)\s*=/.test(raw) ||
+        /\bon(?:Click|KeyDown|PointerDown|MouseDown|Change|MouseEnter|Focus)\s*=/i.test(raw) ||
+        /(?:@|v-on:)(?:click|keydown|pointerdown|mousedown|change|mouseenter|focus)\b/i.test(raw) ||
+        htmlHasScriptListener ||
         /\{\s*\.\.\./.test(raw);
       if (!hasHandler) {
         findings.push({
@@ -501,15 +599,15 @@ function verifyPageContent(
           rule: 'dead-interactive-control',
           file: filePath,
           line: tagLine,
-          message: '检测到带有 role="tab" / aria-selected / aria-pressed / aria-expanded 的静态死交互控件（缺少 onClick / onKeyDown 状态切换）',
-          fix: '请绑定 React 状态与 onClick（Tab 列表需同时支持左右方向键切换），禁止输出不可点击的假交互控件。',
+          message: '检测到带有 role="tab" / aria-selected / aria-pressed / aria-expanded 的静态死交互控件（缺少点击/键盘状态切换事件）',
+          fix: '请绑定真实交互状态切换事件（onClick / @click / addEventListener），禁止输出不可点击的假交互控件。',
           snippet,
         });
       }
     }
 
     // P0-8: 下拉菜单未脱离文档流（role="menu" 缺少 absolute / fixed 定位）
-    if (/\brole\s*=\s*(?:["']menu["']|\{\s*["']menu["']\s*\})/.test(raw)) {
+    if (isTailwindStack && /\brole\s*=\s*(?:["']menu["']|\{\s*["']menu["']\s*\})/.test(raw)) {
       const isFloating =
         /\b(?:absolute|fixed)\b/.test(raw) ||
         /position\s*:\s*["'](?:absolute|fixed)["']/.test(raw);
@@ -526,8 +624,13 @@ function verifyPageContent(
       }
     }
 
-    // P1-8: 拦截裸写原生 <select>（样式不可控，弹出操作系统原生菜单）
-    if (tagName === 'select' && !/\baria-hidden\s*=\s*(?:["']true["']|\{\s*true\s*\})/.test(raw) && !/\b(?:hidden|sr-only)\b/.test(raw)) {
+    // P1-8: 拦截裸写原生 <select>（仅 React+Tailwind/Next.js 栈要求使用 ProductSelect）
+    if (
+      stackMeta.requiresReactShellImport &&
+      tagName === 'select' &&
+      !/\baria-hidden\s*=\s*(?:["']true["']|\{\s*true\s*\})/.test(raw) &&
+      !/\b(?:hidden|sr-only)\b/.test(raw)
+    ) {
       nativeSelectHits.push({ line: tagLine, snippet });
     }
 
@@ -541,14 +644,15 @@ function verifyPageContent(
       tagName === 'ProductCombobox' ||
       (tagName === 'input' && !/\btype\s*=\s*["'](?:checkbox|radio|range|hidden|submit|button|reset|file)["']/.test(raw));
     if (
+      isTailwindStack &&
       isFormTextOrSelectControl &&
       /\b(?:(?:focus(?:-visible)?|data-\[[^\]]+\]):)*(?:ring-offset-[1248]|outline-offset-[1248])\b/.test(raw)
     ) {
       formFocusOffsetHits.push({ line: tagLine, snippet });
     }
 
-    // P1-4: 交互式 CTA 按钮/链接或可交互卡片缺失 transition 或 hover 态
-    if ((tagName === 'a' || tagName === 'button') && /\bclassName\s*=/.test(raw)) {
+    // P1-4: 交互式 CTA 按钮/链接或可交互卡片缺失 transition 或 hover 态（兼容 className 与 Vue class）
+    if (isTailwindStack && (tagName === 'a' || tagName === 'button') && /\b(?:className|class)\s*=/.test(raw)) {
       const looksLikeCta =
         /\bbg-primary\b/.test(raw) ||
         (/\brounded-(?:full|control|card|md|lg)\b/.test(raw) && /\b(?:px-|h-\d|h-button|h-control)\b/.test(raw));
@@ -563,7 +667,7 @@ function verifyPageContent(
           });
         }
       }
-    } else if (tagName === 'article' && /\bclassName\s*=/.test(raw)) {
+    } else if (isTailwindStack && tagName === 'article' && /\b(?:className|class)\s*=/.test(raw)) {
       const isInteractiveCard = /\b(?:cursor-pointer|group)\b/.test(raw) || /\bhover:/.test(raw);
       if (isInteractiveCard && !/\btransition(?:-[a-z]+)?\b/.test(raw)) {
         missingTransitionHits.push({
@@ -573,6 +677,19 @@ function verifyPageContent(
         });
       }
     }
+  }
+
+  // 汇总多 Primary 按钮检查（超过 1 个即报 P0）
+  if (primaryButtonLines.length > 1) {
+    findings.push({
+      severity: 'P0',
+      rule: 'multi-primary-button',
+      file: filePath,
+      line: primaryButtonLines[1].line,
+      message: `同一页面检测到 ${primaryButtonLines.length} 个显式 Primary 主按钮（位于行 ${primaryButtonLines.map((p) => p.line).join(', ')}），违反「单页唯一 Primary」铁律`,
+      fix: '仅保留页面唯一核心动作使用主按钮，其余次要/辅助动作降级为默认/次级/幽灵按钮。',
+      snippet: primaryButtonLines[1].snippet,
+    });
   }
 
   if (missingTransitionHits.length > 0) {
@@ -611,9 +728,9 @@ function verifyPageContent(
     });
   }
 
-  // P1-5：通用交互原语门禁（基于 source/interactions.json 的 bySection/summary 实测结果，不限单一标签或区块）
+  // P1-5：通用交互原语门禁（基于 source/interactions.json 的 bySection/summary 实测结果，仅 Tailwind 栈）
   const hasCompoundLinkage = Boolean(
-    interactionsExp && (interactionsExp.hasContainerChildLinkage || interactionsExp.hasCardCompoundHover)
+    isTailwindStack && interactionsExp && (interactionsExp.hasContainerChildLinkage || interactionsExp.hasCardCompoundHover)
   );
   if (hasCompoundLinkage) {
     const missingCompoundHits = [];
@@ -659,8 +776,8 @@ function verifyPageContent(
     }
   }
 
-  // P1-6：当源站实测表格数据行存在 Hover 高亮时，校验 <tbody> 内 <tr> 是否具备 hover: 反馈
-  if (interactionsExp && interactionsExp.hasTableRowHover && /<tbody\b/.test(content)) {
+  // P1-6：当源站实测表格数据行存在 Hover 高亮时，校验 <tbody> 内 <tr> 是否具备 hover: 反馈（仅 Tailwind 栈）
+  if (isTailwindStack && interactionsExp && interactionsExp.hasTableRowHover && /<tbody\b/.test(content)) {
     const tbodyBlocks = content.match(/<tbody\b[\s\S]*?<\/tbody>/g) || [];
     const missingRowHoverLine = (() => {
       for (const tb of tbodyBlocks) {
@@ -684,13 +801,13 @@ function verifyPageContent(
     }
   }
 
-  // P1-7：当源站实测输入控件存在 Focus 态时，校验原生 <input>/<textarea>/<select> 是否具备 focus 反馈
-  if (interactionsExp && interactionsExp.hasInputFocus) {
+  // P1-7：当源站实测输入控件存在 Focus 态时，校验原生 <input>/<textarea>/<select> 是否具备 focus 反馈（仅 Tailwind 栈）
+  if (isTailwindStack && interactionsExp && interactionsExp.hasInputFocus) {
     const missingFocusInput = jsxTags.find(
       (t) =>
         (t.tagName === 'input' || t.tagName === 'textarea' || t.tagName === 'select') &&
         !/type\s*=\s*["']hidden["']/.test(t.raw) &&
-        /\bclassName\s*=/.test(t.raw) &&
+        /\b(?:className|class)\s*=/.test(t.raw) &&
         !/\bfocus(?:-visible)?:/.test(t.raw)
     );
     if (missingFocusInput) {
@@ -707,10 +824,10 @@ function verifyPageContent(
   }
 
   // P1-3：数据列表/表格页四态提醒（检查是否包含 Skeleton 或 Empty）
-  const looksLikeDataPage = /<(?:Table|DataTableShell|ExpandableDataTable|GenericExpandableTable)\b/.test(content);
+  const looksLikeDataPage = /<(?:Table|DataTableShell|ExpandableDataTable|GenericExpandableTable|el-table|a-table)\b/i.test(content);
   if (looksLikeDataPage) {
-    const hasEmpty = /(?:EmptyStateCard|Empty\b|暂无|无匹配|empty)/i.test(content);
-    const hasLoading = /(?:Skeleton|isLoading|loading)/i.test(content);
+    const hasEmpty = /(?:EmptyStateCard|Empty\b|el-empty|a-empty|暂无|无匹配|empty)/i.test(content);
+    const hasLoading = /(?:Skeleton|el-skeleton|a-skeleton|isLoading|loading)/i.test(content);
     if (!hasEmpty || !hasLoading) {
       const missing = [!hasLoading && '加载骨架屏(Skeleton/isLoading)', !hasEmpty && '空状态(Empty)'].filter(Boolean).join('、');
       findings.push({
@@ -726,7 +843,7 @@ function verifyPageContent(
   }
 
   // P0-7：禁止在 <footer> 上注入 min-h-screen / h-screen 等单体截图撑高 hack（会破坏真实业务页页脚）
-  const jsxTagsAll = extractJsxOpeningTags(content);
+  const jsxTagsAll = jsxTags;
   const viewportFooter = jsxTagsAll.find(
     (t) => t.tagName === 'footer' && /\b(?:min-h-screen|h-screen)\b/.test(t.raw)
   );
@@ -742,9 +859,24 @@ function verifyPageContent(
     });
   }
 
-  // P0-8：交付页（output/）强制沿用源站真实 ProductAppShell 与 ProductFooter（支持 --allow-custom-shell 显式豁免）
+  // P0-8：交付页（output/）强制沿用源站真实 ProductAppShell（React 参考栈）或遵循壳层结构契约（非 React 栈）
   const isOutputPage = /(?:^|[\\/])output[\\/]/.test(filePath);
-  if (isOutputPage && !allowCustomShell && resolvedShellMeta.hasAppShell) {
+  if (isOutputPage && !allowCustomShell && resolvedShellMeta.hasAppShell && !stackMeta.requiresReactShellImport) {
+    const hasSemanticShell =
+      /<(?:header|aside|nav|el-container|el-aside|el-header|el-menu|a-layout|a-layout-sider|a-layout-header|a-menu|Layout)\b/i.test(content);
+    if (!hasSemanticShell) {
+      findings.push({
+        severity: 'P1',
+        rule: 'missing-adapter-shell-structure',
+        file: filePath,
+        line: 1,
+        message: `非 React 栈 (${stackId}) 交付页未检测到导航壳层结构（<header>/<aside>/<nav>/<el-container>/<a-layout>/<Layout>）`,
+        fix: `请参考 products/${productId}/generated/adapters/shell-config.json 还原产品一致壳层，或传入 --allow-custom-shell 豁免。`,
+        snippet: '(全文件结构检查)',
+      });
+    }
+  }
+  if (isOutputPage && !allowCustomShell && resolvedShellMeta.hasAppShell && stackMeta.requiresReactShellImport) {
     const shellTag = jsxTagsAll.find((t) => t.tagName === 'ProductAppShell');
     if (!shellTag) {
       findings.push({
@@ -907,12 +1039,18 @@ function verifyPageContent(
     }
   }
 
-  // P0/P1-6：旁路相对 CSS 文件巡检（防止将硬编码色值、幽灵变量、大面积硬编码字号藏进同目录 .css）
+  // P0/P1-6：旁路相对 CSS 文件巡检（兼容 JS import 与 HTML <link rel="stylesheet" href="./*.css">，以及 Vue <style> 块）
+  const BRIDGE_CSS_BASENAMES = new Set(['vanilla-tokens.css', 'element-plus.css', 'semantic.css', 'fonts.css', 'primitives.css']);
   if (absFilePath && fs.existsSync(absFilePath)) {
-    const cssImports = [...content.matchAll(/^\s*import\s+["'](\.[^"']+\.css)["']\s*;?/gm)];
+    const cssImports = [
+      ...[...content.matchAll(/^\s*import\s+["'](\.[^"']+\.css)["']\s*;?/gm)].map((m) => m[1]),
+      ...[...content.matchAll(/<link\b[^>]*rel\s*=\s*["']stylesheet["'][^>]*href\s*=\s*["'](\.[^"']+\.css)["']/gi)].map((m) => m[1]),
+      ...[...content.matchAll(/<link\b[^>]*href\s*=\s*["'](\.[^"']+\.css)["'][^>]*rel\s*=\s*["']stylesheet["']/gi)].map((m) => m[1]),
+    ];
+    const uniqueCssImports = Array.from(new Set(cssImports));
     const baseDir = path.dirname(absFilePath);
-    for (const m of cssImports) {
-      const relCss = m[1];
+    for (const relCss of uniqueCssImports) {
+      if (BRIDGE_CSS_BASENAMES.has(path.basename(relCss).toLowerCase())) continue;
       const cssAbs = path.resolve(baseDir, relCss);
       if (!fs.existsSync(cssAbs)) continue;
       const cssRelLabel = path.relative(process.cwd(), cssAbs) || relCss;
@@ -937,7 +1075,7 @@ function verifyPageContent(
         }
         for (const vm of clean.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)\s*(?:,|\))/g)) {
           const tok = vm[1];
-          if (!tokenPool.has(tok) && !tok.startsWith('--radix-')) {
+          if (!isAllowedCssVar(tok, tokenPool, allowedCssVarPrefixes)) {
             findings.push({
               severity: 'P0',
               rule: 'ghost-css-var',
@@ -987,7 +1125,7 @@ function verifyPageContent(
           snippet: cssHardcodedColors[0].snippet,
         });
       }
-      if (cssHardcodedFontSizes.length > 6) {
+      if (cssHardcodedFontSizes.length > 6 && !isHtmlFile) {
         findings.push({
           severity: 'P1',
           rule: 'sidecar-css-hardcoded-typography',
@@ -1009,8 +1147,9 @@ function verifyPageContent(
         }
       }
       if (
-        (isOutputPage && (cssEffectiveLines > 120 || cssEffectiveChars > 4000)) ||
-        (!isOutputPage && (cssEffectiveLines > 160 || cssEffectiveChars > 6000))
+        !isHtmlFile &&
+        ((isOutputPage && (cssEffectiveLines > 120 || cssEffectiveChars > 4000)) ||
+        (!isOutputPage && (cssEffectiveLines > 160 || cssEffectiveChars > 6000)))
       ) {
         findings.push({
           severity: isOutputPage ? 'P0' : 'P1',
@@ -1021,7 +1160,7 @@ function verifyPageContent(
           fix: '请将页面布局与组件样式迁移回 Tailwind 语义类名与产品组件库，仅保留极少量无法由原子类表达的局部 keyframes/伪元素样式（建议 <= 60 行）。',
           snippet: `(${cssEffectiveLines} effective lines, ${cssEffectiveChars} chars)`,
         });
-      } else if (isOutputPage && (cssEffectiveLines > 60 || cssEffectiveChars > 2000)) {
+      } else if (!isHtmlFile && isOutputPage && (cssEffectiveLines > 60 || cssEffectiveChars > 2000)) {
         findings.push({
           severity: 'P1',
           rule: 'sidecar-css-bloat',
@@ -1032,7 +1171,7 @@ function verifyPageContent(
           snippet: `(${cssEffectiveLines} effective lines, ${cssEffectiveChars} chars)`,
         });
       }
-      if (isOutputPage && cssLayoutBypassHits.length >= 5) {
+      if (!isHtmlFile && isOutputPage && cssLayoutBypassHits.length >= 5) {
         findings.push({
           severity: cssLayoutBypassHits.length >= 10 ? 'P0' : 'P1',
           rule: 'sidecar-css-layout-bypass',
@@ -1062,6 +1201,40 @@ function verifyPageContent(
     }
   }
 
+  // Vue <style> 块超长裸布局检测（vue-tailwind / vue-element-plus / vue-antd）
+  if (vueSfc && vueSfc.styles.length > 0) {
+    for (const styleBlock of vueSfc.styles) {
+      const styleLines = styleBlock.content
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      const importantCount = (styleBlock.content.match(/!important\b/gi) || []).length;
+      if (styleLines.length > 120) {
+        findings.push({
+          severity: isOutputPage ? 'P0' : 'P1',
+          rule: 'sidecar-css-bloat',
+          file: filePath,
+          line: styleBlock.startLine,
+          message: `Vue <style> 块体量过大（${styleLines.length} 行，疑似绕过 Tailwind/UI 库语义体系）`,
+          fix: '请将布局与主题样式回归 Tailwind 语义类、element-plus.css 或 antd-theme.json，仅保留极少量局部样式。',
+          snippet: `(<style> ${styleLines.length} effective lines)`,
+        });
+      }
+      if (importantCount >= 3) {
+        findings.push({
+          severity: isOutputPage ? 'P0' : 'P1',
+          rule: 'sidecar-css-specificity-hack',
+          file: filePath,
+          line: styleBlock.startLine,
+          message: `Vue <style> 块包含 ${importantCount} 处 !important 暴力样式覆写`,
+          fix: '请改用语义 CSS 变量或组件 Props，严禁堆砌 !important。',
+          snippet: `(<style> ${importantCount}x !important)`,
+        });
+      }
+    }
+  }
+
   // P1-4：默认语言一致性检查（英文产品档案默认输出英文文案，除非显式传 --locale 覆盖）
   if (effectiveLocale && /^en\b/i.test(effectiveLocale)) {
     const totalCjkChars = cjkUiHits.reduce((sum, h) => sum + h.count, 0);
@@ -1084,6 +1257,8 @@ function verifyPageContent(
   return {
     file: filePath,
     productId,
+    stack: stackId,
+    stackSource,
     verdict: p0Count > 0 ? 'BLOCKED' : p1Count > 0 ? 'WARN' : 'PASS',
     p0Count,
     p1Count,
@@ -1102,17 +1277,21 @@ function collectTargetFiles(targetPath) {
   const files = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (['node_modules', '.git', 'dist', 'storybook-static'].includes(entry.name)) continue;
+      if (['node_modules', '.git', 'dist', 'storybook-static', 'preview'].includes(entry.name)) continue;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
-      else if (/\.(tsx|jsx|html)$/i.test(entry.name)) files.push(full);
+      else if (/\.(tsx|jsx|vue|html|htm)$/i.test(entry.name)) files.push(full);
     }
   };
   walk(abs);
   return files.sort();
 }
 
-function verifyTarget(targetPath, { productId = 'moark', repoRoot = REPO_ROOT, locale = null, allowCustomShell = false } = {}) {
+function verifyTarget(
+  targetPath,
+  { productId = 'moark', repoRoot = REPO_ROOT, locale = null, allowCustomShell = false, stack = null } = {}
+) {
+  const resolvedExplicitStack = stack ? resolveStack(stack).id : null;
   const files = collectTargetFiles(targetPath);
   const allowedTokens = loadAllowedTokens(productId, repoRoot);
   const interactionExpectations = loadProductInteractionExpectations(productId, repoRoot);
@@ -1130,13 +1309,18 @@ function verifyTarget(targetPath, { productId = 'moark', repoRoot = REPO_ROOT, l
       shellMeta,
       locale: effectiveLocale,
       allowCustomShell,
+      stack: resolvedExplicitStack,
     });
   });
 
   const totalP0 = results.reduce((s, r) => s + r.p0Count, 0);
   const totalP1 = results.reduce((s, r) => s + r.p1Count, 0);
+  const detectedStack = resolvedExplicitStack || (results[0] && results[0].stack) || 'react-tailwind';
+  const stackSource = resolvedExplicitStack ? 'explicit' : 'inferred';
   return {
     productId,
+    stack: detectedStack,
+    stackSource,
     filesChecked: results.length,
     verdict: totalP0 > 0 ? 'BLOCKED' : totalP1 > 0 ? 'WARN' : 'PASS',
     totalP0,
@@ -1153,9 +1337,10 @@ if (require.main === module) {
 🛡️ MDSS Verify Page — 页面级自动质检员
 
 用法:
-  node scripts/verify-page.js <文件或目录> [--product <id>] [--json] [--strict]
+  node scripts/verify-page.js <文件或目录> [--product <id>] [--stack <id>] [--json] [--strict]
 
 说明:
+  - 支持 TSX / JSX / Vue (.vue) / HTML (.html) 多技术栈页面质检；
   - 发现 P0（红牌）阻断项以退出码 1 结束；
   - 加上 --strict 时，存在 P1（黄牌）建议项也以退出码 1 结束。
 `);
@@ -1163,6 +1348,7 @@ if (require.main === module) {
     }
 
     let productId = 'moark';
+    let stackOverride = null;
     let localeOverride = null;
     let asJson = false;
     let strict = false;
@@ -1176,6 +1362,10 @@ if (require.main === module) {
     for (let i = 0; i < args.length; i++) {
       if (args[i] === '--product' || args[i] === '-p') {
         productId = args[++i];
+      } else if (args[i] === '--stack') {
+        stackOverride = args[++i];
+      } else if (args[i].startsWith('--stack=')) {
+        stackOverride = args[i].split('=')[1];
       } else if (args[i] === '--locale') {
         localeOverride = args[++i];
       } else if (args[i] === '--json') {
@@ -1201,15 +1391,21 @@ if (require.main === module) {
       throw new Error('请指定待质检的页面文件或目录路径');
     }
 
-    const report = verifyTarget(target, { productId, locale: localeOverride, allowCustomShell });
+    const report = verifyTarget(target, {
+      productId,
+      locale: localeOverride,
+      allowCustomShell,
+      stack: stackOverride,
+    });
     if (asJson && !renderCheck) {
       console.log(JSON.stringify(report, null, 2));
     } else if (!asJson) {
-      console.log(`\n🛡️ MDSS 页面质检报告 | 产品档案: ${report.productId} | 扫描文件: ${report.filesChecked}`);
+      const stackTag = `${report.stack} (${report.stackSource === 'explicit' ? '显式指定' : '自动推断'})`;
+      console.log(`\n🛡️ MDSS 页面质检报告 | 产品档案: ${report.productId} | 技术栈: ${stackTag} | 扫描文件: ${report.filesChecked}`);
       console.log('====================================================');
       for (const r of report.results) {
         const icon = r.verdict === 'PASS' ? '✅' : r.verdict === 'WARN' ? '⚠️' : '❌';
-        console.log(`${icon} [${r.verdict}] ${r.file} (P0: ${r.p0Count}, P1: ${r.p1Count})`);
+        console.log(`${icon} [${r.verdict}] ${r.file} [${r.stack}] (P0: ${r.p0Count}, P1: ${r.p1Count})`);
         for (const f of r.findings) {
           console.log(`   - [${f.severity}:${f.rule}] L${f.line}: ${f.message}`);
           console.log(`     片段: ${f.snippet}`);

@@ -1,0 +1,43 @@
+# Adapter: Vue 3 (`<script setup>`) + Ant Design Vue v4 (`vue-antd`)
+
+> 面向 Vue 3 + Ant Design Vue v4 工程栈。配套编译产物复用 `products/<id>/generated/adapters/antd-theme.json`（含 `light`/`dark` 静态 Hex 与组件 Token）与 `shell-config.json`。
+
+## 1. 样式与 Token 接入方式
+- 在页面或应用根部导入 `./antd-theme.json`，通过 `<a-config-provider :theme="isDark ? darkTheme : antdTheme.light">` 注入产品专属主题（暗色模式组合 `theme.darkAlgorithm`）。
+- 局部自定义布局通过 `theme.useToken()` 读取 `token.value.colorBgContainer`、`token.value.colorBorderSecondary`、`token.value.colorTextSecondary`、`token.value.colorPrimary` 等语义 Token，严禁在模板或 `<style>` 中手写 `#hex` 色值。
+
+## 2. 高频 B 端核心组件 1:1 映射表
+| 业务语义 | Ant Design Vue v4 组件 | 关键约定 |
+| :--- | :--- | :--- |
+| Button | `<a-button>` | 全页仅 1 个 `type="primary"` 主按钮，其余用 `default` / `text` / `link` |
+| Input / Search | `<a-input v-model:value="keyword" allow-clear>` | 配 `<template #prefix><SearchOutlined /></template>`，实时过滤 |
+| Select | `<a-select v-model:value="status" allow-clear :options="options" />` | 统一样式高度，与筛选栏对齐 |
+| Dialog / Modal | `<a-modal v-model:open="modalOpen" @ok="handleOk">` | 使用 v4 `v-model:open`，支持 `Escape` 与遮罩关闭 |
+| Drawer | `<a-drawer v-model:open="drawerOpen" :width="480">` | 详情查看与侧滑编辑首选 |
+| Table | `<a-table :columns="columns" :data-source="rows" :scroll="{ x: 'max-content' }" />` | 数值列 `align: 'right'` + `tabular-nums` |
+| Tabs | `<a-tabs v-model:activeKey="activeTab">` + `<a-tab-pane>` | 切换同步过滤数据 |
+| Badge / Tag | `<a-tag color="success | warning | error | default">` / `<a-badge status="..." />` | 严格对应语义状态 |
+| Toast / Notice | `message.success(...)` / `message.error(...)` | 异步保存/导出/复制必须给可见反馈 |
+| Pagination | 内置 `a-table` `:pagination` 或独立 `<a-pagination>` | 展示总数并联动当前页 |
+| Empty | `<a-empty description="...">` + 次级 `<a-button>` | **严禁在空态放 `type="primary"` 按钮** |
+| Skeleton | `<a-skeleton active :paragraph="{ rows: 5 }" />` | 用于 `loading` 态骨架占位 |
+| Card / KPI | `<a-card :bordered="true">` + `<a-statistic>` | 真实业务字段，禁用厚重阴影 |
+| Tooltip | `<a-tooltip title="...">` | 解释缩写与操作约束 |
+| Dropdown | `<a-dropdown>` + `<template #overlay><a-menu @click="onMenuClick">` | 收纳行内次级批量操作 |
+| Alert / Error | `<a-alert type="error" show-icon>` + 重试 `<a-button size="small">` | 明确报错信息与恢复动作 |
+
+## 3. 壳层与导航复用方式
+- 读取 `products/<id>/generated/adapters/shell-config.json` 的 `layout` 与 `navGroups`，使用 `<a-layout>` + `<a-layout-sider>`（或 `<a-layout-header>`）+ `<a-menu v-model:selectedKeys="selectedKeys" :items="menuItems" />` + `<a-layout-content>` 还原产品壳层骨架。
+- 窄屏（<768px）隐藏固定侧栏，由顶栏按钮触发 `<a-drawer placement="left">` 抽屉导航。
+
+## 4. 四态与窄屏响应写法
+- 通过 `const viewState = ref<'normal' | 'loading' | 'empty' | 'error'>('normal')` 完整实现四态展示与恢复交互。
+- 栅格使用 `<a-row :gutter="[16, 16]">` + `<a-col :xs="24" :sm="12" :lg="6">`，`<a-table :scroll="{ x: 'max-content' }" />` 避免 375px 横向撑破。
+
+## 5. 图标、动效与焦点契约
+- 图标统一使用 `@ant-design/icons-vue`（如 `SearchOutlined`、`PlusOutlined`、`ReloadOutlined`）。
+- 遵循 Ant Design Vue v4 键盘焦点环与 motion Token，禁止全局 `outline: none` 破坏无障碍访问。
+
+## 6. 常见反模式红线
+- 严禁绕过 `<a-config-provider :theme="...">` 导致页面退化为 AntD 默认蓝 `#1677ff`。
+- 严禁使用 v3 废弃 `v-model:visible`（v4 统一 `v-model:open`）；严禁硬编码 `#hex` 色值、多 Primary 按钮或 `!important` 暴力覆写。

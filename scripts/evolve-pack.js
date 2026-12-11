@@ -435,6 +435,13 @@ function promoteAsset({
     throw new Error(`找不到源文件 --file/--source: "${source}"`);
   }
 
+  const rawExt = path.extname(absSource).toLowerCase();
+  if (rawExt !== '.tsx' && rawExt !== '.jsx') {
+    throw new Error(
+      `真源守卫拦截：仅允许 React + Tailwind 参考栈文件（.tsx / .jsx）晋升入官方产品档案库，当前文件后缀为 "${rawExt || '(无)'}"。官方产品档案库保持 React+Tailwind 单一真源，请基于参考栈版本晋升。`
+    );
+  }
+
   const { packDir, manifestPath } = ensureProductExists(productId, productsDir);
   const targetDir = path.join(packDir, cfg.dir);
   fs.mkdirSync(targetDir, { recursive: true });

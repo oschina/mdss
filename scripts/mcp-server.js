@@ -22,8 +22,10 @@ const { listProducts } = require('./compile-pack.js');
 const { verifyTarget } = require('./verify-page.js');
 const { addRule } = require('./evolve-pack.js');
 const { scanRepository } = require('./scan-repo.js');
+const { getValidStackIds } = require('./lib/adapters.js');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
+const VALID_STACK_IDS = getValidStackIds();
 
 const TOOLS = [
   {
@@ -43,6 +45,11 @@ const TOOLS = [
       properties: {
         query: { type: 'string', description: '页面需求描述，例如“财务对账审批列表页”' },
         product: { type: 'string', description: '产品档案 ID，例如 moark / finledger / linear-ops', default: 'moark' },
+        stack: {
+          type: 'string',
+          enum: VALID_STACK_IDS,
+          description: '可选目标输出技术栈（如 react-tailwind / nextjs / html / vue-tailwind / vue-element-plus / react-antd）',
+        },
       },
       required: ['query'],
       additionalProperties: false,
@@ -54,8 +61,13 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        targetPath: { type: 'string', description: '待检查的 TSX/JSX/HTML 文件或目录路径' },
+        targetPath: { type: 'string', description: '待检查的 TSX/JSX/Vue/HTML 文件或目录路径' },
         product: { type: 'string', description: '用于校验变量合法性的产品档案 ID', default: 'moark' },
+        stack: {
+          type: 'string',
+          enum: VALID_STACK_IDS,
+          description: '可选目标技术栈（不传时按文件后缀与内容自动推断）',
+        },
       },
       required: ['targetPath'],
       additionalProperties: false,
@@ -109,9 +121,13 @@ function handleToolCall(name, args = {}) {
     const query = String(args.query || '').trim();
     if (!query) throw new Error('参数 query 不能为空');
     const product = String(args.product || 'moark').trim();
+    const cliArgs = [path.join(__dirname, 'mdss-build.js'), query, '--product', product, '--dense'];
+    if (args.stack) {
+      cliArgs.push('--stack', String(args.stack).trim());
+    }
     const out = execFileSync(
       process.execPath,
-      [path.join(__dirname, 'mdss-build.js'), query, '--product', product, '--dense'],
+      cliArgs,
       { cwd: REPO_ROOT, encoding: 'utf8' }
     );
     return {
@@ -123,7 +139,10 @@ function handleToolCall(name, args = {}) {
     const targetPath = String(args.targetPath || '').trim();
     if (!targetPath) throw new Error('参数 targetPath 不能为空');
     const product = String(args.product || 'moark').trim();
-    const report = verifyTarget(targetPath, { productId: product });
+    const report = verifyTarget(targetPath, {
+      productId: product,
+      ...(args.stack ? { stack: String(args.stack).trim() } : {}),
+    });
     return {
       content: [{ type: 'text', text: JSON.stringify(report, null, 2) }],
     };

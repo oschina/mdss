@@ -16,7 +16,9 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const http = require('http');
 const { pathToFileURL } = require('url');
+const { resolveStack, inferStackFromFile } = require('./lib/adapters');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const WORKBENCH_DIR = path.join(REPO_ROOT, 'workbench');
@@ -28,6 +30,7 @@ function parseArgs(argv) {
   const opts = {
     file: null,
     product: null,
+    stack: null,
     build: false,
     bare: false,
     verifyStates: false,
@@ -47,12 +50,185 @@ function parseArgs(argv) {
     } else if (a === '--qa-out') opts.qaOutDir = argv[++i];
     else if (a === '--export') opts.exportName = argv[++i];
     else if (a === '--product' || a === '-p') opts.product = argv[++i];
+    else if (a === '--stack' || a === '-s') opts.stack = argv[++i];
+    else if (a.startsWith('--stack=')) opts.stack = a.split('=')[1];
     else if (a === '--port') opts.port = parseInt(argv[++i], 10) || 5178;
     else if (a === '--out' || a === '-o') opts.outDir = argv[++i];
     else if (a === '--json') opts.json = true;
     else if (!a.startsWith('-') && !opts.file) opts.file = a;
   }
   return opts;
+}
+
+function resolvePreviewStack(opts) {
+  if (opts.stack) {
+    return resolveStack(opts.stack);
+  }
+  const absPageFile = path.resolve(process.cwd(), opts.file);
+  const content = fs.existsSync(absPageFile) ? fs.readFileSync(absPageFile, 'utf8') : '';
+  return inferStackFromFile(absPageFile, content);
+}
+
+function writeNextJsShims(tmpRoot) {
+  const linkPath = path.join(tmpRoot, '_next_link.tsx');
+  const imagePath = path.join(tmpRoot, '_next_image.tsx');
+  const navPath = path.join(tmpRoot, '_next_navigation.ts');
+
+  fs.writeFileSync(
+    linkPath,
+    `import * as React from "react";
+export default function Link({ href = "#", children, ...rest }: any) {
+  const url = typeof href === "string" ? href : (href && href.pathname) || "#";
+  return <a href={url} {...rest}>{children}</a>;
+}
+`,
+    'utf8'
+  );
+  fs.writeFileSync(
+    imagePath,
+    `import * as React from "react";
+export default function Image({ src, alt = "", fill, priority, unoptimized, ...rest }: any) {
+  const resolvedSrc = typeof src === "string" ? src : (src && src.src) || "";
+  return <img src={resolvedSrc} alt={alt} {...rest} />;
+}
+`,
+    'utf8'
+  );
+  fs.writeFileSync(
+    navPath,
+    `export function usePathname() {
+  return typeof window !== "undefined" ? window.location.pathname : "/";
+}
+export function useSearchParams() {
+  return new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
+}
+export function useParams() {
+  return {};
+}
+export function useRouter() {
+  return {
+    push: (_url: string) => {},
+    replace: (_url: string) => {},
+    back: () => {},
+    forward: () => {},
+    refresh: () => {},
+    prefetch: async () => {},
+  };
+}
+export function redirect(_url: string) {}
+export function notFound() {}
+`,
+    'utf8'
+  );
+  return {
+    'next/link': linkPath,
+    'next/image': imagePath,
+    'next/navigation': navPath,
+  };
+}
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.htm': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+};
+
+function buildStaticHtmlPreview(opts) {
+  const absPageFile = path.resolve(process.cwd(), opts.file);
+  if (!fs.existsSync(absPageFile)) {
+    throw new Error(`找不到目标 HTML 文件: ${absPageFile}`);
+  }
+  const srcDir = path.dirname(absPageFile);
+  const outDir = opts.outDir
+    ? path.resolve(process.cwd(), opts.outDir)
+    : path.join(srcDir, 'preview');
+  fs.mkdirSync(outDir, { recursive: true });
+  const destIndex = path.join(outDir, 'index.html');
+  if (path.resolve(absPageFile) !== path.resolve(destIndex)) {
+    fs.copyFileSync(absPageFile, destIndex);
+  }
+
+  // 复制同目录下的 CSS/JS 静态资源（排除 preview 自身与同路径自覆盖）
+  for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    if (/\.(css|js|mjs|json|svg|png|jpg|jpeg|webp)$/i.test(entry.name)) {
+      const srcAsset = path.join(srcDir, entry.name);
+      const destAsset = path.join(outDir, entry.name);
+      if (path.resolve(srcAsset) !== path.resolve(destAsset)) {
+        fs.copyFileSync(srcAsset, destAsset);
+      }
+    }
+  }
+
+  // 若同目录没有 vanilla-tokens.css，但产品编译目录有，则自动复制一份确保独立预览可用
+  const resolvedProductsDir = opts.productsDir || PRODUCTS_DIR;
+  const fallbackTokens = path.join(resolvedProductsDir, opts.product, 'generated', 'adapters', 'vanilla-tokens.css');
+  const destTokens = path.join(outDir, 'vanilla-tokens.css');
+  if (!fs.existsSync(destTokens) && fs.existsSync(fallbackTokens)) {
+    fs.copyFileSync(fallbackTokens, destTokens);
+  }
+  return { outDir, indexHtml: path.join(outDir, 'index.html') };
+}
+
+async function startStaticHtmlServer(opts) {
+  const absPageFile = path.resolve(process.cwd(), opts.file);
+  if (!fs.existsSync(absPageFile)) {
+    throw new Error(`找不到目标 HTML 文件: ${absPageFile}`);
+  }
+  const srcDir = path.dirname(absPageFile);
+  const entryName = path.basename(absPageFile);
+  const resolvedProductsDir = opts.productsDir || PRODUCTS_DIR;
+  const adapterDir = path.join(resolvedProductsDir, opts.product, 'generated', 'adapters');
+
+  const server = http.createServer((req, res) => {
+    const reqPath = decodeURIComponent((req.url || '/').split('?')[0]);
+    const relPath = reqPath === '/' ? entryName : reqPath.replace(/^\/+/, '');
+    let candidate = path.resolve(srcDir, relPath);
+    if (candidate !== srcDir && !candidate.startsWith(srcDir + path.sep)) {
+      res.writeHead(403);
+      res.end('Forbidden');
+      return;
+    }
+    if (!fs.existsSync(candidate) || !fs.statSync(candidate).isFile()) {
+      const adapterFallback = path.join(adapterDir, path.basename(relPath));
+      if (fs.existsSync(adapterFallback) && fs.statSync(adapterFallback).isFile()) {
+        candidate = adapterFallback;
+      } else if (reqPath === '/favicon.ico') {
+        res.writeHead(204);
+        res.end();
+        return;
+      } else {
+        res.writeHead(404);
+        res.end('Not Found');
+        return;
+      }
+    }
+    const ext = path.extname(candidate).toLowerCase();
+    res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+    fs.createReadStream(candidate).pipe(res);
+  });
+
+  await new Promise((resolve) => server.listen(opts.port || 0, '127.0.0.1', resolve));
+  const addr = server.address();
+  const port = typeof addr === 'object' && addr ? addr.port : opts.port || 5178;
+  return {
+    url: `http://127.0.0.1:${port}`,
+    port,
+    close: async () =>
+      new Promise((resolve) => {
+        server.close(() => resolve());
+      }),
+  };
 }
 
 function toPosix(p) {
@@ -228,8 +404,10 @@ createRoot(document.getElementById("root")!).render(<PreviewHost />);
     ])
   );
 
+  const stackMeta = resolvePreviewStack(opts);
   const workbenchAliases = {
     '@': path.join(WORKBENCH_DIR, 'src'),
+    ...(stackMeta.id === 'nextjs' ? writeNextJsShims(tmpRoot) : {}),
   };
   try {
     const wbPkg = JSON.parse(fs.readFileSync(path.join(WORKBENCH_DIR, 'package.json'), 'utf8'));
@@ -284,6 +462,10 @@ createRoot(document.getElementById("root")!).render(<PreviewHost />);
 }
 
 async function startBarePreviewServer(opts) {
+  const stackMeta = resolvePreviewStack(opts);
+  if (stackMeta.id === 'html') {
+    return startStaticHtmlServer({ ...opts, port: opts.port || 0 });
+  }
   const { viteMod, inlineConfig, tmpRoot } = await createPreviewContext({
     ...opts,
     bare: true,
@@ -481,16 +663,18 @@ async function verifyPageStates(opts) {
     await mobilePage.screenshot({ path: mobilePngPath, fullPage: true });
     await mobileCtx.close();
 
+    const stackMeta = resolvePreviewStack(opts);
     const zeroErrorsPassed = consoleErrors.length === 0 && pageErrors.length === 0;
     const desktopNoOverflow = desktopMetrics.scrollWidth <= desktopMetrics.innerWidth + 2;
     const mobileNoOverflow = mobileMetrics.scrollWidth <= mobileMetrics.innerWidth + 2;
     const interactionPassed = probeTriggeredErrors === 0;
     const nativeSelectCount = desktopMetrics.nativeSelectCount || 0;
-    const noNativeSelectPassed = nativeSelectCount === 0;
+    const noNativeSelectPassed = stackMeta.id === 'html' ? true : nativeSelectCount === 0;
     const passed = zeroErrorsPassed && desktopNoOverflow && mobileNoOverflow && interactionPassed && noNativeSelectPassed;
 
     const report = {
       product: opts.product,
+      stack: stackMeta.id,
       file: path.relative(process.cwd(), absPageFile),
       bare: true,
       verdict: passed ? 'PASS' : 'FAIL',
@@ -542,24 +726,63 @@ async function main() {
   const opts = parseArgs(process.argv);
   if (!opts.file || !opts.product) {
     console.error(
-      '用法: node MDSS/scripts/preview-page.js <tsx文件路径> --product <产品ID> [--build] [--bare] [--verify-states] [--qa-out <目录>] [--export <名称>] [--port 5178] [--out <输出目录>] [--json]'
+      '用法: node MDSS/scripts/preview-page.js <页面文件路径> --product <产品ID> [--stack <栈ID>] [--build] [--bare] [--verify-states] [--qa-out <目录>] [--export <名称>] [--port 5178] [--out <输出目录>] [--json]'
     );
     process.exit(1);
   }
 
-  if (opts.build) {
-    const { viteMod, inlineConfig, tmpRoot, outDir } = await createPreviewContext(opts);
-    if (!opts.json) {
-      console.log(`\n🚀 [${opts.product}] 正在编译独立静态预览网页...\n`);
+  const stackMeta = resolvePreviewStack(opts);
+
+  // Vue / Ant Design 栈走轻量源码交付 + 静态质检策略（保持 workbench 零重型依赖膨胀）
+  if (stackMeta.previewSupport === 'source-only') {
+    const bridgeHint = (stackMeta.bridgeFiles || [])
+      .filter((f) => f !== 'shell-config.json')
+      .map((f) => `products/${opts.product}/generated/adapters/${f}`)
+      .join(', ');
+    const payload = {
+      supported: false,
+      stack: stackMeta.id,
+      displayName: stackMeta.displayName,
+      product: opts.product,
+      file: opts.file,
+      reason: `${stackMeta.displayName} 采用轻量源码交付模式（workbench 不安装重型 Vue/AntD 依赖），请直接拷贝源码与主题桥接文件至宿主工程。`,
+      nextSteps: [
+        `执行静态质检: node scripts/verify-page.js ${opts.file} --product ${opts.product} --stack ${stackMeta.id} --strict`,
+        bridgeHint ? `配套主题桥接: ${bridgeHint}` : `配套壳层配置: products/${opts.product}/generated/adapters/shell-config.json`,
+        '如需先在浏览器中点击验收效果，可先生成 react-tailwind 参考栈预览版验收后再一键转译。',
+      ],
+    };
+    if (opts.json) {
+      console.log(JSON.stringify(payload, null, 2));
+    } else {
+      console.log(`\nℹ️  [${stackMeta.id}] ${payload.reason}`);
+      console.log('   建议后续操作:');
+      payload.nextSteps.forEach((step, idx) => console.log(`   ${idx + 1}. ${step}`));
+      console.log('');
     }
-    try {
-      await viteMod.build(inlineConfig);
+    process.exit(0);
+  }
+
+  if (opts.build) {
+    if (stackMeta.id === 'html') {
+      const { indexHtml } = buildStaticHtmlPreview(opts);
       if (!opts.json) {
-        console.log(`\n✅ 独立静态预览网页已生成: ${path.relative(process.cwd(), path.join(outDir, 'index.html'))}`);
-        console.log(`💡 非程序员可直接用浏览器打开该文件或运行静态服务查看完整交互效果。\n`);
+        console.log(`\n✅ [html] 原生静态预览已就绪: ${path.relative(process.cwd(), indexHtml)}\n`);
       }
-    } finally {
-      fs.rmSync(tmpRoot, { recursive: true, force: true });
+    } else {
+      const { viteMod, inlineConfig, tmpRoot, outDir } = await createPreviewContext(opts);
+      if (!opts.json) {
+        console.log(`\n🚀 [${opts.product} · ${stackMeta.id}] 正在编译独立静态预览网页...\n`);
+      }
+      try {
+        await viteMod.build(inlineConfig);
+        if (!opts.json) {
+          console.log(`\n✅ 独立静态预览网页已生成: ${path.relative(process.cwd(), path.join(outDir, 'index.html'))}`);
+          console.log(`💡 非程序员可直接用浏览器打开该文件或运行静态服务查看完整交互效果。\n`);
+        }
+      } finally {
+        fs.rmSync(tmpRoot, { recursive: true, force: true });
+      }
     }
   }
 
@@ -596,8 +819,17 @@ async function main() {
   }
 
   if (!opts.build) {
+    if (stackMeta.id === 'html') {
+      const server = await startStaticHtmlServer(opts);
+      console.log(`\n🚀 [${opts.product} · html] 正在启动原生静态预览 (${server.url})...\n`);
+      process.on('SIGINT', async () => {
+        await server.close();
+        process.exit(0);
+      });
+      return;
+    }
     const { viteMod, inlineConfig, tmpRoot } = await createPreviewContext(opts);
-    console.log(`\n🚀 [${opts.product}] 正在启动单页预览 (http://localhost:${opts.port})...\n`);
+    console.log(`\n🚀 [${opts.product} · ${stackMeta.id}] 正在启动单页预览 (http://localhost:${opts.port})...\n`);
     const server = await viteMod.createServer(inlineConfig);
     await server.listen();
     server.printUrls();

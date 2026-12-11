@@ -12,6 +12,8 @@
 
 const fs = require('fs');
 const path = require('path');
+const { resolveStack, getDefaultStack } = require('./lib/adapters');
+const { scanRepository } = require('./scan-repo');
 
 // 1. 加载 catalog.json 元数据与产品档案工具
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -66,6 +68,7 @@ function loadProductPack(productId) {
     status: manifest.status,
     defaultTheme: manifest.defaultTheme || 'light',
     defaultLocale: manifest.defaultLocale || 'zh-CN',
+    defaultStack: manifest.defaultStack || null,
     layout: manifest.layout || null,
     packDir: `products/${manifest.id}`,
     manifestPath: `products/${manifest.id}/manifest.json`,
@@ -346,7 +349,9 @@ function parseArgs(argv) {
     json: false,
     help: false,
     listProducts: false,
-    product: 'moark'
+    product: 'moark',
+    stack: null,
+    repo: null
   };
   const words = [];
 
@@ -360,6 +365,34 @@ function parseArgs(argv) {
       flags.help = true;
     } else if (arg === '--list-products') {
       flags.listProducts = true;
+    } else if (arg === '--stack' || arg === '-s') {
+      const next = argv[i + 1];
+      if (!next || next.startsWith('-')) {
+        console.error('❌ 参数 --stack 缺少技术栈 ID（例如: --stack vue-element-plus）');
+        process.exit(1);
+      }
+      flags.stack = argv[++i];
+    } else if (arg.startsWith('--stack=')) {
+      const val = arg.split('=')[1];
+      if (!val) {
+        console.error('❌ 参数 --stack 缺少技术栈 ID（例如: --stack vue-element-plus）');
+        process.exit(1);
+      }
+      flags.stack = val;
+    } else if (arg === '--repo' || arg === '-r') {
+      const next = argv[i + 1];
+      if (!next || next.startsWith('-')) {
+        console.error('❌ 参数 --repo 缺少宿主工程目录路径');
+        process.exit(1);
+      }
+      flags.repo = argv[++i];
+    } else if (arg.startsWith('--repo=')) {
+      const val = arg.split('=')[1];
+      if (!val) {
+        console.error('❌ 参数 --repo 缺少宿主工程目录路径');
+        process.exit(1);
+      }
+      flags.repo = val;
     } else if (arg === '--product' || arg === '-p') {
       const next = argv[i + 1];
       if (!next || next.startsWith('-')) {
@@ -396,6 +429,8 @@ function printHelp() {
 
 选项:
   -p, --product <id>  指定目标产品档案包（默认: moark）
+  -s, --stack <id>    指定目标输出技术栈（react-tailwind / nextjs / html / vue-tailwind / vue-element-plus / vue-antd / react-antd）
+  -r, --repo <dir>    指定宿主业务仓库目录，自动扫描并推断目标技术栈
   --list-products     列出 products/ 下所有可用的产品档案包
   -d, --dense         输出极致紧凑文本 (严格控制在 35 行以内，专为 Agent Prompt 节省 Token)
   --json              以纯 JSON 格式输出匹配与推荐结果
@@ -606,6 +641,19 @@ function bundleTemplateScaffold({ template, srcFile, absTargetDir, productId = '
     const isBundle = args.includes('--bundle');
     const productIdx = args.indexOf('--product');
     const productId = productIdx !== -1 && args[productIdx + 1] ? args[productIdx + 1] : 'moark';
+    const stackIdx = args.indexOf('--stack');
+    const rawStack = stackIdx !== -1 && args[stackIdx + 1] ? args[stackIdx + 1] : null;
+    if (isBundle && rawStack) {
+      const stackMeta = resolveStack(rawStack);
+      if (!stackMeta.requiresReactShellImport) {
+        console.error(
+          `❌ template --scaffold --bundle 仅支持 React + Tailwind 参考栈（react-tailwind / nextjs），不支持直接打包 "${stackMeta.id}"。\n` +
+          `   请先运行: node scripts/compile-pack.js --product ${productId} --stack ${stackMeta.id}\n` +
+          `   再通过:   node scripts/mdss-build.js "<需求>" --product ${productId} --stack ${stackMeta.id} --dense 按目标栈生成源码。`
+        );
+        process.exit(1);
+      }
+    }
 
     if (isBundle) {
       const bundle = bundleTemplateScaffold({ template, srcFile, absTargetDir, productId });
@@ -919,6 +967,7 @@ function analyzeQuery(query, productPack) {
 
   return {
     query: cleanQuery,
+    stack: null,
     product: {
       id: product.id,
       name: product.name,
@@ -1002,11 +1051,19 @@ ${subDivider}
 ${subDivider}
 ${(res.product.sources || []).map(s => `- [${s.trustLevel}] ${s.label}${s.url ? ` (${s.url})` : ''}`).join('\n') || '- 详见 ' + res.product.packDir + '/manifest.json'}`;
 
+  const stackMeta = res.stack || getDefaultStack();
+  const bridgePaths = (stackMeta.bridgeFiles || []).map(
+    (f) => `${res.product.packDir}/generated/adapters/${f}`
+  );
+  const stackLine = `🛠️ 输出技术栈: ${stackMeta.displayName} (\`${stackMeta.id}\`) | 规范卡: \`${stackMeta.guidePath}\` | 入口: \`${stackMeta.entryFile}\`` +
+    (bridgePaths.length > 0 ? `\n🌉 主题桥接: ${bridgePaths.map((p) => `\`${p}\``).join(', ')}（先执行 \`node scripts/compile-pack.js --product ${res.product.id} --stack ${stackMeta.id}\`）` : '');
+
   return `
 ${divider}
 💎 MDSS 架构推荐构建建议书 (Meta Astryx Protocol)
 ${divider}
 🏷️ 产品档案: ${res.product.name} (\`${res.product.id}\`) | 规则: \`${res.product.rulesPath}\`
+${stackLine}
 🔍 需求输入: "${res.query}"
 ${matchHeader}
 
@@ -1045,6 +1102,12 @@ ${divider}
 // Dense 极致紧凑模式输出 (严格 <= 35 行，专为 Agent Context Token 节省设计)
 function formatDense(res) {
   const lines = [];
+  const stackMeta = res.stack || getDefaultStack();
+  const bridgeFiles = stackMeta.bridgeFiles || [];
+  const primaryBridge = bridgeFiles.find((f) => f !== 'shell-config.json');
+  const bridgeNote = primaryBridge
+    ? ` | Bridge: ${res.product.packDir}/generated/adapters/${primaryBridge}`
+    : '';
 
   if (res.page) {
     lines.push(`[MDSS Build] Product: ${res.product.id} | Query: "${res.query}" | Match: ${res.page.id} (${res.page.name}) ${res.confidence}`);
@@ -1053,23 +1116,32 @@ function formatDense(res) {
     lines.push(`[MDSS Build] Product: ${res.product.id} | Query: "${res.query}" | Mode: dynamic-skeleton (${res.dynamicSkeleton.id}) ${res.confidence}`);
     lines.push(`Blueprint: core/schemas/blueprint.schema.json | Regions: ${adaptRegionsForLayout(res.dynamicSkeleton.regions, res.product.layout).join(' / ')}`);
   }
+  lines.push(`Stack: ${stackMeta.id} | Adapter: ${stackMeta.guidePath} | Output: output/${res.product.id}/<page-slug>/${stackMeta.entryFile}${bridgeNote}`);
   const layoutMeta = res.product.layout
     ? `${res.product.layout.archetype} | navAlignment: ${res.product.layout.navAlignment || 'left'} | headerHeight: ${res.product.layout.headerHeight || '56px'}`
     : 'standard';
   lines.push(`Pack: ${res.product.packDir}/ (Theme: ${res.product.defaultTheme || 'light'} | Locale: ${res.product.defaultLocale || 'zh-CN'} [默认界面语言,除非用户指定] | Layout: ${layoutMeta})`);
-  if (res.product.appShellPath || res.product.brandLogoPath) {
-    const archetype = res.product.layout && res.product.layout.archetype;
-    const shellHint = archetype === 'top-only'
-      ? ' [零覆写沿用源站顶栏与内置Footer，禁传navGroups/headerActions/showFooter={false}]'
-      : archetype
-        ? ' [保留源站侧栏，新增入口用extraNavGroups/extraNavItems增量挂载，禁传navGroups/navItems全量覆写或手写侧栏]'
-        : '';
-    lines.push(`Must Reuse: ${[res.product.appShellPath && `ProductAppShell (${res.product.appShellPath})${shellHint}`, res.product.brandLogoPath && `ProductBrandLogo (${res.product.brandLogoPath})`].filter(Boolean).join(' + ')}`);
+  if (stackMeta.requiresReactShellImport) {
+    if (res.product.appShellPath || res.product.brandLogoPath) {
+      const archetype = res.product.layout && res.product.layout.archetype;
+      const shellHint = archetype === 'top-only'
+        ? ' [零覆写沿用源站顶栏与内置Footer，禁传navGroups/headerActions/showFooter={false}]'
+        : archetype
+          ? ' [保留源站侧栏，新增入口用extraNavGroups/extraNavItems增量挂载，禁传navGroups/navItems全量覆写或手写侧栏]'
+          : '';
+      lines.push(`Must Reuse: ${[res.product.appShellPath && `ProductAppShell (${res.product.appShellPath})${shellHint}`, res.product.brandLogoPath && `ProductBrandLogo (${res.product.brandLogoPath})`].filter(Boolean).join(' + ')}`);
+    }
+  } else {
+    const shellRef = res.product.appShellPath ? ` (Ref: ${res.product.appShellPath})` : '';
+    lines.push(`Shell Config: ${res.product.packDir}/generated/adapters/shell-config.json${shellRef}`);
   }
   if (res.product.domSkeletons && res.product.domSkeletons.length > 0) {
     lines.push(`Source DOM Reference: ${res.product.domSkeletons.join(', ')}`);
   }
-  lines.push(`CSS: ${res.product.compiledCssPath} | Rules: ${res.product.rulesPath}`);
+  const stylePath = primaryBridge
+    ? `${res.product.packDir}/generated/adapters/${primaryBridge}`
+    : res.product.compiledCssPath;
+  lines.push(`CSS: ${stylePath} | Rules: ${res.product.rulesPath}`);
   lines.push(`Craft Cards: ${res.craftCards.join(', ')}`);
   lines.push(`First Action: ${res.firstAction}`);
   lines.push(`Recommended Blocks (${res.blocks.length}):`);
@@ -1123,15 +1195,33 @@ function main() {
 
   const productPack = loadProductPack(flags.product);
 
+  let resolvedStack = null;
+  try {
+    if (flags.stack) {
+      resolvedStack = resolveStack(flags.stack);
+    } else if (flags.repo) {
+      const { profile } = scanRepository(flags.repo, { emitPack: false });
+      resolvedStack = resolveStack(profile.mdssStack || 'react-tailwind');
+    } else if (productPack.defaultStack) {
+      resolvedStack = resolveStack(productPack.defaultStack);
+    } else {
+      resolvedStack = getDefaultStack();
+    }
+  } catch (err) {
+    console.error(`❌ 技术栈解析失败: ${err.message}`);
+    process.exit(1);
+  }
+
   if (!query) {
     console.log(`⚠️  请提供自然语言需求描述。例如:`);
     console.log(`   node scripts/mdss-build.js "模型广场" --product ${productPack.id}`);
-    console.log(`   node scripts/mdss-build.js "访问凭证与安全弹窗" --dense\n`);
+    console.log(`   node scripts/mdss-build.js "访问凭证与安全弹窗" --stack vue-element-plus --dense\n`);
     printHelp();
     process.exit(0);
   }
 
   const result = analyzeQuery(query, productPack);
+  result.stack = resolvedStack;
 
   if (flags.json) {
     console.log(JSON.stringify(result, null, 2));

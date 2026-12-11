@@ -40,6 +40,7 @@ function detectStackFromPackageJson(pkg) {
 
   const uiLibraries = [];
   if (has('antd') || has('@ant-design/icons')) uiLibraries.push('Ant Design');
+  if (has('ant-design-vue') || has('@ant-design/icons-vue')) uiLibraries.push('Ant Design Vue');
   if (has('element-plus') || has('element-ui')) uiLibraries.push('Element Plus / UI');
   if (has('@mui/material')) uiLibraries.push('Material UI (MUI)');
   if (has('@chakra-ui/react')) uiLibraries.push('Chakra UI');
@@ -58,6 +59,7 @@ function detectStackFromPackageJson(pkg) {
   const icons = [];
   if (has('lucide-react') || has('lucide-vue-next')) icons.push('Lucide');
   if (has('@ant-design/icons')) icons.push('Ant Design Icons');
+  if (has('@ant-design/icons-vue')) icons.push('Ant Design Icons Vue');
   if (has('@element-plus/icons-vue')) icons.push('Element Plus Icons');
   if (has('@heroicons/react')) icons.push('Heroicons');
 
@@ -68,6 +70,26 @@ function detectStackFromPackageJson(pkg) {
     styling,
     icons,
   };
+}
+
+/**
+ * 将扫描出的框架/UI 库/样式信息确定性映射为 MDSS 标准技术栈 ID。
+ * 优先级：Next.js -> React+AntD -> Vue+Element Plus -> Vue+Ant Design Vue -> Vue+Tailwind -> React+Tailwind -> html
+ */
+function inferMdssStack(detectedStack) {
+  const frameworks = detectedStack?.frameworks || [];
+  const uiLibraries = detectedStack?.uiLibraries || [];
+  const hasFw = (name) => frameworks.includes(name);
+  const hasUi = (keyword) => uiLibraries.some((u) => u.toLowerCase().includes(keyword));
+
+  if (hasFw('Next.js')) return 'nextjs';
+  if (hasFw('React') && hasUi('ant design')) return 'react-antd';
+  if ((hasFw('Vue') || hasFw('Nuxt')) && hasUi('element')) return 'vue-element-plus';
+  if ((hasFw('Vue') || hasFw('Nuxt')) && hasUi('ant design')) return 'vue-antd';
+  if (hasFw('Vue') || hasFw('Nuxt')) return 'vue-tailwind';
+  if (hasFw('React')) return 'react-tailwind';
+  if (frameworks.length === 1 && frameworks[0] === 'Unknown') return 'html';
+  return 'react-tailwind';
 }
 
 function scanCssVariables(repoDir, maxFiles = 40) {
@@ -144,6 +166,7 @@ function scanRepository(repoDir, { emitPack = false } = {}) {
   const pkgPath = path.join(absRepo, 'package.json');
   const pkg = fs.existsSync(pkgPath) ? JSON.parse(fs.readFileSync(pkgPath, 'utf8')) : {};
   const stack = detectStackFromPackageJson(pkg);
+  const mdssStack = inferMdssStack(stack);
   const cssInfo = scanCssVariables(absRepo);
   const components = scanExistingComponents(absRepo);
 
@@ -151,6 +174,7 @@ function scanRepository(repoDir, { emitPack = false } = {}) {
     scannedAt: todayStr(),
     repoName: stack.projectName || path.basename(absRepo),
     mode: 'brownfield',
+    mdssStack,
     stack,
     css: cssInfo,
     existingComponentsCount: components.length,
@@ -176,7 +200,7 @@ function scanRepository(repoDir, { emitPack = false } = {}) {
       `# ${profile.repoName} — 宿主仓库已有组件与样式清单`,
       '',
       `> 扫描日期：${todayStr()} | 接入模式：存量老项目复用（Brownfield）`,
-      `> 技术栈：${stack.frameworks.join(' + ')} | UI 库：${stack.uiLibraries.join(', ')} | 样式：${stack.styling.join(', ')}`,
+      `> 技术栈：${stack.frameworks.join(' + ')} | UI 库：${stack.uiLibraries.join(', ')} | 样式：${stack.styling.join(', ')} | MDSS 推荐栈：\`--stack ${mdssStack}\``,
       '',
       '## 铁律：优先复用宿主，严禁强塞陌生组件库',
       `- 本仓库已采用 **${stack.uiLibraries.join(' / ')}** 与 **${stack.styling.join(' / ')}**，新增业务页面必须优先调用下表既有组件与宿主 UI 库，严禁引入冲突的第二套组件体系。`,
@@ -247,6 +271,7 @@ if (require.main === module) {
     console.log(`- 框架栈: ${profile.stack.frameworks.join(' + ')}`);
     console.log(`- 已有 UI 库: ${profile.stack.uiLibraries.join(', ')}`);
     console.log(`- 样式方案: ${profile.stack.styling.join(', ')}`);
+    console.log(`- MDSS 推荐输出栈: --stack ${profile.mdssStack}`);
     console.log(`- 扫描到 CSS 变量: ${profile.css.cssVariablesCount} 个（来自 ${profile.css.scannedCssFiles} 个样式文件）`);
     console.log(`- 扫描到已有组件: ${profile.existingComponentsCount} 个`);
     if (emittedDir) {
@@ -263,5 +288,6 @@ if (require.main === module) {
 
 module.exports = {
   detectStackFromPackageJson,
+  inferMdssStack,
   scanRepository,
 };

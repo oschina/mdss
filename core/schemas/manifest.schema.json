@@ -53,6 +53,20 @@
       "default": "zh-CN",
       "description": "默认界面语言"
     },
+    "defaultStack": {
+      "type": "string",
+      "enum": [
+        "react-tailwind",
+        "nextjs",
+        "html",
+        "vue-tailwind",
+        "vue-element-plus",
+        "vue-antd",
+        "react-antd"
+      ],
+      "default": "react-tailwind",
+      "description": "该产品默认的输出技术栈（未在对话或仓库中显式指定时生效）"
+    },
     "themes": {
       "type": "array",
       "items": {

@@ -11,12 +11,11 @@
 ### 1. 零门槛体验与 4 层资产体系
 - **零命令行自动初始化**：新增 `scripts/doctor.js --fix`，Agent 自动体检 Node / Chrome / 依赖并静默补齐，非程序员全程只需发自然语言。
 - **4 层资产架构**：`Tokens → Components → Blocks → Pages`，一次建档后按需检索（435KB 全库规范压缩至 ~1.6KB / 20 行上下文），新页面直接 `import` 复用壳层与业务积木。
-- **Agent 主动引导**：模糊需求自动触发 3 步交互向导，交付后主动给出下一步快捷修改选项。
+- **Agent 主动引导**：模糊需求自动触发 3 步交互向导，交付后主动给出 5 项快捷下一步选项（含一键转译导出其他技术栈）；严禁向非程序员反问技术栈。
 - **默认语言跟随源站**：自动读取 `manifest.defaultLocale`，英文源站默认生成英文新页，彻底消除中英割裂。
 
 ### 2. 高保真无损采集与还原
 - **URL 浏览器实测建档**：自动采集 7 维 Tokens、SVG Sprite 内联去重图标、策略 A 字体回退、多层嵌套 Surface 壳层、真实指针 Hover 色差（`--surface-hover`）与底栏二维区域切分（`panelFooter`）。
-- **登录态与鉴权后台抓取**：支持 `--cdp-url`（复用已登录浏览器会话）、`--storage-state`（导入 Cookie / Storage State 快照）与 `--interactive-login`（人工登录后自动接管），打通需登录后台的确定性采集，并内置落盘前敏感凭据与隐私数据自动脱敏守卫。
 - **侧栏壳层增量挂载与严格质检门禁**：侧边栏 `ProductAppShell` 原生支持 `extraNavItems` / `extraNavGroups` 增量挂载；`verify-page.js` 内置侧栏复用、`output/` 目录洁净度与旁路 CSS 门禁。
 - **零依赖通用动效原语**：内置 `AnimatedPresenceSurface`（入退场）与 `SharedViewportMorph`（共享视口平滑尺寸过渡 + 横向方向性切换）。
 - **可控自绘组件底座**：`ProductSelect` 升级为 `@radix-ui/react-select` 自绘浮层，沉淀“表单 0 间距融合 vs 按钮 2px 键盘外扩”分层 Focus 契约，Storybook 补齐 `Default / Focus / OpenMenu / Error / Disabled` 全状态矩阵。
@@ -30,7 +29,8 @@
 
 ## 🚧 近期规划 · 下一阶段重点 (Next)
 
-- [ ] **多技术栈输出适配器（`--stack`）**：在保持单一参考栈真源的前提下，支持按需输出 **Vue 3 + Tailwind / Element Plus**、**React + Ant Design**、**Next.js** 与 **原生 HTML/CSS** 页面。
+- [x] **登录态与鉴权后台抓取**：支持 `--cdp-url`（复用已登录浏览器会话）、`--storage-state`（导入 Cookie / Storage State 快照）与 `--interactive-login`（人工登录后自动接管），打通需登录后台的确定性采集，并内置落盘前敏感凭据与隐私数据自动脱敏守卫。
+- [x] **多技术栈输出适配器（`--stack`）**：在保持单一参考栈真源的前提下，支持按需输出 `react-tailwind`（默认）、`nextjs`、`html`、`vue-tailwind`、`vue-element-plus`、`vue-antd`、`react-antd` 七大技术栈，自动递归编译 `element-plus.css` / `antd-theme.json` / `vanilla-tokens.css` 与 `shell-config.json` 桥接产物，并贯通 `scan-repo`、`mdss-build`、`verify-page`、`preview-page`、`evolve-pack` 与 MCP 全链路。
 - [ ] **Figma 设计稿直连补料增强**：更顺滑地将 Figma Variables / 组件规范与线上 URL 实测融合（按 4 级可信度自动合并，绝不覆盖人工锁定项）。
 - [ ] **前端仓库直连补料增强**：直连存量业务前端仓库，自动提取真实组件接口、样式 Token 与路由结构并反向同步至产品档案。
 - [ ] **暗色主题全自动视觉回归**：将 6+1 全量节点审计与三联对比图原生扩展到 `dark` 主题双态校验。

@@ -45,6 +45,7 @@ No terminal commands, no product IDs, no wall-of-text prompts. Open **Codex / Cl
 | **0 to 1 (Repo Already Cloned)** | `Reference https://example.com, onboard the product pack and generate a "Service Status Monitor" page.` |
 | **URL Onboarding Only** | `Create a product design pack from https://example.com.` |
 | **Generate New Page from Pack** | `Using the <product-id> pack, generate a "Billing & Invoices" page.` |
+| **Target Stack / One-Click Transpile** | `Using the moark pack, generate a "Billing Details" page in Vue 3 + Element Plus (or React + Ant Design / Next.js / Vanilla HTML)` — or after previewing, say: `Transpile this page to React + Ant Design with theme config.` |
 | **Not Sure Where to Start?** | Simply say: `I want to try MDSS`, and the Agent will launch a 3-step interactive guide. |
 
 > **Mirror Tip**: Users in China mainland can replace the clone URL with the high-speed Gitee mirror `https://gitee.com/oschina/mdss.git`.  
@@ -81,10 +82,37 @@ No terminal commands, no product IDs, no wall-of-text prompts. Open **Codex / Cl
 
 ---
 
+## Multi-Stack Output Adapters (`--stack`) Quick Reference
+
+MDSS keeps **`react-tailwind` as the single canonical source of truth** while outputting 7 mainstream frontend stacks on demand (registered in `core/adapters/registry.json`):
+
+| Stack ID | Target Stack | Compiled Theme Bridge Artifacts | Preview & QA Support |
+| :--- | :--- | :--- | :--- |
+| `react-tailwind` | React 18 + Tailwind (default) | `generated/semantic.css` | Full Vite preview + Playwright `--verify-states` |
+| `nextjs` | Next.js App Router + Tailwind | `generated/semantic.css` | Full preview (virtual `next/link`, `next/image`, `next/navigation` aliases) + `--verify-states` |
+| `html` | Vanilla HTML5 + Semantic CSS + ES6 | `adapters/vanilla-tokens.css` + `shell-config.json` | Built-in static HTTP preview + `--verify-states` |
+| `vue-tailwind` | Vue 3 (`<script setup>`) + Tailwind | `semantic.css` + `adapters/shell-config.json` | Source delivery + `verify-page.js --stack vue-tailwind --strict` |
+| `vue-element-plus` | Vue 3 (`<script setup>`) + Element Plus | `adapters/element-plus.css` (full tint/shade scales) + `shell-config.json` | Source delivery + `verify-page.js --stack vue-element-plus --strict` |
+| `vue-antd` | Vue 3 (`<script setup>`) + Ant Design Vue v4 | `adapters/antd-theme.json` (static Hex + `a-config-provider` tokens) + `shell-config.json` | Source delivery + `verify-page.js --stack vue-antd --strict` |
+| `react-antd` | React 18 + Ant Design v5 | `adapters/antd-theme.json` (static Hex + `ConfigProvider` tokens) + `shell-config.json` | Source delivery + `verify-page.js --stack react-antd --strict` |
+
+```bash
+# 1. Compile target-stack theme bridges on demand
+node scripts/compile-pack.js --product moark --stack vue-element-plus
+# 2. Retrieve stack-aware context & adapter card (or pass --repo ../your-web to auto-detect)
+node scripts/mdss-build.js "Billing Details" --product moark --stack react-antd --dense
+# 3. Run strict multi-stack static QA
+node scripts/verify-page.js output/moark/billing/Page.vue --product moark --stack vue-element-plus --strict
+```
+
+> **UX Principle**: Non-engineers default silently to `react-tailwind` for instant clickable previews and can transpile to any stack in one sentence after approval (`output/<product>/<slug>/<stack>/`). Developers pointing to a repo get automatic stack inference with zero extra prompts. See [docs/en/03-build-and-integrate.md](./docs/en/03-build-and-integrate.md) for full details.
+
+---
+
 ## Roadmap Overview
 
-- **✅ Available Now (Beta)**: One-URL onboarding, authenticated console capture (`--cdp-url` / `--storage-state` / `--interactive-login` + automatic PII/secret redaction), 4-layer asset system (`Tokens → Components → Blocks → Pages`), incremental sidebar shell mounting (`extraNavItems` / `extraNavGroups`), 6D node audit + side-by-side auto-repair, double-frame / real Hover & Click interactions / zero-dep motion primitives, custom `@radix-ui/react-select` & layered focus contract, automatic source-locale matching, `--all-states` batch acceleration, `--verify-states` preview self-check, zero-CLI environment self-healing (`doctor.js --fix`).
-- **🚧 Next**: Multi-stack output adapters (Vue 3 / Ant Design / Vanilla HTML), direct Figma sync enhancement, direct frontend repo sync enhancement, automated dark-mode visual regression, one-click beta feedback bundling.
+- **✅ Available Now (Beta)**: One-URL onboarding, multi-stack output adapters (`--stack` for React+Tailwind / Next.js / Vanilla HTML / Vue 3+Tailwind / Vue 3+Element Plus / Vue 3+Ant Design Vue / React+Ant Design with theme bridge compilation & guided UX), authenticated console capture (`--cdp-url` / `--storage-state` / `--interactive-login` + automatic PII/secret redaction), 4-layer asset system (`Tokens → Components → Blocks → Pages`), incremental sidebar shell mounting (`extraNavItems` / `extraNavGroups`), 6D node audit + side-by-side auto-repair, double-frame / real Hover & Click interactions / zero-dep motion primitives, custom `@radix-ui/react-select` & layered focus contract, automatic source-locale matching, `--all-states` batch acceleration, `--verify-states` preview self-check, zero-CLI environment self-healing (`doctor.js --fix`).
+- **🚧 Next**: Direct Figma sync enhancement, direct frontend repo sync enhancement, automated dark-mode visual regression, one-click beta feedback bundling.
 - **🔭 Later**: Cross-team design asset marketplace, visual point-and-tweak browser workbench, CI/CD visual regression gates.
 
 See the full roadmap in [ROADMAP.en.md](./ROADMAP.en.md), explore the interactive docs at [https://oschina.github.io/mdss/?lang=en](https://oschina.github.io/mdss/?lang=en), and view the [MIT License](./LICENSE).

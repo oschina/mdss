@@ -11,6 +11,8 @@
 
 const fs = require('fs');
 const path = require('path');
+const { resolveStack } = require('./lib/adapters');
+const { scanRepository } = require('./scan-repo');
 
 // 标记常量
 const START_MARKER = '<!-- MDSS-RULES-START -->';
@@ -41,20 +43,44 @@ function normalizeLineEndings(text, le) {
   return text.replace(/\r\n/g, '\n').replace(/\n/g, le);
 }
 
+function resolveInitStack(targetDir, explicitStack) {
+  if (explicitStack) {
+    return resolveStack(explicitStack);
+  }
+  const isSelf = !targetDir || path.resolve(targetDir) === MDSS_ROOT_DIR;
+  if (!isSelf && targetDir) {
+    const pkgPath = path.join(path.resolve(targetDir), 'package.json');
+    if (fs.existsSync(pkgPath)) {
+      try {
+        const { profile } = scanRepository(targetDir, { emitPack: false });
+        if (profile && profile.mdssStack) {
+          return resolveStack(profile.mdssStack);
+        }
+      } catch (_) {
+        // ignore scan failure
+      }
+    }
+  }
+  return null;
+}
+
 /**
  * 生成通用的 MDSS 核心规则 Markdown 文本（不含任何本机绝对路径）
  * @param {string} targetDir - 目标工程物理路径
  * @param {string} productId - 目标产品档案 ID（默认 moark）
+ * @param {string|null} stackId - 可选目标技术栈 ID
  * @returns {string} 格式化后的规范规则正文
  */
-function generateRulesContent(targetDir, productId = 'moark') {
+function generateRulesContent(targetDir, productId = 'moark', stackId = null) {
   const product = (productId || 'moark').trim().toLowerCase();
+  const stackMeta = resolveInitStack(targetDir, stackId);
+  const stackFlag = stackMeta ? ` --stack ${stackMeta.id}` : '';
   const isSelf = !targetDir || path.resolve(targetDir) === MDSS_ROOT_DIR;
   let buildCommand;
   let assetRootNote = '';
 
   if (isSelf) {
-    buildCommand = `node scripts/mdss-build.js "<需求描述>" --product ${product}`;
+    buildCommand = `node scripts/mdss-build.js "<需求描述>" --product ${product}${stackFlag}`;
   } else {
     const absTarget = path.resolve(targetDir);
     const relToRootRaw = path.relative(absTarget, MDSS_ROOT_DIR).replace(/\\/g, '/');
@@ -63,12 +89,12 @@ function generateRulesContent(targetDir, productId = 'moark') {
 
     if (upDepth > 3 || leaksUserPath) {
       // 跨超深目录或逃逸至系统/用户目录时，使用可移植环境变量占位，绝不泄露本机绝对路径
-      buildCommand = `node $MDSS_ROOT/scripts/mdss-build.js "<需求描述>" --product ${product}`;
+      buildCommand = `node $MDSS_ROOT/scripts/mdss-build.js "<需求描述>" --product ${product}${stackFlag}`;
       assetRootNote = `\n> **MDSS 规范资产库路径**: \`$MDSS_ROOT\`（请在本地环境变量中指向 MDSS 仓库目录，绝不硬编码个人本机路径）\n> 在外部工程中构建时，通用做页诀窍（\`core/craft/\`）、产品档案包（\`products/${product}/\`）与样式 Token 均自该源库检索。\n`;
     } else {
       const normalizedRelRoot = relToRootRaw.startsWith('.') ? relToRootRaw : `./${relToRootRaw}`;
       const normalizedRelBuild = `${normalizedRelRoot}/scripts/mdss-build.js`;
-      buildCommand = `node ${normalizedRelBuild} "<需求描述>" --product ${product}`;
+      buildCommand = `node ${normalizedRelBuild} "<需求描述>" --product ${product}${stackFlag}`;
       assetRootNote = `\n> **MDSS 规范资产库路径**: \`${normalizedRelRoot}\`（团队成员若目录层级不同，可通过环境变量 \`$MDSS_ROOT\` 指定）\n> 在外部工程中构建时，通用做页诀窍（\`core/craft/\`）、产品档案包（\`products/${product}/\`）与样式 Token 均自该源库检索。\n`;
     }
   }
@@ -110,12 +136,16 @@ function generateRulesContent(targetDir, productId = 'moark') {
 - 四层样式唯一源头：\`products/${product}/tokens.json\`（编译产物：\`products/${product}/generated/semantic.css\`）
 - 业务词典与专属规矩：\`products/${product}/domain.md\`、\`products/${product}/rules.md\``;
 
+  const stackInfoLine = stackMeta
+    ? `\n- **默认输出技术栈**：\`${stackMeta.id}\`（${stackMeta.displayName}，规范卡：\`${stackMeta.guidePath}\`）`
+    : '';
+
   return `# MDSS (Multi-Product Design System for Agents) 核心规则与三级范例金字塔规范
 
 > MDSS 采用「**通用底座 (\`core/\`) + 产品档案包 (\`products/${product}/\`)**」双层架构。在进行任何前端界面构建或修改时，必须严格遵守以下准则。${assetRootNote}
 
 ## 0. 通用底座与当前产品档案 (Core + Product Pack)
-- **当前产品档案**：\`products/${product}/\`
+- **当前产品档案**：\`products/${product}/\`${stackInfoLine}
   - 档案身份证：\`products/${product}/manifest.json\`
   - 四层样式源头：\`products/${product}/tokens.json\`（编译产物：\`products/${product}/generated/semantic.css\`）
   - 业务词典与专属规矩：\`products/${product}/domain.md\`、\`products/${product}/rules.md\`
@@ -295,6 +325,7 @@ function initAgent(options = {}) {
   const agentChoice = (options.agent || 'all').toLowerCase();
   const targetDir = path.resolve(options.targetDir || MDSS_ROOT_DIR);
   const productId = (options.product || 'moark').trim().toLowerCase();
+  const stackId = options.stack || null;
   const dryRun = Boolean(options.dryRun);
 
   let targetAgents = [];
@@ -313,7 +344,7 @@ function initAgent(options = {}) {
     );
   }
 
-  const rulesBody = generateRulesContent(targetDir, productId);
+  const rulesBody = generateRulesContent(targetDir, productId, stackId);
   const executionResults = [];
 
   for (const ag of targetAgents) {
@@ -341,6 +372,7 @@ function parseArgs(argv) {
     agent: 'all',
     targetDir: MDSS_ROOT_DIR,
     product: 'moark',
+    stack: null,
     dryRun: false,
     help: false,
     errorMessage: null
@@ -380,6 +412,20 @@ function parseArgs(argv) {
         break;
       }
       options.targetDir = val;
+    } else if (arg === '--stack' || arg === '-s') {
+      const next = args[i + 1];
+      if (!next || next.startsWith('-')) {
+        options.errorMessage = `参数 ${arg} 缺少技术栈 ID（例如: --stack vue-element-plus）`;
+        break;
+      }
+      options.stack = args[++i];
+    } else if (arg.startsWith('--stack=')) {
+      const val = arg.split('=')[1];
+      if (!val) {
+        options.errorMessage = `参数 --stack 缺少技术栈 ID（例如: --stack vue-element-plus）`;
+        break;
+      }
+      options.stack = val;
     } else if (arg === '--product' || arg === '-p') {
       const next = args[i + 1];
       if (!next || next.startsWith('-')) {
@@ -408,7 +454,7 @@ function showHelp() {
 MDSS 多 Agent 接入标准化与标记隔离工具 (scripts/init-agent.js)
 ==============================================================
 用法:
-  node scripts/init-agent.js [--agent <type>] [--product <id>] [--target <dir>] [--help] [--dry-run]
+  node scripts/init-agent.js [--agent <type>] [--product <id>] [--stack <id>] [--target <dir>] [--help] [--dry-run]
 
 参数说明:
   --agent, -a    指定接入的目标 Agent 类型 (默认: all)
@@ -425,6 +471,7 @@ MDSS 多 Agent 接入标准化与标记隔离工具 (scripts/init-agent.js)
                    - modern     : 同时注入 agents + cursor-mdc + skill
                    - full       : 同时注入全部 7 个经典 + 现代规则文件
   --product, -p  指定目标产品档案 ID (默认: moark)
+  --stack, -s    指定默认输出技术栈 (可选，外部业务仓库未指定时自动扫描推断)
   --target, -t   指定目标工程根目录 (默认: MDSS 根目录)
   --dry-run      演练模式，仅预览变更，不实际写盘
   --help, -h     查看帮助信息
