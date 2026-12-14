@@ -31,6 +31,7 @@
 
 - [x] **登录态与鉴权后台抓取**：支持 `--cdp-url`（复用已登录浏览器会话）、`--storage-state`（导入 Cookie / Storage State 快照）与 `--interactive-login`（人工登录后自动接管），打通需登录后台的确定性采集，并内置落盘前敏感凭据与隐私数据自动脱敏守卫。
 - [x] **多技术栈输出适配器（`--stack`）**：在保持单一参考栈真源的前提下，支持按需输出 `react-tailwind`（默认）、`nextjs`、`html`、`vue-tailwind`、`vue-element-plus`、`vue-antd`、`react-antd` 七大技术栈，自动递归编译 `element-plus.css` / `antd-theme.json` / `vanilla-tokens.css` 与 `shell-config.json` 桥接产物，并贯通 `scan-repo`、`mdss-build`、`verify-page`、`preview-page`、`evolve-pack` 与 MCP 全链路。
+- [x] **版本更新提醒与一键安全升级（`update.js`）**：基于 `VERSION` + Git Tag 与 24h 本地缓存后台零阻塞检测（自动跟随 Gitee/GitHub 镜像源），在高频 CLI/MCP 入口透传 `[MDSS_UPDATE_AVAILABLE]` 信号由 Agent 末尾温和提醒；配套 `scripts/update.js` 安全快进升级，天然保留用户自建 `products/` 与 `output/` 资产，并在依赖变化时自动联动 `doctor.js --fix`。
 - [ ] **Figma 设计稿直连补料增强**：更顺滑地将 Figma Variables / 组件规范与线上 URL 实测融合（按 4 级可信度自动合并，绝不覆盖人工锁定项）。
 - [ ] **前端仓库直连补料增强**：直连存量业务前端仓库，自动提取真实组件接口、样式 Token 与路由结构并反向同步至产品档案。
 - [ ] **暗色主题全自动视觉回归**：将 6+1 全量节点审计与三联对比图原生扩展到 `dark` 主题双态校验。

@@ -20,6 +20,7 @@
 
 - [x] **登录态与鉴权后台抓取**：支持 `--cdp-url`、`--storage-state` 与 `--interactive-login` 三种鉴权采集通道，覆盖需登录的企业内部控制台与 SaaS 后台，并内置落盘前敏感凭据与隐私数据自动脱敏守卫。
 - [x] **多技术栈输出适配器（`--stack`）**：保持 `react-tailwind` 单一参考栈真源，按需输出 **React + Tailwind**、**Next.js**、**原生 HTML5/CSS**、**Vue 3 + Tailwind**、**Vue 3 + Element Plus**、**Vue 3 + Ant Design Vue (v4)**、**React + Ant Design (v5)** 七大技术栈与主题桥接文件，贯通编译、仓库扫描、检索、质检、预览与 MCP 全链路。
+- [x] **版本更新提醒与一键安全升级（`update.js`）**：基于 `VERSION` + Git Tag 与 24h 本地缓存后台零阻塞检测（自动跟随 Gitee/GitHub 源），Agent 末尾温和提醒；配套 `scripts/update.js` 安全快进升级，保护用户自建 `products/` 与 `output/` 并自动同步依赖。
 - [ ] **Figma 设计稿直连补料增强**：按 4 级可信度与线上 URL 实测自动融合，绝不覆盖人工拍板项。
 - [ ] **前端仓库直连补料增强**：直连存量业务前端仓库扫描真实组件、设计 Token 与路由结构，反向补全并同步更新产品档案。
 - [ ] **暗色主题全自动视觉回归**：将 6+1 全量节点审计与三联图原生扩展到 `dark` 主题。

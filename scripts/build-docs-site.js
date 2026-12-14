@@ -359,6 +359,7 @@ function buildHtml(docsByLang) {
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 6px;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--bg-card);
@@ -373,6 +374,7 @@ function buildHtml(docsByLang) {
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 6px;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--bg-card);
@@ -620,7 +622,10 @@ function buildHtml(docsByLang) {
       word-break: break-word;
     }
     .copy-pill {
-      shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
       flex-shrink: 0;
       height: 34px;
       padding: 0 14px;
@@ -630,6 +635,8 @@ function buildHtml(docsByLang) {
       color: var(--fg);
       font-size: 13px;
       font-weight: 500;
+      line-height: 1;
+      text-decoration: none;
       cursor: pointer;
     }
     .copy-pill:hover { border-color: var(--border-strong); }
@@ -1103,8 +1110,14 @@ function buildHtml(docsByLang) {
         <button type="button" class="nav-btn" data-doc="05-quality-and-faq" data-i18n="nav.advanced">进阶参考</button>
       </nav>
       <div class="top-actions">
-        <a class="lang-btn" href="https://gitee.com/oschina/mdss" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Gitee</a>
-        <a class="lang-btn" href="https://github.com/oschina/mdss" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">GitHub</a>
+        <a class="lang-btn" href="https://gitee.com/oschina/mdss" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="#C71D23" aria-hidden="true" style="flex-shrink:0;"><path d="M11.984 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.016 0zm6.09 5.333c.328 0 .593.266.592.593v1.482a.594.594 0 0 1-.593.592H9.777c-.982 0-1.778.796-1.778 1.778v5.63c0 .327.266.592.593.592h5.63c.982 0 1.778-.796 1.778-1.778v-.296a.593.593 0 0 0-.592-.593h-4.15a.592.592 0 0 1-.592-.592v-1.482a.593.593 0 0 1 .593-.592h6.815c.327 0 .593.265.593.592v3.408a4 4 0 0 1-4 4H5.926a.593.593 0 0 1-.593-.593V9.778a4.444 4.444 0 0 1 4.445-4.444h8.296Z"/></svg>
+          <span>Gitee</span>
+        </a>
+        <a class="lang-btn" href="https://github.com/oschina/mdss" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" style="flex-shrink:0;"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+          <span>GitHub</span>
+        </a>
         <button type="button" class="lang-btn" id="langToggle" aria-label="Switch to English" title="Switch to English">EN</button>
         <button type="button" class="icon-btn" id="themeToggle" aria-label="切换亮暗主题" title="切换亮暗主题"></button>
       </div>
@@ -1405,6 +1418,7 @@ function buildHtml(docsByLang) {
             <ul style="list-style:none;padding-left:0;">
               <li data-i18n-html="rm.s2.i1">✅ 登录态与鉴权后台抓取（<code>--cdp-url</code> / <code>--storage-state</code> / <code>--interactive-login</code>）+ 自动脱敏守卫</li>
               <li data-i18n-html="rm.s2.i2">✅ 多技术栈输出适配器（Vue 3 + Element Plus / AntD Vue / Tailwind、React + AntD、Next.js、原生 HTML）</li>
+              <li data-i18n-html="rm.s2.i7">✅ 版本自动更新提醒与一键安全升级（<code>update.js</code>，保护本地资产）</li>
               <li data-i18n="rm.s2.i3">⬜ Figma 设计稿直连补料增强</li>
               <li data-i18n="rm.s2.i4">⬜ 前端仓库直连补料增强</li>
               <li data-i18n="rm.s2.i5">⬜ 暗色主题全自动视觉回归闭环</li>
@@ -1431,10 +1445,19 @@ function buildHtml(docsByLang) {
       <div class="container">
         <div class="feedback-card">
           <div>
-            <h3 data-i18n="fb.h">正在参与内部灰度测试？</h3>
-            <p data-i18n="fb.p">遇到任何视觉偏差、交互卡点或想要新功能，一键复制 4 字段反馈模板发到内测群即可。</p>
+            <h3 data-i18n="fb.h">遇到问题或有功能建议？</h3>
+            <p data-i18n="fb.p">遇到任何视觉偏差、交互卡点或想要新功能，欢迎直接在仓库新建 Issue 反馈。</p>
           </div>
-          <button type="button" class="copy-pill" id="copyFeedbackBtn" data-i18n="fb.btn">复制内测反馈模板</button>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex-shrink:0;">
+            <a class="copy-pill" id="feedbackGithubLink" href="https://github.com/oschina/mdss/issues/new" target="_blank" rel="noopener noreferrer">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" style="flex-shrink:0;"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+              <span data-i18n="fb.btnGithub">GitHub 提交 Issue</span>
+            </a>
+            <a class="copy-pill" id="feedbackGiteeLink" href="https://gitee.com/oschina/mdss/issues/new" target="_blank" rel="noopener noreferrer">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="#C71D23" aria-hidden="true" style="flex-shrink:0;"><path d="M11.984 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.016 0zm6.09 5.333c.328 0 .593.266.592.593v1.482a.594.594 0 0 1-.593.592H9.777c-.982 0-1.778.796-1.778 1.778v5.63c0 .327.266.592.593.592h5.63c.982 0 1.778-.796 1.778-1.778v-.296a.593.593 0 0 0-.592-.593h-4.15a.592.592 0 0 1-.592-.592v-1.482a.593.593 0 0 1 .593-.592h6.815c.327 0 .593.265.593.592v3.408a4 4 0 0 1-4 4H5.926a.593.593 0 0 1-.593-.593V9.778a4.444 4.444 0 0 1 4.445-4.444h8.296Z"/></svg>
+              <span data-i18n="fb.btnGitee">Gitee 提交 Issue</span>
+            </a>
+          </div>
         </div>
       </div>
     </section>
@@ -1567,6 +1590,7 @@ function buildHtml(docsByLang) {
       "rm.s2.h": "Phase 2: Broader Coverage & Multi-Stack Output",
       "rm.s2.i1": "✅ Authenticated console capture (<code>--cdp-url</code> / <code>--storage-state</code> / <code>--interactive-login</code>) + PII redaction",
       "rm.s2.i2": "✅ Multi-stack adapters (Vue 3 + Element Plus / AntD Vue / Tailwind, React + AntD, Next.js, Vanilla HTML)",
+      "rm.s2.i7": "✅ Zero-blocking update notifications &amp; safe self-updater (<code>update.js</code>)",
       "rm.s2.i3": "⬜ Direct Figma design sync enhancement",
       "rm.s2.i4": "⬜ Direct frontend repo sync enhancement",
       "rm.s2.i5": "⬜ Automated dark-mode visual regression loop",
@@ -1576,9 +1600,10 @@ function buildHtml(docsByLang) {
       "rm.s3.i1": "Cross-team design asset marketplace & subscriptions",
       "rm.s3.i2": "Visual point-and-tweak workbench for non-engineers",
       "rm.s3.i3": "CI/CD production visual regression gates",
-      "fb.h": "Participating in the Beta?",
-      "fb.p": "Spot a visual glitch, interaction issue, or missing feature? Copy our 4-field feedback template with one click.",
-      "fb.btn": "Copy Beta Feedback Template",
+      "fb.h": "Found a Bug or Have a Feature Idea?",
+      "fb.p": "Spot a visual glitch, interaction issue, or missing feature? Open an Issue directly in our repository.",
+      "fb.btnGithub": "New GitHub Issue",
+      "fb.btnGitee": "New Gitee Issue",
       "lb.title": "Full Screenshot Preview",
       "lb.close": "Close (Esc)",
       "doc.searchPlaceholder": "Search documentation..."
@@ -1589,7 +1614,6 @@ function buildHtml(docsByLang) {
         copied: "已复制",
         copyCode: "复制",
         copyPrompt: "复制 Prompt",
-        copyFeedback: "复制内测反馈模板",
         backHome: "← 返回产品首页",
         backHomeShort: "← 返回首页",
         themeToLight: "切换到浅色主题",
@@ -1597,13 +1621,13 @@ function buildHtml(docsByLang) {
         langBtn: "EN",
         langTitle: "Switch to English",
         defaultPage: "Edge AI 服务状态监控页",
+        feedbackTitle: "[反馈] ",
         feedbackTpl: "1. 测试 URL + 原始 Prompt：\\n2. 使用的 AI 工具（Codex / Claude Code / Cursor）+ 大致耗时：\\n3. 评分（1~5 分）+ 最明显的 1~3 个视觉/交互问题（附截图）：\\n4. 最希望优先补齐的能力："
       },
       en: {
         copied: "Copied",
         copyCode: "Copy",
         copyPrompt: "Copy Prompt",
-        copyFeedback: "Copy Beta Feedback Template",
         backHome: "← Back to Overview",
         backHomeShort: "← Back to Home",
         themeToLight: "Switch to light theme",
@@ -1611,6 +1635,7 @@ function buildHtml(docsByLang) {
         langBtn: "中文",
         langTitle: "切换到简体中文",
         defaultPage: "Edge AI Service Status Monitor",
+        feedbackTitle: "[Feedback] ",
         feedbackTpl: "1. Test URL + Original Prompt:\\n2. AI Tool Used (Codex / Claude Code / Cursor) + Approx. Duration:\\n3. Rating (1-5) + Top 1-3 Visual/Interaction Issues (with screenshots):\\n4. Top Capability You Want Prioritized Next:"
       }
     };
@@ -1751,11 +1776,20 @@ function buildHtml(docsByLang) {
       });
     });
     [wizUrl, wizProduct, wizPage].forEach((el) => el.addEventListener("input", updatePrompt));
+    function updateFeedbackLinks() {
+      const ghStr = UI_STR.en;
+      const geStr = UI_STR[state.lang];
+      const ghLink = document.getElementById("feedbackGithubLink");
+      const geLink = document.getElementById("feedbackGiteeLink");
+      if (ghLink) {
+        ghLink.href = "https://github.com/oschina/mdss/issues/new?title=" + encodeURIComponent(ghStr.feedbackTitle) + "&body=" + encodeURIComponent(ghStr.feedbackTpl);
+      }
+      if (geLink) {
+        geLink.href = "https://gitee.com/oschina/mdss/issues/new?issue%5Btitle%5D=" + encodeURIComponent(geStr.feedbackTitle) + "&issue%5Bdescription%5D=" + encodeURIComponent(geStr.feedbackTpl);
+      }
+    }
     document.getElementById("copyPromptBtn").addEventListener("click", (e) => {
       copyText(promptPreview.textContent, e.currentTarget, UI_STR[state.lang].copyPrompt);
-    });
-    document.getElementById("copyFeedbackBtn").addEventListener("click", (e) => {
-      copyText(UI_STR[state.lang].feedbackTpl, e.currentTarget, UI_STR[state.lang].copyFeedback);
     });
     document.getElementById("jumpWizardBtn").addEventListener("click", () => {
       document.getElementById("promptWizard").scrollIntoView({ behavior: "smooth" });
@@ -1822,6 +1856,7 @@ function buildHtml(docsByLang) {
       langToggle.setAttribute("aria-label", UI_STR[state.lang].langTitle);
       updateThemeAria();
       updatePrompt();
+      updateFeedbackLinks();
 
       if (persist) {
         try { localStorage.setItem("mdss-docs-lang", state.lang); } catch {}
