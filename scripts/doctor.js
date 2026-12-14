@@ -13,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { findChromeExecutable } = require('./browser-probe.js');
+const { checkForUpdate } = require('./lib/update-checker.js');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const WORKBENCH_DIR = path.join(REPO_ROOT, 'workbench');
@@ -73,7 +74,23 @@ function checkWorkbenchDeps() {
   };
 }
 
-function runDoctor({ fix = false } = {}) {
+function checkVersion({ argv = process.argv } = {}) {
+  const info = checkForUpdate({ forceSync: true, timeoutMs: 3000, argv });
+  const hasUpdate = Boolean(info.updateAvailable && info.latestVersion);
+  return {
+    id: 'mdss-version',
+    ok: true,
+    updateAvailable: hasUpdate,
+    actual: `v${info.localVersion}`,
+    expected: hasUpdate ? `v${info.latestVersion}` : `v${info.localVersion}`,
+    message: hasUpdate
+      ? `当前 MDSS v${info.localVersion}，发现新版本 v${info.latestVersion}`
+      : `当前 MDSS v${info.localVersion}${info.latestVersion ? '（已是最新）' : '（未检测到远端发版 Tag 或已跳过联网检查）'}`,
+    fixHint: hasUpdate ? '运行 node scripts/update.js（或对 Agent 说“帮我更新 MDSS”）即可安全升级。' : undefined,
+  };
+}
+
+function runDoctor({ fix = false, argv = process.argv } = {}) {
   const checks = [];
   checks.push(checkNodeVersion());
   checks.push(checkChrome());
@@ -90,6 +107,7 @@ function runDoctor({ fix = false } = {}) {
     autoFixed = depsCheck.ok;
   }
   checks.push(depsCheck);
+  checks.push(checkVersion({ argv }));
 
   const ok = checks.every((c) => c.ok);
   return {
@@ -123,10 +141,10 @@ if (require.main === module) {
       console.log('\n🩺 MDSS 环境体检报告');
       console.log('====================================================');
       for (const c of report.checks) {
-        const icon = c.ok ? '✅' : '❌';
+        const icon = !c.ok ? '❌' : c.updateAvailable ? '🆕' : '✅';
         console.log(`${icon} [${c.id}] ${c.message}`);
-        if (!c.ok && c.fixHint) {
-          console.log(`   👉 修复建议: ${c.fixHint}`);
+        if ((!c.ok || c.updateAvailable) && c.fixHint) {
+          console.log(`   👉 ${c.updateAvailable ? '升级建议' : '修复建议'}: ${c.fixHint}`);
         }
       }
       console.log('====================================================');
@@ -139,4 +157,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { runDoctor, checkNodeVersion, checkChrome, checkWorkbenchDeps };
+module.exports = { runDoctor, checkNodeVersion, checkChrome, checkWorkbenchDeps, checkVersion };

@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const { resolveStack, getDefaultStack } = require('./lib/adapters');
 const { scanRepository } = require('./scan-repo');
+const { checkForUpdate, formatUpdateNotice } = require('./lib/update-checker');
 
 // 1. 加载 catalog.json 元数据与产品档案工具
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -349,6 +350,7 @@ function parseArgs(argv) {
     json: false,
     help: false,
     listProducts: false,
+    noUpdateCheck: false,
     product: 'moark',
     stack: null,
     repo: null
@@ -365,6 +367,8 @@ function parseArgs(argv) {
       flags.help = true;
     } else if (arg === '--list-products') {
       flags.listProducts = true;
+    } else if (arg === '--no-update-check') {
+      flags.noUpdateCheck = true;
     } else if (arg === '--stack' || arg === '-s') {
       const next = argv[i + 1];
       if (!next || next.startsWith('-')) {
@@ -1189,6 +1193,10 @@ function main() {
       const p = loadProductPack(pid);
       console.log(`  - ${p.id} (${p.name}) [${p.status}] -> ${p.packDir}/`);
     }
+    const updateNotice = formatUpdateNotice(checkForUpdate({ argv }));
+    if (updateNotice) {
+      console.log(`\n${updateNotice}`);
+    }
     console.log('');
     process.exit(0);
   }
@@ -1222,8 +1230,11 @@ function main() {
 
   const result = analyzeQuery(query, productPack);
   result.stack = resolvedStack;
+  const updateInfo = checkForUpdate({ argv });
+  const updateNotice = formatUpdateNotice(updateInfo);
 
   if (flags.json) {
+    result.updateCheck = updateInfo;
     console.log(JSON.stringify(result, null, 2));
     return;
   }
@@ -1234,9 +1245,10 @@ function main() {
     if (lineCount > 35) {
       console.warn(`[WARN] Dense output exceeded 35 lines (${lineCount} lines).`);
     }
-    console.log(denseOutput);
+    console.log(updateNotice ? `${denseOutput}\n${updateNotice}` : denseOutput);
   } else {
-    console.log(formatStandard(result));
+    const stdOutput = formatStandard(result);
+    console.log(updateNotice ? `${stdOutput}\n${updateNotice}` : stdOutput);
   }
 }
 

@@ -23,6 +23,7 @@ const { verifyTarget } = require('./verify-page.js');
 const { addRule } = require('./evolve-pack.js');
 const { scanRepository } = require('./scan-repo.js');
 const { getValidStackIds } = require('./lib/adapters.js');
+const { getLocalVersion, checkForUpdate, formatUpdateNotice } = require('./lib/update-checker.js');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const VALID_STACK_IDS = getValidStackIds();
@@ -107,11 +108,18 @@ const TOOLS = [
 function handleToolCall(name, args = {}) {
   if (name === 'mdss_list_products') {
     const products = listProducts();
+    const updateInfo = checkForUpdate();
+    const payload = {
+      version: updateInfo.localVersion,
+      count: products.length,
+      products,
+      ...(updateInfo.updateAvailable ? { updateNotice: formatUpdateNotice(updateInfo) } : {}),
+    };
     return {
       content: [
         {
           type: 'text',
-          text: JSON.stringify({ count: products.length, products }, null, 2),
+          text: JSON.stringify(payload, null, 2),
         },
       ],
     };
@@ -197,7 +205,7 @@ function handleJsonRpcRequest(req) {
           capabilities: { tools: {} },
           serverInfo: {
             name: 'mdss-design-engine',
-            version: '2.0.0',
+            version: getLocalVersion(REPO_ROOT),
           },
         },
       };

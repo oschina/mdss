@@ -12,6 +12,7 @@
 </p>
 
 <p align="center">
+  <a href="./VERSION">🏷️ v0.5.0</a> ·
   <a href="https://oschina.github.io/mdss/?lang=en">🌐 Interactive Docs & Website</a> ·
   <a href="https://github.com/oschina/mdss">🐙 GitHub</a> ·
   <a href="https://gitee.com/oschina/mdss">🇨🇳 Gitee Mirror</a> ·
@@ -47,6 +48,7 @@ No terminal commands, no product IDs, no wall-of-text prompts. Open **Codex / Cl
 | **Generate New Page from Pack** | `Using the <product-id> pack, generate a "Billing & Invoices" page.` |
 | **Target Stack / One-Click Transpile** | `Using the moark pack, generate a "Billing Details" page in Vue 3 + Element Plus (or React + Ant Design / Next.js / Vanilla HTML)` — or after previewing, say: `Transpile this page to React + Ant Design with theme config.` |
 | **Not Sure Where to Start?** | Simply say: `I want to try MDSS`, and the Agent will launch a 3-step interactive guide. |
+| **Safe Upgrade MDSS** | Simply say: `Update MDSS to the latest version` (preserves your custom product packs & generated pages, auto-syncs dependencies). |
 
 > **Mirror Tip**: Users in China mainland can replace the clone URL with the high-speed Gitee mirror `https://gitee.com/oschina/mdss.git`.  
 > **Recommended Models**: Because MDSS relies on multi-step tool calls and visual inspection of side-by-side diff screenshots, pair Codex / Claude Code / Cursor with a **frontier multimodal Coding model** (e.g., Claude / GPT / Gemini flagship models).

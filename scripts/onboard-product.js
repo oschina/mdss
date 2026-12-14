@@ -3434,6 +3434,11 @@ if (require.main === module) {
       if (result.hasOpenQuestions) {
         console.log(`📋 已生成待确认清单: products/${result.id}/OPEN-QUESTIONS.md`);
       }
+      const { checkForUpdate, formatUpdateNotice } = require('./lib/update-checker.js');
+      const updateNotice = formatUpdateNotice(checkForUpdate({ argv: process.argv }));
+      if (updateNotice) {
+        console.log(`\n${updateNotice}`);
+      }
       console.log('');
       process.exit(0);
     } catch (err) {

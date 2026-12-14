@@ -13,10 +13,12 @@
 
 const fs = require('fs');
 const path = require('path');
+const { getLocalVersion } = require('./lib/update-checker.js');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const DOCS_DIR = path.join(REPO_ROOT, 'docs');
 const OUTPUT_HTML = path.join(DOCS_DIR, 'index.html');
+const MDSS_VERSION = getLocalVersion(REPO_ROOT);
 
 function escapeHtml(str) {
   return String(str)
@@ -1091,7 +1093,7 @@ function buildHtml(docsByLang) {
       <div class="brand" id="brandHome" role="button" tabindex="0">
         ${logoSvg}
         <span>MDSS</span>
-        <span class="beta-pill">Beta</span>
+        <span class="beta-pill">v${escapeHtml(MDSS_VERSION)}</span>
       </div>
       <nav class="nav-links" aria-label="Primary navigation">
         <button type="button" class="nav-btn active" data-view="home" data-i18n="nav.home">首页概览</button>

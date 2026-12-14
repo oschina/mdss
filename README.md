@@ -12,6 +12,7 @@
 </p>
 
 <p align="center">
+  <a href="./VERSION">🏷️ v0.5.0</a> ·
   <a href="https://oschina.github.io/mdss/">🌐 产品官网与交互文档</a> ·
   <a href="https://gitee.com/oschina/mdss">🇨🇳 Gitee 仓库（国内高速）</a> ·
   <a href="https://github.com/oschina/mdss">🐙 GitHub 仓库</a> ·
@@ -47,6 +48,7 @@
 | **基于已有档案生成新页** | `基于 <产品ID> 档案，帮我生成一个「账单与发票管理页」` |
 | **按指定技术栈输出 / 转译** | `基于 moark 档案，用 Vue 3 + Element Plus（或 React + Ant Design / Next.js / 纯 HTML）生成「账单明细页」`；或预览满意后直接说：`帮我把这页转成 React + Ant Design 代码（含配色主题配置）` |
 | **不知道怎么开始？** | 直接说：`我想试用 MDSS`，Agent 会自动进入 3 步交互向导带你上手。 |
+| **安全升级 MDSS** | 直接说：`帮我更新 MDSS`（自动保留你已建的产品档案与生成页面，依赖变化时自动同步）。 |
 
 > **镜像说明**：上方默认使用 **Gitee 国内高速源**；海外或习惯使用 GitHub 的用户，将仓库地址替换为 `https://github.com/oschina/mdss.git` 即可。  
 > **推荐模型配置**：因涉及三联对比图视觉自检与多步工具调用，建议在 Codex / Claude Code / Cursor 中搭配具备**多模态视觉能力的一线 Coding 模型**（如 Claude / GPT / Gemini 主力模型）使用。
