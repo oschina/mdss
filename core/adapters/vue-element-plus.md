@@ -42,7 +42,7 @@
 - 严禁遗漏引入 `element-plus.css` 导致页面退化为 Element 默认蓝 `#409eff`。
 - 严禁硬编码 `#hex` 色值、严禁超过 1 个页级 `type="primary"` 按钮、严禁 `!important` 暴力覆写 `.el-*` 内部结构。
 
-## 7. 单页 KISS 耗时预算、轻量图表与质检预览
+## 7. 单页 KISS 耗时预算、图表组件与质检预览
 - **文件数护栏**：单页默认控制在 **1~3 个文件**内（`Page.vue` + 可选数据/子组件），严禁过度拆成 6~10 个碎片文件；严禁私建临时 Vite 预览工程、单测或自定义 verifier。
-- **轻量图表**：趋势/占比图表默认用**纯 SVG + `var(--mdss-chart-1..5)`**直接渲染，不引入重型图表库。
+- **图表组件策略（严禁手写 SVG 统计图表）**：优先复用宿主已有图表库（预览加 `--repo <宿主目录>`）；无已有库时直接使用缓存运行时预置的 `echarts/core`（`onMounted` 初始化 + `ResizeObserver` + `onUnmounted` `dispose()`，默认 `animation: false`）。配色遵循“源站固定色盘优先沿用，否则读取 `var(--mdss-chart-1..5)`”；仅 5% 极简微指示器保留纯 HTML/CSS。
 - **质检与预览**：拆分了子组件时传入页面目录路径一次性校验：`node scripts/verify-page.js <dir-or-file> --product <id> --stack vue-element-plus --strict`；预览统一走 `node scripts/preview-page.js <entry> --product <id> --stack vue-element-plus --build --verify-states`（本机缓存运行时秒级复用，离线可加 `--no-install` 优雅降级）。

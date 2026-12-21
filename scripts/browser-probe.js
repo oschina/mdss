@@ -3972,6 +3972,275 @@ async function acquireBrowserSession(pw, executablePath, options = {}) {
  * @param {object} options
  * @returns {Promise<{available: boolean, ok: boolean, reason?: string, data?: object}>}
  */
+/**
+ * 常见图表库指纹库（用于 URL 建档时识别源站图表库与远程脚本地址）
+ */
+const CHART_LIBRARY_FINGERPRINTS = [
+  { id: 'echarts', scriptRe: /(?:^|[/@._-])echarts(?:[-._][a-z0-9.]+)*\.(?:m?js|cjs)(?:\?|$|#)|\/echarts@/i, globalNames: ['echarts'], domSelectors: ['[_echarts_instance_]', '[data-echarts-id]'] },
+  { id: 'chart.js', scriptRe: /(?:^|[/@._-])chart(?:\.umd|\.esm|\.bundle)?(?:[-._][a-z0-9.]+)*\.(?:m?js)(?:\?|$|#)|\/chart\.js@/i, globalNames: ['Chart'], domSelectors: ['canvas[data-chartjs]'] },
+  { id: 'highcharts', scriptRe: /(?:^|[/@._-])highcharts(?:[-._][a-z0-9.]+)*\.m?js(?:\?|$|#)|code\.highcharts\.com/i, globalNames: ['Highcharts'], domSelectors: ['.highcharts-container', '.highcharts-root'] },
+  { id: 'apexcharts', scriptRe: /(?:^|[/@._-])apexcharts(?:[-._][a-z0-9.]+)*\.m?js(?:\?|$|#)|\/apexcharts@/i, globalNames: ['ApexCharts'], domSelectors: ['.apexcharts-canvas', '.apexcharts-svg'] },
+  { id: 'recharts', scriptRe: /(?:^|[/@._-])recharts(?:[-._][a-z0-9.]+)*\.m?js(?:\?|$|#)|\/recharts@/i, globalNames: ['Recharts'], domSelectors: ['.recharts-wrapper', '.recharts-surface'] },
+  { id: '@antv/g2', scriptRe: /(?:^|[/@._-])g2(?:plot)?(?:[-._][a-z0-9.]+)*\.m?js(?:\?|$|#)|\/@antv\/g2/i, globalNames: ['G2', 'G2Plot'], domSelectors: ['.g2-tooltip', '[data-g2-chart]'] },
+  { id: 'lightweight-charts', scriptRe: /lightweight-charts(?:[-._][a-z0-9.]+)*\.m?js(?:\?|$|#)/i, globalNames: ['LightweightCharts'], domSelectors: ['.tv-lightweight-charts'] },
+  { id: 'plotly.js', scriptRe: /(?:^|[/@._-])plotly(?:[-._][a-z0-9.]+)*\.m?js(?:\?|$|#)|cdn\.plot\.ly/i, globalNames: ['Plotly'], domSelectors: ['.js-plotly-plot', '.plotly'] },
+  { id: 'd3', scriptRe: /(?:^|[/@._-])d3(?:[-._]v?\d[a-z0-9.]*|(?:\.min))?\.m?js(?:\?|$|#)|\/d3@/i, globalNames: ['d3'], domSelectors: [] },
+];
+
+const NEUTRAL_CHART_HEX_SET = new Set([
+  '#000000', '#ffffff', '#f8fafc', '#f1f5f9', '#e2e8f0', '#cbd5e1',
+  '#94a3b8', '#64748b', '#475569', '#334155', '#1e293b', '#0f172a',
+  '#f9fafb', '#f3f4f6', '#e5e7eb', '#d1d5db', '#9ca3af', '#6b7280',
+  '#4b5563', '#374151', '#1f2937', '#111827', '#fafafa', '#f5f5f5',
+  '#eeeeee', '#e0e0e0', '#cccccc', '#999999', '#666666', '#333333',
+  '#111111', '#222222', '#444444', '#555555', '#777777', '#888888',
+]);
+
+function normalizeHex6(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  const s = raw.trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(s)) return s;
+  if (/^#[0-9a-f]{8}$/.test(s)) {
+    const a = parseInt(s.slice(7, 9), 16) / 255;
+    if (a < 0.2) return null;
+    return s.slice(0, 7);
+  }
+  if (/^#[0-9a-f]{3}$/.test(s)) {
+    return `#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}`;
+  }
+  const rgb = s.match(
+    /^rgba?\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})(?:\s*[,/]\s*([\d.]+)(%)?)?\s*\)$/
+  );
+  if (rgb) {
+    let a = 1;
+    if (rgb[4] !== undefined) {
+      a = parseFloat(rgb[4]);
+      if (rgb[5] === '%') a /= 100;
+    }
+    if (a < 0.2) return null;
+    const hex = [rgb[1], rgb[2], rgb[3]]
+      .map((n) => Math.max(0, Math.min(255, parseInt(n, 10))).toString(16).padStart(2, '0'))
+      .join('');
+    return `#${hex}`;
+  }
+  return null;
+}
+
+/**
+ * 纯函数：根据采集到的脚本 URL、全局对象、DOM 指纹与图表颜色信号，推导产品图表档案配置
+ */
+function detectChartingFromSignals(signals = {}) {
+  const scriptUrls = Array.isArray(signals.scriptUrls) ? signals.scriptUrls.filter((u) => typeof u === 'string' && u.trim()) : [];
+  const globals = new Set((Array.isArray(signals.globals) ? signals.globals : []).map((g) => String(g)));
+  const domFingerprints = new Set((Array.isArray(signals.domFingerprints) ? signals.domFingerprints : []).map((d) => String(d)));
+  const rawChartColors = Array.isArray(signals.chartColors) ? signals.chartColors : [];
+  const usesCssVars = Boolean(signals.usesCssVars);
+  const source = signals.source || 'browser-probe';
+
+  const detectedLibraries = [];
+  const matchedScripts = [];
+  const scriptByLib = new Map();
+
+  for (const fp of CHART_LIBRARY_FINGERPRINTS) {
+    let matched = false;
+    for (const url of scriptUrls) {
+      if (fp.scriptRe.test(url)) {
+        matched = true;
+        if (!scriptByLib.has(fp.id)) scriptByLib.set(fp.id, url);
+        if (!matchedScripts.includes(url)) matchedScripts.push(url);
+      }
+    }
+    if (fp.globalNames.some((g) => globals.has(g))) {
+      matched = true;
+    }
+    if (fp.domSelectors.some((sel) => domFingerprints.has(sel)) || domFingerprints.has(fp.id)) {
+      matched = true;
+    }
+    if (matched && !detectedLibraries.includes(fp.id)) {
+      detectedLibraries.push(fp.id);
+    }
+  }
+
+  // 去重并过滤纯黑白/中性灰，仅保留具有统计系列辨识度的固定色号
+  const fixedPalette = [];
+  for (const c of rawChartColors) {
+    const hex = normalizeHex6(c);
+    if (!hex || NEUTRAL_CHART_HEX_SET.has(hex)) continue;
+    if (!fixedPalette.includes(hex)) {
+      fixedPalette.push(hex);
+      if (fixedPalette.length >= 12) break;
+    }
+  }
+
+  const primaryLib = detectedLibraries.length > 0 ? detectedLibraries[0] : null;
+  const primaryScriptUrl = primaryLib ? (scriptByLib.get(primaryLib) || matchedScripts[0] || null) : (matchedScripts[0] || null);
+  const colorMode = fixedPalette.length >= 1 && !usesCssVars ? 'fixed' : 'token';
+
+  return {
+    library: primaryLib,
+    detectedLibraries,
+    scriptUrl: primaryScriptUrl,
+    scriptUrls: matchedScripts,
+    colorMode,
+    fixedPalette: colorMode === 'fixed' ? fixedPalette : [],
+    source,
+  };
+}
+
+/**
+ * 纯函数：从静态 HTML 文本中回退探测图表库、远程脚本地址与 DOM 指纹
+ */
+function detectChartingFromHtml(html = '', baseUrl = '') {
+  if (!html || typeof html !== 'string') {
+    return detectChartingFromSignals({ source: 'html-static' });
+  }
+  const scriptUrls = [];
+  for (const m of html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)) {
+    const rawSrc = m[1].trim();
+    if (!rawSrc) continue;
+    try {
+      const resolved = baseUrl ? new URL(rawSrc, baseUrl).href : rawSrc;
+      scriptUrls.push(resolved);
+    } catch {
+      scriptUrls.push(rawSrc);
+    }
+  }
+  const domFingerprints = [];
+  if (/_echarts_instance_|data-echarts-id/i.test(html)) domFingerprints.push('[_echarts_instance_]');
+  if (/recharts-wrapper|recharts-surface/i.test(html)) domFingerprints.push('.recharts-wrapper');
+  if (/highcharts-container|highcharts-root/i.test(html)) domFingerprints.push('.highcharts-container');
+  if (/apexcharts-canvas|apexcharts-svg/i.test(html)) domFingerprints.push('.apexcharts-canvas');
+  if (/js-plotly-plot/i.test(html)) domFingerprints.push('.js-plotly-plot');
+  if (/tv-lightweight-charts/i.test(html)) domFingerprints.push('.tv-lightweight-charts');
+  if (/data-chartjs/i.test(html)) domFingerprints.push('canvas[data-chartjs]');
+  if (/g2-tooltip|data-g2-chart/i.test(html)) domFingerprints.push('.g2-tooltip');
+
+  return detectChartingFromSignals({
+    scriptUrls,
+    domFingerprints,
+    source: 'html-static',
+  });
+}
+
+/**
+ * 浏览器实测：探测页面已加载的图表库、远程 <script> 地址、DOM 指纹与源站图表固定色盘
+ */
+async function probeChartingProfile(page) {
+  try {
+    const signals = await page.evaluate(() => {
+      const scriptUrls = Array.from(document.querySelectorAll('script[src]'))
+        .map((s) => s.src || s.getAttribute('src') || '')
+        .filter(Boolean);
+
+      const candidateGlobals = ['echarts', 'Chart', 'Highcharts', 'ApexCharts', 'Recharts', 'G2', 'G2Plot', 'LightweightCharts', 'Plotly', 'd3'];
+      const globals = candidateGlobals.filter((name) => {
+        try {
+          return typeof window[name] !== 'undefined' && window[name] !== null;
+        } catch {
+          return false;
+        }
+      });
+
+      const selectorChecks = [
+        '[_echarts_instance_]',
+        '[data-echarts-id]',
+        '.highcharts-container',
+        '.highcharts-root',
+        '.apexcharts-canvas',
+        '.apexcharts-svg',
+        '.recharts-wrapper',
+        '.recharts-surface',
+        '.g2-tooltip',
+        '.tv-lightweight-charts',
+        '.js-plotly-plot',
+      ];
+      const domFingerprints = selectorChecks.filter((sel) => {
+        try {
+          return Boolean(document.querySelector(sel));
+        } catch {
+          return false;
+        }
+      });
+
+      const chartColors = [];
+      let usesCssVars = false;
+
+      // 1. 若存在 ECharts 实例，优先直接从 option.color / series.itemStyle 提取真实系列色
+      if (window.echarts && typeof window.echarts.getInstanceByDom === 'function') {
+        document.querySelectorAll('[_echarts_instance_]').forEach((el) => {
+          try {
+            const inst = window.echarts.getInstanceByDom(el);
+            const opt = inst && typeof inst.getOption === 'function' ? inst.getOption() : null;
+            if (opt) {
+              if (Array.isArray(opt.color)) {
+                opt.color.forEach((c) => {
+                  if (typeof c === 'string') chartColors.push(c);
+                });
+              }
+              if (Array.isArray(opt.series)) {
+                opt.series.forEach((s) => {
+                  if (s && s.itemStyle && typeof s.itemStyle.color === 'string') chartColors.push(s.itemStyle.color);
+                  if (s && s.lineStyle && typeof s.lineStyle.color === 'string') chartColors.push(s.lineStyle.color);
+                });
+              }
+            }
+          } catch {
+            // ignore
+          }
+        });
+      }
+
+      // 1.5 若存在 Chart.js 实例，提取数据集 borderColor / backgroundColor
+      if (window.Chart && window.Chart.instances) {
+        const instances = Array.isArray(window.Chart.instances)
+          ? window.Chart.instances
+          : Object.values(window.Chart.instances);
+        instances.forEach((inst) => {
+          try {
+            const datasets = inst && inst.data && Array.isArray(inst.data.datasets) ? inst.data.datasets : [];
+            datasets.forEach((ds) => {
+              const pushColor = (val) => {
+                if (typeof val === 'string') chartColors.push(val);
+                else if (Array.isArray(val)) val.forEach((v) => { if (typeof v === 'string') chartColors.push(v); });
+              };
+              pushColor(ds && ds.borderColor);
+              pushColor(ds && ds.backgroundColor);
+            });
+          } catch {
+            // ignore
+          }
+        });
+      }
+
+      // 2. 扫描已知图表容器内的 SVG 图形 fill/stroke（兼容 Recharts / Highcharts / ApexCharts / ECharts SVG 渲染器）
+      const chartRoots = document.querySelectorAll(
+        '[_echarts_instance_], .recharts-wrapper, .highcharts-container, .apexcharts-canvas, .js-plotly-plot'
+      );
+      chartRoots.forEach((root) => {
+        root.querySelectorAll('svg path, svg rect, svg circle, svg line').forEach((node) => {
+          const fillAttr = node.getAttribute('fill') || '';
+          const strokeAttr = node.getAttribute('stroke') || '';
+          if (/var\(--/.test(fillAttr) || /var\(--/.test(strokeAttr)) {
+            usesCssVars = true;
+          }
+          if (fillAttr && fillAttr !== 'none' && !fillAttr.startsWith('url(') && !/var\(/.test(fillAttr)) {
+            chartColors.push(fillAttr);
+          }
+          if (strokeAttr && strokeAttr !== 'none' && !strokeAttr.startsWith('url(') && !/var\(/.test(strokeAttr)) {
+            chartColors.push(strokeAttr);
+          }
+        });
+      });
+
+      return { scriptUrls, globals, domFingerprints, chartColors, usesCssVars };
+    });
+
+    return detectChartingFromSignals({ ...signals, source: 'browser-probe' });
+  } catch {
+    return detectChartingFromSignals({ source: 'browser-probe' });
+  }
+}
+
 async function probeUrlWithBrowser(targetUrl, options = {}) {
   const {
     timeoutMs = 20000,
@@ -6693,6 +6962,9 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
       }, { mode: expectedMode, refBg: refBgHex });
     }
 
+    // 1.55 探测源站图表库、远程脚本地址与固定色盘
+    const charting = await probeChartingProfile(page);
+
     // 1.6 采集 app-shell 交互态快照并合并交互前已采集的干净静态区块快照（保持默认主题态，不受后续暗色探测影响）
     let snapshotBundle = { snapshots: [], svgAssets: [] };
     try {
@@ -6805,6 +7077,7 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
       lightSupported,
       fontAudit,
       fontFaces,
+      charting,
       interactions,
       snapshots: snapshotBundle.snapshots,
       svgAssets: snapshotBundle.svgAssets,
@@ -7099,6 +7372,9 @@ module.exports = {
   extractCleanSvgAsset,
   dismissCookieBanners,
   probeFontFaces,
+  detectChartingFromSignals,
+  detectChartingFromHtml,
+  probeChartingProfile,
   measurePseudoDiffWithCdp,
   parseCssColorToRgba,
   blendRgbaOverRgb,

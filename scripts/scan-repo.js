@@ -63,12 +63,42 @@ function detectStackFromPackageJson(pkg) {
   if (has('@element-plus/icons-vue')) icons.push('Element Plus Icons');
   if (has('@heroicons/react')) icons.push('Heroicons');
 
+  const chartLibraries = [];
+  const CHART_PKG_RULES = [
+    { pkg: 'echarts', label: 'echarts' },
+    { pkg: 'echarts-for-react', label: 'echarts-for-react' },
+    { pkg: 'vue-echarts', label: 'vue-echarts' },
+    { pkg: 'recharts', label: 'recharts' },
+    { pkg: 'chart.js', label: 'chart.js' },
+    { pkg: 'react-chartjs-2', label: 'react-chartjs-2' },
+    { pkg: 'vue-chartjs', label: 'vue-chartjs' },
+    { pkg: '@ant-design/charts', label: '@ant-design/charts' },
+    { pkg: '@ant-design/plots', label: '@ant-design/plots' },
+    { pkg: '@antv/g2', label: '@antv/g2' },
+    { pkg: '@antv/g2plot', label: '@antv/g2plot' },
+    { pkg: 'apexcharts', label: 'apexcharts' },
+    { pkg: 'react-apexcharts', label: 'react-apexcharts' },
+    { pkg: 'vue3-apexcharts', label: 'vue3-apexcharts' },
+    { pkg: 'highcharts', label: 'highcharts' },
+    { pkg: 'highcharts-react-official', label: 'highcharts-react-official' },
+    { pkg: 'lightweight-charts', label: 'lightweight-charts' },
+    { pkg: 'd3', label: 'd3' },
+    { pkg: 'plotly.js', label: 'plotly.js' },
+    { pkg: 'react-plotly.js', label: 'react-plotly.js' },
+  ];
+  for (const rule of CHART_PKG_RULES) {
+    if (has(rule.pkg)) chartLibraries.push(rule.label);
+  }
+  if (hasPrefix('@nivo/')) chartLibraries.push('@nivo');
+  if (hasPrefix('@visx/')) chartLibraries.push('@visx');
+
   return {
     projectName: pkg.name || null,
     frameworks: frameworks.length > 0 ? frameworks : ['Unknown'],
     uiLibraries: uiLibraries.length > 0 ? uiLibraries : ['Custom / Native'],
     styling,
     icons,
+    chartLibraries,
   };
 }
 
@@ -170,12 +200,21 @@ function scanRepository(repoDir, { emitPack = false } = {}) {
   const cssInfo = scanCssVariables(absRepo);
   const components = scanExistingComponents(absRepo);
 
+  const detectedCharts = stack.chartLibraries || [];
+  const charting = {
+    library: detectedCharts.length > 0 ? detectedCharts[0] : 'echarts',
+    detectedLibraries: detectedCharts,
+    isFallback: detectedCharts.length === 0,
+    source: 'package.json',
+  };
+
   const profile = {
     scannedAt: todayStr(),
     repoName: stack.projectName || path.basename(absRepo),
     mode: 'brownfield',
     mdssStack,
     stack,
+    charting,
     css: cssInfo,
     existingComponentsCount: components.length,
     existingComponents: components,
@@ -196,14 +235,19 @@ function scanRepository(repoDir, { emitPack = false } = {}) {
       ? components.map((c) => `| \`${c.name}\` | \`${c.path}\` |`).join('\n')
       : '| （未扫描到 `src/components/` 组件，可直接复用宿主 UI 库） | - |';
 
+    const chartSummaryText = detectedCharts.length > 0
+      ? `宿主已有图表库：\`${detectedCharts.join('`, `')}\`（预览时可附加 \`--repo ${absRepo}\` 直接复用宿主 \`node_modules\`）`
+      : '未探测到已有图表库 → 默认使用 MDSS 预置的 **`echarts`** 轻量封装（严禁手写纯 SVG 造统计图表）';
+
     const hostComponentsMd = [
       `# ${profile.repoName} — 宿主仓库已有组件与样式清单`,
       '',
       `> 扫描日期：${todayStr()} | 接入模式：存量老项目复用（Brownfield）`,
-      `> 技术栈：${stack.frameworks.join(' + ')} | UI 库：${stack.uiLibraries.join(', ')} | 样式：${stack.styling.join(', ')} | MDSS 推荐栈：\`--stack ${mdssStack}\``,
+      `> 技术栈：${stack.frameworks.join(' + ')} | UI 库：${stack.uiLibraries.join(', ')} | 样式：${stack.styling.join(', ')} | 图表库：${detectedCharts.length > 0 ? detectedCharts.join(', ') : '未检测到（默认 echarts）'} | MDSS 推荐栈：\`--stack ${mdssStack}\``,
       '',
       '## 铁律：优先复用宿主，严禁强塞陌生组件库',
       `- 本仓库已采用 **${stack.uiLibraries.join(' / ')}** 与 **${stack.styling.join(' / ')}**，新增业务页面必须优先调用下表既有组件与宿主 UI 库，严禁引入冲突的第二套组件体系。`,
+      `- **图表组件铁律**：${chartSummaryText}。仅极简微指示器（单行进度条、3~5 段占比条）允许纯 HTML/CSS。`,
       `- 本仓库共扫描到 **${cssInfo.cssVariablesCount}** 个 CSS 自定义变量，新增样式优先复用既有变量。`,
       '',
       '## 既有组件清单（采样前 60 项）',
@@ -219,8 +263,11 @@ function scanRepository(repoDir, { emitPack = false } = {}) {
       `# ${profile.repoName} — 存量项目增量建页规矩 (.design-pack/rules.md)`,
       '',
       '1. **复用优先**：先查 `.design-pack/host-components.md` 和宿主 UI 库（' + stack.uiLibraries.join(' / ') + '），不重复造轮子。',
-      '2. **遵守通用 B 端手艺**：依然遵守单页唯一 Primary 主按钮、金额等宽右对齐、数据页配骨架屏与空状态、禁止 AI 廉价紫渐变与 Emoji 图标。',
-      '3. **增量沉淀**：验收中发现本仓库特有习惯，直接追加到本文件，越用越顺手。',
+      '2. **图表库优先，严禁手写 SVG 统计图表**：' + (detectedCharts.length > 0
+        ? `优先使用宿主已有图表库（${detectedCharts.join(' / ')}），预览时通过 \`preview-page.js --repo <宿主目录>\` 挂载宿主依赖。`
+        : '宿主未安装图表库时，默认使用 MDSS 预置的 `echarts` 轻量封装，并套用产品 Color Tokens（除非源站图表写死固定色盘）。'),
+      '3. **遵守通用 B 端手艺**：依然遵守单页唯一 Primary 主按钮、金额等宽右对齐、数据页配骨架屏与空状态、禁止 AI 廉价紫渐变与 Emoji 图标。',
+      '4. **增量沉淀**：验收中发现本仓库特有习惯，直接追加到本文件，越用越顺手。',
       '',
     ].join('\n');
 
@@ -271,6 +318,7 @@ if (require.main === module) {
     console.log(`- 框架栈: ${profile.stack.frameworks.join(' + ')}`);
     console.log(`- 已有 UI 库: ${profile.stack.uiLibraries.join(', ')}`);
     console.log(`- 样式方案: ${profile.stack.styling.join(', ')}`);
+    console.log(`- 已有图表库: ${profile.stack.chartLibraries.length > 0 ? profile.stack.chartLibraries.join(', ') : '未检测到（默认 echarts）'}`);
     console.log(`- MDSS 推荐输出栈: --stack ${profile.mdssStack}`);
     console.log(`- 扫描到 CSS 变量: ${profile.css.cssVariablesCount} 个（来自 ${profile.css.scannedCssFiles} 个样式文件）`);
     console.log(`- 扫描到已有组件: ${profile.existingComponentsCount} 个`);

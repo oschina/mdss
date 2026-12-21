@@ -79,6 +79,41 @@ function loadProductDefaultLocale(productId = 'moark', repoRoot = REPO_ROOT) {
   }
 }
 
+function normalizeHexBase6(raw) {
+  if (typeof raw !== 'string') return null;
+  const s = raw.trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(s)) return s;
+  if (/^#[0-9a-f]{8}$/.test(s)) return s.slice(0, 7);
+  if (/^#[0-9a-f]{3}$/.test(s)) {
+    return `#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}`;
+  }
+  return null;
+}
+
+function loadProductChartingPolicy(productId = 'moark', repoRoot = REPO_ROOT) {
+  const empty = { colorMode: 'token', fixedPalette: new Set() };
+  const manifestPath = path.join(repoRoot, 'products', productId, 'manifest.json');
+  if (!fs.existsSync(manifestPath)) return empty;
+  try {
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    const charting = manifest && manifest.charting;
+    if (!charting || charting.colorMode !== 'fixed' || !Array.isArray(charting.fixedPalette)) {
+      return empty;
+    }
+    const palette = new Set(
+      charting.fixedPalette
+        .map((c) => normalizeHexBase6(c))
+        .filter(Boolean)
+    );
+    return {
+      colorMode: palette.size > 0 ? 'fixed' : 'token',
+      fixedPalette: palette,
+    };
+  } catch {
+    return empty;
+  }
+}
+
 function loadProductInteractionExpectations(productId = 'moark', repoRoot = REPO_ROOT) {
   const empty = {
     hasContainerChildLinkage: false,
@@ -391,6 +426,7 @@ function verifyPageContent(
     interactionExpectations = null,
     shellMeta = null,
     locale = null,
+    chartPolicy = null,
     allowCustomShell = false,
     stack = null,
   } = {}
@@ -410,6 +446,21 @@ function verifyPageContent(
   const interactionsExp = interactionExpectations || loadProductInteractionExpectations(productId, repoRoot);
   const resolvedShellMeta = shellMeta || loadProductShellMeta(productId, repoRoot);
   const effectiveLocale = locale || loadProductDefaultLocale(productId, repoRoot);
+  const resolvedChartPolicy = chartPolicy
+    ? {
+        colorMode: chartPolicy.colorMode === 'fixed' ? 'fixed' : 'token',
+        fixedPalette: new Set(
+          (chartPolicy.fixedPalette instanceof Set
+            ? Array.from(chartPolicy.fixedPalette)
+            : Array.isArray(chartPolicy.fixedPalette)
+              ? chartPolicy.fixedPalette
+              : []
+          )
+            .map((c) => normalizeHexBase6(String(c)))
+            .filter(Boolean)
+        ),
+      }
+    : loadProductChartingPolicy(productId, repoRoot);
   const findings = [];
   const lines = content.split(/\r?\n/);
   const commentState = { inComment: false };
@@ -521,14 +572,33 @@ function verifyPageContent(
       }
     }
 
-    // P1-2 采集：非 SVG 内的裸十六进制颜色（兼容 className / class / :class / style / :style 及 <style> 块）
+    // P1-2 采集：非 SVG 内的裸十六进制颜色（兼容行内样式、CSS 块及图表配置中的 3/6/8 位硬编码色号）
+    // 若产品档案 charting.colorMode === 'fixed' 且色号基色在已建档的 fixedPalette 中，允许沿用源站固定色盘；
+    // 否则（token 模式或未建档的野 Hex）一律拦截。
     if (!inSvg) {
       const hasStyleOrClassAttr = /(?:className|:?class|:?style|v-bind:style)\s*=/.test(line);
-      const isCssStyleDecl = inStyleBlock && /:[^;]*#[0-9a-fA-F]{6}\b/.test(line) && !/^\s*--[a-zA-Z0-9_-]+\s*:/.test(line);
-      if (hasStyleOrClassAttr || isCssStyleDecl) {
-        const hexes = line.match(/#[0-9a-fA-F]{6}\b/g);
+      const isCssStyleDecl =
+        inStyleBlock &&
+        /:[^;]*#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/.test(line) &&
+        !/^\s*--[a-zA-Z0-9_-]+\s*:/.test(line);
+      const isChartColorConfig =
+        /(?:\b(?:color|borderColor|backgroundColor|fixedPalette|stroke|fill|stopColor|shadowColor|pointBackgroundColor|hoverBackgroundColor|pointBorderColor|lineColor)\s*[:=]\s*[\[{'"`]|^\s*(?:['"]#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})['"]\s*,?\s*)+$)/.test(
+          line
+        ) && !/^\s*--[a-zA-Z0-9_-]+\s*:/.test(line);
+      if (hasStyleOrClassAttr || isCssStyleDecl || isChartColorConfig) {
+        const hexes = line.match(/#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g);
         if (hexes) {
-          rawHexHits.push({ line: lineNo, hexes, snippet: rawLine.trim().slice(0, 120) });
+          const disallowedHexes = hexes.filter((h) => {
+            const base6 = normalizeHexBase6(h);
+            return !(
+              base6 &&
+              resolvedChartPolicy.colorMode === 'fixed' &&
+              resolvedChartPolicy.fixedPalette.has(base6)
+            );
+          });
+          if (disallowedHexes.length > 0) {
+            rawHexHits.push({ line: lineNo, hexes: disallowedHexes, snippet: rawLine.trim().slice(0, 120) });
+          }
         }
       }
     }
@@ -557,8 +627,8 @@ function verifyPageContent(
       rule: 'raw-hex-color',
       file: filePath,
       line: rawHexHits[0].line,
-      message: `发现 ${rawHexHits.length} 处内联裸十六进制色值（如 ${rawHexHits[0].hexes[0]}）`,
-      fix: '请改用当前产品档案的语义 CSS 变量或 Tailwind 语义类名。',
+      message: `发现 ${rawHexHits.length} 处未声明的裸十六进制色值（如 ${rawHexHits[0].hexes[0]}）`,
+      fix: '请改用当前产品档案的语义 CSS 变量 / Color Tokens（--chart-1..5 / readChartThemeColors() / antdTheme.charts）；若确系源站写死固定图表色盘，需先登记至 products/<id>/manifest.json 的 charting.fixedPalette。',
       snippet: rawHexHits[0].snippet,
     });
   }
@@ -1451,6 +1521,7 @@ if (require.main === module) {
 
 module.exports = {
   loadAllowedTokens,
+  loadProductChartingPolicy,
   verifyPageContent,
   verifyTarget,
 };

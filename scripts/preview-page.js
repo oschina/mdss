@@ -25,15 +25,72 @@ const { compileProductPack } = require('./compile-pack');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const WORKBENCH_DIR = path.join(REPO_ROOT, 'workbench');
+const LOCAL_ECHARTS_MIN_JS = path.join(WORKBENCH_DIR, 'node_modules', 'echarts', 'dist', 'echarts.min.js');
 const PRODUCTS_DIR = process.env.MDSS_PRODUCTS_DIR
   ? path.resolve(process.env.MDSS_PRODUCTS_DIR)
   : path.join(REPO_ROOT, 'products');
+
+function resolveHostRepoNodeModules(repoDir) {
+  if (!repoDir || typeof repoDir !== 'string' || !repoDir.trim()) return null;
+  const absRepo = path.resolve(process.cwd(), repoDir.trim());
+  if (!fs.existsSync(absRepo) || !fs.statSync(absRepo).isDirectory()) return null;
+
+  // 支持普通仓库以及 monorepo 子包（向上查找最近的 node_modules，最多向上 5 层）
+  let cursor = absRepo;
+  for (let depth = 0; depth < 6; depth += 1) {
+    const nmDir = path.join(cursor, 'node_modules');
+    if (fs.existsSync(nmDir) && fs.statSync(nmDir).isDirectory()) {
+      return { absRepo, nmDir, nmRootDir: cursor };
+    }
+    const parent = path.dirname(cursor);
+    if (parent === cursor) break;
+    cursor = parent;
+  }
+  return null;
+}
+
+/**
+ * Vite 插件：为 react-tailwind / nextjs 栈挂载 --repo 宿主仓库的 node_modules。
+ * 通过 this.resolve(..., hostAnchor) 走 Vite 原生模块解析，完整支持 package.json exports 子路径
+ * （如 chart.js/auto、echarts/core）与传递依赖，同时排除 workbench 核心包确保 React 单例。
+ */
+function createHostRepoResolvePlugin(hostRepoInfo, excludedPkgs) {
+  const hostAnchor = path.join(hostRepoInfo.nmRootDir, 'package.json');
+  return {
+    name: 'mdss-host-repo-resolve',
+    enforce: 'pre',
+    resolveId(source, importer, options) {
+      if (!source || !importer) return null;
+      if (
+        source.startsWith('.') ||
+        source.startsWith('/') ||
+        source.startsWith('\0') ||
+        source.startsWith('@/') ||
+        source.startsWith('http://') ||
+        source.startsWith('https://') ||
+        source.startsWith('virtual:')
+      ) {
+        return null;
+      }
+      const cleanSource = source.split('?')[0];
+      const parts = cleanSource.split('/');
+      const pkgName = cleanSource.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
+      if (!pkgName || excludedPkgs.has(pkgName)) return null;
+
+      const hostPkgRoot = path.join(hostRepoInfo.nmDir, ...pkgName.split('/'));
+      if (!fs.existsSync(hostPkgRoot)) return null;
+
+      return this.resolve(source, hostAnchor, { ...options, skipSelf: true });
+    },
+  };
+}
 
 function parseArgs(argv) {
   const opts = {
     file: null,
     product: null,
     stack: null,
+    repo: null,
     build: false,
     bare: false,
     verifyStates: false,
@@ -57,6 +114,8 @@ function parseArgs(argv) {
     else if (a === '--product' || a === '-p') opts.product = argv[++i];
     else if (a === '--stack' || a === '-s') opts.stack = argv[++i];
     else if (a.startsWith('--stack=')) opts.stack = a.split('=')[1];
+    else if (a === '--repo' || a === '-r') opts.repo = argv[++i];
+    else if (a.startsWith('--repo=')) opts.repo = a.split('=')[1];
     else if (a === '--port') opts.port = parseInt(argv[++i], 10) || 5178;
     else if (a === '--out' || a === '-o') opts.outDir = argv[++i];
     else if (a === '--json') opts.json = true;
@@ -182,6 +241,18 @@ function buildStaticHtmlPreview(opts) {
   if (!fs.existsSync(destTokens) && fs.existsSync(fallbackTokens)) {
     fs.copyFileSync(fallbackTokens, destTokens);
   }
+
+  // 若 HTML 引用了本地离线兜底的 ./echarts.min.js（排除纯远程 http(s):// CDN 地址）且目标目录缺失，自动从 workbench 预置副本复制
+  try {
+    const htmlContent = fs.readFileSync(destIndex, 'utf8');
+    const destEcharts = path.join(outDir, 'echarts.min.js');
+    const refsLocalEcharts = /(?:^|['"`(,\s])(?:\.\/)?echarts\.min\.js(?:['"`)\s?#]|$)/i.test(htmlContent);
+    if (refsLocalEcharts && !fs.existsSync(destEcharts) && fs.existsSync(LOCAL_ECHARTS_MIN_JS)) {
+      fs.copyFileSync(LOCAL_ECHARTS_MIN_JS, destEcharts);
+    }
+  } catch {
+    // ignore
+  }
   return { outDir, indexHtml: path.join(outDir, 'index.html') };
 }
 
@@ -205,9 +276,12 @@ async function startStaticHtmlServer(opts) {
       return;
     }
     if (!fs.existsSync(candidate) || !fs.statSync(candidate).isFile()) {
-      const adapterFallback = path.join(adapterDir, path.basename(relPath));
+      const baseReqName = path.basename(relPath);
+      const adapterFallback = path.join(adapterDir, baseReqName);
       if (fs.existsSync(adapterFallback) && fs.statSync(adapterFallback).isFile()) {
         candidate = adapterFallback;
+      } else if (baseReqName === 'echarts.min.js' && fs.existsSync(LOCAL_ECHARTS_MIN_JS)) {
+        candidate = LOCAL_ECHARTS_MIN_JS;
       } else if (reqPath === '/favicon.ico') {
         res.writeHead(204);
         res.end();
@@ -281,7 +355,7 @@ async function createPreviewContext(opts) {
       : '';
 
   const bareStyleTag = opts.bare
-    ? `\n    <style id="mdss-bare-disable-motion">*, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; }</style>`
+    ? `\n    <style id="mdss-bare-disable-motion">*, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; }</style>\n    <script>window.__MDSS_DISABLE_CHART_ANIMATION__ = true;</script>`
     : '';
 
   const baseTailwindCss = path.join(WORKBENCH_DIR, 'src', 'styles', 'base-tailwind.css');
@@ -399,6 +473,7 @@ createRoot(document.getElementById("root")!).render(<PreviewHost />);
     ],
   };
 
+  const hostRepoInfo = resolveHostRepoNodeModules(opts.repo);
   const fsAllowDirs = Array.from(
     new Set([
       REPO_ROOT,
@@ -406,6 +481,7 @@ createRoot(document.getElementById("root")!).render(<PreviewHost />);
       resolvedProductsDir,
       path.dirname(absPageFile),
       path.resolve(path.dirname(absPageFile), '..'),
+      ...(hostRepoInfo ? [hostRepoInfo.absRepo, hostRepoInfo.nmRootDir] : []),
     ])
   );
 
@@ -434,12 +510,18 @@ createRoot(document.getElementById("root")!).render(<PreviewHost />);
     });
   }
 
+  const workbenchProvidedPkgs = new Set(Object.keys(workbenchAliases).filter((k) => k !== '@'));
+  const plugins = [
+    ...(hostRepoInfo ? [createHostRepoResolvePlugin(hostRepoInfo, workbenchProvidedPkgs)] : []),
+    reactPlugin(),
+  ];
+
   const inlineConfig = {
     configFile: false,
     logLevel: opts.silent ? 'error' : 'info',
     root: tmpRoot,
     base: './',
-    plugins: [reactPlugin()],
+    plugins,
     css: {
       postcss: {
         plugins: [
@@ -622,7 +704,7 @@ function buildGoogleFontsLink(tokens) {
  * 2. 若页面相对引用了 antd-theme.json / element-plus.css / shell-config.json / vanilla-tokens.css
  *    但同目录尚未复制该文件，自动回退指向 products/<product>/generated/adapters/<filename>。
  */
-function createCachedRuntimeResolvePlugin(tmpRoot, entryFileName, runtimeDir, adaptersDir) {
+function createCachedRuntimeResolvePlugin(tmpRoot, entryFileName, runtimeDir, adaptersDir, hostRepoNm = null) {
   const tmpAnchor = path.join(tmpRoot, entryFileName);
   const runtimeNm = path.join(runtimeDir, 'node_modules');
   const ADAPTER_FALLBACK_FILES = new Set([
@@ -669,14 +751,22 @@ function createCachedRuntimeResolvePlugin(tmpRoot, entryFileName, runtimeDir, ad
       }
 
       // 位于外部页面目录（如 output/<product>/<slug>/Page.vue）的裸包导入，
-      // 委派给 Vite 以 tmpRoot 入口为起点解析（tmpRoot/node_modules 已软链至 runtimeDir/node_modules）
+      // 优先委派给缓存运行时 node_modules；若未安装且传入了 --repo，则回退宿主仓库 node_modules
       const cleanSource = source.split('?')[0];
       const parts = cleanSource.split('/');
       const pkgName = cleanSource.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
       const pkgRoot = path.join(runtimeNm, ...pkgName.split('/'));
-      if (!fs.existsSync(pkgRoot)) return null;
-
-      return this.resolve(source, tmpAnchor, { ...options, skipSelf: true });
+      if (fs.existsSync(pkgRoot)) {
+        return this.resolve(source, tmpAnchor, { ...options, skipSelf: true });
+      }
+      if (hostRepoNm) {
+        const hostPkgRoot = path.join(hostRepoNm, ...pkgName.split('/'));
+        if (fs.existsSync(hostPkgRoot)) {
+          const hostAnchor = path.join(path.dirname(hostRepoNm), 'package.json');
+          return this.resolve(source, hostAnchor, { ...options, skipSelf: true });
+        }
+      }
+      return null;
     },
   };
 }
@@ -712,7 +802,7 @@ async function createCachedVitePreviewContext(opts, stackMeta, runtimeCheck) {
   const isEnglish = /^en\b/i.test(defaultLocale);
   const googleFontsLink = buildGoogleFontsLink(tokens);
   const bareStyleTag = opts.bare
-    ? `\n    <style id="mdss-bare-disable-motion">*, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; }</style>`
+    ? `\n    <style id="mdss-bare-disable-motion">*, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; }</style>\n    <script>window.__MDSS_DISABLE_CHART_ANIMATION__ = true;</script>`
     : '';
 
   const tmpRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `mdss-preview-${stackMeta.id}-${opts.product}-`)));
@@ -1115,8 +1205,15 @@ createRoot(document.getElementById("root")!).render(<PreviewHost />);
   const pluginMod = require(pluginPkgPath);
   const frameworkPlugin = pluginMod.default || pluginMod;
 
+  const hostRepoInfo = resolveHostRepoNodeModules(opts.repo);
   const plugins = [
-    createCachedRuntimeResolvePlugin(tmpRoot, entryFileName, runtimeDir, adaptersDir),
+    createCachedRuntimeResolvePlugin(
+      tmpRoot,
+      entryFileName,
+      runtimeDir,
+      adaptersDir,
+      hostRepoInfo ? hostRepoInfo.nmDir : null
+    ),
     frameworkPlugin(),
   ];
 
@@ -1150,6 +1247,7 @@ createRoot(document.getElementById("root")!).render(<PreviewHost />);
       resolvedProductsDir,
       path.dirname(absPageFile),
       path.resolve(path.dirname(absPageFile), '..'),
+      ...(hostRepoInfo ? [hostRepoInfo.absRepo, hostRepoInfo.nmRootDir] : []),
     ])
   );
 
@@ -1281,6 +1379,9 @@ async function verifyPageStates(opts, cachedRuntimeCheck = null) {
       colorScheme: 'light',
     });
     const desktopPage = await desktopCtx.newPage();
+    await desktopPage.addInitScript(() => {
+      window.__MDSS_DISABLE_CHART_ANIMATION__ = true;
+    });
     desktopPage.setDefaultTimeout(15000);
     desktopPage.on('dialog', (dialog) => {
       dialog.dismiss().catch(() => {});
@@ -1388,6 +1489,9 @@ async function verifyPageStates(opts, cachedRuntimeCheck = null) {
       colorScheme: 'light',
     });
     const mobilePage = await mobileCtx.newPage();
+    await mobilePage.addInitScript(() => {
+      window.__MDSS_DISABLE_CHART_ANIMATION__ = true;
+    });
     mobilePage.setDefaultTimeout(15000);
     mobilePage.on('console', (msg) => {
       if (msg.type() === 'error') consoleErrors.push({ viewport: 'mobile', text: msg.text() });
@@ -1606,6 +1710,8 @@ async function main() {
 
 module.exports = {
   parseArgs,
+  resolveHostRepoNodeModules,
+  buildStaticHtmlPreview,
   getPreviewCacheRoot,
   computeRuntimeHash,
   ensureCachedRuntime,

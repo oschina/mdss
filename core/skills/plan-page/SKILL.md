@@ -15,7 +15,7 @@ description: 在写任何业务页面代码之前，先检索产品档案、目�
 
 ### 单页 KISS 耗时预算护栏（严禁过度工程化）
 - **文件数护栏**：单个功能页默认控制在 **1~3 个文件**内（入口页 + 可选数据/子组件文件），禁止未经用户要求过度拆成 6~10 个碎片组件。
-- **轻量图表约定**：涉及趋势/占比/分布图表时，默认使用**轻量纯 SVG + 语义图表色**（`--chart-1..5` / `antdTheme.charts` / `--mdss-chart-1..5`）直接渲染，不引入外部重型图表包、不从零造通用图表引擎。
+- **图表组件三层选型与配色约定**：严禁手写纯 SVG 自造折线/柱状/饼图等 95% 标准统计图表（仅单行进度条、3~5 段占比条等 5% 极简微指示器保留纯 HTML/CSS）。按优先级选型：① 存量仓库复用 `scan-repo.js` 探测到的宿主图表库（预览加 `--repo <宿主目录>`）；② 在线产品优先复用 `manifest.json` 记录的源站图表库/远程脚本（`chartScriptUrl`）或标准 CDN（保留本地 `echarts` 离线兜底）；③ 无已有库时统一默认使用 **`echarts`** 轻量封装（默认 `animation: false`）。配色上若 `manifest.json` 记录源站固定色盘（`charting.colorMode === 'fixed'`）则沿用 `fixedPalette`，否则套用产品 Color Tokens（`--chart-1..5` / `antdTheme.charts` / `--mdss-chart-1..5`）。
 - **严禁自造周边脚手架**：禁止为单页自建单元测试套件、自定义 verifier 脚本、完整游标分页 SDK 或临时预览工程——质检统一走 `verify-page.js <dir-or-file> --product <id> --stack <id> --strict`（拆分了子组件时传入页面目录路径一次性校验全部文件），预览统一走 `preview-page.js <entry> --product <id> --stack <id> --build --verify-states`。
 
 ## 执行步骤

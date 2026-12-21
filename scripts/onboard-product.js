@@ -17,7 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { compileProductPack } = require('./compile-pack.js');
 const { scaffoldProductLayers } = require('./scaffold-product-layers.js');
-const { probeUrlWithBrowser, probeMultiPagesSections, isBrowserProbeAvailable, computeColorDeltaE } = require('./browser-probe.js');
+const { probeUrlWithBrowser, probeMultiPagesSections, isBrowserProbeAvailable, computeColorDeltaE, detectChartingFromHtml } = require('./browser-probe.js');
 const {
   createSanitizeStats,
   sanitizeUrl,
@@ -1196,6 +1196,7 @@ function analyzeHtmlAndCss(html, cssChunks = [], sourceUrl = '') {
     entryPage,
     sitePages: [entryPage],
     brandLogo,
+    charting: detectChartingFromHtml(html, sourceUrl),
     measured: {
       backgroundHex: bgHex,
       foregroundHex: fgHex,
@@ -1262,6 +1263,23 @@ function applyBrowserProbeToAnalysis(analysis, probeData) {
   analysis.darkSupported = Boolean(dark.supported);
   analysis.fontAudit = probeData.fontAudit || null;
   analysis.fontFaces = probeData.fontFaces || null;
+  if (probeData.charting) {
+    const prevChart = analysis.charting || {};
+    const nextChart = probeData.charting;
+    const mergedDetected = Array.from(new Set([...(nextChart.detectedLibraries || []), ...(prevChart.detectedLibraries || [])]));
+    const mergedScripts = Array.from(new Set([...(nextChart.scriptUrls || []), ...(prevChart.scriptUrls || [])]));
+    analysis.charting = {
+      library: nextChart.library || prevChart.library || null,
+      detectedLibraries: mergedDetected,
+      scriptUrl: nextChart.scriptUrl || prevChart.scriptUrl || null,
+      scriptUrls: mergedScripts,
+      colorMode: nextChart.colorMode === 'fixed' ? 'fixed' : (prevChart.colorMode || 'token'),
+      fixedPalette: nextChart.colorMode === 'fixed'
+        ? (nextChart.fixedPalette || [])
+        : (prevChart.fixedPalette || []),
+      source: nextChart.source || prevChart.source || 'browser-probe',
+    };
+  }
   analysis.snapshots = Array.isArray(probeData.snapshots) ? probeData.snapshots : [];
   analysis.svgAssets = Array.isArray(probeData.svgAssets) ? probeData.svgAssets : [];
   analysis.referenceScreenshot = probeData.screenshotSaved ? 'source/reference-desktop.png' : null;
@@ -2719,6 +2737,21 @@ async function onboardProduct(options = {}) {
       }
       if (a.defaultLocale && (!update || !manifest.defaultLocale || manifest.defaultLocale === 'zh-CN')) {
         manifest.defaultLocale = a.defaultLocale;
+      }
+      if (a.charting) {
+        const resolvedLib = a.charting.library || 'echarts';
+        manifest.chartLibrary = resolvedLib;
+        manifest.chartScriptUrl = a.charting.scriptUrl || null;
+        manifest.charting = {
+          library: resolvedLib,
+          detectedLibraries: Array.isArray(a.charting.detectedLibraries) ? a.charting.detectedLibraries : [],
+          isFallback: !a.charting.library,
+          scriptUrl: a.charting.scriptUrl || null,
+          scriptUrls: Array.isArray(a.charting.scriptUrls) ? a.charting.scriptUrls : [],
+          colorMode: a.charting.colorMode === 'fixed' ? 'fixed' : 'token',
+          fixedPalette: Array.isArray(a.charting.fixedPalette) ? a.charting.fixedPalette : [],
+          source: a.charting.source || 'url-probe',
+        };
       }
       if (a.brandLogo && a.brandLogo.kind === 'inline-svg' && a.brandLogo.rawSvgs.length > 0) {
         let singleSvgContent = a.brandLogo.rawSvgs[0];

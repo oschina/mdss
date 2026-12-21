@@ -44,7 +44,7 @@
 - 严禁创建超过 120 行的旁路 `.css` 文件或使用 `!important` / `#root` 覆盖主题。
 - 严禁堆砌多个 Primary 主按钮；严禁无真实 `onClick`/`onChange` 的死按钮。
 
-## 7. 单页 KISS 耗时预算、轻量图表与质检预览
+## 7. 单页 KISS 耗时预算、图表组件与质检预览
 - **文件数护栏**：单页默认控制在 **1~3 个文件**内（入口页 + 可选数据/子组件），严禁过度拆成 6~10 个碎片文件；严禁自建单测、自定义 verifier 或临时预览工程。
-- **轻量图表**：趋势/占比图表默认用**纯 SVG + `hsl(var(--chart-1..5))`**直接渲染，不引入重型图表库。
+- **图表组件策略（严禁手写 SVG 统计图表）**：优先复用产品已有图表库（存量仓库可通过 `preview-page.js --repo <宿主目录>` 挂载宿主 `node_modules`）；无已有库时默认使用 `core/components-kit/chart.tsx`（或 `@/components/ui/chart`）的 `<ProductChart />`（按需注册 `echarts/core`，默认 `animation: false`）。配色遵循“源站写死固定色盘（`manifest.json` 的 `charting.fixedPalette`）优先沿用，否则自动套用 `--chart-1..5`”。仅 5% 极简微指示器（进度条/占比条）保留纯 HTML/CSS。
 - **质检与预览**：拆分了子组件时传入页面目录路径一次性校验：`node scripts/verify-page.js <dir-or-file> --product <id> --stack react-tailwind --strict`；预览执行 `node scripts/preview-page.js <entry> --product <id> --stack react-tailwind --build --verify-states`。

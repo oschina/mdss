@@ -39,10 +39,10 @@
 - 所有交互控件必须定义 `:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }` 与 `transition: background-color 150ms, border-color 150ms, transform 120ms`。
 
 ## 6. 常见反模式红线
-- 严禁依赖外部未托管 CDN（确保离线可打开）；严禁内联样式或 `<style>` 中硬编码十六进制色值。
+- 允许加载源站已使用的图表库远程脚本（`manifest.json` 的 `chartScriptUrl`）或标准图表 CDN，并推荐附带本地离线兜底 `./echarts.min.js`（`preview-page.js` 自动复制/托管）；严禁未声明的野 Hex 色值硬编码。
 - 严禁超过 1 个 `btn-primary` / `data-variant="primary"`；严禁保留无事件监听的静态假按钮。
 
-## 7. 单页 KISS 耗时预算、轻量图表与质检预览
+## 7. 单页 KISS 耗时预算、图表组件与质检预览
 - **文件数护栏**：单页默认控制在 **1~3 个文件**内（`index.html` + 配套 `vanilla-tokens.css` / 可选脚本），严禁过度拆分或自建外部脚手架。
-- **轻量图表**：趋势/占比图表默认用**纯 SVG + `var(--chart-1..5)`**直接渲染，不引入外部图表 CDN。
+- **图表组件策略（严禁手写 SVG 统计图表）**：优先加载源站 `manifest.json` 记录的远程图表库地址（`chartScriptUrl`）或标准 CDN，若无则默认加载本地兜底 `<script src="./echarts.min.js"></script>` 并设 `animation: false`；配色遵循“源站固定色盘优先沿用，否则读取 `getComputedStyle` 中的 `--chart-1..5`”。仅 5% 极简微指示器保留纯 HTML/CSS。
 - **质检与预览**：目录内多文件一次性校验：`node scripts/verify-page.js <dir-or-file> --product <id> --stack html --strict`；预览执行 `node scripts/preview-page.js <entry> --product <id> --stack html --build --verify-states`。
