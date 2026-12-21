@@ -264,11 +264,17 @@ function mergeFourLayers(tokens, baseDefaults, manifest = null) {
         provenance[k] ||
         (!isBaseLayer && manifestProvenanceByKey[k]) ||
         (isBaseLayer ? 'official' : defaultProductTrust);
+      const resolvedSource = isBaseLayer
+        ? 'default'
+        : resolvedTrust === 'inferred'
+          ? 'inferred'
+          : 'measured';
       if (!meta[k]) {
-        meta[k] = { layer: layerName, trustLevel: resolvedTrust };
+        meta[k] = { layer: layerName, trustLevel: resolvedTrust, source: resolvedSource };
       } else if (!isBaseLayer) {
         meta[k].layer = layerName;
         meta[k].trustLevel = resolvedTrust;
+        meta[k].source = resolvedSource;
       }
       meta[k][mode] = v;
     }
@@ -677,6 +683,58 @@ function pickContrastText(bgHex) {
   return luminance > 0.45 ? '#0f172a' : '#ffffff';
 }
 
+function parseDurationMs(raw, fallbackMs) {
+  if (raw === undefined || raw === null) return fallbackMs;
+  const s = String(raw).trim();
+  const msMatch = s.match(/^(\d+(?:\.\d+)?)ms$/i);
+  if (msMatch) return Math.round(parseFloat(msMatch[1]));
+  const sMatch = s.match(/^(\d+(?:\.\d+)?)s$/i);
+  if (sMatch) return Math.round(parseFloat(sMatch[1]) * 1000);
+  return fallbackMs;
+}
+
+function rgbToHslValues(r, g, b) {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const l = (max + min) / 2;
+  let h = 0;
+  let s = 0;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === rn) h = ((gn - bn) / d + (gn < bn ? 6 : 0)) * 60;
+    else if (max === gn) h = ((bn - rn) / d + 2) * 60;
+    else h = ((rn - gn) / d + 4) * 60;
+  }
+  return [h, s * 100, l * 100];
+}
+
+/**
+ * 暗色模式下防止将浅色徽章文字色（L > 78%）或极暗按钮底色（L < 35%）误当作状态主色。
+ * 优先复用同组中等亮度边框色；否则保持色相与饱和度，将亮度调整至可读暗色区间（L = 56%）。
+ */
+function resolveStatusAccent(fgHex, borderHex, fallbackHex, isDark) {
+  const base = fgHex || fallbackHex;
+  if (!isDark) return base;
+  const rgb = parseColorToRgb(base);
+  if (!rgb) return fallbackHex;
+  const [h, s, l] = rgbToHslValues(rgb[0], rgb[1], rgb[2]);
+  if (l >= 35 && l <= 78) return base;
+  if (borderHex) {
+    const bRgb = parseColorToRgb(borderHex);
+    if (bRgb) {
+      const [, bS, bL] = rgbToHslValues(bRgb[0], bRgb[1], bRgb[2]);
+      if (bL >= 34 && bL <= 72 && bS >= 25) return borderHex;
+    }
+  }
+  const targetS = Math.max(s, 55);
+  const targetL = l > 78 ? 58 : 56;
+  return rgbToHex(...hslToRgb(h, Math.min(targetS, 88), targetL));
+}
+
 function buildColorScale(baseHex, isDark, bgRgb) {
   const baseRgb = parseColorToRgb(baseHex) || [37, 99, 235];
   const lightMixTarget = isDark ? bgRgb : [255, 255, 255];
@@ -744,10 +802,12 @@ function buildCanonicalTokenIR(resolvedMap, isDark) {
   const fillQuaternary = mixHex(bgContainer, textPrimary, isDark ? 0.04 : 0.02);
 
   const buildStatusTuple = (fgVar, bgVar, borderVar, fallbackHex) => {
-    const fg = hslTupleToHex(map[fgVar], fallbackHex);
+    const rawFg = hslTupleToHex(map[fgVar], fallbackHex);
+    const rawBorder = map[borderVar] ? hslTupleToHex(map[borderVar], null) : null;
+    const fg = resolveStatusAccent(rawFg, rawBorder, fallbackHex, isDark);
     const scale = buildColorScale(fg, isDark, bgRgb);
     const bg = hslTupleToHex(map[bgVar], scale.light9);
-    const border = hslTupleToHex(map[borderVar], scale.light7);
+    const border = rawBorder || scale.light7;
     return {
       fg,
       bg,
@@ -761,23 +821,27 @@ function buildCanonicalTokenIR(resolvedMap, isDark) {
   const success = buildStatusTuple('--status-success-fg', '--status-success-bg', '--status-success-border', '#16a34a');
   const warning = buildStatusTuple('--status-warning-fg', '--status-warning-bg', '--status-warning-border', '#d97706');
   const errorFgRaw = map['--destructive'] || map['--status-danger-fg'];
-  const errorFg = hslTupleToHex(errorFgRaw, '#dc2626');
+  const errorRawHex = hslTupleToHex(errorFgRaw, '#dc2626');
+  const errorBorderRaw = map['--status-danger-border'] ? hslTupleToHex(map['--status-danger-border'], null) : null;
+  const errorFg = resolveStatusAccent(errorRawHex, errorBorderRaw, '#dc2626', isDark);
   const errorScale = buildColorScale(errorFg, isDark, bgRgb);
   const error = {
     fg: errorFg,
     bg: hslTupleToHex(map['--status-danger-bg'], errorScale.light9),
-    border: hslTupleToHex(map['--status-danger-border'], errorScale.light7),
+    border: errorBorderRaw || errorScale.light7,
     hover: hslTupleToHex(map['--destructive-hover'], isDark ? errorScale.light3 : errorScale.dark2),
     active: errorScale.dark2,
     scale: errorScale,
   };
   const infoFgRaw = map['--status-info-fg'] || map['--primary'];
-  const infoFg = hslTupleToHex(infoFgRaw, primaryBase);
+  const infoRawHex = hslTupleToHex(infoFgRaw, primaryBase);
+  const infoBorderRaw = map['--status-info-border'] ? hslTupleToHex(map['--status-info-border'], null) : null;
+  const infoFg = resolveStatusAccent(infoRawHex, infoBorderRaw, primaryBase, isDark);
   const infoScale = buildColorScale(infoFg, isDark, bgRgb);
   const info = {
     fg: infoFg,
     bg: hslTupleToHex(map['--status-info-bg'], infoScale.light9),
-    border: hslTupleToHex(map['--status-info-border'], infoScale.light7),
+    border: infoBorderRaw || infoScale.light7,
     hover: isDark ? infoScale.light3 : infoScale.dark2,
     active: infoScale.dark2,
     scale: infoScale,
@@ -808,10 +872,22 @@ function buildCanonicalTokenIR(resolvedMap, isDark) {
   const inputBorder = hslTupleToHex(map['--input'], borderBase);
   const focusRing = hslTupleToHex(map['--ring'], primaryBase);
 
-  const radiusSm = parsePxNumber(map['--radius-chip'], 4);
   const radiusBase = parsePxNumber(map['--radius-control'] || map['--radius'], 6);
+  const radiusChip = parsePxNumber(map['--radius-chip'], 4);
+  const rawRadiusSm = map['--radius-sm']
+    ? parsePxNumber(map['--radius-sm'], 4)
+    : radiusChip <= 12
+      ? radiusChip
+      : Math.max(2, Math.min(4, radiusBase - 2));
+  const radiusSm = Math.min(rawRadiusSm, Math.min(radiusBase, 8));
   const radiusLg = parsePxNumber(map['--radius-card'] || map['--radius'], 8);
   const radiusPanel = parsePxNumber(map['--radius-panel'], 12);
+
+  const fastMs = parseDurationMs(map['--duration-fast'], 120);
+  const rawNormalMs = parseDurationMs(map['--duration-normal'], 180);
+  const normalMs = Math.max(fastMs, rawNormalMs);
+  const rawSlowMs = parseDurationMs(map['--duration-slow'], 240);
+  const slowMs = rawSlowMs < normalMs ? normalMs + 60 : rawSlowMs;
 
   const controlHeight = parsePxNumber(map['--control-height'], 36);
   const toolbarHeight = parsePxNumber(map['--toolbar-height'], 44);
@@ -884,6 +960,7 @@ function buildCanonicalTokenIR(resolvedMap, isDark) {
       radius: {
         xs: 2,
         sm: radiusSm,
+        chip: radiusChip,
         base: radiusBase,
         lg: radiusLg,
         panel: radiusPanel,
@@ -913,9 +990,9 @@ function buildCanonicalTokenIR(resolvedMap, isDark) {
         high: map['--shadow-high'] || '0 12px 28px rgba(0, 0, 0, 0.14)',
       },
       motion: {
-        fast: map['--duration-fast'] || '120ms',
-        normal: map['--duration-normal'] || '180ms',
-        slow: map['--duration-slow'] || '240ms',
+        fast: `${fastMs}ms`,
+        normal: `${normalMs}ms`,
+        slow: `${slowMs}ms`,
         ease: map['--ease-smooth'] || 'cubic-bezier(0.2, 0, 0, 1)',
       },
       charts,
@@ -935,7 +1012,18 @@ function buildElementPlusColorScale(prefix, scale) {
   ];
 }
 
-function renderElementPlusBlock(resolvedMap, isDark) {
+function extractExtensionsResolved(extensionsRaw, resolvedMap) {
+  const out = {};
+  if (!extensionsRaw || typeof extensionsRaw !== 'object') return out;
+  for (const [k, rawVal] of Object.entries(extensionsRaw)) {
+    const resolved = (resolvedMap && resolvedMap[k] !== undefined) ? resolvedMap[k] : rawVal;
+    const rgb = parseColorToRgb(resolved);
+    out[k] = rgb ? rgbToHex(rgb[0], rgb[1], rgb[2]) : String(resolved);
+  }
+  return out;
+}
+
+function renderElementPlusBlock(resolvedMap, isDark, extensionsMap = {}) {
   const ir = buildCanonicalTokenIR(resolvedMap, isDark);
   const { brand, status, surface, text, border, metrics } = ir;
 
@@ -1001,6 +1089,12 @@ function renderElementPlusBlock(resolvedMap, isDark) {
     lines.push(`  --mdss-chart-${idx + 1}: ${hex};`);
   });
 
+  // 产品扩展色透传（保持产品特色语义变量在 Element Plus 中可直接消费）
+  for (const [k, v] of Object.entries(extensionsMap || {})) {
+    const extKey = k.startsWith('--') ? k.slice(2) : k;
+    lines.push(`  --mdss-ext-${extKey}: ${v};`);
+  }
+
   if (!isDark) {
     lines.push(`  --el-border-radius-base: ${metrics.radius.base}px;`);
     lines.push(`  --el-border-radius-small: ${metrics.radius.sm}px;`);
@@ -1014,7 +1108,7 @@ function renderElementPlusBlock(resolvedMap, isDark) {
   return lines;
 }
 
-function generateElementPlusCss(resolvedLight, resolvedDark, hasDark, manifest) {
+function generateElementPlusCss(resolvedLight, resolvedDark, hasDark, manifest, extensions = {}) {
   const lines = [
     '/* ============================================================',
     `   [AUTO-GENERATED] ${manifest.name} (${manifest.id}) Element Plus Theme Bridge`,
@@ -1024,14 +1118,14 @@ function generateElementPlusCss(resolvedLight, resolvedDark, hasDark, manifest) 
     '   ============================================================ */',
     '',
     ':root {',
-    ...renderElementPlusBlock(resolvedLight, false),
+    ...renderElementPlusBlock(resolvedLight, false, extensions.light || {}),
     '}',
   ];
 
   if (hasDark) {
     lines.push('');
     lines.push('html.dark {');
-    lines.push(...renderElementPlusBlock(resolvedDark, true));
+    lines.push(...renderElementPlusBlock(resolvedDark, true, extensions.dark || {}));
     lines.push('}');
   }
 
@@ -1211,7 +1305,7 @@ function buildAntdModeTheme(resolvedMap, isDark) {
       Tag: {
         defaultBg: surface.bgSubtle,
         defaultColor: text.secondary,
-        borderRadiusSM: metrics.radius.sm,
+        borderRadiusSM: metrics.radius.chip,
       },
       Modal: {
         contentBg: surface.bgElevated,
@@ -1257,18 +1351,26 @@ function buildAntdModeTheme(resolvedMap, isDark) {
   };
 }
 
-function generateAntdThemeJson(resolvedLight, resolvedDark, hasDark, manifest) {
+function generateAntdThemeJson(resolvedLight, resolvedDark, hasDark, manifest, extensions = {}) {
   const lightTheme = buildAntdModeTheme(resolvedLight, false);
   const payload = {
     schemaVersion: '2.0.0',
     productId: manifest.id,
     productName: manifest.name,
-    usage: 'React 通过 <ConfigProvider theme={antdTheme.light}> 注入，Vue 通过 <a-config-provider :theme="antdTheme.light"> 注入；暗色模式组合 theme.darkAlgorithm 与 antdTheme.dark；图表取色直接读取 antdTheme.charts 或 antdTheme.light.charts。',
+    usage: 'React 通过 <ConfigProvider theme={antdTheme.light}> 注入，Vue 通过 <a-config-provider :theme="antdTheme.light"> 注入；暗色模式组合 theme.darkAlgorithm 与 antdTheme.dark；图表取色直接读取 antdTheme.charts 或 antdTheme.light.charts；产品扩展色读取 antdTheme.extensions。',
     charts: lightTheme.charts,
     light: lightTheme,
   };
   if (hasDark) {
     payload.dark = buildAntdModeTheme(resolvedDark, true);
+  }
+  const extLight = extensions.light || {};
+  const extDark = extensions.dark || {};
+  if (Object.keys(extLight).length > 0 || Object.keys(extDark).length > 0) {
+    payload.extensions = {
+      light: extLight,
+      ...(hasDark ? { dark: extDark } : {}),
+    };
   }
   return JSON.stringify(payload, null, 2) + '\n';
 }
@@ -1438,16 +1540,49 @@ function generateShellConfigJson(packDir, manifest) {
   return JSON.stringify(payload, null, 2) + '\n';
 }
 
-function computeAdapterArtifacts(packDir, manifest, merged) {
+function computeAdapterArtifacts(packDir, manifest, merged, tokens = null) {
   const primitivesMap = loadPrimitivesMap();
   const resolvedLight = buildResolvedTokenMap(merged.light, primitivesMap);
-  const resolvedDark = merged.hasDark ? buildResolvedTokenMap(merged.dark, primitivesMap) : {};
+  // 暗色模式继承亮色的排版/圆角/阴影/动效基线，仅覆盖暗色声明的颜色与表面变量
+  const resolvedDark = merged.hasDark
+    ? buildResolvedTokenMap({ ...merged.light, ...merged.dark }, primitivesMap)
+    : {};
+  const extensions = {
+    light: extractExtensionsResolved(tokens && tokens.extensions && tokens.extensions.light, resolvedLight),
+    dark: merged.hasDark
+      ? extractExtensionsResolved(tokens && tokens.extensions && tokens.extensions.dark, resolvedDark)
+      : {},
+  };
   return {
-    'element-plus.css': generateElementPlusCss(resolvedLight, resolvedDark, merged.hasDark, manifest),
-    'antd-theme.json': generateAntdThemeJson(resolvedLight, resolvedDark, merged.hasDark, manifest),
+    'element-plus.css': generateElementPlusCss(resolvedLight, resolvedDark, merged.hasDark, manifest, extensions),
+    'antd-theme.json': generateAntdThemeJson(resolvedLight, resolvedDark, merged.hasDark, manifest, extensions),
     'vanilla-tokens.css': generateVanillaTokensCss(resolvedLight, resolvedDark, merged.hasDark, manifest),
     'shell-config.json': generateShellConfigJson(packDir, manifest),
   };
+}
+
+function syncOutputAdapters(productId, adapterArtifacts, options = {}) {
+  const outputBaseDir = options.outputDir || path.join(REPO_ROOT, 'output');
+  const productOutDir = path.join(outputBaseDir, productId);
+  const synced = [];
+  const stale = [];
+  if (!fs.existsSync(productOutDir)) return { synced, stale };
+  const pageDirs = fs.readdirSync(productOutDir, { withFileTypes: true }).filter((d) => d.isDirectory());
+  for (const dir of pageDirs) {
+    for (const [fname, content] of Object.entries(adapterArtifacts || {})) {
+      const targetPath = path.join(productOutDir, dir.name, fname);
+      if (!fs.existsSync(targetPath)) continue;
+      const existing = fs.readFileSync(targetPath, 'utf8');
+      if (existing === content) continue;
+      if (options.write) {
+        fs.writeFileSync(targetPath, content, 'utf8');
+        synced.push(targetPath);
+      } else {
+        stale.push(targetPath);
+      }
+    }
+  }
+  return { synced, stale };
 }
 
 function resolveRequestedAdapterFiles(stackOpt) {
@@ -1498,12 +1633,20 @@ function compileProductPack(productId, options = {}) {
     new Set([...Object.keys(merged.light), ...Object.keys(merged.dark)])
   ).sort();
 
+  const sourceSummary = { measured: 0, inferred: 0, default: 0 };
+  for (const info of Object.values(merged.meta)) {
+    if (info.source && sourceSummary[info.source] !== undefined) {
+      sourceSummary[info.source]++;
+    }
+  }
+
   const tokensIndex = {
     schemaVersion: '1.0.0',
     productId: manifest.id,
     productName: manifest.name,
     hasDarkTheme: merged.hasDark,
     tokenCount: allTokenNames.length,
+    sourceSummary,
     tokens: merged.meta
   };
 
@@ -1549,8 +1692,14 @@ function compileProductPack(productId, options = {}) {
         ['element-plus.css', 'antd-theme.json', 'vanilla-tokens.css', 'shell-config.json'].includes(f)
       )
     : [];
-  const adapterFilesToProcess = Array.from(new Set([...requestedAdapterFiles, ...(checkOnly ? existingAdapterFiles : [])]));
-  const adapterArtifacts = adapterFilesToProcess.length > 0 ? computeAdapterArtifacts(packDir, manifest, merged) : {};
+  const syncOutputs = Boolean(options.syncOutputs);
+  const adapterFilesToProcess = Array.from(
+    new Set([...requestedAdapterFiles, ...(checkOnly || syncOutputs ? existingAdapterFiles : [])])
+  );
+  const adapterArtifacts =
+    adapterFilesToProcess.length > 0 || syncOutputs
+      ? computeAdapterArtifacts(packDir, manifest, merged, tokens)
+      : {};
   const adapterOutputs = {};
 
   if (checkOnly) {
@@ -1621,6 +1770,14 @@ function compileProductPack(productId, options = {}) {
     }
   }
 
+  const outputSync =
+    Object.keys(adapterArtifacts).length > 0
+      ? syncOutputAdapters(manifest.id, adapterArtifacts, {
+          outputDir: options.outputDir,
+          write: !checkOnly && syncOutputs,
+        })
+      : { synced: [], stale: [] };
+
   return {
     productId: manifest.id,
     productName: manifest.name,
@@ -1635,6 +1792,7 @@ function compileProductPack(productId, options = {}) {
       ...(fontsCssContent ? { fontsCss: outFontsCssPath } : {}),
       ...(Object.keys(adapterOutputs).length > 0 ? { adapters: adapterOutputs } : {}),
     },
+    outputSync,
     tokensIndex,
     checkManifest
   };
@@ -1647,6 +1805,7 @@ function parseArgs(argv) {
     all: false,
     checkOnly: false,
     stack: null,
+    syncOutputs: false,
     help: false
   };
   for (let i = 0; i < args.length; i++) {
@@ -1657,6 +1816,8 @@ function parseArgs(argv) {
       opts.all = true;
     } else if (arg === '--check') {
       opts.checkOnly = true;
+    } else if (arg === '--sync-outputs') {
+      opts.syncOutputs = true;
     } else if (arg === '--stack' || arg === '-s') {
       const next = args[i + 1];
       if (!next || next.startsWith('-')) {
@@ -1701,6 +1862,7 @@ function printHelp() {
   -s, --stack <id|all> 按需编译多技术栈桥接产物（如 vue-element-plus / react-antd / html / all）
   --all                编译 products/ 下全部产品档案包
   --check              仅校验格式、四层合并与已生成产物防漂移，不写入磁盘
+  --sync-outputs       同步刷新 output/<产品ID>/*/ 目录下已存在的同名主题桥接副本
   -h, --help           显示帮助信息
 `);
 }
@@ -1720,7 +1882,11 @@ if (require.main === module) {
     }
 
     for (const pid of targets) {
-      const res = compileProductPack(pid, { checkOnly: opts.checkOnly, stack: opts.stack });
+      const res = compileProductPack(pid, {
+        checkOnly: opts.checkOnly,
+        stack: opts.stack,
+        syncOutputs: opts.syncOutputs,
+      });
       const modeTag = res.checkOnly ? '[CHECK ONLY]' : '[COMPILED]';
       console.log(
         `✅ ${modeTag} ${res.productName} (${res.productId}) — 共 ${res.tokenCount} 个语义 Token` +
@@ -1735,6 +1901,16 @@ if (require.main === module) {
             console.log(`   └─ [adapter] ${path.relative(REPO_ROOT, fpath)}`);
           }
         }
+        if (res.outputSync && res.outputSync.synced.length > 0) {
+          for (const fpath of res.outputSync.synced) {
+            console.log(`   └─ [synced]  ${path.relative(REPO_ROOT, fpath)}`);
+          }
+        }
+      }
+      if (res.outputSync && res.outputSync.stale.length > 0) {
+        console.log(
+          `   ℹ️  检测到 ${res.outputSync.stale.length} 份下游页面主题桥接副本已过期，可运行: node scripts/compile-pack.js --product ${res.productId} --stack all --sync-outputs`
+        );
       }
     }
   } catch (err) {
@@ -1760,5 +1936,7 @@ module.exports = {
   generateAntdThemeJson,
   generateVanillaTokensCss,
   generateShellConfigJson,
+  syncOutputAdapters,
+  resolveStatusAccent,
   compileProductPack
 };

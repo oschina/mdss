@@ -1049,6 +1049,62 @@ export default function ReactAntdBillingPage() {
     'mcp-server mdss_verify_page 正确透传 stack 参数并精准放行'
   );
 
+  console.log('\n[8/8] 测试编译修复：胶囊圆角解耦、暗色基线继承/状态色守卫、动效单调、扩展色透传与下游同步...');
+  const cp = require('./compile-pack.js');
+  const pillMap = {
+    '--background': '0 0% 100%',
+    '--foreground': '211 43% 10%',
+    '--primary': '212 86% 56%',
+    '--radius-control': '6px',
+    '--radius-card': '6px',
+    '--radius-chip': '999px',
+    '--duration-fast': '200ms',
+    '--duration-normal': '300ms',
+    '--duration-slow': '240ms',
+    '--font-sans': 'Inter, sans-serif',
+    '--shadow-low': '0 2px 4px rgba(0,0,0,0.09)',
+  };
+  const pillIr = cp.buildCanonicalTokenIR(pillMap, false);
+  assert(pillIr.metrics.radius.sm <= 6 && pillIr.metrics.radius.chip === 999, '胶囊 --radius-chip: 999px 不污染 radius.sm，同时保留 radius.chip');
+  assert(parseInt(pillIr.metrics.motion.slow, 10) >= parseInt(pillIr.metrics.motion.normal, 10), '动效单调性守卫保证 slow >= normal');
+
+  const darkStatusSuccess = cp.resolveStatusAccent('#dcfce7', '#16a34a', '#16a34a', true);
+  const darkStatusError = cp.resolveStatusAccent('#7f1d1d', '#dc2626', '#dc2626', true);
+  assert(darkStatusSuccess === '#16a34a', '暗色模式状态成功色不再取极浅文字色 #dcfce7');
+  assert(darkStatusError === '#dc2626', '暗色模式状态错误色不再取极暗底色 #7f1d1d');
+
+  const darkMergedMap = {
+    ...pillMap,
+    '--background': '0 0% 8%',
+    '--foreground': '0 0% 96%',
+    '--status-success-fg': '#dcfce7',
+    '--status-success-border': '#16a34a',
+    '--destructive': '0 62.8% 30.6%',
+    '--status-danger-border': '#dc2626',
+  };
+  const mockManifest = { id: 'mock-pill', name: 'MockPill' };
+  const extPayload = { light: { '--trial': '#f5912e', '--sidebar-active': '#d6f0ff' }, dark: {} };
+  const antdCompiled = JSON.parse(cp.generateAntdThemeJson(pillMap, darkMergedMap, true, mockManifest, extPayload));
+  const epCompiled = cp.generateElementPlusCss(pillMap, darkMergedMap, true, mockManifest, extPayload);
+  assert(antdCompiled.light.token.borderRadiusSM <= 6 && antdCompiled.light.components.Button.borderRadiusSM <= 6, 'antd-theme.json 中 Button 与全局 borderRadiusSM 不被 999px 污染');
+  assert(antdCompiled.light.components.Tag.borderRadiusSM === 999, 'antd-theme.json 中 Tag 仍保留胶囊圆角 999');
+  assert(antdCompiled.dark.token.fontFamily === 'Inter, sans-serif' && antdCompiled.dark.token.motionDurationFast === '200ms', 'antd-theme.json 暗色段完整继承亮色字体与动效基线');
+  assert(antdCompiled.dark.token.colorSuccess === '#16a34a' && antdCompiled.dark.token.colorError === '#dc2626', 'antd-theme.json 暗色段状态主色可读且准确');
+  assert(antdCompiled.extensions && antdCompiled.extensions.light['--trial'] === '#f5912e', 'antd-theme.json 正确透传产品 extensions 扩展色');
+  assert(epCompiled.includes('--el-border-radius-small: 4px;') && epCompiled.includes('--mdss-ext-trial: #f5912e;'), 'element-plus.css 小圆角不受胶囊污染且透传 --mdss-ext-*');
+
+  const tmpSyncOut = path.join(tmpBase, 'sync-out');
+  const stalePageDir = path.join(tmpSyncOut, 'mock-pill', 'demo-page');
+  fs.mkdirSync(stalePageDir, { recursive: true });
+  fs.writeFileSync(path.join(stalePageDir, 'antd-theme.json'), '{"schemaVersion":"1.0.0"}\n', 'utf8');
+  const staleCheck = cp.syncOutputAdapters('mock-pill', { 'antd-theme.json': '{"schemaVersion":"2.0.0"}\n' }, { outputDir: tmpSyncOut, write: false });
+  assert(staleCheck.stale.length === 1 && staleCheck.synced.length === 0, 'syncOutputAdapters 检测模式精准发现过期下游主题副本');
+  const syncRun = cp.syncOutputAdapters('mock-pill', { 'antd-theme.json': '{"schemaVersion":"2.0.0"}\n' }, { outputDir: tmpSyncOut, write: true });
+  assert(
+    syncRun.synced.length === 1 && fs.readFileSync(path.join(stalePageDir, 'antd-theme.json'), 'utf8').includes('2.0.0'),
+    'syncOutputAdapters 写入模式成功刷新过期下游主题副本'
+  );
+
   console.log('\n====================================================');
   console.log(`🏁 多技术栈输出适配器测试结果: ${passed} 通过, ${failed} 失败`);
   console.log('====================================================\n');

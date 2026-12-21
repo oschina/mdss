@@ -626,6 +626,24 @@ export default function MinifiedPage() {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 
+  console.log('\n[8/8] 测试中性灰阶分层、危险色自动识别与字重保护...');
+  const { assignNeutralScale, detectDestructiveFromPalette } = require('./onboard-product.js');
+  const samplePalette = [
+    { hex: '#ffffff', count: 200, h: 0, s: 0, l: 100 },
+    { hex: '#f8f9fa', count: 60, h: 210, s: 17, l: 98 },
+    { hex: '#f2f4f5', count: 35, h: 200, s: 12, l: 95 },
+    { hex: '#eeeff0', count: 120, h: 210, s: 6, l: 94 },
+    { hex: '#e0e2e5', count: 65, h: 216, s: 9, l: 89 },
+    { hex: '#f26661', count: 76, h: 2, s: 85, l: 66 },
+  ];
+  const neutralRes = assignNeutralScale(samplePalette, { panelBgHex: '#f8f9fa', borderHex: '#eeeff0', isDark: false });
+  assert(
+    neutralRes.surfaceSubtle !== neutralRes.surfacePanel && neutralRes.borderHairline !== neutralRes.borderBase,
+    `中性灰阶分配保持分层不折叠 (subtle=${neutralRes.surfaceSubtle}, panel=${neutralRes.surfacePanel}, hairline=${neutralRes.borderHairline}, border=${neutralRes.borderBase})`
+  );
+  const redDetected = detectDestructiveFromPalette(samplePalette);
+  assert(redDetected && redDetected.startsWith('2 '), `从实测高频红区色自动识别 --destructive 候选 (${redDetected})`);
+
   console.log('\n====================================================');
   console.log(`🏁 系统性升级测试结果: ${passed} 通过, ${failed} 失败`);
   console.log('====================================================');

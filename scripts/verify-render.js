@@ -1255,12 +1255,18 @@ function computePixelDiff(expectedPngPath, actualPngPath, diffOutPath, options =
       : hasCommercialFallback
         ? 0.22
         : 0.08;
+  const foregroundThreshold =
+    typeof options.maxFgDiffRatio === 'number'
+      ? options.maxFgDiffRatio
+      : hasCommercialFallback
+        ? 0.30
+        : 0.20;
 
   if (!expectedPngPath || !fs.existsSync(expectedPngPath)) {
-    return { available: false, reason: '缺少基准截图 expected.png', passed: true, diffRatio: null, threshold };
+    return { available: false, reason: '缺少基准截图 expected.png', passed: true, diffRatio: null, threshold, foregroundThreshold };
   }
   if (!actualPngPath || !fs.existsSync(actualPngPath)) {
-    return { available: false, reason: '缺少实际截图 actual.png', passed: false, diffRatio: null, threshold };
+    return { available: false, reason: '缺少实际截图 actual.png', passed: false, diffRatio: null, threshold, foregroundThreshold };
   }
 
   const expPng = PNG.sync.read(fs.readFileSync(expectedPngPath));
@@ -1341,6 +1347,8 @@ function computePixelDiff(expectedPngPath, actualPngPath, diffOutPath, options =
   const totalPixels = width * height;
   const diffRatio = totalPixels > 0 ? Number((diffPixels / totalPixels).toFixed(4)) : 0;
   const foregroundDiffRatio = foregroundPixels > 0 ? Number((foregroundDiffPixels / foregroundPixels).toFixed(4)) : 0;
+  // 排除极小图标噪点（前景像素 >= 1000 时启用前景掩码门禁，防止大片白底稀释掩盖局部错位）
+  const foregroundExceeded = foregroundPixels >= 1000 && foregroundDiffRatio > foregroundThreshold;
 
   return {
     available: true,
@@ -1357,12 +1365,14 @@ function computePixelDiff(expectedPngPath, actualPngPath, diffOutPath, options =
     foregroundDiffPixels,
     foregroundDiffRatio,
     foregroundDiffPercent: `${(foregroundDiffRatio * 100).toFixed(2)}%`,
+    foregroundThreshold,
+    foregroundExceeded,
     gridHeatmap,
     hotspotCell,
     maxCellDiff,
     threshold,
     hasCommercialFallback,
-    passed: diffRatio <= threshold,
+    passed: diffRatio <= threshold && !foregroundExceeded,
     diffImage: diffOutPath || null,
   };
 }
@@ -1384,6 +1394,7 @@ async function verifySingleStateWithSession(params) {
     resolvedOutDir,
     selector = null,
     maxDiffRatio = null,
+    maxFgDiffRatio = null,
     verifyMotion = undefined,
   } = params;
 
@@ -1755,7 +1766,7 @@ async function verifySingleStateWithSession(params) {
       fs.existsSync(expectedPngPath) ? expectedPngPath : null,
       actualPngPath,
       diffPngPath,
-      { hasCommercialFallback, maxDiffRatio }
+      { hasCommercialFallback, maxDiffRatio, maxFgDiffRatio }
     );
     const l4 = evaluateL4Motion(spec, motionMetrics, { required: shouldRunL4 });
 
@@ -1807,6 +1818,7 @@ async function verifyRender(options = {}) {
     outDir = null,
     selector = null,
     maxDiffRatio = null,
+    maxFgDiffRatio = null,
     verifyMotion = undefined,
     productsDir = PRODUCTS_DIR,
     sharedBrowser = null,
@@ -1865,6 +1877,7 @@ async function verifyRender(options = {}) {
       resolvedOutDir,
       selector,
       maxDiffRatio,
+      maxFgDiffRatio,
       verifyMotion,
     });
   } finally {
@@ -1931,6 +1944,7 @@ async function verifyRenderAllStates(options = {}) {
     outDir = null,
     selector = null,
     maxDiffRatio = null,
+    maxFgDiffRatio = null,
     verifyMotion = undefined,
     productsDir = PRODUCTS_DIR,
     sharedBrowser = null,
@@ -2111,6 +2125,7 @@ async function verifyRenderBatch(options = {}) {
         exportName: item.exportName || null,
         outDir: itemOutDir,
         maxDiffRatio: item.maxDiffRatio !== undefined ? item.maxDiffRatio : maxDiffRatio,
+        maxFgDiffRatio: item.maxFgDiffRatio !== undefined ? item.maxFgDiffRatio : maxFgDiffRatio,
         verifyMotion: item.verifyMotion !== undefined ? item.verifyMotion : verifyMotion,
         productsDir,
         sharedBrowser: browser,
@@ -2164,6 +2179,7 @@ function parseCliArgs(argv) {
     outDir: null,
     selector: null,
     maxDiffRatio: null,
+    maxFgDiffRatio: null,
     verifyMotion: undefined,
     json: false,
     help: false,
@@ -2180,6 +2196,7 @@ function parseCliArgs(argv) {
     else if (a === '--out' || a === '-o') opts.outDir = argv[++i];
     else if (a === '--selector') opts.selector = argv[++i];
     else if (a === '--max-diff') opts.maxDiffRatio = parseFloat(argv[++i]);
+    else if (a === '--max-fg-diff') opts.maxFgDiffRatio = parseFloat(argv[++i]);
     else if (a === '--verify-motion') opts.verifyMotion = true;
     else if (a === '--no-motion') opts.verifyMotion = false;
     else if (a === '--json') opts.json = true;
@@ -2292,8 +2309,11 @@ if (require.main === module) {
           }
           const l3 = report.layers.l3;
           if (l3.available) {
+            const fgNote = l3.foregroundExceeded
+              ? ` [⚠️ 前景超标 > ${((l3.foregroundThreshold || 0.2) * 100).toFixed(0)}%]`
+              : '';
             console.log(
-              `[L3 Pixel Diff] ${l3.passed ? '✅ PASS' : '⚠️ WARN'} 整图差异: ${l3.diffPercent} | 前景掩码差异: ${l3.foregroundDiffPercent || '-'} (热点分区: ${l3.hotspotCell || '-'} ${typeof l3.maxCellDiff === 'number' ? (l3.maxCellDiff * 100).toFixed(1) + '%' : ''}, 阈值: ${(l3.threshold * 100).toFixed(1)}%${l3.hasCommercialFallback ? ', 商业字体回退分级阈值' : ''})`
+              `[L3 Pixel Diff] ${l3.passed ? '✅ PASS' : '⚠️ WARN'} 整图差异: ${l3.diffPercent} | 前景掩码差异: ${l3.foregroundDiffPercent || '-'}${fgNote} (热点分区: ${l3.hotspotCell || '-'} ${typeof l3.maxCellDiff === 'number' ? (l3.maxCellDiff * 100).toFixed(1) + '%' : ''}, 阈值: ${(l3.threshold * 100).toFixed(1)}%${l3.hasCommercialFallback ? ', 商业字体回退分级阈值' : ''})`
             );
             if (report.artifacts.sideBySidePng) {
               console.log(`   🖼️ 三联对比图: ${report.artifacts.sideBySidePng}`);

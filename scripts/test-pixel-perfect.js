@@ -1797,6 +1797,36 @@ async function run() {
       previewAliasSrc.includes('wbPkg.dependencies') && previewAliasSrc.includes('@radix-ui/react-dialog'),
       'preview-page.js 已动态映射 workbench/package.json 全部依赖并包含 @radix-ui/react-dialog 兜底'
     );
+
+    // L3 前景掩码差异门禁：大白底稀释整图差异 (<8%)，但前景区域错位率 (>20%) 必须拦截为 passed=false
+    const { PNG } = require(path.join(REPO_ROOT, 'workbench', 'node_modules', 'pngjs'));
+    const makeWhitePngWithBar = (barY) => {
+      const png = new PNG({ width: 400, height: 400 });
+      for (let i = 0; i < png.data.length; i += 4) {
+        png.data[i] = 255; png.data[i + 1] = 255; png.data[i + 2] = 255; png.data[i + 3] = 255;
+      }
+      for (let y = barY; y < barY + 20; y++) {
+        for (let x = 40; x < 160; x++) {
+          const idx = (y * 400 + x) * 4;
+          png.data[idx] = 20; png.data[idx + 1] = 40; png.data[idx + 2] = 80; png.data[idx + 3] = 255;
+        }
+      }
+      return PNG.sync.write(png);
+    };
+    const fgTmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mdss-fg-gate-'));
+    try {
+      const expP = path.join(fgTmpDir, 'exp.png');
+      const actP = path.join(fgTmpDir, 'act.png');
+      fs.writeFileSync(expP, makeWhitePngWithBar(60));
+      fs.writeFileSync(actP, makeWhitePngWithBar(70)); // 向下偏移 10px，整图差异约 1.5%，前景差异 > 50%
+      const fgRes = computePixelDiff(expP, actP, null);
+      assert(
+        fgRes.diffRatio < 0.08 && fgRes.foregroundDiffRatio > 0.20 && fgRes.foregroundExceeded === true && fgRes.passed === false,
+        `L3 前景掩码门禁拦截大留白下的前景错位 (整图=${fgRes.diffPercent}, 前景=${fgRes.foregroundDiffPercent})`
+      );
+    } finally {
+      fs.rmSync(fgTmpDir, { recursive: true, force: true });
+    }
   }
 
   console.log('\n====================================================');

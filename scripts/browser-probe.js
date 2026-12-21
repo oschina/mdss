@@ -4341,15 +4341,26 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
           }));
         }
 
-        // 真实可见搜索框判定（支持顶栏内搜索输入框及搜索图标触发按钮）
+        // 真实可见搜索框判定（支持顶栏内搜索输入框、搜索图标触发按钮以及 Quick Find / ⌘K 命令面板触发器）
         const searchInputs = Array.from(
           headerEl.querySelectorAll(
-            'input[type="search"], input[placeholder*="search" i], input[aria-label*="search" i], button[aria-label*="search" i], a[aria-label*="search" i], [role="button"][aria-label*="search" i]'
+            'input[type="search"], input[placeholder*="search" i], input[placeholder*="find" i], input[aria-label*="search" i], [role="search"], button[aria-label*="search" i], a[aria-label*="search" i], [role="button"][aria-label*="search" i], button, [role="button"]'
           )
         ).filter((el) => {
           if (!isVisible(el)) return false;
           const r = el.getBoundingClientRect();
           const isInput = el.tagName === 'INPUT';
+          const isExplicitSearch =
+            isInput ||
+            el.getAttribute('role') === 'search' ||
+            /search|find/i.test(el.getAttribute('aria-label') || '');
+          if (!isExplicitSearch) {
+            const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+            if (!/(?:quick\s*find|search|搜索|查找)/i.test(txt) && !/(?:⌘\s*K|Ctrl\s*\+\s*K)/i.test(txt)) {
+              return false;
+            }
+            if (txt.length > 48) return false;
+          }
           const minW = isInput ? 60 : 16;
           const minH = isInput ? 20 : 16;
           return r.width >= minW && r.height >= minH && r.top >= hRect.top - 6 && r.bottom <= hRect.bottom + 6;
@@ -5141,7 +5152,8 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         const secBgHsl = secBgRgba && secBgRgba.a >= 0.8 ? rgbToHsl(secBgRgba) : bodyBgHsl;
 
         let kind = 'content-section';
-        if (pageSections.length === 0 && (sec.querySelector('h1') || r.top < 260)) {
+        const isAppDashboardSurface = Boolean(sidebarEl) && (hasTable || r.height > window.innerHeight * 0.85);
+        if (pageSections.length === 0 && !isAppDashboardSurface && (sec.querySelector('h1') || r.top < 260)) {
           kind = 'hero';
         } else if (hasTable) {
           kind = 'comparison-table';
@@ -6977,7 +6989,9 @@ async function probeMultiPagesSections(targets = [], options = {}) {
             const secText = getCleanText(sec).slice(0, 1200);
             const hasPricePattern = /\$\s*\d+|\/\s*(?:mo|month|year)|free\s+plan|enterprise/i.test(secText);
             let kind = 'content-section';
-            if (sections.length === 0 && (sec.querySelector('h1') || r.top < 260)) kind = 'hero';
+            const hasSidebarOnPage = Boolean(document.querySelector('aside'));
+            const isAppDashboardSurface = hasSidebarOnPage && (hasTable || r.height > window.innerHeight * 0.85);
+            if (sections.length === 0 && !isAppDashboardSurface && (sec.querySelector('h1') || r.top < 260)) kind = 'hero';
             else if (hasTable) kind = 'comparison-table';
             else if (hasPricePattern && (maxGridCols >= 2 || uniqueSubHeadings.length >= 3)) kind = 'pricing-grid';
             else if (/faq|frequently asked|questions/i.test(heading || '') || hasAccordion) kind = 'faq';

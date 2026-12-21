@@ -128,6 +128,65 @@ function pickContrastForeground(hslTriplet) {
   return l > 60 ? '222 47% 11%' : '0 0% 100%';
 }
 
+function adjustHslLightness(hslTriplet, deltaL, minL = 4, maxL = 99) {
+  const { h, s, l } = getHslMetrics(hslTriplet);
+  const nextL = Math.max(minL, Math.min(maxL, Math.round(l + deltaL)));
+  return `${Math.round(h)} ${Math.round(s)}% ${nextL}%`;
+}
+
+/**
+ * 基于源站实测高频中性灰阶为表面与边框分配差异化层级，避免多个语义槽折叠成单一色值。
+ */
+function assignNeutralScale(rankedColors, { panelBgHex, borderHex, isDark = false } = {}) {
+  const neutrals = (Array.isArray(rankedColors) ? rankedColors : [])
+    .filter((c) => c && c.hex && typeof c.s === 'number' && c.s <= 20)
+    .map((c) => ({ ...c, hsl: hexToHslTriplet(c.hex) }))
+    .filter((c) => Boolean(c.hsl));
+
+  const out = {};
+  if (panelBgHex) {
+    const subtleHsl = hexToHslTriplet(panelBgHex);
+    const { l: subtleL } = getHslMetrics(subtleHsl);
+    const panelCandidate = isDark
+      ? neutrals.find((c) => c.l >= subtleL + 1 && c.l <= subtleL + 5 && c.l <= 24)
+      : neutrals.find((c) => c.l <= subtleL - 1 && c.l >= subtleL - 5 && c.l >= 88);
+    out.surfaceSubtle = subtleHsl;
+    out.surfacePanel = panelCandidate
+      ? panelCandidate.hsl
+      : adjustHslLightness(subtleHsl, isDark ? 2 : -2, isDark ? 10 : 88, isDark ? 24 : 98);
+  }
+  if (borderHex) {
+    const hairlineHsl = hexToHslTriplet(borderHex);
+    const { l: hairlineL } = getHslMetrics(hairlineHsl);
+    const borderCandidate = isDark
+      ? neutrals.find((c) => c.l >= hairlineL + 2 && c.l <= hairlineL + 8 && c.l <= 36)
+      : neutrals.find((c) => c.l <= hairlineL - 2 && c.l >= hairlineL - 8 && c.l >= 78);
+    out.borderHairline = hairlineHsl;
+    out.borderBase = borderCandidate
+      ? borderCandidate.hsl
+      : adjustHslLightness(hairlineHsl, isDark ? 4 : -4, isDark ? 16 : 78, isDark ? 36 : 95);
+  }
+  return out;
+}
+
+/**
+ * 从实测高频高饱和色中识别红/珊瑚红区危险色候选，避免完全退回默认红。
+ */
+function detectDestructiveFromPalette(rankedColors) {
+  const list = Array.isArray(rankedColors) ? rankedColors : [];
+  for (const c of list) {
+    if (!c || !c.hex) continue;
+    const hsl = hexToHslTriplet(c.hex);
+    if (!hsl) continue;
+    const { h, s, l } = getHslMetrics(hsl);
+    const isRedZone = h >= 350 || h <= 15;
+    if (isRedZone && s >= 55 && l >= 40 && l <= 68 && (c.count || 0) >= 5) {
+      return hsl;
+    }
+  }
+  return null;
+}
+
 /**
  * 解析 CSS 中指定选择器块（如 :root 或 .dark，支持逗号组合选择器如 :root,.dark 或 .dark,.dark-theme）
  * 内的所有自定义属性 (--*)，并避免后置的 lab()/oklch() 声明覆盖已提取的可解析 Hex/RGB 值
@@ -237,67 +296,80 @@ function svgHtmlToJsx(svgHtml) {
 function extractBrandLogo(html, sourceUrl = '') {
   const headerMatch = html.match(/<header\b[^>]*>([\s\S]*?)<\/header>/i);
   const asideMatch = html.match(/<aside\b[^>]*>([\s\S]*?)<\/aside>/i);
-  const region = (headerMatch && headerMatch[1]) || (asideMatch && asideMatch[1]) || '';
-  if (!region) return null;
-
-  // 剔除 <nav> 与移动端 <dialog> 区域，避免把汉堡菜单/关闭/搜索图标当成 Logo
-  const brandArea = region
-    .replace(/<dialog\b[\s\S]*?<\/dialog>/gi, '')
-    .replace(/<nav\b[\s\S]*?<\/nav>/gi, '');
+  const regions = [headerMatch && headerMatch[1], asideMatch && asideMatch[1]].filter(Boolean);
+  if (regions.length === 0) return null;
 
   const isUtilityIcon = (svgTag) =>
     /\blucide-(?:menu|x|search|chevron|sun|moon|panel-left|bell|user|settings|globe|plus)\b/i.test(svgTag) ||
     /aria-label=["'][^"']*(?:menu|search|close|toggle)/i.test(svgTag);
 
-  // 1) 优先提取品牌区的内联 SVG（支持如 Vercel 三角 + 斜杠的双 SVG 组合）
-  const rawSvgs = [];
-  for (const m of brandArea.matchAll(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi)) {
-    const s = m[0];
-    if (isUtilityIcon(s)) continue;
-    if (s.length > 12000) continue; // 跳过超大插画
-    rawSvgs.push(s);
-    if (rawSvgs.length >= 2) break;
-  }
+  for (const region of regions) {
+    // 剔除 <nav> 与移动端 <dialog> 区域，避免把汉堡菜单/关闭/搜索图标当成 Logo
+    const brandArea = region
+      .replace(/<dialog\b[\s\S]*?<\/dialog>/gi, '')
+      .replace(/<nav\b[\s\S]*?<\/nav>/gi, '');
 
-  // 提取品牌区首页链接里的文字（如 <a href="/"><span>Skills</span></a>）
-  let brandText = null;
-  const homeLinkMatch = brandArea.match(/<a\b[^>]*href=["']\/["'][^>]*>([\s\S]*?)<\/a>/i);
-  if (homeLinkMatch) {
-    const txt = homeLinkMatch[1]
-      .replace(/<svg[\s\S]*?<\/svg>/gi, '')
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    if (txt && txt.length <= 32) brandText = txt;
-  }
-
-  if (rawSvgs.length > 0) {
-    return {
-      kind: 'inline-svg',
-      rawSvgs,
-      jsxSvgs: rawSvgs.map(svgHtmlToJsx),
-      brandText,
-    };
-  }
-
-  // 2) 其次提取品牌区的 <img> Logo
-  const imgMatch = brandArea.match(/<img\b[^>]*src=["']([^"']+)["'][^>]*>/i);
-  if (imgMatch) {
-    let src = imgMatch[1];
-    if (sourceUrl && !/^https?:|^data:/i.test(src)) {
-      try {
-        src = new URL(src, sourceUrl).toString();
-      } catch {
-        // keep original
-      }
+    // 提取品牌区首页链接里的文字（如 <a href="/"><span>Skills</span></a>）
+    let brandText = null;
+    const homeLinkMatch = brandArea.match(/<a\b[^>]*href=["']\/["'][^>]*>([\s\S]*?)<\/a>/i);
+    if (homeLinkMatch) {
+      const txt = homeLinkMatch[1]
+        .replace(/<svg[\s\S]*?<\/svg>/gi, '')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (txt && txt.length <= 32) brandText = txt;
     }
-    const altMatch = imgMatch[0].match(/alt=["']([^"']*)["']/i);
-    return {
-      kind: 'image',
-      src,
-      alt: (altMatch && altMatch[1]) || brandText || 'Brand Logo',
-      brandText,
-    };
+
+    // 1) 优先提取品牌区显式 alt=logo 的 <img>（SaaS 后台侧栏常见）
+    const explicitLogoImg = brandArea.match(/<img\b[^>]*alt=["'][^"']*logo[^"']*["'][^>]*src=["']([^"']+)["'][^>]*>|<img\b[^>]*src=["']([^"']+)["'][^>]*alt=["'][^"']*logo[^"']*["'][^>]*>/i);
+    if (explicitLogoImg) {
+      let src = explicitLogoImg[1] || explicitLogoImg[2];
+      if (sourceUrl && !/^https?:|^data:/i.test(src)) {
+        try { src = new URL(src, sourceUrl).toString(); } catch {}
+      }
+      const altMatch = explicitLogoImg[0].match(/alt=["']([^"']*)["']/i);
+      return { kind: 'image', src, alt: (altMatch && altMatch[1]) || brandText || 'Brand Logo', brandText };
+    }
+
+    // 2) 其次提取品牌区的内联 SVG（支持如 Vercel 三角 + 斜杠的双 SVG 组合）
+    const rawSvgs = [];
+    for (const m of brandArea.matchAll(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi)) {
+      const s = m[0];
+      if (isUtilityIcon(s)) continue;
+      if (s.length > 12000) continue; // 跳过超大插画
+      rawSvgs.push(s);
+      if (rawSvgs.length >= 2) break;
+    }
+
+    if (rawSvgs.length > 0) {
+      return {
+        kind: 'inline-svg',
+        rawSvgs,
+        jsxSvgs: rawSvgs.map(svgHtmlToJsx),
+        brandText,
+      };
+    }
+
+    // 3) 兜底提取品牌区的普通 <img> Logo
+    const imgMatch = brandArea.match(/<img\b[^>]*src=["']([^"']+)["'][^>]*>/i);
+    if (imgMatch) {
+      let src = imgMatch[1];
+      if (sourceUrl && !/^https?:|^data:/i.test(src)) {
+        try {
+          src = new URL(src, sourceUrl).toString();
+        } catch {
+          // keep original
+        }
+      }
+      const altMatch = imgMatch[0].match(/alt=["']([^"']*)["']/i);
+      return {
+        kind: 'image',
+        src,
+        alt: (altMatch && altMatch[1]) || brandText || 'Brand Logo',
+        brandText,
+      };
+    }
   }
 
   return null;
@@ -2711,14 +2783,18 @@ async function onboardProduct(options = {}) {
       if (a.measured.sidebarActiveHex) {
         urlUpdates['optional.light.--sidebar-active'] = hexToHslTriplet(a.measured.sidebarActiveHex);
       }
+      const lightNeutrals = assignNeutralScale(a.rankedColors, {
+        panelBgHex: a.measured.panelBgHex,
+        borderHex: a.measured.borderHex,
+        isDark: false,
+      });
       if (a.measured.panelBgHex) {
-        const panelHsl = hexToHslTriplet(a.measured.panelBgHex);
-        urlUpdates['optional.light.--surface-panel'] = panelHsl;
-        urlUpdates['optional.light.--surface-subtle'] = panelHsl;
-        urlUpdates['optional.light.--muted'] = panelHsl;
-        urlUpdates['optional.light.--secondary'] = panelHsl;
-        urlUpdates['optional.light.--accent'] = panelHsl;
-        if (!a.measured.sidebarBgHex) urlUpdates['optional.light.--sidebar-bg'] = panelHsl;
+        urlUpdates['optional.light.--surface-subtle'] = lightNeutrals.surfaceSubtle;
+        urlUpdates['optional.light.--surface-panel'] = lightNeutrals.surfacePanel;
+        urlUpdates['optional.light.--muted'] = lightNeutrals.surfacePanel;
+        urlUpdates['optional.light.--secondary'] = lightNeutrals.surfacePanel;
+        urlUpdates['optional.light.--accent'] = lightNeutrals.surfacePanel;
+        if (!a.measured.sidebarBgHex) urlUpdates['optional.light.--sidebar-bg'] = lightNeutrals.surfaceSubtle;
       } else if (a.measured.backgroundHex) {
         // 未测出独立表面色时，按纯中性灰派生（彻底避免混入预设冷蓝灰）
         inferredUpdates['optional.light.--surface-subtle'] = '0 0% 98%';
@@ -2734,14 +2810,17 @@ async function onboardProduct(options = {}) {
         inferredUpdates['optional.light.--muted-foreground'] = '0 0% 42%';
       }
       if (a.measured.borderHex) {
-        const borderHsl = hexToHslTriplet(a.measured.borderHex);
-        urlUpdates['optional.light.--border'] = borderHsl;
-        urlUpdates['optional.light.--border-hairline'] = borderHsl;
-        urlUpdates['optional.light.--input'] = borderHsl;
+        urlUpdates['optional.light.--border-hairline'] = lightNeutrals.borderHairline;
+        urlUpdates['optional.light.--border'] = lightNeutrals.borderBase;
+        urlUpdates['optional.light.--input'] = lightNeutrals.borderBase;
       } else if (a.measured.backgroundHex) {
-        inferredUpdates['optional.light.--border'] = '0 0% 90%';
-        inferredUpdates['optional.light.--border-hairline'] = '0 0% 90%';
-        inferredUpdates['optional.light.--input'] = '0 0% 90%';
+        inferredUpdates['optional.light.--border'] = '0 0% 88%';
+        inferredUpdates['optional.light.--border-hairline'] = '0 0% 92%';
+        inferredUpdates['optional.light.--input'] = '0 0% 88%';
+      }
+      const detectedDestructive = detectDestructiveFromPalette(a.rankedColors);
+      if (detectedDestructive && !urlUpdates['defaults.light.--destructive']) {
+        urlUpdates['defaults.light.--destructive'] = detectedDestructive;
       }
 
       // 暗色模式：实测项标为 measured；未测出项基于实测品牌主色与纯中性暗底派生（绝不回退预设冷蓝）并诚实标为 inferred
@@ -2770,14 +2849,18 @@ async function onboardProduct(options = {}) {
       if (a.measured.darkSidebarActiveHex) {
         urlUpdates['optional.dark.--sidebar-active'] = hexToHslTriplet(a.measured.darkSidebarActiveHex);
       }
+      const darkNeutrals = assignNeutralScale(a.rankedColors, {
+        panelBgHex: a.measured.darkPanelBgHex,
+        borderHex: a.measured.darkBorderHex,
+        isDark: true,
+      });
       if (a.measured.darkPanelBgHex) {
-        const dPanelHsl = hexToHslTriplet(a.measured.darkPanelBgHex);
-        urlUpdates['optional.dark.--surface-panel'] = dPanelHsl;
-        urlUpdates['optional.dark.--surface-subtle'] = dPanelHsl;
-        urlUpdates['optional.dark.--muted'] = dPanelHsl;
-        urlUpdates['optional.dark.--secondary'] = dPanelHsl;
-        urlUpdates['optional.dark.--accent'] = dPanelHsl;
-        if (!a.measured.darkSidebarBgHex) urlUpdates['optional.dark.--sidebar-bg'] = dPanelHsl;
+        urlUpdates['optional.dark.--surface-subtle'] = darkNeutrals.surfaceSubtle;
+        urlUpdates['optional.dark.--surface-panel'] = darkNeutrals.surfacePanel;
+        urlUpdates['optional.dark.--muted'] = darkNeutrals.surfacePanel;
+        urlUpdates['optional.dark.--secondary'] = darkNeutrals.surfacePanel;
+        urlUpdates['optional.dark.--accent'] = darkNeutrals.surfacePanel;
+        if (!a.measured.darkSidebarBgHex) urlUpdates['optional.dark.--sidebar-bg'] = darkNeutrals.surfaceSubtle;
       } else {
         inferredUpdates['optional.dark.--surface-panel'] = '0 0% 13%';
         inferredUpdates['optional.dark.--surface-subtle'] = '0 0% 11%';
@@ -2792,13 +2875,12 @@ async function onboardProduct(options = {}) {
         inferredUpdates['optional.dark.--muted-foreground'] = '0 0% 64%';
       }
       if (a.measured.darkBorderHex) {
-        const dBorderHsl = hexToHslTriplet(a.measured.darkBorderHex);
-        urlUpdates['optional.dark.--border'] = dBorderHsl;
-        urlUpdates['optional.dark.--border-hairline'] = dBorderHsl;
-        urlUpdates['optional.dark.--input'] = dBorderHsl;
+        urlUpdates['optional.dark.--border-hairline'] = darkNeutrals.borderHairline;
+        urlUpdates['optional.dark.--border'] = darkNeutrals.borderBase;
+        urlUpdates['optional.dark.--input'] = darkNeutrals.borderBase;
       } else {
         inferredUpdates['optional.dark.--border'] = '0 0% 22%';
-        inferredUpdates['optional.dark.--border-hairline'] = '0 0% 22%';
+        inferredUpdates['optional.dark.--border-hairline'] = '0 0% 18%';
         inferredUpdates['optional.dark.--input'] = '0 0% 22%';
       }
 
@@ -2828,7 +2910,11 @@ async function onboardProduct(options = {}) {
         urlUpdates['defaults.layout.--shell-main-margin'] = a.layout.mainMargin;
       }
       if (a.measured.emphasisWeight) urlUpdates['defaults.layout.--font-weight-emphasis'] = a.measured.emphasisWeight;
-      if (a.measured.mediumWeight) urlUpdates['defaults.layout.--font-weight-medium'] = a.measured.mediumWeight;
+      // 防止将普通正文字重（<= 400）误写入 --font-weight-medium 导致失去中等字重层级
+      const parsedMediumWeight = Number(a.measured.mediumWeight);
+      if (a.measured.mediumWeight && Number.isFinite(parsedMediumWeight) && parsedMediumWeight > 400 && parsedMediumWeight <= 600) {
+        urlUpdates['defaults.layout.--font-weight-medium'] = String(parsedMediumWeight);
+      }
       if (a.measured.textMicro) urlUpdates['defaults.layout.--text-micro'] = a.measured.textMicro;
       if (a.measured.textCaption) urlUpdates['defaults.layout.--text-caption'] = a.measured.textCaption;
       if (a.measured.textLabel) urlUpdates['defaults.layout.--text-label'] = a.measured.textLabel;
@@ -3451,6 +3537,8 @@ if (require.main === module) {
 module.exports = {
   TRUST_RANK,
   hexToHslTriplet,
+  assignNeutralScale,
+  detectDestructiveFromPalette,
   analyzeHtmlAndCss,
   extractFromUrl,
   mergeTokenUpdates,
