@@ -21,8 +21,7 @@
 - [x] **登录态与鉴权后台抓取**：支持 `--cdp-url`、`--storage-state` 与 `--interactive-login` 三种鉴权采集通道，覆盖需登录的企业内部控制台与 SaaS 后台，并内置落盘前敏感凭据与隐私数据自动脱敏守卫。
 - [x] **多技术栈输出适配器（`--stack`）**：保持 `react-tailwind` 单一参考栈真源，按需输出 **React + Tailwind**、**Next.js**、**原生 HTML5/CSS**、**Vue 3 + Tailwind**、**Vue 3 + Element Plus**、**Vue 3 + Ant Design Vue (v4)**、**React + Ant Design (v5)** 七大技术栈与主题桥接文件，贯通编译、仓库扫描、检索、质检、预览与 MCP 全链路。
 - [x] **版本更新提醒与一键安全升级（`update.js`）**：基于 `VERSION` + Git Tag 与 24h 本地缓存后台零阻塞检测（自动跟随 Gitee/GitHub 源），Agent 末尾温和提醒；配套 `scripts/update.js` 安全快进升级，保护用户自建 `products/` 与 `output/` 并自动同步依赖。
-- [x] **智能图表库探测与复用体系（告别手写 SVG 造图表）**：自动探测存量仓库（`scan-repo.js` + `preview-page.js --repo`）与在线站点已使用的图表库、远程脚本地址及固定色盘并直接沿用；无图表库时默认使用基于 `echarts/core` 的轻量封装（`<ProductChart />`），自动套用产品 Color Tokens 并配套 `verify-page.js` 色值门禁，大幅节省图表生成 Token 与时间。
-- [x] **源站远程资源全链路复用（字体 / 图标字体 / 视觉媒体 / 垂直领域库）**：内置 Playwright 网络被动嗅探，打通 Webfonts 全链路修复（中文开源字体、Next.js 字体名归一化、取消分片截断与 `html` 栈 `fonts.css` 闭环）、Icon Font 防覆写保护与跨域 SVG Sprite 拉取、视觉媒体 `source/media.json` 与防盗链探测，以及代码高亮/公式/地图/动效等垂直领域库与 `scan-repo.js` 同步探测。
+- [x] **源站与宿主资源智能探测与复用体系（告别自造轮子）**：内置 Playwright 网络被动嗅探，统一打通图表库、Webfonts 字体、Icon Font 图标字体、视觉媒体与垂直领域库（代码高亮/公式/地图/动效等）的探测与复用——存量仓库复用宿主依赖（`scan-repo.js` + `preview-page.js --repo`），在线站点沿用源站远程脚本、字体、图标与固定色盘，无图表库时默认采用轻量 `echarts/core` 封装（`<ProductChart />`），并配套配色门禁与防盗链/破图探测。
 - [ ] **Figma 设计稿直连补料增强**：按 4 级可信度与线上 URL 实测自动融合，绝不覆盖人工拍板项。
 - [ ] **前端仓库直连补料增强**：直连存量业务前端仓库扫描真实组件、设计 Token 与路由结构，反向补全并同步更新产品档案。
 - [ ] **暗色主题全自动视觉回归**：将 6+1 全量节点审计与三联图原生扩展到 `dark` 主题。
