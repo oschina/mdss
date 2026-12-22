@@ -36,18 +36,205 @@ const OPEN_SOURCE_FONT_FAMILIES = new Set([
   'jetbrains mono', 'source sans 3', 'source sans pro', 'source code pro',
   'space grotesk', 'space mono', 'manrope', 'outfit', 'work sans', 'open sans',
   'lato', 'montserrat', 'poppins', 'noto sans', 'noto sans sc', 'noto serif',
+  'noto serif sc', 'noto sans tc', 'noto sans jp', 'noto sans kr',
   'fira code', 'fira sans', 'lora', 'merriweather', 'playfair display',
   'public sans', 'figtree', 'instrument sans', 'bricolage grotesque', 'sora',
   'archivo', 'rubik', 'nunito', 'raleway', 'ubuntu', 'barlow', 'karla',
+  // 常见中文/东亚开源或免费商用字体
+  'harmonyos sans', 'harmonyos sans sc', 'harmonyos sans tc',
+  'alibaba puhuiti', 'alibaba puhuiti 2.0', 'alibaba puhuiti 3.0', 'alibabapuhuiti',
+  'alimama shuheiti', 'alimama fangyuanti', 'alimama agile', '阿里妈妈数黑体',
+  'misans', 'mi sans', 'lxgw wenkai', 'lxgw wenkai screen', 'lxgw wenkai mono',
+  'source han sans', 'source han sans sc', 'source han sans cn', 'source han sans tc',
+  'source han serif', 'source han serif sc', 'source han serif cn',
+  'smiley sans', 'zcool xiaowei', 'zcool qingke huangyou', 'ma shan zheng',
+  'oppo sans', 'opposans', 'sarasa gothic', 'maple mono',
+  '思源黑体', '思源宋体', '阿里巴巴普惠体', '霞鹜文楷', '鸿蒙黑体', '得意黑',
 ]);
 
 const SYSTEM_FONT_FAMILIES = new Set([
   'system-ui', '-apple-system', 'blinkmacsystemfont', 'segoe ui',
   'helvetica neue', 'helvetica', 'arial', 'sans-serif', 'serif', 'monospace',
   'ui-sans-serif', 'ui-serif', 'ui-monospace', 'sfmono-regular', 'menlo',
-  'monaco', 'consolas', 'georgia', 'times new roman', 'pingfang sc',
-  'microsoft yahei', 'apple color emoji', 'segoe ui emoji',
+  'monaco', 'consolas', 'georgia', 'times new roman',
+  'pingfang', 'pingfang sc', 'pingfang tc', 'pingfang hk', '苹方',
+  'hiragino sans gb', 'heiti sc', 'stheiti', 'songti sc', 'simsun', 'simhei', 'kaiti',
+  'microsoft yahei', '微软雅黑', 'sf pro', 'sf pro text', 'sf pro display', 'sf mono',
+  'apple color emoji', 'segoe ui emoji', 'noto color emoji',
 ]);
+
+const ICON_FONT_NAME_RE =
+  /(?:\b(?:iconfont|font\s*awesome|fontawesome|fa-(?:solid|regular|brands|light|thin|duotone)|material\s*(?:icons|symbols)|remixicon|bootstrap-icons|tabler-icons|element-icons|feather(?:-icons)?|icomoon|ionicons|codicon|octicons|dashicons|glyphicons?|anticon|van-icon|el-icon|lucide-static)\b|(?:^|[-_\s])icons?$)/i;
+
+const ICON_FONT_URL_RE =
+  /at\.alicdn\.com\/t\/(?:c\/)?font_|fontawesome|font-awesome|material(?:-|\+|_)?(?:icons|symbols)|remixicon|bootstrap-icons|tabler-icons|element-icons|icomoon|ionicons|codicon|feather-icons|lucide-static/i;
+
+/**
+ * 归一化字体家族名：去除首尾引号，并将 Next.js next/font 生成的 hash 字体名
+ * （如 __Inter_a1b2c3、__Geist_Mono_Fallback_9f8e7d）还原为规范字体名。
+ */
+function normalizeFontFamilyName(raw) {
+  let name = String(raw || '').replace(/^["']|["']$/g, '').trim();
+  if (!name) return '';
+  // Next.js next/font 命名规范：__Font_Name_<6-8位hex> 或 __Font_Name_Fallback_<hex>
+  const nextFontMatch = name.match(/^__([A-Za-z][A-Za-z0-9_]*?)(?:_Fallback)?_[0-9a-f]{5,12}$/i);
+  if (nextFontMatch) {
+    name = nextFontMatch[1].replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  return name;
+}
+
+/**
+ * 归一化逗号分隔的 font-family 字体栈：将 Next.js hash 字体名还原为规范名并去重（避免 Fallback 归一化后重复）。
+ */
+function normalizeFontStack(fontStack = '') {
+  if (!fontStack || typeof fontStack !== 'string') return fontStack || '';
+  const parts = [];
+  const seen = new Set();
+  for (const rawPart of fontStack.split(',')) {
+    const trimmed = rawPart.trim();
+    if (!trimmed) continue;
+    const norm = normalizeFontFamilyName(trimmed);
+    const key = norm.toLowerCase();
+    if (!norm || seen.has(key)) continue;
+    seen.add(key);
+    parts.push(/\s/.test(norm) && !/^(?:sans-serif|serif|monospace|system-ui|ui-sans-serif|ui-serif|ui-monospace)$/i.test(norm) ? `"${norm}"` : norm);
+  }
+  return parts.join(', ');
+}
+
+/**
+ * 判断某个字体家族或其远程 URL 是否属于图标字体（Icon Font）。
+ */
+function isIconFontFamily(familyName, srcUrls = []) {
+  const norm = normalizeFontFamilyName(familyName);
+  if (ICON_FONT_NAME_RE.test(String(familyName || '')) || ICON_FONT_NAME_RE.test(norm)) {
+    return true;
+  }
+  return (srcUrls || []).some((u) => {
+    const urlStr = typeof u === 'string' ? u : String((u && u.url) || '');
+    return ICON_FONT_URL_RE.test(urlStr);
+  });
+}
+
+/**
+ * 字体分级：icon-font > system > open-source > commercial-or-custom。
+ */
+function classifyFontFamily(familyName, srcUrls = []) {
+  if (isIconFontFamily(familyName, srcUrls)) return 'icon-font';
+  const norm = normalizeFontFamilyName(familyName);
+  const low = norm.toLowerCase().trim();
+  const rawLow = String(familyName || '').replace(/^["']|["']$/g, '').toLowerCase().trim();
+  if (!low) return 'system';
+  if (SYSTEM_FONT_FAMILIES.has(low) || SYSTEM_FONT_FAMILIES.has(rawLow)) return 'system';
+  if (OPEN_SOURCE_FONT_FAMILIES.has(low) || OPEN_SOURCE_FONT_FAMILIES.has(rawLow)) return 'open-source';
+  // 兼容连字符与字重后缀写法（如 Alibaba-PuHuiTi-Bold -> alibaba puhuiti）
+  const strippedWeightLow = low
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+(?:thin|hairline|extralight|ultralight|light|regular|normal|book|medium|semibold|demibold|bold|extrabold|ultrabold|black|heavy|italic|oblique)(?:\s+(?:italic|oblique))?$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (strippedWeightLow && OPEN_SOURCE_FONT_FAMILIES.has(strippedWeightLow)) return 'open-source';
+  const hasPublicCdn = (srcUrls || []).some((u) => {
+    const urlStr = typeof u === 'string' ? u : String((u && u.url) || '');
+    return /fonts\.gstatic\.com|fonts\.googleapis\.com|cdn\.jsdelivr\.net|unpkg\.com|fonts\.bunny\.net|api\.fontshare\.com|cdn\.bootcdn\.net|fonts\.loli\.net/i.test(urlStr);
+  });
+  if (hasPublicCdn) return 'open-source';
+  return 'commercial-or-custom';
+}
+
+/**
+ * 从 CSS 文本中解析 @font-face 规则（用于跨域样式表的网络层响应体补全）。
+ */
+function parseFontFacesFromCss(cssText = '', baseUrl = '') {
+  if (!cssText || typeof cssText !== 'string') return [];
+  const results = [];
+  const blockRe = /@font-face\s*\{([^}]+)\}/gi;
+  let m;
+  while ((m = blockRe.exec(cssText)) !== null) {
+    const body = m[1];
+    const famMatch = body.match(/font-family\s*:\s*([^;]+)/i);
+    if (!famMatch) continue;
+    const family = famMatch[1].trim().replace(/^["']|["']$/g, '').trim();
+    if (!family) continue;
+    const weightMatch = body.match(/font-weight\s*:\s*([^;]+)/i);
+    const styleMatch = body.match(/font-style\s*:\s*([^;]+)/i);
+    const rangeMatch = body.match(/unicode-range\s*:\s*([^;]+)/i);
+    const weight = weightMatch ? weightMatch[1].trim() : '400';
+    const style = styleMatch ? styleMatch[1].trim() : 'normal';
+    const unicodeRange = rangeMatch ? rangeMatch[1].trim() : null;
+    // 兼容阿里 Iconfont 等多 src: 声明及 data:...;base64,... 混写：直接扫描整个 @font-face 块内的 url(...)
+    const urls = [];
+    const seenUrls = new Set();
+    const urlRe = /url\((['"]?)([^'")]+)\1\)(?:\s*format\((['"]?)([^'")]+)\3\))?/gi;
+    let um;
+    while ((um = urlRe.exec(body)) !== null) {
+      let resolved = um[2].trim();
+      if (!resolved || resolved.startsWith('data:')) continue;
+      try {
+        resolved = baseUrl ? new URL(resolved, baseUrl).href : resolved;
+      } catch {
+        // keep original
+      }
+      if (seenUrls.has(resolved)) continue;
+      seenUrls.add(resolved);
+      urls.push({ url: resolved, format: um[4] || null });
+    }
+    // 现代格式（woff2/woff/ttf/otf）优先排在旧版 .eot 之前，防止 slice(0, 4) 切掉有效源
+    const isLegacyEot = (u) => /\.eot(?:\?|#|$)/i.test(u.url) || /^embedded-opentype$/i.test(String(u.format || ''));
+    const modernUrls = urls.filter((u) => !isLegacyEot(u));
+    const orderedUrls = modernUrls.length > 0 ? modernUrls : urls;
+    results.push({
+      family,
+      weight,
+      style,
+      srcUrls: orderedUrls.slice(0, 4),
+      unicodeRange,
+    });
+  }
+  return results;
+}
+
+/**
+ * 按 unicode-range + font-weight + font-style 去重并优先保留 latin 与中文核心分片，
+ * 避免传统固定条数截断切掉核心字形分片。
+ */
+function dedupeAndPrioritizeFontFaces(faces = [], maxFaces = 48) {
+  if (!Array.isArray(faces) || faces.length === 0) return [];
+  const seen = new Set();
+  const deduped = [];
+  for (const fc of faces) {
+    const w = String(fc.weight || '400').trim();
+    const st = String(fc.style || 'normal').trim().toLowerCase();
+    const ur = String(fc.unicodeRange || '').replace(/\s+/g, '').toUpperCase();
+    const firstUrl = Array.isArray(fc.srcUrls) && fc.srcUrls[0] ? String(fc.srcUrls[0].url || '') : '';
+    const key = ur ? `${w}|${st}|${ur}` : `${w}|${st}|${firstUrl}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    deduped.push(fc);
+  }
+  if (deduped.length <= maxFaces) return deduped;
+
+  const scoreFace = (fc) => {
+    const ur = String(fc.unicodeRange || '').toUpperCase();
+    if (!ur) return 100; // 全量字体最优先
+    let score = 0;
+    // Latin 核心分片
+    if (/U\+0{0,4}(?:00|20)(?:-0{0,2}FF|-017F|-024F)?/i.test(ur)) score += 90;
+    // 中文/CJK 核心分片（常用汉字区、标点区、全角区）
+    if (/U\+(?:4E[0-9A-F]{2}|30[0-9A-F]{2}|34[0-9A-F]{2}|FF[0-9A-F]{2}|2E[0-9A-F]{2})/i.test(ur)) score += 85;
+    // 常规字重优先
+    if (/^(?:400|500|600|700|100\s+900)$/.test(String(fc.weight || ''))) score += 10;
+    if (String(fc.style || 'normal').toLowerCase() === 'normal') score += 5;
+    return score;
+  };
+
+  return deduped
+    .map((fc, idx) => ({ fc, idx, score: scoreFace(fc) }))
+    .sort((a, b) => (b.score - a.score) || (a.idx - b.idx))
+    .slice(0, maxFaces)
+    .map((x) => x.fc);
+}
 
 function slugifyId(text, fallback = 'icon') {
   const s = String(text || '')
@@ -168,7 +355,11 @@ async function dismissCookieBanners(page) {
 /**
  * 采集页面生效的 @font-face 元数据与加载状态，区分 open-source / system / commercial-or-custom。
  */
-async function probeFontFaces(page) {
+/**
+ * 采集页面生效的 @font-face 元数据、远程字体/图标样式表与加载状态，
+ * 区分 icon-font / open-source / system / commercial-or-custom。
+ */
+async function probeFontFaces(page, networkSniffer = null) {
   const raw = await page
     .evaluate(() => {
       const rules = [];
@@ -178,7 +369,7 @@ async function probeFontFaces(page) {
         try {
           cssRules = sheet.cssRules;
         } catch {
-          continue; // 跨域 stylesheet 忽略 SecurityError
+          continue; // 跨域 stylesheet 改由 networkSniffer 补全
         }
         if (!cssRules) continue;
         for (const rule of Array.from(cssRules)) {
@@ -192,7 +383,7 @@ async function probeFontFaces(page) {
           const fontStyle = String(style.getPropertyValue('font-style') || 'normal').trim();
           const src = String(style.getPropertyValue('src') || '').trim();
           const unicodeRange = String(style.getPropertyValue('unicode-range') || '').trim() || null;
-          const key = `${family.toLowerCase()}|${weight}|${fontStyle}|${src.slice(0, 80)}`;
+          const key = `${family.toLowerCase()}|${weight}|${fontStyle}|${unicodeRange || src.slice(0, 80)}`;
           if (seenRuleKey.has(key)) continue;
           seenRuleKey.add(key);
 
@@ -219,6 +410,25 @@ async function probeFontFaces(page) {
         }
       }
 
+      const stylesheetUrls = [];
+      const preloadedFonts = [];
+      for (const link of Array.from(document.querySelectorAll('link[href]'))) {
+        const rel = String(link.getAttribute('rel') || '').toLowerCase();
+        const asAttr = String(link.getAttribute('as') || '').toLowerCase();
+        let absHref = link.href || link.getAttribute('href') || '';
+        try {
+          absHref = new URL(absHref, window.location.href).href;
+        } catch {
+          // keep original
+        }
+        if (!absHref || !/^https?:\/\//i.test(absHref)) continue;
+        if (rel.includes('stylesheet') && !stylesheetUrls.includes(absHref)) {
+          stylesheetUrls.push(absHref);
+        } else if (rel.includes('preload') && asAttr === 'font' && !preloadedFonts.includes(absHref)) {
+          preloadedFonts.push(absHref);
+        }
+      }
+
       const loaded = [];
       const seenLoaded = new Set();
       if (document.fonts) {
@@ -238,29 +448,63 @@ async function probeFontFaces(page) {
       const codeEl = document.querySelector('code, pre');
       const monoFamily = codeEl ? getComputedStyle(codeEl).fontFamily || '' : '';
 
-      return { rules, loaded, bodyFamily, headingFamily, monoFamily };
+      return { rules, loaded, stylesheetUrls, preloadedFonts, bodyFamily, headingFamily, monoFamily };
     })
-    .catch(() => ({ rules: [], loaded: [], bodyFamily: '', headingFamily: '', monoFamily: '' }));
+    .catch(() => ({
+      rules: [],
+      loaded: [],
+      stylesheetUrls: [],
+      preloadedFonts: [],
+      bodyFamily: '',
+      headingFamily: '',
+      monoFamily: '',
+    }));
 
-  const classifyFamily = (familyName, srcUrls = []) => {
-    const low = String(familyName || '').toLowerCase().trim();
-    if (!low) return 'system';
-    if (SYSTEM_FONT_FAMILIES.has(low)) return 'system';
-    if (OPEN_SOURCE_FONT_FAMILIES.has(low)) return 'open-source';
-    const hasPublicCdn = (srcUrls || []).some((u) =>
-      /fonts\.gstatic\.com|fonts\.googleapis\.com|cdn\.jsdelivr\.net|unpkg\.com/i.test(String(u.url || ''))
-    );
-    if (hasPublicCdn) return 'open-source';
-    return 'commercial-or-custom';
-  };
+  // 合并网络层被动嗅探到的跨域样式表与 @font-face（绕过 CORS SecurityError）
+  const allRules = [...(raw.rules || [])];
+  const allStylesheetUrls = new Set(raw.stylesheetUrls || []);
+  const preloadedFonts = Array.from(new Set(raw.preloadedFonts || []));
+  const loadedNetworkFontUrls = [];
+
+  if (networkSniffer && typeof networkSniffer.getSummary === 'function') {
+    const netSummary = networkSniffer.getSummary();
+    for (const f of netSummary.fonts || []) {
+      if (f && f.url && !loadedNetworkFontUrls.includes(f.url)) {
+        loadedNetworkFontUrls.push(f.url);
+      }
+    }
+    for (const s of netSummary.stylesheets || []) {
+      if (!s || !s.url) continue;
+      allStylesheetUrls.add(s.url);
+      if (s.text && /@font-face/i.test(s.text)) {
+        const parsed = parseFontFacesFromCss(s.text, s.url);
+        for (const r of parsed) allRules.push(r);
+      }
+    }
+  }
+
+  const fontStylesheetUrls = [];
+  const iconStylesheetUrls = [];
+  for (const url of allStylesheetUrls) {
+    const cat = classifyRemoteStylesheet(url);
+    if (cat === 'icon-font' && !iconStylesheetUrls.includes(url)) {
+      iconStylesheetUrls.push(url);
+    } else if (cat === 'font' && !fontStylesheetUrls.includes(url)) {
+      fontStylesheetUrls.push(url);
+    }
+  }
 
   const familiesMap = new Map();
-  for (const r of raw.rules || []) {
-    const key = r.family.toLowerCase();
-    const tier = classifyFamily(r.family, r.srcUrls);
+  for (const r of allRules) {
+    const rawFamily = String(r.family || '').replace(/^["']|["']$/g, '').trim();
+    if (!rawFamily) continue;
+    const normalizedFamily = normalizeFontFamilyName(rawFamily);
+    const key = rawFamily.toLowerCase();
+    const tier = classifyFontFamily(rawFamily, r.srcUrls);
     if (!familiesMap.has(key)) {
       familiesMap.set(key, {
-        family: r.family,
+        family: rawFamily,
+        normalizedFamily,
         licenseTier: tier,
         weights: new Set(),
         styles: new Set(),
@@ -268,24 +512,27 @@ async function probeFontFaces(page) {
       });
     }
     const entry = familiesMap.get(key);
+    // 若后续规则揭示为 icon-font，提升优先级
+    if (tier === 'icon-font') entry.licenseTier = 'icon-font';
     entry.weights.add(r.weight);
     entry.styles.add(r.style);
-    if (entry.faces.length < 12) {
-      entry.faces.push({
-        weight: r.weight,
-        style: r.style,
-        srcUrls: r.srcUrls,
-        ...(r.unicodeRange ? { unicodeRange: r.unicodeRange } : {}),
-      });
-    }
+    entry.faces.push({
+      weight: r.weight,
+      style: r.style,
+      srcUrls: r.srcUrls,
+      ...(r.unicodeRange ? { unicodeRange: r.unicodeRange } : {}),
+    });
   }
 
   for (const l of raw.loaded || []) {
-    const key = l.family.toLowerCase();
+    const rawFamily = String(l.family || '').replace(/^["']|["']$/g, '').trim();
+    if (!rawFamily) continue;
+    const key = rawFamily.toLowerCase();
     if (!familiesMap.has(key)) {
       familiesMap.set(key, {
-        family: l.family,
-        licenseTier: classifyFamily(l.family, []),
+        family: rawFamily,
+        normalizedFamily: normalizeFontFamilyName(rawFamily),
+        licenseTier: classifyFontFamily(rawFamily, []),
         weights: new Set([l.weight]),
         styles: new Set([l.style]),
         faces: [],
@@ -298,20 +545,30 @@ async function probeFontFaces(page) {
 
   const families = Array.from(familiesMap.values()).map((f) => ({
     family: f.family,
+    ...(f.normalizedFamily && f.normalizedFamily !== f.family ? { normalizedFamily: f.normalizedFamily } : {}),
     licenseTier: f.licenseTier,
     weights: Array.from(f.weights),
     styles: Array.from(f.styles),
-    faces: f.faces,
+    faces: dedupeAndPrioritizeFontFaces(f.faces, 48),
   }));
+
+  const iconFonts = families
+    .filter((f) => f.licenseTier === 'icon-font')
+    .map((f) => f.normalizedFamily || f.family);
 
   const hasCommercialFallback = families.some((f) => f.licenseTier === 'commercial-or-custom');
   return {
-    schemaVersion: '1.0.0',
+    schemaVersion: '1.1.0',
     capturedAt: new Date().toISOString(),
     bodyFamily: raw.bodyFamily,
     headingFamily: raw.headingFamily,
     monoFamily: raw.monoFamily,
     hasCommercialFallback,
+    fontStylesheetUrls,
+    iconStylesheetUrls,
+    preloadedFonts,
+    loadedNetworkFontUrls: loadedNetworkFontUrls.slice(0, 40),
+    iconFonts,
     families,
   };
 }
@@ -2075,6 +2332,12 @@ async function captureAppShellSnapshot(page, context, cdp, options = {}) {
       async function fetchSpriteDoc(spriteUrl) {
         const absUrl = new URL(spriteUrl, window.location.href).href;
         if (spriteCache.has(absUrl)) return spriteCache.get(absUrl);
+        const preloaded = window.__mdssPreloadedSprites && window.__mdssPreloadedSprites[absUrl];
+        if (typeof preloaded === 'string' && preloaded.trim()) {
+          const parsed = new DOMParser().parseFromString(preloaded, 'image/svg+xml');
+          spriteCache.set(absUrl, parsed);
+          return parsed;
+        }
         try {
           const resp = await fetch(absUrl, { credentials: 'same-origin' });
           if (!resp.ok) {
@@ -2501,6 +2764,12 @@ async function captureAppShellSnapshot(page, context, cdp, options = {}) {
           async function fetchSpriteDoc(spriteUrl) {
             const absUrl = new URL(spriteUrl, window.location.href).href;
             if (spriteCache.has(absUrl)) return spriteCache.get(absUrl);
+            const preloaded = window.__mdssPreloadedSprites && window.__mdssPreloadedSprites[absUrl];
+            if (typeof preloaded === 'string' && preloaded.trim()) {
+              const parsed = new DOMParser().parseFromString(preloaded, 'image/svg+xml');
+              spriteCache.set(absUrl, parsed);
+              return parsed;
+            }
             try {
               const resp = await fetch(absUrl, { credentials: 'same-origin' });
               if (!resp.ok) {
@@ -4241,6 +4510,725 @@ async function probeChartingProfile(page) {
   }
 }
 
+/**
+ * 统一底座：Playwright 网络层被动嗅探器
+ * 零额外请求收集真实加载成功的远程资源元数据（font / stylesheet / script / svg / image / lottie），
+ * 绕过跨域 document.styleSheets.cssRules 与浏览器内 fetch() 的 CORS 限制。
+ */
+function createNetworkAssetSniffer() {
+  const fonts = new Map();
+  const stylesheets = new Map();
+  const scripts = new Map();
+  const svgs = new Map();
+  const images = new Map();
+  const lottieJsons = new Map();
+  const pendingReads = new Set();
+  let stylesheetTextReads = 0;
+  let svgTextReads = 0;
+
+  const trackRead = (promise) => {
+    pendingReads.add(promise);
+    promise.finally(() => pendingReads.delete(promise));
+    return promise;
+  };
+
+  const recordResponse = (res) => {
+    try {
+      const status = typeof res.status === 'function' ? res.status() : 0;
+      if (status < 200 || status >= 400) return;
+      const url = typeof res.url === 'function' ? res.url() : '';
+      if (!url || !/^https?:\/\//i.test(url)) return;
+      const req = typeof res.request === 'function' ? res.request() : null;
+      const resourceType = req && typeof req.resourceType === 'function' ? req.resourceType() : '';
+      const headers = typeof res.headers === 'function' ? (res.headers() || {}) : {};
+      const contentType = String(headers['content-type'] || headers['Content-Type'] || '').toLowerCase();
+
+      if (resourceType === 'font' || /\.(?:woff2?|ttf|otf|eot)(?:\?|#|$)/i.test(url) || /font\//i.test(contentType)) {
+        if (fonts.size < 80 && !fonts.has(url)) {
+          fonts.set(url, { url, contentType, status });
+        }
+        return;
+      }
+
+      if (resourceType === 'stylesheet' || contentType.includes('text/css') || /\.css(?:\?|#|$)/i.test(url)) {
+        if (stylesheets.size < 40 && !stylesheets.has(url)) {
+          const entry = { url, contentType, status, text: null };
+          stylesheets.set(url, entry);
+          if (stylesheetTextReads < 24 && typeof res.text === 'function') {
+            stylesheetTextReads++;
+            return trackRead(
+              Promise.resolve()
+                .then(() => res.text())
+                .then((raw) => {
+                  if (raw && raw.length <= 512 * 1024) entry.text = raw;
+                })
+                .catch(() => {})
+            );
+          }
+        }
+        return;
+      }
+
+      if (resourceType === 'script' || /javascript/i.test(contentType) || /\.m?js(?:\?|#|$)/i.test(url)) {
+        if (scripts.size < 120 && !scripts.has(url)) {
+          scripts.set(url, { url, contentType, status });
+        }
+        return;
+      }
+
+      if (contentType.includes('image/svg+xml') || /\.svg(?:\?|#|$)/i.test(url)) {
+        if (svgs.size < 32 && !svgs.has(url)) {
+          const entry = { url, contentType, status, text: null };
+          svgs.set(url, entry);
+          if (svgTextReads < 24 && typeof res.text === 'function') {
+            svgTextReads++;
+            return trackRead(
+              Promise.resolve()
+                .then(() => res.text())
+                .then((raw) => {
+                  if (raw && raw.length <= 256 * 1024 && /<svg\b/i.test(raw)) entry.text = raw;
+                })
+                .catch(() => {})
+            );
+          }
+        }
+        return;
+      }
+
+      if (resourceType === 'image' || contentType.startsWith('image/')) {
+        if (images.size < 80 && !images.has(url)) {
+          images.set(url, { url, contentType, status });
+        }
+        return;
+      }
+
+      if (contentType.includes('application/json') || /\.json(?:\?|#|$)/i.test(url)) {
+        if (lottieJsons.size < 12 && !lottieJsons.has(url)) {
+          const urlHint = /lottie|bodymovin|anim|motion/i.test(url);
+          if (urlHint) {
+            lottieJsons.set(url, { url, contentType, status });
+          } else if (typeof res.text === 'function') {
+            return trackRead(
+              Promise.resolve()
+                .then(() => res.text())
+                .then((raw) => {
+                  if (
+                    lottieJsons.size < 12 &&
+                    !lottieJsons.has(url) &&
+                    raw &&
+                    raw.length <= 512 * 1024 &&
+                    /"v"\s*:\s*"[\d.]+"/.test(raw.slice(0, 400)) &&
+                    /"layers"\s*:\s*\[/.test(raw.slice(0, 2000))
+                  ) {
+                    lottieJsons.set(url, { url, contentType, status });
+                  }
+                })
+                .catch(() => {})
+            );
+          }
+        }
+      }
+    } catch {
+      // 被动嗅探器永不抛出异常
+    }
+  };
+
+  return {
+    attach(page) {
+      if (page && typeof page.on === 'function') {
+        page.on('response', recordResponse);
+      }
+    },
+    recordResponse,
+    async flush(timeoutMs = 1500) {
+      if (pendingReads.size === 0) return;
+      const tasks = Array.from(pendingReads);
+      await Promise.race([
+        Promise.allSettled(tasks),
+        new Promise((resolve) => setTimeout(resolve, timeoutMs)),
+      ]);
+    },
+    getSvgText(url) {
+      const hit = svgs.get(url);
+      return hit && hit.text ? hit.text : null;
+    },
+    getStylesheetText(url) {
+      const hit = stylesheets.get(url);
+      return hit && hit.text ? hit.text : null;
+    },
+    getSummary() {
+      return {
+        fonts: Array.from(fonts.values()),
+        stylesheets: Array.from(stylesheets.values()),
+        scripts: Array.from(scripts.values()),
+        svgs: Array.from(svgs.values()).map(({ url, contentType, status }) => ({ url, contentType, status })),
+        images: Array.from(images.values()),
+        lottieJsons: Array.from(lottieJsons.values()),
+      };
+    },
+  };
+}
+
+/**
+ * 分类远程样式表用途：icon-font / font / domain-lib / app-css
+ */
+function classifyRemoteStylesheet(url = '') {
+  const s = String(url || '');
+  if (!s) return 'app-css';
+  if (ICON_FONT_URL_RE.test(s)) return 'icon-font';
+  if (/fonts\.googleapis\.com|use\.typekit\.net|fonts\.bunny\.net|api\.fontshare\.com|fonts\.loli\.net|cdn\.jsdelivr\.net\/.*font|chinese-fonts-cdn|fonts\.bytedance\.com/i.test(s)) {
+    return 'font';
+  }
+  if (/katex|prism|highlight\.js|hljs|animate\.css|swiper|mapbox-gl|leaflet|fullcalendar|ag-grid|quill|vditor|codemirror|monaco|handsontable/i.test(s)) {
+    return 'domain-lib';
+  }
+  return 'app-css';
+}
+
+/**
+ * 跨域外部 SVG Sprite 文本拉取：优先从被动嗅探缓存读取，未命中时通过 Playwright Node 侧 request.get 绕过页面 CORS。
+ */
+async function resolveExternalSpriteXml(absUrl, { networkSniffer = null, page = null } = {}) {
+  if (!absUrl || !/^https?:\/\//i.test(absUrl)) return null;
+  if (networkSniffer && typeof networkSniffer.getSvgText === 'function') {
+    const cached = networkSniffer.getSvgText(absUrl);
+    if (cached) return cached;
+  }
+  if (page && typeof page.context === 'function') {
+    try {
+      const ctx = page.context();
+      if (ctx && ctx.request && typeof ctx.request.get === 'function') {
+        const resp = await ctx.request.get(absUrl, { timeout: 5000 });
+        if (resp && resp.ok()) {
+          const txt = await resp.text();
+          if (txt && /<svg\b/i.test(txt)) return txt;
+        }
+      }
+    } catch {
+      // ignore network fallback error
+    }
+  }
+  return null;
+}
+
+/**
+ * 预拉取页面中所有外部 SVG Sprite (<use href="url#id">) 并注入 window.__mdssPreloadedSprites，
+ * 让页面内 fetchSpriteDoc 零 CORS 障碍解析跨域 Sprite。
+ */
+async function preloadExternalSprites(page, networkSniffer = null) {
+  try {
+    const spriteUrls = await page.evaluate(() => {
+      const urls = new Set();
+      document.querySelectorAll('svg use').forEach((useEl) => {
+        const href = useEl.getAttribute('href') || useEl.getAttribute('xlink:href') || '';
+        const hashIdx = href.indexOf('#');
+        if (hashIdx > 0) {
+          const rawUrl = href.slice(0, hashIdx).trim();
+          if (!rawUrl) return;
+          try {
+            const abs = new URL(rawUrl, window.location.href).href;
+            if (/^https?:\/\//i.test(abs)) urls.add(abs);
+          } catch {
+            // ignore
+          }
+        }
+      });
+      return Array.from(urls).slice(0, 12);
+    });
+    if (!spriteUrls || spriteUrls.length === 0) return {};
+    const preloaded = {};
+    for (const absUrl of spriteUrls) {
+      const xml = await resolveExternalSpriteXml(absUrl, { networkSniffer, page });
+      if (xml) preloaded[absUrl] = xml;
+    }
+    if (Object.keys(preloaded).length > 0) {
+      await page.evaluate((map) => {
+        window.__mdssPreloadedSprites = { ...(window.__mdssPreloadedSprites || {}), ...map };
+      }, preloaded);
+    }
+    return preloaded;
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * 垂直领域库四信号指纹表（沿用 probeChartingProfile 范式：脚本 URL + 样式表 URL + 全局对象 + DOM 指纹）
+ */
+const DOMAIN_LIBRARY_FINGERPRINTS = [
+  // 1. 代码高亮 / 编辑器
+  { id: 'prismjs', category: 'code-editor', scriptRe: /\bprism(?:js)?(?:[.-][\w.-]+)?\.m?js\b/i, styleRe: /\bprism(?:js)?(?:[.-][\w.-]+)?\.css\b/i, globalNames: ['Prism'], domSelectors: ['pre[class*="language-"]', 'code[class*="language-"]'] },
+  { id: 'highlight.js', category: 'code-editor', scriptRe: /\b(?:highlight|hljs)(?:[.-][\w.-]+)?\.m?js\b/i, styleRe: /\b(?:highlight|hljs)(?:[.-][\w.-]+)?\.css\b/i, globalNames: ['hljs'], domSelectors: ['code.hljs', '.hljs'] },
+  { id: 'shiki', category: 'code-editor', scriptRe: /\bshiki(?:[.-][\w.-]+)?\.m?js\b/i, styleRe: null, globalNames: [], domSelectors: ['pre.shiki', '.shiki'] },
+  { id: 'monaco-editor', category: 'code-editor', scriptRe: /monaco-editor|\/vs\/editor\/editor\.main/i, styleRe: /monaco-editor|\/vs\/editor\/editor\.main/i, globalNames: ['monaco'], domSelectors: ['.monaco-editor'] },
+  { id: 'codemirror', category: 'code-editor', scriptRe: /\bcodemirror(?:[.-][\w.-]+)?\.m?js\b/i, styleRe: /\bcodemirror(?:[.-][\w.-]+)?\.css\b/i, globalNames: ['CodeMirror'], domSelectors: ['.cm-editor', '.CodeMirror'] },
+
+  // 2. 公式 / 流程图 / 画布
+  { id: 'katex', category: 'diagram-math', scriptRe: /\bkatex(?:[.-][\w.-]+)?\.m?js\b/i, styleRe: /\bkatex(?:[.-][\w.-]+)?\.css\b/i, globalNames: ['katex'], domSelectors: ['.katex', '.katex-display'] },
+  { id: 'mathjax', category: 'diagram-math', scriptRe: /\bmathjax\b|tex-mml-chtml|tex-svg/i, styleRe: null, globalNames: ['MathJax'], domSelectors: ['mjx-container', '.MathJax'] },
+  { id: 'mermaid', category: 'diagram-math', scriptRe: /\bmermaid(?:[.-][\w.-]+)?\.m?js\b/i, styleRe: null, globalNames: ['mermaid'], domSelectors: ['.mermaid', '[data-processed="true"].mermaid'] },
+  { id: 'react-flow', category: 'diagram-math', scriptRe: /reactflow|@xyflow/i, styleRe: /reactflow|@xyflow/i, globalNames: [], domSelectors: ['.react-flow', '.react-flow__renderer'] },
+  { id: 'antv-x6', category: 'diagram-math', scriptRe: /@antv\/x6|antv-x6|\bx6(?:\.min)?\.js\b/i, styleRe: null, globalNames: ['X6'], domSelectors: ['.x6-graph', '.x6-graph-svg'] },
+  { id: 'antv-g6', category: 'diagram-math', scriptRe: /@antv\/g6|antv-g6|\bg6(?:\.min)?\.js\b/i, styleRe: null, globalNames: ['G6'], domSelectors: ['.g6-component-tooltip', '[data-g6-graph]'] },
+
+  // 3. 动效 / 3D / 轮播
+  { id: 'lottie', category: 'motion-3d-carousel', scriptRe: /\blottie(?:[-_](?:web|light|svg|player))?(?:[.-][\w.-]+)?\.m?js\b|bodymovin/i, styleRe: null, globalNames: ['lottie', 'bodymovin'], domSelectors: ['lottie-player', 'dotlottie-player'] },
+  { id: 'rive', category: 'motion-3d-carousel', scriptRe: /@rive-app|rive(?:\.min)?\.js/i, styleRe: null, globalNames: ['rive'], domSelectors: ['canvas[data-rive]'] },
+  { id: 'spline', category: 'motion-3d-carousel', scriptRe: /@splinetool|spline-viewer/i, styleRe: null, globalNames: [], domSelectors: ['spline-viewer'] },
+  { id: 'three.js', category: 'motion-3d-carousel', scriptRe: /\bthree(?:\.(?:min|module|core))?(?:[.-][\w.-]+)?\.m?js\b/i, styleRe: null, globalNames: ['THREE'], domSelectors: ['canvas[data-engine*="three"]'] },
+  { id: 'gsap', category: 'motion-3d-carousel', scriptRe: /\bgsap(?:[.-][\w.-]+)?\.m?js\b|TweenMax/i, styleRe: null, globalNames: ['gsap', 'TweenMax'], domSelectors: [] },
+  { id: 'swiper', category: 'motion-3d-carousel', scriptRe: /\bswiper(?:[.-][\w.-]+)?\.m?js\b/i, styleRe: /\bswiper(?:[.-][\w.-]+)?\.css\b/i, globalNames: ['Swiper'], domSelectors: ['.swiper', '.swiper-container', '.swiper-wrapper'] },
+  { id: 'animate.css', category: 'motion-3d-carousel', scriptRe: null, styleRe: /\banimate(?:\.min)?\.css\b/i, globalNames: [], domSelectors: ['.animate__animated'] },
+
+  // 4. 地图引擎
+  { id: 'amap', category: 'maps', scriptRe: /webapi\.amap\.com\/maps|amap/i, styleRe: null, globalNames: ['AMap'], domSelectors: ['.amap-container'] },
+  { id: 'bmap', category: 'maps', scriptRe: /api\.map\.baidu\.com/i, styleRe: null, globalNames: ['BMap', 'BMapGL'], domSelectors: ['.BMap_mask', '.anchorBL'] },
+  { id: 'mapbox-gl', category: 'maps', scriptRe: /mapbox-gl(?:[.-][\w.-]+)?\.m?js/i, styleRe: /mapbox-gl(?:[.-][\w.-]+)?\.css/i, globalNames: ['mapboxgl'], domSelectors: ['.mapboxgl-map'] },
+  { id: 'leaflet', category: 'maps', scriptRe: /\bleaflet(?:[.-][\w.-]+)?\.m?js\b/i, styleRe: /\bleaflet(?:[.-][\w.-]+)?\.css\b/i, globalNames: ['L'], domSelectors: ['.leaflet-container'] },
+  { id: 'google-maps', category: 'maps', scriptRe: /maps\.googleapis\.com\/maps\/api\/js/i, styleRe: null, globalNames: [], domSelectors: ['.gm-style'] },
+
+  // 5. 富文本 / Markdown
+  { id: 'tiptap', category: 'rich-text', scriptRe: /@tiptap|prosemirror/i, styleRe: null, globalNames: [], domSelectors: ['.ProseMirror', '.tiptap'] },
+  { id: 'quill', category: 'rich-text', scriptRe: /\bquill(?:[.-][\w.-]+)?\.m?js\b/i, styleRe: /\bquill(?:[.-][\w.-]+)?\.css\b/i, globalNames: ['Quill'], domSelectors: ['.ql-editor', '.ql-container'] },
+  { id: 'vditor', category: 'rich-text', scriptRe: /\bvditor(?:[.-][\w.-]+)?\.m?js\b/i, styleRe: /\bvditor(?:[.-][\w.-]+)?\.css\b/i, globalNames: ['Vditor'], domSelectors: ['.vditor'] },
+  { id: 'marked', category: 'rich-text', scriptRe: /\bmarked(?:[.-][\w.-]+)?\.m?js\b/i, styleRe: null, globalNames: ['marked'], domSelectors: [] },
+  { id: 'markdown-it', category: 'rich-text', scriptRe: /\bmarkdown-it(?:[.-][\w.-]+)?\.m?js\b/i, styleRe: null, globalNames: ['markdownit'], domSelectors: [] },
+
+  // 6. 复杂网格 / 日历 / PDF
+  { id: 'ag-grid', category: 'grid-calendar-pdf', scriptRe: /ag-grid(?:[.-][\w.-]+)?\.m?js/i, styleRe: /ag-grid(?:[.-][\w.-]+)?\.css|ag-theme-/i, globalNames: ['agGrid'], domSelectors: ['.ag-root-wrapper', '.ag-theme-alpine', '.ag-theme-quartz'] },
+  { id: 'handsontable', category: 'grid-calendar-pdf', scriptRe: /handsontable(?:[.-][\w.-]+)?\.m?js/i, styleRe: /handsontable(?:[.-][\w.-]+)?\.css/i, globalNames: ['Handsontable'], domSelectors: ['.handsontable'] },
+  { id: 'vtable', category: 'grid-calendar-pdf', scriptRe: /@visactor\/vtable|\bvtable(?:[.-][\w.-]+)?\.m?js\b/i, styleRe: null, globalNames: ['VTable'], domSelectors: ['.vtable'] },
+  { id: 'fullcalendar', category: 'grid-calendar-pdf', scriptRe: /fullcalendar(?:[.-][\w.-]+)?\.m?js/i, styleRe: /fullcalendar(?:[.-][\w.-]+)?\.css/i, globalNames: ['FullCalendar'], domSelectors: ['.fc-view-harness', '.fc'] },
+  { id: 'pdf.js', category: 'grid-calendar-pdf', scriptRe: /\bpdf(?:\.min|\.worker)?\.m?js\b|pdfjs-dist/i, styleRe: /pdf_viewer\.css/i, globalNames: ['pdfjsLib'], domSelectors: ['.pdfViewer', '#viewer.pdfViewer'] },
+];
+
+/**
+ * 纯函数：根据四信号（scriptUrls / stylesheetUrls / globals / domFingerprints / lottieUrls）识别页面垂直领域库
+ */
+function detectDomainLibrariesFromSignals(signals = {}) {
+  const scriptUrls = Array.isArray(signals.scriptUrls) ? signals.scriptUrls.filter((u) => typeof u === 'string' && u.trim()) : [];
+  const stylesheetUrls = Array.isArray(signals.stylesheetUrls) ? signals.stylesheetUrls.filter((u) => typeof u === 'string' && u.trim()) : [];
+  const globals = new Set((Array.isArray(signals.globals) ? signals.globals : []).map((g) => String(g)));
+  const domFingerprints = new Set((Array.isArray(signals.domFingerprints) ? signals.domFingerprints : []).map((d) => String(d)));
+  const lottieUrls = Array.isArray(signals.lottieUrls) ? signals.lottieUrls.filter((u) => typeof u === 'string' && u.trim()) : [];
+  const source = signals.source || 'browser-probe';
+
+  const detected = [];
+  const byCategory = {};
+  const matchedScripts = [];
+  const matchedStylesheets = [];
+
+  for (const fp of DOMAIN_LIBRARY_FINGERPRINTS) {
+    let matched = false;
+    const libScripts = [];
+    const libStyles = [];
+
+    if (fp.scriptRe) {
+      for (const url of scriptUrls) {
+        if (fp.scriptRe.test(url)) {
+          matched = true;
+          if (!libScripts.includes(url)) libScripts.push(url);
+          if (!matchedScripts.includes(url)) matchedScripts.push(url);
+        }
+      }
+    }
+    if (fp.styleRe) {
+      for (const url of stylesheetUrls) {
+        if (fp.styleRe.test(url)) {
+          matched = true;
+          if (!libStyles.includes(url)) libStyles.push(url);
+          if (!matchedStylesheets.includes(url)) matchedStylesheets.push(url);
+        }
+      }
+    }
+    if (fp.globalNames.some((g) => globals.has(g))) {
+      // Leaflet 的单字母全局对象 L 仅在有 DOM/脚本/样式佐证时才信任，避免误报
+      if (fp.id === 'leaflet') {
+        if (libScripts.length > 0 || libStyles.length > 0 || fp.domSelectors.some((sel) => domFingerprints.has(sel))) {
+          matched = true;
+        }
+      } else {
+        matched = true;
+      }
+    }
+    if (fp.domSelectors.some((sel) => domFingerprints.has(sel)) || domFingerprints.has(fp.id)) {
+      matched = true;
+    }
+    if (fp.id === 'lottie' && lottieUrls.length > 0) {
+      matched = true;
+    }
+
+    if (matched) {
+      detected.push({
+        id: fp.id,
+        category: fp.category,
+        ...(libScripts.length > 0 ? { scriptUrls: libScripts } : {}),
+        ...(libStyles.length > 0 ? { stylesheetUrls: libStyles } : {}),
+        ...(fp.id === 'lottie' && lottieUrls.length > 0 ? { lottieUrls } : {}),
+      });
+      if (!byCategory[fp.category]) byCategory[fp.category] = [];
+      if (!byCategory[fp.category].includes(fp.id)) byCategory[fp.category].push(fp.id);
+    }
+  }
+
+  return {
+    detected,
+    libraries: detected.map((d) => d.id),
+    byCategory,
+    scriptUrls: matchedScripts,
+    stylesheetUrls: matchedStylesheets,
+    lottieUrls,
+    source,
+  };
+}
+
+/**
+ * 纯函数：从静态 HTML 文本中回退探测垂直领域库
+ */
+function detectDomainLibrariesFromHtml(html = '', baseUrl = '') {
+  if (!html || typeof html !== 'string') {
+    return detectDomainLibrariesFromSignals({ source: 'html-static' });
+  }
+  const resolveUrl = (raw) => {
+    try {
+      return baseUrl ? new URL(raw, baseUrl).href : raw;
+    } catch {
+      return raw;
+    }
+  };
+  const scriptUrls = [];
+  for (const m of html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)) {
+    const raw = m[1].trim();
+    if (raw) scriptUrls.push(resolveUrl(raw));
+  }
+  const stylesheetUrls = [];
+  for (const m of html.matchAll(/<link\b[^>]*rel\s*=\s*["'][^"']*stylesheet[^"']*["'][^>]*href\s*=\s*["']([^"']+)["']|<link\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*rel\s*=\s*["'][^"']*stylesheet[^"']*["']/gi)) {
+    const raw = (m[1] || m[2] || '').trim();
+    if (raw) stylesheetUrls.push(resolveUrl(raw));
+  }
+  const domFingerprints = [];
+  if (/class=["'][^"']*language-/i.test(html)) domFingerprints.push('code[class*="language-"]');
+  if (/class=["'][^"']*\bhljs\b/i.test(html)) domFingerprints.push('.hljs');
+  if (/class=["'][^"']*\bshiki\b/i.test(html)) domFingerprints.push('.shiki');
+  if (/class=["'][^"']*\bmonaco-editor\b/i.test(html)) domFingerprints.push('.monaco-editor');
+  if (/class=["'][^"']*\bcm-editor\b/i.test(html)) domFingerprints.push('.cm-editor');
+  if (/class=["'][^"']*\bkatex\b/i.test(html)) domFingerprints.push('.katex');
+  if (/<mjx-container\b/i.test(html)) domFingerprints.push('mjx-container');
+  if (/class=["'][^"']*\bmermaid\b/i.test(html)) domFingerprints.push('.mermaid');
+  if (/class=["'][^"']*\breact-flow\b/i.test(html)) domFingerprints.push('.react-flow');
+  if (/<(?:dot)?lottie-player\b/i.test(html)) domFingerprints.push('lottie-player');
+  if (/<spline-viewer\b/i.test(html)) domFingerprints.push('spline-viewer');
+  if (/class=["'][^"']*\bswiper-wrapper\b/i.test(html)) domFingerprints.push('.swiper-wrapper');
+  if (/class=["'][^"']*\banimate__animated\b/i.test(html)) domFingerprints.push('.animate__animated');
+  if (/class=["'][^"']*\bmapboxgl-map\b/i.test(html)) domFingerprints.push('.mapboxgl-map');
+  if (/class=["'][^"']*\bleaflet-container\b/i.test(html)) domFingerprints.push('.leaflet-container');
+  if (/class=["'][^"']*\bProseMirror\b/i.test(html)) domFingerprints.push('.ProseMirror');
+  if (/class=["'][^"']*\bql-editor\b/i.test(html)) domFingerprints.push('.ql-editor');
+  if (/class=["'][^"']*\bag-root-wrapper\b/i.test(html)) domFingerprints.push('.ag-root-wrapper');
+  if (/class=["'][^"']*\bfc-view-harness\b/i.test(html)) domFingerprints.push('.fc-view-harness');
+
+  return detectDomainLibrariesFromSignals({
+    scriptUrls,
+    stylesheetUrls,
+    domFingerprints,
+    source: 'html-static',
+  });
+}
+
+/**
+ * 浏览器实测：探测页面已加载的垂直领域库
+ */
+async function probeDomainLibrariesProfile(page, networkSniffer = null) {
+  try {
+    const candidateGlobals = Array.from(
+      new Set(DOMAIN_LIBRARY_FINGERPRINTS.flatMap((fp) => fp.globalNames))
+    );
+    const selectorChecks = Array.from(
+      new Set(DOMAIN_LIBRARY_FINGERPRINTS.flatMap((fp) => fp.domSelectors))
+    );
+
+    const signals = await page.evaluate(({ globalList, selList }) => {
+      const scriptUrls = Array.from(document.querySelectorAll('script[src]'))
+        .map((s) => s.src || s.getAttribute('src') || '')
+        .filter(Boolean);
+      const stylesheetUrls = Array.from(document.querySelectorAll('link[rel*="stylesheet" i][href]'))
+        .map((l) => l.href || l.getAttribute('href') || '')
+        .filter(Boolean);
+      const globals = globalList.filter((name) => {
+        try {
+          return typeof window[name] !== 'undefined' && window[name] !== null;
+        } catch {
+          return false;
+        }
+      });
+      const domFingerprints = selList.filter((sel) => {
+        try {
+          return Boolean(document.querySelector(sel));
+        } catch {
+          return false;
+        }
+      });
+      return { scriptUrls, stylesheetUrls, globals, domFingerprints };
+    }, { globalList: candidateGlobals, selList: selectorChecks });
+
+    const mergedScripts = new Set(signals.scriptUrls || []);
+    const mergedStyles = new Set(signals.stylesheetUrls || []);
+    const lottieUrls = [];
+
+    if (networkSniffer && typeof networkSniffer.getSummary === 'function') {
+      const net = networkSniffer.getSummary();
+      for (const s of net.scripts || []) if (s && s.url) mergedScripts.add(s.url);
+      for (const s of net.stylesheets || []) if (s && s.url) mergedStyles.add(s.url);
+      for (const l of net.lottieJsons || []) if (l && l.url && !lottieUrls.includes(l.url)) lottieUrls.push(l.url);
+    }
+
+    return detectDomainLibrariesFromSignals({
+      scriptUrls: Array.from(mergedScripts),
+      stylesheetUrls: Array.from(mergedStyles),
+      globals: signals.globals,
+      domFingerprints: signals.domFingerprints,
+      lottieUrls,
+      source: 'browser-probe',
+    });
+  } catch {
+    return detectDomainLibrariesFromSignals({ source: 'browser-probe' });
+  }
+}
+
+/**
+ * 浏览器实测：提取视觉媒体与品牌资产清单
+ * 覆盖：绝对化 faviconUrl、ogImage、深浅双态 Brand Logo、关键区块 CSS background-image/mask-image、核心 img/picture/video poster。
+ */
+async function probeMediaAssets(page, baseUrl = '') {
+  try {
+    return await page.evaluate((fallbackBase) => {
+      const resolveAbs = (raw) => {
+        if (!raw || typeof raw !== 'string') return null;
+        const trimmed = raw.trim();
+        if (!trimmed || trimmed.startsWith('data:')) return trimmed.startsWith('data:') ? trimmed : null;
+        try {
+          return new URL(trimmed, window.location.href || fallbackBase).href;
+        } catch {
+          return null;
+        }
+      };
+
+      // 1. Favicon & OG Image
+      const iconLinks = Array.from(document.querySelectorAll('link[rel*="icon" i][href]'));
+      const preferredIcon =
+        iconLinks.find((l) => /svg|png|ico/i.test(l.getAttribute('href') || '')) || iconLinks[0] || null;
+      const faviconUrl = preferredIcon ? resolveAbs(preferredIcon.getAttribute('href') || preferredIcon.href) : null;
+      const ogMeta = document.querySelector('meta[property="og:image"], meta[name="twitter:image"]');
+      const ogImage = ogMeta ? resolveAbs(ogMeta.getAttribute('content') || '') : null;
+
+      // 2. 核心 <img> / <picture> / <video poster>
+      const images = [];
+      const seenImgUrl = new Set();
+      const inferRole = (el, rect) => {
+        const cls = String(el.className || '');
+        const alt = String(el.getAttribute('alt') || '');
+        const src = String(el.currentSrc || el.getAttribute('src') || '');
+        const hint = `${cls} ${alt} ${src}`.toLowerCase();
+        if (el.closest('header, nav') && (rect.height <= 64 || /logo|brand|wordmark/.test(hint))) return 'logo';
+        if (/avatar|portrait|user|profile/.test(hint) || (rect.width <= 72 && rect.height <= 72 && Math.abs(rect.width - rect.height) <= 8)) return 'avatar';
+        if (rect.top < 720 && rect.width >= 360 && rect.height >= 160) return 'hero';
+        if (/banner|cover|backdrop|bg/.test(hint)) return 'banner';
+        if (/illustrat|empty|graphic/.test(hint)) return 'illustration';
+        return 'content';
+      };
+
+      document.querySelectorAll('img, video[poster]').forEach((el) => {
+        if (images.length >= 50) return;
+        const isVideo = el.tagName.toLowerCase() === 'video';
+        const rawUrl = isVideo
+          ? el.getAttribute('poster')
+          : (el.currentSrc || el.getAttribute('src') || '');
+        const absUrl = resolveAbs(rawUrl);
+        if (!absUrl || absUrl.startsWith('data:') || seenImgUrl.has(absUrl)) return;
+        const rect = el.getBoundingClientRect();
+        const w = Math.round(rect.width || el.naturalWidth || 0);
+        const h = Math.round(rect.height || el.naturalHeight || 0);
+        if (w < 12 && h < 12) return; // 跳过 1px 统计像素
+        seenImgUrl.add(absUrl);
+        images.push({
+          url: absUrl,
+          tag: isVideo ? 'video-poster' : (el.closest('picture') ? 'picture-img' : 'img'),
+          width: w,
+          height: h,
+          naturalWidth: isVideo ? null : (el.naturalWidth || 0),
+          naturalHeight: isVideo ? null : (el.naturalHeight || 0),
+          alt: String(el.getAttribute('alt') || '').trim().slice(0, 80) || null,
+          role: inferRole(el, rect),
+        });
+      });
+
+      // 3. 关键区块 CSS background-image / mask-image
+      const cssImages = [];
+      const seenCssUrl = new Set();
+      const extractCssUrls = (val) => {
+        if (!val || val === 'none') return [];
+        const found = [];
+        const re = /url\((['"]?)([^'")]+)\1\)/gi;
+        let m;
+        while ((m = re.exec(val)) !== null) {
+          const u = resolveAbs(m[2]);
+          if (u && /^https?:\/\//i.test(u)) found.push(u);
+        }
+        return found;
+      };
+
+      const blockEls = document.querySelectorAll('header, nav, section, main, article, aside, footer, [class*="hero" i], [class*="banner" i], [class*="logo" i], [class*="brand" i], [class*="card" i], [style*="background"]');
+      for (const el of Array.from(blockEls)) {
+        if (cssImages.length >= 30) break;
+        const cs = getComputedStyle(el);
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 12 || rect.height < 12) continue;
+        const bgUrls = extractCssUrls(cs.backgroundImage);
+        const maskUrls = extractCssUrls(cs.maskImage || cs.webkitMaskImage);
+        const pairs = [
+          ...bgUrls.map((u) => ({ property: 'background-image', url: u })),
+          ...maskUrls.map((u) => ({ property: 'mask-image', url: u })),
+        ];
+        for (const p of pairs) {
+          if (seenCssUrl.has(p.url)) continue;
+          seenCssUrl.add(p.url);
+          const tag = el.tagName.toLowerCase();
+          const idPart = el.id ? `#${el.id}` : '';
+          const clsPart = typeof el.className === 'string' && el.className.trim()
+            ? `.${el.className.trim().split(/\s+/).slice(0, 2).join('.')}`
+            : '';
+          cssImages.push({
+            url: p.url,
+            property: p.property,
+            selector: `${tag}${idPart}${clsPart}`.slice(0, 80),
+            width: Math.round(rect.width),
+            height: Math.round(rect.height),
+          });
+        }
+      }
+
+      // 4. 深浅双态 Brand Logo 识别（header / nav 内的 img 与 CSS 背景 Logo）
+      const brandLogos = { light: null, dark: null, cssBackgroundLogos: [] };
+      const headerRoot = document.querySelector('header, [role="banner"], nav');
+      if (headerRoot) {
+        headerRoot.querySelectorAll('img').forEach((img) => {
+          const absUrl = resolveAbs(img.currentSrc || img.getAttribute('src') || '');
+          if (!absUrl || absUrl.startsWith('data:')) return;
+          const cls = `${img.className || ''} ${img.parentElement ? img.parentElement.className || '' : ''}`.toLowerCase();
+          const hint = `${cls} ${img.getAttribute('alt') || ''} ${absUrl}`.toLowerCase();
+          if (!/logo|brand|wordmark/.test(hint) && !img.closest('a[href="/"], a[href="./"]')) return;
+          if (/dark:block|dark-logo|logo-dark|logo-white|white\.svg|white\.png/.test(hint)) {
+            if (!brandLogos.dark) brandLogos.dark = absUrl;
+          } else if (/dark:hidden|light-logo|logo-light|logo-black/.test(hint)) {
+            if (!brandLogos.light) brandLogos.light = absUrl;
+          } else if (!brandLogos.light) {
+            brandLogos.light = absUrl;
+          }
+        });
+        headerRoot.querySelectorAll('a, div, span').forEach((el) => {
+          if (brandLogos.cssBackgroundLogos.length >= 4) return;
+          const hint = `${el.id || ''} ${typeof el.className === 'string' ? el.className : ''}`.toLowerCase();
+          if (!/logo|brand|wordmark/.test(hint)) return;
+          const cs = getComputedStyle(el);
+          for (const u of extractCssUrls(cs.backgroundImage)) {
+            if (!brandLogos.cssBackgroundLogos.includes(u)) {
+              brandLogos.cssBackgroundLogos.push(u);
+            }
+          }
+        });
+      }
+
+      return {
+        schemaVersion: '1.0.0',
+        capturedAt: new Date().toISOString(),
+        faviconUrl,
+        ogImage,
+        brandLogos,
+        images,
+        cssImages,
+      };
+    }, baseUrl);
+  } catch {
+    return {
+      schemaVersion: '1.0.0',
+      capturedAt: new Date().toISOString(),
+      faviconUrl: null,
+      ogImage: null,
+      brandLogos: { light: null, dark: null, cssBackgroundLogos: [] },
+      images: [],
+      cssImages: [],
+    };
+  }
+}
+
+/**
+ * 轻量无 Referer 可访问性探测（区分 hotlink-ok vs blocked-403-or-cors vs unreachable）
+ * 默认最多探测 12 个 URL，并发限制 4，超时 3000ms。支持通过 fetchImpl 注入 mock 便于单测。
+ */
+async function probeHotlinkAccess(urls = [], options = {}) {
+  const {
+    maxUrls = 12,
+    concurrency = 4,
+    timeoutMs = 3000,
+    fetchImpl = typeof fetch === 'function' ? fetch : null,
+  } = options;
+
+  const uniqueUrls = Array.from(
+    new Set((Array.isArray(urls) ? urls : []).filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u)))
+  ).slice(0, maxUrls);
+
+  if (!fetchImpl || uniqueUrls.length === 0) {
+    return {};
+  }
+
+  const results = {};
+  let cursor = 0;
+
+  const checkOne = async (url) => {
+    const attempt = async (method) => {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+      try {
+        const res = await fetchImpl(url, {
+          method,
+          redirect: 'follow',
+          referrerPolicy: 'no-referrer',
+          headers: { 'User-Agent': 'Mozilla/5.0 MDSS-Asset-Probe/1.0' },
+          ...(controller ? { signal: controller.signal } : {}),
+        });
+        return { status: res.status, ok: Boolean(res.ok) };
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    };
+
+    try {
+      let r = await attempt('HEAD');
+      if (r.status === 405 || r.status === 501) {
+        r = await attempt('GET');
+      }
+      if (r.status >= 200 && r.status < 400) {
+        results[url] = { status: 'hotlink-ok', httpStatus: r.status };
+      } else if (r.status === 401 || r.status === 403 || r.status === 451) {
+        results[url] = { status: 'blocked-403-or-cors', httpStatus: r.status };
+      } else {
+        results[url] = { status: 'unreachable', httpStatus: r.status };
+      }
+    } catch (err) {
+      results[url] = { status: 'unreachable', error: err && err.message ? err.message : 'network-error' };
+    }
+  };
+
+  const workers = Array.from({ length: Math.min(concurrency, uniqueUrls.length) }, async () => {
+    while (cursor < uniqueUrls.length) {
+      const idx = cursor++;
+      await checkOne(uniqueUrls[idx]);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
 async function probeUrlWithBrowser(targetUrl, options = {}) {
   const {
     timeoutMs = 20000,
@@ -4274,6 +5262,10 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
     session = await acquireBrowserSession(pw, executablePath, { viewport, auth });
     const { context, page } = session;
     page.setDefaultTimeout(timeoutMs);
+
+    // 统一底座：挂载 Playwright 网络层被动嗅探器（零额外请求收集 font/stylesheet/script/svg/image/lottie）
+    const networkSniffer = createNetworkAssetSniffer();
+    networkSniffer.attach(page);
 
     const response = await page.goto(targetUrl, {
       waitUntil: 'domcontentloaded',
@@ -5636,8 +6628,10 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
       };
     });
 
-    // 1.45 干净采集前置：在会改变页面状态的交互探针之前，优先采集 @font-face 与静态区块快照（hero / comparison-table / footer）
-    const fontFaces = await probeFontFaces(page).catch(() => null);
+    // 1.45 干净采集前置：先等待被动嗅探器挂起的响应体读取落定，再采集 @font-face、预拉取跨域 SVG Sprite 与静态区块快照
+    await networkSniffer.flush(1500).catch(() => {});
+    const fontFaces = await probeFontFaces(page, networkSniffer).catch(() => null);
+    await preloadExternalSprites(page, networkSniffer).catch(() => ({}));
     const fontAuditPre = fontFaces
       ? {
           usedFamilies: (fontFaces.families || []).map((f) => f.family),
@@ -6962,8 +7956,47 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
       }, { mode: expectedMode, refBg: refBgHex });
     }
 
-    // 1.55 探测源站图表库、远程脚本地址与固定色盘
+    // 1.55 探测源站图表库、垂直领域库与视觉媒体资产
     const charting = await probeChartingProfile(page);
+    const domainLibraries = await probeDomainLibrariesProfile(page, networkSniffer);
+    const media = await probeMediaAssets(page, targetUrl);
+    if (options.probeHotlink !== false) {
+      const mediaUrlsToCheck = [
+        ...(media.images || []).slice(0, 8).map((i) => i.url),
+        ...(media.cssImages || []).slice(0, 4).map((c) => c.url),
+      ];
+      if (mediaUrlsToCheck.length > 0) {
+        const hotlinkMap = await probeHotlinkAccess(mediaUrlsToCheck, { maxUrls: 12, timeoutMs: 2500 }).catch(() => ({}));
+        for (const img of media.images || []) {
+          if (hotlinkMap[img.url]) img.hotlinkStatus = hotlinkMap[img.url].status;
+        }
+        for (const cImg of media.cssImages || []) {
+          if (hotlinkMap[cImg.url]) cImg.hotlinkStatus = hotlinkMap[cImg.url].status;
+        }
+      }
+    }
+
+    const netSummary = networkSniffer.getSummary();
+    const classifiedStylesheets = [];
+    const seenStyleUrl = new Set();
+    const rawStyleUrls = [
+      ...((fontFaces && fontFaces.fontStylesheetUrls) || []),
+      ...((fontFaces && fontFaces.iconStylesheetUrls) || []),
+      ...((domainLibraries && domainLibraries.stylesheetUrls) || []),
+      ...((netSummary.stylesheets || []).map((s) => s.url)),
+    ];
+    for (const sUrl of rawStyleUrls) {
+      if (!sUrl || seenStyleUrl.has(sUrl)) continue;
+      seenStyleUrl.add(sUrl);
+      classifiedStylesheets.push({ url: sUrl, category: classifyRemoteStylesheet(sUrl) });
+    }
+    const remoteAssets = {
+      faviconUrl: media.faviconUrl || null,
+      fontStylesheetUrls: (fontFaces && fontFaces.fontStylesheetUrls) || [],
+      iconStylesheetUrls: (fontFaces && fontFaces.iconStylesheetUrls) || [],
+      stylesheets: classifiedStylesheets.slice(0, 40),
+      lottieUrls: (netSummary.lottieJsons || []).map((l) => l.url),
+    };
 
     // 1.6 采集 app-shell 交互态快照并合并交互前已采集的干净静态区块快照（保持默认主题态，不受后续暗色探测影响）
     let snapshotBundle = { snapshots: [], svgAssets: [] };
@@ -7051,24 +8084,29 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
       }
     }
 
-    // 字体授权 / 外链商业字体检测
-    const SYSTEM_FONTS = new Set([
-      'system-ui', '-apple-system', 'blinkmacsystemfont', 'segoe ui', 'roboto',
-      'helvetica neue', 'helvetica', 'arial', 'sans-serif', 'serif', 'monospace',
-      'ui-sans-serif', 'ui-serif', 'ui-monospace', 'sfmono-regular', 'menlo',
-      'monaco', 'consolas', 'georgia', 'times new roman', 'pingfang sc',
-      'microsoft yahei', 'noto sans', 'inter', 'geist', 'plus jakarta sans',
-    ]);
-    const primaryFontFamily = lightMeasurement.fonts.fontSans
-      ? lightMeasurement.fonts.fontSans.split(',')[0].replace(/^["']|["']$/g, '').trim()
+    // 归一化 Next.js next/font hash 字体名，保证 tokens.json 与 fonts.css 字体家族名一致
+    if (lightMeasurement.fonts) {
+      if (lightMeasurement.fonts.fontSans) {
+        lightMeasurement.fonts.fontSans = normalizeFontStack(lightMeasurement.fonts.fontSans);
+      }
+      if (lightMeasurement.fonts.fontMono) {
+        lightMeasurement.fonts.fontMono = normalizeFontStack(lightMeasurement.fonts.fontMono);
+      }
+    }
+
+    // 字体授权 / 外链商业字体检测（统一复用 classifyFontFamily，避免与旧白名单脱节）
+    const primaryFontFamily = lightMeasurement.fonts && lightMeasurement.fonts.fontSans
+      ? normalizeFontFamilyName(lightMeasurement.fonts.fontSans.split(',')[0])
       : null;
+    const primaryFontTier = primaryFontFamily ? classifyFontFamily(primaryFontFamily) : 'system';
     const isCustomWebFont = Boolean(
-      primaryFontFamily && !SYSTEM_FONTS.has(primaryFontFamily.toLowerCase())
+      primaryFontFamily && primaryFontTier === 'commercial-or-custom'
     );
     const fontAudit = {
       primaryFontFamily,
+      licenseTier: primaryFontTier,
       isCustomWebFont,
-      loadedFonts: lightMeasurement.fonts.loadedFonts || [],
+      loadedFonts: (lightMeasurement.fonts && lightMeasurement.fonts.loadedFonts) || [],
     };
 
     const sanitizeStats = createSanitizeStats();
@@ -7078,6 +8116,9 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
       fontAudit,
       fontFaces,
       charting,
+      domainLibraries,
+      media,
+      remoteAssets,
       interactions,
       snapshots: snapshotBundle.snapshots,
       svgAssets: snapshotBundle.svgAssets,
@@ -7371,10 +8412,26 @@ module.exports = {
   rewriteSvgIds,
   extractCleanSvgAsset,
   dismissCookieBanners,
+  normalizeFontFamilyName,
+  normalizeFontStack,
+  isIconFontFamily,
+  classifyFontFamily,
+  parseFontFacesFromCss,
+  dedupeAndPrioritizeFontFaces,
   probeFontFaces,
+  createNetworkAssetSniffer,
+  classifyRemoteStylesheet,
+  resolveExternalSpriteXml,
+  preloadExternalSprites,
   detectChartingFromSignals,
   detectChartingFromHtml,
   probeChartingProfile,
+  DOMAIN_LIBRARY_FINGERPRINTS,
+  detectDomainLibrariesFromSignals,
+  detectDomainLibrariesFromHtml,
+  probeDomainLibrariesProfile,
+  probeMediaAssets,
+  probeHotlinkAccess,
   measurePseudoDiffWithCdp,
   parseCssColorToRgba,
   blendRgbaOverRgb,

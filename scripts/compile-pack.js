@@ -317,9 +317,110 @@ function mergeFourLayers(tokens, baseDefaults, manifest = null) {
   return { light, dark, hasDark, meta };
 }
 
+const GOOGLE_FONTS_ALLOWLIST = new Set([
+  'inter', 'geist', 'geist mono', 'roboto', 'roboto mono', 'roboto condensed', 'roboto slab',
+  'plus jakarta sans', 'dm sans', 'dm mono', 'dm serif display',
+  'ibm plex sans', 'ibm plex mono', 'ibm plex serif',
+  'jetbrains mono', 'source sans 3', 'source code pro', 'source serif 4',
+  'space grotesk', 'space mono', 'manrope', 'outfit', 'work sans', 'open sans',
+  'lato', 'montserrat', 'poppins', 'noto sans', 'noto sans sc', 'noto serif', 'noto serif sc',
+  'noto sans tc', 'noto sans jp', 'noto sans kr',
+  'fira code', 'fira sans', 'lora', 'merriweather', 'playfair display',
+  'public sans', 'figtree', 'instrument sans', 'instrument serif', 'bricolage grotesque', 'sora',
+  'archivo', 'rubik', 'nunito', 'nunito sans', 'raleway', 'ubuntu', 'barlow', 'karla',
+  'lxgw wenkai', 'zcool xiaowei', 'zcool qingke huangyou', 'ma shan zheng',
+  'syne', 'lexend', 'urbanist', 'mulish', 'quicksand', 'red hat display', 'red hat text',
+]);
+
+const COMPILE_ICON_FONT_NAME_RE =
+  /\b(?:iconfont|font\s*awesome|fontawesome|fa-(?:solid|regular|brands|light|thin|duotone)|material\s*(?:icons|symbols)|remixicon|bootstrap-icons|tabler-icons|element-icons|feather(?:-icons)?|icomoon|ionicons|codicon|octicons|dashicons|glyphicon|anticon|van-icon|el-icon|lucide-static)\b/i;
+
+const COMPILE_ICON_FONT_URL_RE =
+  /at\.alicdn\.com\/t\/(?:c\/)?font_|fontawesome|font-awesome|material(?:-|\+|_)?(?:icons|symbols)|remixicon|bootstrap-icons|tabler-icons|element-icons|icomoon|ionicons|codicon|feather-icons|lucide-static/i;
+
+function normalizeNextFontFamily(raw) {
+  let name = String(raw || '').replace(/^["']|["']$/g, '').trim();
+  if (!name) return '';
+  const m = name.match(/^__([A-Za-z][A-Za-z0-9_]*?)(?:_Fallback)?_[0-9a-f]{5,12}$/i);
+  if (m) name = m[1].replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+  return name;
+}
+
+function isGoogleFontFamily(familyName) {
+  const norm = normalizeNextFontFamily(familyName).toLowerCase();
+  if (!norm) return false;
+  return GOOGLE_FONTS_ALLOWLIST.has(norm);
+}
+
+/**
+ * 规范化本地字体匹配键：保留 Unicode 字母/汉字与数字，避免纯中文字体名生成空字符串错配所有本地字体。
+ */
+function normalizeFontMatchKey(name) {
+  return String(name || '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+/**
+ * 从本地静态字体文件名推断 font-weight 与 font-style，避免多静态文件全部硬编码 100 900 normal 互相覆盖。
+ */
+function inferFontWeightAndStyleFromFilename(filename, isSingleFile = false) {
+  const base = path.basename(String(filename || ''), path.extname(String(filename || ''))).toLowerCase();
+  const fontStyle = /(?:^|[-_\s.])(?:italic|ital|oblique|obl)(?:$|[-_\s.0-9])/i.test(base) || /italic$/i.test(base)
+    ? 'italic'
+    : 'normal';
+
+  if (/(?:^|[-_\s.])(?:variable|vf|wght)(?:$|[-_\s.])/i.test(base)) {
+    return { fontWeight: '100 900', fontStyle };
+  }
+  const numMatch = base.match(/(?:^|[-_\s.])([1-9]00)(?:$|[-_\s.a-z])/);
+  if (numMatch) {
+    return { fontWeight: numMatch[1], fontStyle };
+  }
+  const WEIGHT_RULES = [
+    [/(?:^|[-_\s.])(?:extralight|extra[-_]?light|ultralight|ultra[-_]?light)(?:$|[-_\s.0-9]|italic|ital|oblique)/, '200'],
+    [/(?:^|[-_\s.])(?:semibold|semi[-_]?bold|demibold|demi[-_]?bold)(?:$|[-_\s.0-9]|italic|ital|oblique)/, '600'],
+    [/(?:^|[-_\s.])(?:extrabold|extra[-_]?bold|ultrabold|ultra[-_]?bold)(?:$|[-_\s.0-9]|italic|ital|oblique)/, '800'],
+    [/(?:^|[-_\s.])(?:thin|hairline)(?:$|[-_\s.0-9]|italic|ital|oblique)/, '100'],
+    [/(?:^|[-_\s.])light(?:$|[-_\s.0-9]|italic|ital|oblique)/, '300'],
+    [/(?:^|[-_\s.])(?:regular|normal|book|roman)(?:$|[-_\s.0-9]|italic|ital|oblique)/, '400'],
+    [/(?:^|[-_\s.])medium(?:$|[-_\s.0-9]|italic|ital|oblique)/, '500'],
+    [/(?:^|[-_\s.])bold(?:$|[-_\s.0-9]|italic|ital|oblique)/, '700'],
+    [/(?:^|[-_\s.])(?:black|heavy)(?:$|[-_\s.0-9]|italic|ital|oblique)/, '900'],
+  ];
+  for (const [re, w] of WEIGHT_RULES) {
+    if (re.test(base)) {
+      return { fontWeight: w, fontStyle };
+    }
+  }
+  return { fontWeight: isSingleFile ? '100 900' : '400', fontStyle };
+}
+
+/**
+ * 若产品存在 .storybook/preview.ts 且尚未引入 generated/fonts.css，自动同步补齐引入。
+ */
+function syncStorybookPreviewFontsImport(packDir) {
+  const previewPath = path.join(packDir, '.storybook', 'preview.ts');
+  if (!fs.existsSync(previewPath)) return false;
+  const raw = fs.readFileSync(previewPath, 'utf8');
+  if (/generated\/fonts\.css/.test(raw)) return false;
+  const semanticRe = /(import\s+["']\.\.\/generated\/semantic\.css["'];?\r?\n)/;
+  let updated;
+  if (semanticRe.test(raw)) {
+    updated = raw.replace(semanticRe, '$1import "../generated/fonts.css";\n');
+  } else {
+    updated = `import "../generated/fonts.css";\n${raw}`;
+  }
+  fs.writeFileSync(previewPath, updated, 'utf8');
+  return true;
+}
+
 function renderFontsCss(manifest, fontFaces, packDir) {
   if (!fontFaces || !Array.isArray(fontFaces.families) || fontFaces.families.length === 0) {
-    return null;
+    const hasRemoteSheets =
+      (Array.isArray(fontFaces && fontFaces.fontStylesheetUrls) && fontFaces.fontStylesheetUrls.length > 0) ||
+      (Array.isArray(fontFaces && fontFaces.iconStylesheetUrls) && fontFaces.iconStylesheetUrls.length > 0);
+    if (!hasRemoteSheets) return null;
   }
   const sourceFontsDir = path.join(packDir, 'source', 'fonts');
   let localFontFiles = [];
@@ -331,35 +432,97 @@ function renderFontsCss(manifest, fontFaces, packDir) {
 
   const lines = [];
   const imports = [];
+  const seenImports = new Set();
+  const pushImport = (url) => {
+    const clean = String(url || '').trim();
+    if (!clean || !/^https?:\/\//i.test(clean) || seenImports.has(clean)) return;
+    seenImports.add(clean);
+    imports.push(`@import url("${clean}");`);
+  };
+
   lines.push('/* ============================================================');
   lines.push(`   [AUTO-GENERATED] ${manifest.name} (${manifest.id}) Font Strategy (Policy A)`);
   lines.push(`   唯一源头: products/${manifest.id}/source/fonts/fonts.json`);
-  lines.push('   开源字体自动加载；商业字体优先使用 source/fonts/*.woff2 本地授权文件，');
+  lines.push('   开源字体与图标字体保留远程加载；商业字体优先使用 source/fonts/*.woff2 本地授权文件，');
   lines.push('   无本地授权文件时自动生成带度量校准 (size-adjust/ascent-override) 的开源回退栈。');
   lines.push('   ============================================================ */');
   lines.push('');
 
+  // 0. 透传源站已探测到的公开远程字体样式表与图标字体样式表
+  for (const sheetUrl of (fontFaces.fontStylesheetUrls || [])) {
+    pushImport(sheetUrl);
+  }
+  for (const iconSheetUrl of (fontFaces.iconStylesheetUrls || [])) {
+    pushImport(iconSheetUrl);
+  }
+
   const bodyLines = [];
-  for (const fam of fontFaces.families) {
+  for (const fam of (fontFaces.families || [])) {
     const family = String(fam.family || '').trim();
     if (!family || fam.licenseTier === 'system') continue;
-    const slug = family.toLowerCase().replace(/[^a-z0-9]+/g, '');
-    const isMono = /mono|code|courier/i.test(family);
-
-    // 1. 优先检查本地 source/fonts/*.woff2 授权文件
-    const matchedLocal = localFontFiles.filter((f) =>
-      f.toLowerCase().replace(/[^a-z0-9]+/g, '').includes(slug)
+    const normalizedFamily = String(fam.normalizedFamily || normalizeNextFontFamily(family) || family).trim();
+    const hasIconFontUrl = (fam.faces || []).some((fc) =>
+      (fc.srcUrls || []).some((u) => COMPILE_ICON_FONT_URL_RE.test(String((u && u.url) || '')))
     );
+    const isIconFont =
+      fam.licenseTier === 'icon-font' ||
+      COMPILE_ICON_FONT_NAME_RE.test(family) ||
+      COMPILE_ICON_FONT_NAME_RE.test(normalizedFamily) ||
+      hasIconFontUrl;
+
+    // 0.5 图标字体防反向破坏保护：严禁覆写为 src: local("Inter")！保留远程 @font-face 或由 iconStylesheetUrls 加载
+    if (isIconFont) {
+      const remoteIconFaces = (fam.faces || []).filter((fc) =>
+        (fc.srcUrls || []).some((u) => /^https?:\/\//i.test(String(u.url || '')))
+      );
+      if (remoteIconFaces.length > 0) {
+        bodyLines.push(`/* Icon font preserved (never override with text fallback): ${family} */`);
+        for (const fc of remoteIconFaces) {
+          const srcParts = (fc.srcUrls || [])
+            .filter((u) => /^https?:\/\//i.test(String(u.url || '')))
+            .map((u) => (u.format ? `url("${u.url}") format("${u.format}")` : `url("${u.url}")`));
+          if (srcParts.length === 0) continue;
+          bodyLines.push('@font-face {');
+          bodyLines.push(`  font-family: "${family}";`);
+          bodyLines.push(`  font-weight: ${fc.weight || 'normal'};`);
+          bodyLines.push(`  font-style: ${fc.style || 'normal'};`);
+          bodyLines.push(`  src: ${srcParts.join(', ')};`);
+          if (fc.unicodeRange) bodyLines.push(`  unicode-range: ${fc.unicodeRange};`);
+          bodyLines.push('  font-display: block;');
+          bodyLines.push('}');
+          bodyLines.push('');
+        }
+      } else {
+        bodyLines.push(`/* Icon font "${family}" relies on remote icon stylesheet; text fallback intentionally skipped */`);
+        bodyLines.push('');
+      }
+      continue;
+    }
+
+    const matchKey = normalizeFontMatchKey(family);
+    const normMatchKey = normalizeFontMatchKey(normalizedFamily);
+    const isMono = /mono|code|courier/i.test(normalizedFamily);
+
+    // 1. 优先检查本地 source/fonts/*.woff2 授权文件（修复纯中文字体名 slug === "" 错配 Bug）
+    const matchedLocal = (matchKey || normMatchKey)
+      ? localFontFiles.filter((f) => {
+          const fileKey = normalizeFontMatchKey(path.basename(f, path.extname(f)));
+          if (!fileKey) return false;
+          return (matchKey && fileKey.includes(matchKey)) || (normMatchKey && fileKey.includes(normMatchKey));
+        })
+      : [];
     if (matchedLocal.length > 0) {
+      const isSingle = matchedLocal.length === 1;
       for (const file of matchedLocal) {
         const ext = path.extname(file).slice(1).toLowerCase();
         const fmt = ext === 'woff2' ? 'woff2' : ext === 'woff' ? 'woff' : ext === 'otf' ? 'opentype' : 'truetype';
+        const { fontWeight, fontStyle } = inferFontWeightAndStyleFromFilename(file, isSingle);
         bodyLines.push(`/* Local licensed font: ${family} (${file}) */`);
         bodyLines.push('@font-face {');
         bodyLines.push(`  font-family: "${family}";`);
         bodyLines.push(`  src: url("../source/fonts/${file}") format("${fmt}");`);
-        bodyLines.push('  font-weight: 100 900;');
-        bodyLines.push('  font-style: normal;');
+        bodyLines.push(`  font-weight: ${fontWeight};`);
+        bodyLines.push(`  font-style: ${fontStyle};`);
         bodyLines.push('  font-display: swap;');
         bodyLines.push('}');
         bodyLines.push('');
@@ -367,19 +530,19 @@ function renderFontsCss(manifest, fontFaces, packDir) {
       continue;
     }
 
-    // 2. 开源字体：若采集到公开 CDN @font-face 则直接输出，否则走 Google Fonts CSS2
+    // 2. 开源字体：若采集到公开 CDN @font-face 则完整输出（取消 slice(0, 6) 截断），否则仅对确认在 Google Fonts 目录的字体生成 CSS2 @import
     if (fam.licenseTier === 'open-source') {
       const publicFaces = (fam.faces || []).filter((fc) =>
         (fc.srcUrls || []).some((u) => /^https?:\/\//i.test(String(u.url || '')))
       );
       if (publicFaces.length > 0) {
-        for (const fc of publicFaces.slice(0, 6)) {
+        for (const fc of publicFaces) {
           const srcParts = (fc.srcUrls || [])
             .filter((u) => /^https?:\/\//i.test(String(u.url || '')))
             .map((u) => (u.format ? `url("${u.url}") format("${u.format}")` : `url("${u.url}")`));
           if (srcParts.length === 0) continue;
           bodyLines.push('@font-face {');
-          bodyLines.push(`  font-family: "${family}";`);
+          bodyLines.push(`  font-family: "${normalizedFamily}";`);
           bodyLines.push(`  font-weight: ${fc.weight || '400'};`);
           bodyLines.push(`  font-style: ${fc.style || 'normal'};`);
           bodyLines.push(`  src: ${srcParts.join(', ')};`);
@@ -388,9 +551,17 @@ function renderFontsCss(manifest, fontFaces, packDir) {
           bodyLines.push('}');
           bodyLines.push('');
         }
+      } else if (isGoogleFontFamily(normalizedFamily)) {
+        const encoded = encodeURIComponent(normalizedFamily).replace(/%20/g, '+');
+        const alreadyCovered = Array.from(seenImports).some((u) =>
+          u.toLowerCase().includes(`family=${encoded.toLowerCase()}`)
+        );
+        if (!alreadyCovered) {
+          pushImport(`https://fonts.googleapis.com/css2?family=${encoded}:wght@400;500;600;700&display=swap`);
+        }
       } else {
-        const encoded = encodeURIComponent(family).replace(/%20/g, '+');
-        imports.push(`@import url("https://fonts.googleapis.com/css2?family=${encoded}:wght@400;500;600;700&display=swap");`);
+        bodyLines.push(`/* Open-source non-Google font "${family}" has no captured remote @font-face; skipped invalid Google Fonts CSS2 import */`);
+        bodyLines.push('');
       }
       continue;
     }
@@ -1759,6 +1930,7 @@ function compileProductPack(productId, options = {}) {
     fs.writeFileSync(outCheckPath, outCheckContent, 'utf8');
     if (fontsCssContent) {
       fs.writeFileSync(outFontsCssPath, fontsCssContent, 'utf8');
+      syncStorybookPreviewFontsImport(packDir);
     }
     if (requestedAdapterFiles.length > 0) {
       fs.mkdirSync(adaptersDir, { recursive: true });
@@ -1924,6 +2096,12 @@ module.exports = {
   validateManifest,
   validateTokens,
   mergeFourLayers,
+  GOOGLE_FONTS_ALLOWLIST,
+  normalizeNextFontFamily,
+  isGoogleFontFamily,
+  normalizeFontMatchKey,
+  inferFontWeightAndStyleFromFilename,
+  syncStorybookPreviewFontsImport,
   renderFontsCss,
   loadPrimitivesMap,
   resolveTokenValue,

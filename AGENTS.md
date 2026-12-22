@@ -46,6 +46,11 @@
 - **图表组件三层选型与配色铁律（严禁手写 SVG 造统计图表）**：
   1. **95% 标准统计图表一律用图表库**：先探测目标产品是否已有图表库——存量仓库优先复用 `scan-repo.js` 识别出的宿主图表库（预览时附加 `preview-page.js --repo <宿主目录>` 挂载宿主 `node_modules`）；在线 URL 建档允许直接使用源站已加载的远程脚本（`manifest.json` 的 `chartScriptUrl`）或标准 CDN，并保留本地预置 `echarts` 离线兜底；若目标产品未探测到任何图表库，统一默认使用 **`echarts`**（React/Next.js 直接复用 `core/components-kit/chart.tsx` 的 `<ProductChart />`，底层按需注册 `echarts/core` 且默认 `animation: false` 适配 200ms 截图窗口）。仅 **5% 极简微指示器**（单行进度条、3~5 段横向占比条、微型状态点）保留纯 HTML/CSS。
   2. **图表配色沿用源站优先，否则套用产品 Color Tokens**：若 `manifest.json` 标明源站图表使用写死固定色盘（`charting.colorMode === 'fixed'`），生成页面时直接沿用 `charting.fixedPalette`（`verify-page.js` 放行）；否则必须自动套用产品 Color Tokens（`--chart-1..5` / `--mdss-chart-1..5` / `antdTheme.charts`），严禁随意硬编码野 Hex 色号。
+- **源站远程资产复用规范（字体、图标字体、视觉媒体、垂直领域库）**：
+  1. **Webfonts 与 `generated/fonts.css`**：优先通过 `products/<产品ID>/generated/fonts.css`（及 `manifest.json` / `source/fonts/fonts.json` 登记的远程字体样式表）加载开源/授权字体；仅对确认在 Google Fonts 目录的字体生成 CSS2 导入，商业字体无本地授权文件时使用度量校准回退栈。
+  2. **图标字体防覆写与优先复用**：源站已加载的 Iconfont / FontAwesome / Material Icons / RemixIcon / Iconify / 外部 SVG Sprite 等图标资源（登记于 `manifest.json` 的 `iconLibrary` / `iconFont` / `iconStylesheetUrls`）**必须优先复用**，严禁将图标字体覆写为正文字体回退（如 `local("Inter")`）；若源站无显式图标资源，再回退到目标技术栈默认图标库。
+  3. **视觉媒体与防盗链策略**：品牌 Logo、Hero/卡片配图、CSS 背景图等视觉资产登记于 `source/media.json` 与 `manifest.json` 的 `remoteAssets`。仅直接复用无 Referer 探测通过（`hotlink-ok`）的远程媒体；若标记为 `blocked-403-or-cors` 或 `unreachable`，必须改用本地缓存资产、矢量占位或安全回退，严禁在交付页留下破图。
+  4. **垂直领域库优先复用**：当源站或宿主仓库已探测到代码高亮/编辑器（Prism / Highlight.js / Shiki / Monaco / CodeMirror）、公式/画布（KaTeX / MathJax / Mermaid / React Flow / AntV X6/G6）、动效/3D/轮播（Lottie / Rive / Spline / Three.js / GSAP / Swiper）、地图（AMap / BMap / Mapbox / Leaflet）、富文本（TipTap / Quill / Vditor）或复杂网格/日历/PDF（AG Grid / Handsontable / VTable / FullCalendar / PDF.js）时（见 `manifest.json` 的 `domainLibraries` 或 `.design-pack/repo-profile.json`），优先通过远程脚本/样式表或 `preview-page.js --repo <宿主目录>` 直接复用，避免低保真手写替代。
 
 **产品档案已提供 `ProductAppShell` 时必须直接复用，且保留源站真实主导航、右上角操作区与内置 `ProductFooter`。**
 - **`top-only`（官网/营销站纯顶栏）壳层**：直接写 `<ProductAppShell>` 保留源站真实顶栏主导航与完整 Footer，**严禁**传入自定义 `navGroups` / `navItems` / `headerActions` 顶掉源站导航，**严禁**传 `showFooter={false}` 或 `<ProductFooter groups={[]} />` 替换源站页脚；本页锚点或子导航应放在正文区（如面包屑、子导航条或 Tabs）。

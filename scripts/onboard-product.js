@@ -17,7 +17,15 @@ const fs = require('fs');
 const path = require('path');
 const { compileProductPack } = require('./compile-pack.js');
 const { scaffoldProductLayers } = require('./scaffold-product-layers.js');
-const { probeUrlWithBrowser, probeMultiPagesSections, isBrowserProbeAvailable, computeColorDeltaE, detectChartingFromHtml } = require('./browser-probe.js');
+const {
+  probeUrlWithBrowser,
+  probeMultiPagesSections,
+  isBrowserProbeAvailable,
+  computeColorDeltaE,
+  detectChartingFromHtml,
+  classifyRemoteStylesheet,
+  detectDomainLibrariesFromHtml,
+} = require('./browser-probe.js');
 const {
   createSanitizeStats,
   sanitizeUrl,
@@ -39,6 +47,38 @@ const TRUST_RANK = {
 };
 
 const VALID_CATEGORIES = new Set(['b2b-console', 'saas', 'ai-tool', 'dev-platform', 'data-platform', 'other']);
+
+function detectIconLibraryFromSignals(html = '', fontFaces = null, stylesheetUrls = []) {
+  const urls = Array.isArray(stylesheetUrls) ? stylesheetUrls : [];
+  const iconStylesheetUrls = Array.from(
+    new Set([
+      ...((fontFaces && fontFaces.iconStylesheetUrls) || []),
+      ...urls.filter((u) => classifyRemoteStylesheet(u) === 'icon-font'),
+    ])
+  );
+  const iconFonts = Array.isArray(fontFaces && fontFaces.iconFonts) ? fontFaces.iconFonts : [];
+  const joinedText = `${iconFonts.join(' ')} ${iconStylesheetUrls.join(' ')} ${String(html || '').slice(0, 60000)}`;
+
+  let iconLibrary = 'custom-svg';
+  if (/at\.alicdn\.com\/t\/(?:c\/)?font_|\biconfont\b/i.test(joinedText)) iconLibrary = 'iconfont';
+  else if (/font-?awesome|\bfa-(?:solid|regular|brands)\b/i.test(joinedText)) iconLibrary = 'fontawesome';
+  else if (/material(?:-|\+|_|\s)+(?:icons|symbols)/i.test(joinedText)) iconLibrary = 'material-icons';
+  else if (/\bremixicon\b|\bri-[a-z0-9-]+/i.test(joinedText)) iconLibrary = 'remixicon';
+  else if (/bootstrap-icons|\bbi-[a-z0-9-]+/i.test(joinedText)) iconLibrary = 'bootstrap-icons';
+  else if (/tabler-icons|\bti-[a-z0-9-]+/i.test(joinedText)) iconLibrary = 'tabler-icons';
+  else if (/element-icons|\bel-icon-/i.test(joinedText)) iconLibrary = 'element-icons';
+  else if (/\banticon\b|@ant-design\/icons/i.test(joinedText)) iconLibrary = 'ant-design-icons';
+  else if (/\biconify\b|<iconify-icon/i.test(joinedText)) iconLibrary = 'iconify';
+  else if (/\blucide\b/i.test(joinedText)) iconLibrary = 'lucide';
+  else if (/heroicon/i.test(joinedText)) iconLibrary = 'heroicons';
+
+  return {
+    iconLibrary,
+    iconFont: iconFonts[0] || (['iconfont', 'fontawesome', 'material-icons', 'remixicon', 'bootstrap-icons', 'tabler-icons', 'element-icons'].includes(iconLibrary) ? iconLibrary : null),
+    iconFonts,
+    iconStylesheetUrls,
+  };
+}
 
 function todayStr() {
   return new Date().toISOString().slice(0, 10);
@@ -1133,7 +1173,26 @@ function analyzeHtmlAndCss(html, cssChunks = [], sourceUrl = '') {
   }
   const monoFont = resolveFontVar('--font-mono', 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace');
   const serifFont = extractCssVar(['--font-serif-family', '--font-serif']);
-  const iconLibrary = /\blucide\b/i.test(html) ? 'lucide' : /heroicon/i.test(html) ? 'heroicons' : 'custom-svg';
+
+  // 提取静态 HTML 中全部外链 stylesheet（放宽上限至 24）并分类
+  const staticStylesheets = [];
+  const staticLinkRe =
+    /<link[^>]+rel=["'][^"']*stylesheet[^"']*["'][^>]+href=["']([^"']+)["']|<link[^>]+href=["']([^"']+)["'][^>]+rel=["'][^"']*stylesheet[^"']*["']/gi;
+  let slm;
+  while ((slm = staticLinkRe.exec(html)) !== null && staticStylesheets.length < 24) {
+    const rawHref = (slm[1] || slm[2] || '').trim();
+    if (!rawHref) continue;
+    try {
+      const absUrl = sourceUrl ? new URL(rawHref, sourceUrl).href : rawHref;
+      if (!staticStylesheets.some((s) => s.url === absUrl)) {
+        staticStylesheets.push({ url: absUrl, category: classifyRemoteStylesheet(absUrl) });
+      }
+    } catch {
+      // ignore
+    }
+  }
+  const iconSignal = detectIconLibraryFromSignals(html, null, staticStylesheets.map((s) => s.url));
+  const iconLibrary = iconSignal.iconLibrary;
 
   const bgLuminance = bgHex ? getHslMetrics(hexToHslTriplet(bgHex)).l : 100;
   const defaultTheme = htmlHasDarkClass || bgLuminance <= 20 ? 'dark' : 'light';
@@ -1172,7 +1231,15 @@ function analyzeHtmlAndCss(html, cssChunks = [], sourceUrl = '') {
   const brandLogo = extractBrandLogo(html, sourceUrl);
   const logos = [];
   const iconMatch = html.match(/<link[^>]+rel=["'][^"']*icon[^"']*["'][^>]+href=["']([^"']+)["']/i);
-  if (iconMatch) logos.push({ kind: 'favicon', ref: iconMatch[1] });
+  let faviconUrl = null;
+  if (iconMatch) {
+    logos.push({ kind: 'favicon', ref: iconMatch[1] });
+    try {
+      faviconUrl = sourceUrl ? new URL(iconMatch[1], sourceUrl).href : iconMatch[1];
+    } catch {
+      faviconUrl = iconMatch[1];
+    }
+  }
   const ogImgMatch = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i);
   if (ogImgMatch) logos.push({ kind: 'og:image', ref: ogImgMatch[1] });
   if (brandLogo && brandLogo.kind === 'inline-svg') {
@@ -1197,6 +1264,15 @@ function analyzeHtmlAndCss(html, cssChunks = [], sourceUrl = '') {
     sitePages: [entryPage],
     brandLogo,
     charting: detectChartingFromHtml(html, sourceUrl),
+    domainLibraries: detectDomainLibrariesFromHtml(html, sourceUrl),
+    iconProfile: iconSignal,
+    remoteAssets: {
+      faviconUrl,
+      fontStylesheetUrls: staticStylesheets.filter((s) => s.category === 'font').map((s) => s.url),
+      iconStylesheetUrls: iconSignal.iconStylesheetUrls,
+      stylesheets: staticStylesheets,
+      lottieUrls: [],
+    },
     measured: {
       backgroundHex: bgHex,
       foregroundHex: fgHex,
@@ -1263,6 +1339,63 @@ function applyBrowserProbeToAnalysis(analysis, probeData) {
   analysis.darkSupported = Boolean(dark.supported);
   analysis.fontAudit = probeData.fontAudit || null;
   analysis.fontFaces = probeData.fontFaces || null;
+  if (probeData.domainLibraries) {
+    const prevDomain = analysis.domainLibraries || {};
+    const nextDomain = probeData.domainLibraries;
+    const mergedDetectedMap = new Map();
+    for (const item of [...(prevDomain.detected || []), ...(nextDomain.detected || [])]) {
+      if (item && item.id) mergedDetectedMap.set(item.id, item);
+    }
+    const mergedDetected = Array.from(mergedDetectedMap.values());
+    const mergedByCat = {};
+    for (const item of mergedDetected) {
+      if (!mergedByCat[item.category]) mergedByCat[item.category] = [];
+      if (!mergedByCat[item.category].includes(item.id)) mergedByCat[item.category].push(item.id);
+    }
+    analysis.domainLibraries = {
+      detected: mergedDetected,
+      libraries: mergedDetected.map((d) => d.id),
+      byCategory: mergedByCat,
+      scriptUrls: Array.from(new Set([...(nextDomain.scriptUrls || []), ...(prevDomain.scriptUrls || [])])),
+      stylesheetUrls: Array.from(new Set([...(nextDomain.stylesheetUrls || []), ...(prevDomain.stylesheetUrls || [])])),
+      lottieUrls: Array.from(new Set([...(nextDomain.lottieUrls || []), ...(prevDomain.lottieUrls || [])])),
+      source: nextDomain.source || prevDomain.source || 'browser-probe',
+    };
+  }
+  if (probeData.media) {
+    analysis.media = probeData.media;
+  }
+  if (probeData.remoteAssets) {
+    const prevRemote = analysis.remoteAssets || {};
+    const nextRemote = probeData.remoteAssets;
+    const styleMap = new Map();
+    for (const s of [...(prevRemote.stylesheets || []), ...(nextRemote.stylesheets || [])]) {
+      if (s && s.url && !styleMap.has(s.url)) styleMap.set(s.url, s);
+    }
+    analysis.remoteAssets = {
+      faviconUrl: nextRemote.faviconUrl || prevRemote.faviconUrl || null,
+      fontStylesheetUrls: Array.from(new Set([...(nextRemote.fontStylesheetUrls || []), ...(prevRemote.fontStylesheetUrls || [])])),
+      iconStylesheetUrls: Array.from(new Set([...(nextRemote.iconStylesheetUrls || []), ...(prevRemote.iconStylesheetUrls || [])])),
+      stylesheets: Array.from(styleMap.values()),
+      lottieUrls: Array.from(new Set([...(nextRemote.lottieUrls || []), ...(prevRemote.lottieUrls || [])])),
+    };
+  }
+  const mergedIconProfile = detectIconLibraryFromSignals(
+    '',
+    probeData.fontFaces,
+    ((analysis.remoteAssets && analysis.remoteAssets.stylesheets) || []).map((s) => s.url)
+  );
+  if (mergedIconProfile.iconLibrary !== 'custom-svg' || mergedIconProfile.iconStylesheetUrls.length > 0 || mergedIconProfile.iconFont) {
+    analysis.iconProfile = {
+      iconLibrary: mergedIconProfile.iconLibrary !== 'custom-svg'
+        ? mergedIconProfile.iconLibrary
+        : ((analysis.iconProfile && analysis.iconProfile.iconLibrary) || m.iconLibrary || 'custom-svg'),
+      iconFont: mergedIconProfile.iconFont || (analysis.iconProfile && analysis.iconProfile.iconFont) || null,
+      iconFonts: Array.from(new Set([...(mergedIconProfile.iconFonts || []), ...((analysis.iconProfile && analysis.iconProfile.iconFonts) || [])])),
+      iconStylesheetUrls: Array.from(new Set([...(mergedIconProfile.iconStylesheetUrls || []), ...((analysis.iconProfile && analysis.iconProfile.iconStylesheetUrls) || [])])),
+    };
+    m.iconLibrary = analysis.iconProfile.iconLibrary;
+  }
   if (probeData.charting) {
     const prevChart = analysis.charting || {};
     const nextChart = probeData.charting;
@@ -1507,12 +1640,12 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
 
   let html = entryRes.ok ? entryRes.text : '';
 
-  // 提取外链 CSS（兼容 rel 与 href 任意先后顺序）
+  // 提取外链 CSS（放宽采集上限至 24 用于完整分类登记，前 8 份优先下载用于静态色值分析）
   const cssLinks = [];
   const linkRe =
-    /<link[^>]+rel=["']stylesheet["'][^>]+href=["']([^"']+)["']|<link[^>]+href=["']([^"']+)["'][^>]+rel=["']stylesheet["']/gi;
+    /<link[^>]+rel=["'][^"']*stylesheet[^"']*["'][^>]+href=["']([^"']+)["']|<link[^>]+href=["']([^"']+)["'][^>]+rel=["'][^"']*stylesheet[^"']*["']/gi;
   let lm;
-  while (html && (lm = linkRe.exec(html)) !== null && cssLinks.length < 4) {
+  while (html && (lm = linkRe.exec(html)) !== null && cssLinks.length < 24) {
     try {
       const resolved = new URL(lm[1] || lm[2], targetUrl).toString();
       if (!cssLinks.includes(resolved)) cssLinks.push(resolved);
@@ -1522,7 +1655,11 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
   }
 
   const cssChunks = [];
-  for (const cssUrl of cssLinks) {
+  const cssToFetch = cssLinks
+    .slice()
+    .sort((a, b) => (classifyRemoteStylesheet(a) === 'app-css' ? 0 : 1) - (classifyRemoteStylesheet(b) === 'app-css' ? 0 : 1))
+    .slice(0, 8);
+  for (const cssUrl of cssToFetch) {
     const cssRes = await fetchText(cssUrl, opts.timeoutMs);
     if (cssRes.ok) cssChunks.push(cssRes.text);
   }
@@ -2720,6 +2857,13 @@ async function onboardProduct(options = {}) {
           'utf8'
         );
       }
+      if (a.media) {
+        fs.writeFileSync(
+          path.join(sourceDir, 'media.json'),
+          JSON.stringify(a.media, null, 2) + '\n',
+          'utf8'
+        );
+      }
       if (a.domSkeletons && a.domSkeletons.length > 0) {
         const skelDir = path.join(sourceDir, 'dom-skeletons');
         fs.mkdirSync(skelDir, { recursive: true });
@@ -2751,6 +2895,47 @@ async function onboardProduct(options = {}) {
           colorMode: a.charting.colorMode === 'fixed' ? 'fixed' : 'token',
           fixedPalette: Array.isArray(a.charting.fixedPalette) ? a.charting.fixedPalette : [],
           source: a.charting.source || 'url-probe',
+        };
+      }
+      if (a.iconProfile) {
+        manifest.iconLibrary = a.iconProfile.iconLibrary || manifest.iconLibrary || 'custom-svg';
+        if (a.iconProfile.iconFont) manifest.iconFont = a.iconProfile.iconFont;
+        if (Array.isArray(a.iconProfile.iconStylesheetUrls) && a.iconProfile.iconStylesheetUrls.length > 0) {
+          manifest.iconStylesheetUrls = a.iconProfile.iconStylesheetUrls;
+        }
+      }
+      if (a.domainLibraries && Array.isArray(a.domainLibraries.detected) && a.domainLibraries.detected.length > 0) {
+        manifest.domainLibraries = {
+          libraries: a.domainLibraries.libraries || a.domainLibraries.detected.map((d) => d.id),
+          byCategory: a.domainLibraries.byCategory || {},
+          scriptUrls: a.domainLibraries.scriptUrls || [],
+          stylesheetUrls: a.domainLibraries.stylesheetUrls || [],
+          lottieUrls: a.domainLibraries.lottieUrls || [],
+          source: a.domainLibraries.source || 'url-probe',
+        };
+      }
+      if (a.remoteAssets || a.media) {
+        const ra = a.remoteAssets || {};
+        const fav = (a.media && a.media.faviconUrl) || ra.faviconUrl || null;
+        if (fav) manifest.faviconUrl = fav;
+        const functionalStylesheets = (ra.stylesheets || []).filter((s) => s && s.category && s.category !== 'app-css');
+        manifest.remoteAssets = {
+          faviconUrl: fav,
+          fontStylesheetUrls: ra.fontStylesheetUrls || [],
+          iconStylesheetUrls: ra.iconStylesheetUrls || [],
+          stylesheets: functionalStylesheets.length > 0 ? functionalStylesheets : (ra.stylesheets || []).slice(0, 12),
+          lottieUrls: ra.lottieUrls || [],
+          ...(a.media
+            ? {
+                mediaFile: 'source/media.json',
+                mediaSummary: {
+                  imagesCount: Array.isArray(a.media.images) ? a.media.images.length : 0,
+                  cssImagesCount: Array.isArray(a.media.cssImages) ? a.media.cssImages.length : 0,
+                  hasDarkLogo: Boolean(a.media.brandLogos && a.media.brandLogos.dark),
+                  hasLightLogo: Boolean(a.media.brandLogos && a.media.brandLogos.light),
+                },
+              }
+            : {}),
         };
       }
       if (a.brandLogo && a.brandLogo.kind === 'inline-svg' && a.brandLogo.rawSvgs.length > 0) {
@@ -3573,6 +3758,8 @@ module.exports = {
   assignNeutralScale,
   detectDestructiveFromPalette,
   analyzeHtmlAndCss,
+  detectIconLibraryFromSignals,
+  applyBrowserProbeToAnalysis,
   extractFromUrl,
   mergeTokenUpdates,
   onboardProduct,

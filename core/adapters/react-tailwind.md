@@ -36,7 +36,8 @@
 - 窄屏（375px）策略：多列网格退化为 `grid-cols-1`，工具栏 `flex-wrap`，宽表包 `overflow-x-auto`，禁止产生整页横向滚动条。
 
 ## 5. 图标、动效与焦点契约
-- 图标统一使用 `lucide-react`（或产品 `assets/icons`），尺寸 `h-4 w-4` / `h-5 w-5`，`strokeWidth={1.75}`。
+- 图标优先复用源站已加载的图标资源（`manifest.json` 的 `iconFont` / `iconStylesheetUrls`，如 Iconfont / FontAwesome / Material Icons / Iconify）或产品 `assets/icons` / 宿主图标库；无显式外部/宿主图标时默认使用 `lucide-react`，尺寸 `h-4 w-4` / `h-5 w-5`，`strokeWidth={1.75}`。
+- 视觉媒体仅直接引用 `hotlink-ok` 远程资源，防盗链资源回退本地；垂直领域库（`domainLibraries`）优先通过 `--repo <宿主目录>` 或远程资源复用。
 - 交互元素必须有 `transition-colors` / `active:scale-[0.98]` 反馈与 `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`。
 
 ## 6. 常见反模式红线

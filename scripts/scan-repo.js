@@ -57,11 +57,30 @@ function detectStackFromPackageJson(pkg) {
   if (styling.length === 0) styling.push('Standard CSS');
 
   const icons = [];
-  if (has('lucide-react') || has('lucide-vue-next')) icons.push('Lucide');
+  if (has('lucide-react') || has('lucide-vue-next') || has('lucide')) icons.push('Lucide');
   if (has('@ant-design/icons')) icons.push('Ant Design Icons');
   if (has('@ant-design/icons-vue')) icons.push('Ant Design Icons Vue');
   if (has('@element-plus/icons-vue')) icons.push('Element Plus Icons');
-  if (has('@heroicons/react')) icons.push('Heroicons');
+  if (has('@heroicons/react') || has('@heroicons/vue')) icons.push('Heroicons');
+  if (hasPrefix('@fortawesome/')) icons.push('Font Awesome');
+  if (hasPrefix('@iconify/')) icons.push('Iconify');
+  if (has('remixicon')) icons.push('RemixIcon');
+  if (hasPrefix('@tabler/icons')) icons.push('Tabler Icons');
+  if (has('react-icons')) icons.push('React Icons');
+  if (has('@mui/icons-material')) icons.push('Material Icons');
+  if (has('bootstrap-icons')) icons.push('Bootstrap Icons');
+
+  const fonts = [];
+  for (const depName of Object.keys(deps)) {
+    if (depName.startsWith('@fontsource/') || depName.startsWith('@fontsource-variable/')) {
+      fonts.push(depName);
+    }
+  }
+  if (has('@next/font') || has('next')) {
+    if (has('@next/font')) fonts.push('@next/font');
+    else if (has('next')) fonts.push('next/font (built-in)');
+  }
+  if (has('geist')) fonts.push('geist');
 
   const chartLibraries = [];
   const CHART_PKG_RULES = [
@@ -92,13 +111,76 @@ function detectStackFromPackageJson(pkg) {
   if (hasPrefix('@nivo/')) chartLibraries.push('@nivo');
   if (hasPrefix('@visx/')) chartLibraries.push('@visx');
 
+  const DOMAIN_PKG_RULES = [
+    // 代码高亮 / 编辑器
+    { pkg: 'prismjs', label: 'prismjs', category: 'code-editor' },
+    { pkg: 'highlight.js', label: 'highlight.js', category: 'code-editor' },
+    { pkg: 'shiki', label: 'shiki', category: 'code-editor' },
+    { pkg: 'monaco-editor', label: 'monaco-editor', category: 'code-editor' },
+    { pkg: '@monaco-editor/react', label: '@monaco-editor/react', category: 'code-editor' },
+    { pkg: 'codemirror', label: 'codemirror', category: 'code-editor' },
+    { prefix: '@codemirror/', label: '@codemirror', category: 'code-editor' },
+    // 公式 / 流程图 / 画布
+    { pkg: 'katex', label: 'katex', category: 'diagram-math' },
+    { pkg: 'mathjax', label: 'mathjax', category: 'diagram-math' },
+    { pkg: 'mathjax-full', label: 'mathjax-full', category: 'diagram-math' },
+    { pkg: 'mermaid', label: 'mermaid', category: 'diagram-math' },
+    { pkg: 'reactflow', label: 'reactflow', category: 'diagram-math' },
+    { pkg: '@xyflow/react', label: '@xyflow/react', category: 'diagram-math' },
+    { pkg: '@antv/x6', label: '@antv/x6', category: 'diagram-math' },
+    { pkg: '@antv/g6', label: '@antv/g6', category: 'diagram-math' },
+    // 动效 / 3D / 轮播
+    { pkg: 'lottie-web', label: 'lottie-web', category: 'motion-3d-carousel' },
+    { pkg: 'lottie-react', label: 'lottie-react', category: 'motion-3d-carousel' },
+    { prefix: '@rive-app/', label: '@rive-app', category: 'motion-3d-carousel' },
+    { prefix: '@splinetool/', label: '@splinetool', category: 'motion-3d-carousel' },
+    { pkg: 'three', label: 'three', category: 'motion-3d-carousel' },
+    { pkg: 'gsap', label: 'gsap', category: 'motion-3d-carousel' },
+    { pkg: 'swiper', label: 'swiper', category: 'motion-3d-carousel' },
+    { pkg: 'animate.css', label: 'animate.css', category: 'motion-3d-carousel' },
+    // 地图引擎
+    { prefix: '@amap/', label: '@amap', category: 'maps' },
+    { pkg: 'mapbox-gl', label: 'mapbox-gl', category: 'maps' },
+    { pkg: 'leaflet', label: 'leaflet', category: 'maps' },
+    { pkg: '@react-google-maps/api', label: '@react-google-maps/api', category: 'maps' },
+    // 富文本 / Markdown
+    { prefix: '@tiptap/', label: '@tiptap', category: 'rich-text' },
+    { prefix: 'prosemirror-', label: 'prosemirror', category: 'rich-text' },
+    { pkg: 'quill', label: 'quill', category: 'rich-text' },
+    { pkg: 'vditor', label: 'vditor', category: 'rich-text' },
+    { pkg: 'marked', label: 'marked', category: 'rich-text' },
+    { pkg: 'markdown-it', label: 'markdown-it', category: 'rich-text' },
+    // 复杂网格 / 日历 / PDF
+    { prefix: 'ag-grid', label: 'ag-grid', category: 'grid-calendar-pdf' },
+    { pkg: 'handsontable', label: 'handsontable', category: 'grid-calendar-pdf' },
+    { pkg: '@visactor/vtable', label: '@visactor/vtable', category: 'grid-calendar-pdf' },
+    { prefix: '@fullcalendar/', label: '@fullcalendar', category: 'grid-calendar-pdf' },
+    { pkg: 'pdfjs-dist', label: 'pdfjs-dist', category: 'grid-calendar-pdf' },
+  ];
+
+  const domainLibraries = [];
+  const domainLibrariesByCategory = {};
+  for (const rule of DOMAIN_PKG_RULES) {
+    const matched = rule.pkg ? has(rule.pkg) : rule.prefix ? hasPrefix(rule.prefix) : false;
+    if (matched) {
+      if (!domainLibraries.includes(rule.label)) domainLibraries.push(rule.label);
+      if (!domainLibrariesByCategory[rule.category]) domainLibrariesByCategory[rule.category] = [];
+      if (!domainLibrariesByCategory[rule.category].includes(rule.label)) {
+        domainLibrariesByCategory[rule.category].push(rule.label);
+      }
+    }
+  }
+
   return {
     projectName: pkg.name || null,
     frameworks: frameworks.length > 0 ? frameworks : ['Unknown'],
     uiLibraries: uiLibraries.length > 0 ? uiLibraries : ['Custom / Native'],
     styling,
+    fonts,
     icons,
     chartLibraries,
+    domainLibraries,
+    domainLibrariesByCategory,
   };
 }
 
@@ -239,15 +321,27 @@ function scanRepository(repoDir, { emitPack = false } = {}) {
       ? `宿主已有图表库：\`${detectedCharts.join('`, `')}\`（预览时可附加 \`--repo ${absRepo}\` 直接复用宿主 \`node_modules\`）`
       : '未探测到已有图表库 → 默认使用 MDSS 预置的 **`echarts`** 轻量封装（严禁手写纯 SVG 造统计图表）';
 
+    const fontsSummaryText = (stack.fonts && stack.fonts.length > 0)
+      ? `宿主字体包：\`${stack.fonts.join('`, `')}\``
+      : '未检测到专用字体包（沿用产品 `generated/fonts.css` 与系统字体栈）';
+    const iconsSummaryText = (stack.icons && stack.icons.length > 0)
+      ? `宿主图标库：\`${stack.icons.join('`, `')}\`（优先复用，不强切陌生图标库）`
+      : '未检测到显式图标库依赖';
+    const domainSummaryText = (stack.domainLibraries && stack.domainLibraries.length > 0)
+      ? `宿主垂直领域库：\`${stack.domainLibraries.join('`, `')}\`（预览时附加 \`--repo ${absRepo}\` 直接复用，严禁手写替代）`
+      : '未检测到额外垂直领域库';
+
     const hostComponentsMd = [
       `# ${profile.repoName} — 宿主仓库已有组件与样式清单`,
       '',
       `> 扫描日期：${todayStr()} | 接入模式：存量老项目复用（Brownfield）`,
-      `> 技术栈：${stack.frameworks.join(' + ')} | UI 库：${stack.uiLibraries.join(', ')} | 样式：${stack.styling.join(', ')} | 图表库：${detectedCharts.length > 0 ? detectedCharts.join(', ') : '未检测到（默认 echarts）'} | MDSS 推荐栈：\`--stack ${mdssStack}\``,
+      `> 技术栈：${stack.frameworks.join(' + ')} | UI 库：${stack.uiLibraries.join(', ')} | 样式：${stack.styling.join(', ')} | 图标库：${stack.icons.length > 0 ? stack.icons.join(', ') : '未检测到'} | 图表库：${detectedCharts.length > 0 ? detectedCharts.join(', ') : '未检测到（默认 echarts）'} | MDSS 推荐栈：\`--stack ${mdssStack}\``,
       '',
       '## 铁律：优先复用宿主，严禁强塞陌生组件库',
       `- 本仓库已采用 **${stack.uiLibraries.join(' / ')}** 与 **${stack.styling.join(' / ')}**，新增业务页面必须优先调用下表既有组件与宿主 UI 库，严禁引入冲突的第二套组件体系。`,
+      `- **字体与图标复用**：${fontsSummaryText}；${iconsSummaryText}。`,
       `- **图表组件铁律**：${chartSummaryText}。仅极简微指示器（单行进度条、3~5 段占比条）允许纯 HTML/CSS。`,
+      `- **垂直领域库复用**：${domainSummaryText}。`,
       `- 本仓库共扫描到 **${cssInfo.cssVariablesCount}** 个 CSS 自定义变量，新增样式优先复用既有变量。`,
       '',
       '## 既有组件清单（采样前 60 项）',

@@ -115,7 +115,7 @@ node scripts/preview-page.js output/moark/billing/Page.vue --product moark --sta
 
 ## 产品路线图速览
 
-- **✅ 已就绪（内测可用）**：URL 一键建档、多技术栈输出适配器（`--stack` 覆盖 React+Tailwind / Next.js / 原生 HTML / Vue 3+Tailwind / Vue 3+Element Plus / Vue 3+Ant Design Vue / React+Ant Design 及自动主题桥接与问答引导）、登录态与鉴权后台抓取（`--cdp-url` / `--storage-state` / `--interactive-login` + 自动脱敏守卫）、智能图表库探测与复用体系（存量仓库 `scan-repo` + `--repo` 宿主依赖复用、在线源站远程图表脚本与固定色盘沿用、默认轻量 `echarts/core` 封装与 Color Tokens 门禁）、4 层资产体系（`Tokens → Components → Blocks → Pages`）、侧栏壳层增量挂载（`extraNavItems` / `extraNavGroups`）、6 维节点审计 + 三联图自动修复、双层框/真实 Hover & Click 交互/零依赖动效原语、自绘 `@radix-ui/react-select` 与分层 Focus、默认语言跟随源站、`--all-states` 批量提速、`--verify-states` 一键多态自检、零命令行环境自愈（`doctor.js --fix`）、版本更新提醒与一键安全升级（`update.js`）。
+- **✅ 已就绪（内测可用）**：URL 一键建档、多技术栈输出适配器（`--stack` 覆盖 React+Tailwind / Next.js / 原生 HTML / Vue 3+Tailwind / Vue 3+Element Plus / Vue 3+Ant Design Vue / React+Ant Design 及自动主题桥接与问答引导）、登录态与鉴权后台抓取（`--cdp-url` / `--storage-state` / `--interactive-login` + 自动脱敏守卫）、智能图表库探测与复用体系（存量仓库 `scan-repo` + `--repo` 宿主依赖复用、在线源站远程图表脚本与固定色盘沿用、默认轻量 `echarts/core` 封装与 Color Tokens 门禁）、源站远程资源全链路复用（Playwright 网络被动嗅探、Webfonts 分片保真与多栈闭环、Icon Font 防覆写与跨域 SVG Sprite 拉取、视觉媒体防盗链探测、代码高亮/公式/地图/动效等垂直领域库识别）、4 层资产体系（`Tokens → Components → Blocks → Pages`）、侧栏壳层增量挂载（`extraNavItems` / `extraNavGroups`）、6 维节点审计 + 三联图自动修复、双层框/真实 Hover & Click 交互/零依赖动效原语、自绘 `@radix-ui/react-select` 与分层 Focus、默认语言跟随源站、`--all-states` 批量提速、`--verify-states` 一键多态自检、零命令行环境自愈（`doctor.js --fix`）、版本更新提醒与一键安全升级（`update.js`）。
 - **🚧 近期规划（Next）**：Figma 设计稿直连补料增强、前端仓库直连补料增强、暗色主题全自动视觉回归、内测反馈一键上报。
 - **🔭 远期愿景（Later）**：跨团队设计资产市场、组件级在线微调工作台、CI/CD 生产页面视觉回归门禁。
 

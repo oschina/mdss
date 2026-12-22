@@ -35,7 +35,8 @@
 - 窄屏（375px）：网格 `grid-cols-1 md:grid-cols-3`、工具栏 `flex-wrap`、表格 `overflow-x-auto`、侧栏支持移动端抽屉显隐。
 
 ## 5. 图标、动效与焦点契约
-- 图标优先使用 `lucide-vue-next`（尺寸 `class="h-4 w-4"`，`:stroke-width="1.75"`）。
+- 图标优先复用源站已加载的图标资源（`manifest.json` 的 `iconFont` / `iconStylesheetUrls`，如 Iconfont / FontAwesome / Material Icons / Iconify）或宿主已有图标库；无显式外部/宿主图标时默认使用 `lucide-vue-next`（尺寸 `class="h-4 w-4"`，`:stroke-width="1.75"`）。
+- 视觉媒体仅直接引用 `hotlink-ok` 远程资源，防盗链资源回退本地；垂直领域库（`domainLibraries`）优先通过 `--repo <宿主目录>` 或远程资源复用。
 - 所有按钮与交互项带 `transition-colors active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`。
 
 ## 6. 常见反模式红线

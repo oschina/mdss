@@ -33,6 +33,7 @@
 - [x] **多技术栈输出适配器（`--stack`）**：在保持单一参考栈真源的前提下，支持按需输出 `react-tailwind`（默认）、`nextjs`、`html`、`vue-tailwind`、`vue-element-plus`、`vue-antd`、`react-antd` 七大技术栈，自动递归编译 `element-plus.css` / `antd-theme.json` / `vanilla-tokens.css` 与 `shell-config.json` 桥接产物，并贯通 `scan-repo`、`mdss-build`、`verify-page`、`preview-page`、`evolve-pack` 与 MCP 全链路。
 - [x] **版本更新提醒与一键安全升级（`update.js`）**：基于 `VERSION` + Git Tag 与 24h 本地缓存后台零阻塞检测（自动跟随 Gitee/GitHub 镜像源），在高频 CLI/MCP 入口透传 `[MDSS_UPDATE_AVAILABLE]` 信号由 Agent 末尾温和提醒；配套 `scripts/update.js` 安全快进升级，天然保留用户自建 `products/` 与 `output/` 资产，并在依赖变化时自动联动 `doctor.js --fix`。
 - [x] **智能图表库探测与复用体系（告别手写 SVG 造图表）**：三层选型策略——存量仓库优先通过 `scan-repo.js` 探测并复用宿主图表库（`preview-page.js --repo` 支持 monorepo 与 `exports` 子路径原生预览）；在线 URL 建档自动探测源站图表库、远程脚本地址与固定色盘并直接沿用；无图表库时统一默认采用基于 `echarts/core` 的轻量封装（`<ProductChart />`），自动套用产品 Color Tokens、适配暗黑模式与 200ms 截图窗口，并由 `verify-page.js` 区分源站固定色盘放行与野 Hex 拦截。
+- [x] **源站远程资源全链路复用（字体 / 图标字体 / 视觉媒体 / 垂直领域库）**：引入 Playwright 网络层被动嗅探底座（绕过跨域 CSS 与 Sprite CORS 限制）；修复 Webfonts 截断、中文字体名匹配、多字重覆盖、Next.js hash 字体名归一化与 `html` 栈 `fonts.css` 闭环；新增 Icon Font（阿里 Iconfont / FontAwesome / Material Symbols / RemixIcon 等）防覆写保护与优先复用；提取 CSS 背景图、主图、双态 Logo 与 Favicon 至 `source/media.json` 并附带无 Referer 防盗链探测与破图巡检；统一扩展代码高亮、公式/流程图、动效/3D、地图、富文本与日历等垂直领域库探测及 `scan-repo.js` 宿主扫描。
 - [ ] **Figma 设计稿直连补料增强**：更顺滑地将 Figma Variables / 组件规范与线上 URL 实测融合（按 4 级可信度自动合并，绝不覆盖人工锁定项）。
 - [ ] **前端仓库直连补料增强**：直连存量业务前端仓库，自动提取真实组件接口、样式 Token 与路由结构并反向同步至产品档案。
 - [ ] **暗色主题全自动视觉回归**：将 6+1 全量节点审计与三联对比图原生扩展到 `dark` 主题双态校验。

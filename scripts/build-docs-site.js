@@ -1420,6 +1420,7 @@ function buildHtml(docsByLang) {
               <li data-i18n-html="rm.s2.i2">✅ 多技术栈输出适配器（Vue 3 + Element Plus / AntD Vue / Tailwind、React + AntD、Next.js、原生 HTML）</li>
               <li data-i18n-html="rm.s2.i7">✅ 版本自动更新提醒与一键安全升级（<code>update.js</code>，保护本地资产）</li>
               <li data-i18n-html="rm.s2.i8">✅ 智能图表库探测与复用体系（宿主/远程库复用 + 默认轻量 <code>echarts/core</code> 封装与配色门禁）</li>
+              <li data-i18n-html="rm.s2.i9">✅ 源站远程资源全链路复用（网络被动嗅探 + 字体/图标字体保真 + 视觉媒体防盗链探测 + 垂直领域库识别）</li>
               <li data-i18n="rm.s2.i3">⬜ Figma 设计稿直连补料增强</li>
               <li data-i18n="rm.s2.i4">⬜ 前端仓库直连补料增强</li>
               <li data-i18n="rm.s2.i5">⬜ 暗色主题全自动视觉回归闭环</li>
@@ -1593,6 +1594,7 @@ function buildHtml(docsByLang) {
       "rm.s2.i2": "✅ Multi-stack adapters (Vue 3 + Element Plus / AntD Vue / Tailwind, React + AntD, Next.js, Vanilla HTML)",
       "rm.s2.i7": "✅ Zero-blocking update notifications &amp; safe self-updater (<code>update.js</code>)",
       "rm.s2.i8": "✅ Smart chart-library detection &amp; reuse (host/remote reuse + default lightweight <code>echarts/core</code> wrapper &amp; palette gate)",
+      "rm.s2.i9": "✅ Full-pipeline remote asset reuse (network sniffing + Webfonts/Icon Font fidelity + media hotlink check + domain libraries)",
       "rm.s2.i3": "⬜ Direct Figma design sync enhancement",
       "rm.s2.i4": "⬜ Direct frontend repo sync enhancement",
       "rm.s2.i5": "⬜ Automated dark-mode visual regression loop",

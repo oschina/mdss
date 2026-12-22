@@ -3,7 +3,7 @@
 > 零框架、零打包依赖单页交付栈。配套编译产物 `vanilla-tokens.css` 与 `shell-config.json`，支持内置静态 HTTP 预览与 Playwright 双视口自动体检。
 
 ## 1. 样式与 Token 接入方式
-- 在 `<head>` 中优先引入同目录（或产品编译目录）的 `<link rel="stylesheet" href="./vanilla-tokens.css" />`，该文件已递归展开全部基元变量并内置轻量化 reset，**无需依赖 Tailwind 或 `primitives.css`**。
+- 在 `<head>` 中优先引入同目录（或产品编译目录）的 `<link rel="stylesheet" href="./vanilla-tokens.css" />`，若产品存在 `generated/fonts.css`，同步引入 `<link rel="stylesheet" href="./fonts.css" />`（`preview-page.js --build` 与内置静态服务器均自动复制/托管 `fonts.css` 与本地字体）。该文件已递归展开全部基元变量并内置轻量化 reset，**无需依赖 Tailwind 或 `primitives.css`**。
 - 若需单文件邮件/微信分享，可将 `vanilla-tokens.css` 内容内联至 `<style id="mdss-tokens">` 块中。
 - 页面局部样式只消费 `var(--background)`、`var(--foreground)`、`var(--primary)`、`var(--border)`、`var(--card)`、`var(--muted-foreground)` 等语义变量，严禁写裸 `#hex` / `rgb()`。
 
@@ -35,7 +35,8 @@
 - 媒体查询 `@media (max-width: 768px)`：网格退化单列、侧栏收起为抽屉、工具栏 `flex-wrap: wrap`，杜绝 375px 横向溢出。
 
 ## 5. 图标、动效与焦点契约
-- 图标采用精简内联 `<svg width="16" height="16" stroke="currentColor" stroke-width="1.75" fill="none">`（零外部 CDN 依赖）。
+- 优先复用源站已加载的图标资源（`manifest.json` 登记的 `iconStylesheetUrls` 如 Iconfont / FontAwesome / Material Icons / RemixIcon / Iconify 等）；若源站无外部图标字体，则采用精简内联 `<svg width="16" height="16" stroke="currentColor" stroke-width="1.75" fill="none">`（零外部 CDN 依赖）。
+- 视觉媒体仅直接引用 `source/media.json` 中探测为 `hotlink-ok` 的远程资源，防盗链（`blocked-403-or-cors`）资源改用本地缓存或回退；源站已有垂直领域库（`manifest.json` 的 `domainLibraries`）允许按需加载对应远程脚本/样式表复用。
 - 所有交互控件必须定义 `:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }` 与 `transition: background-color 150ms, border-color 150ms, transform 120ms`。
 
 ## 6. 常见反模式红线

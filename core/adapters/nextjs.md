@@ -35,7 +35,8 @@
 - 窄屏（375px）单列流式排布，工具栏 `flex-wrap`，宽表 `overflow-x-auto`，零横向溢出。
 
 ## 5. 图标、动效与焦点契约
-- 图标统一 `lucide-react`；所有可交互控件带 `transition-colors`、`active:scale-[0.98]` 与 `focus-visible:ring-2 focus-visible:ring-ring`。
+- 图标优先复用源站已加载的图标资源（`manifest.json` 的 `iconFont` / `iconStylesheetUrls`，如 Iconfont / FontAwesome / Material Icons / Iconify）或宿主图标库；无显式外部/宿主图标时默认使用 `lucide-react`；所有可交互控件带 `transition-colors`、`active:scale-[0.98]` 与 `focus-visible:ring-2 focus-visible:ring-ring`。
+- 视觉媒体仅直接引用 `hotlink-ok` 远程资源，防盗链资源回退本地；垂直领域库（`domainLibraries`）优先通过 `--repo <宿主目录>` 或远程资源复用。
 
 ## 6. 常见反模式红线
 - 严禁在客户端交互页遗漏 `'use client'`；严禁混用 Pages Router 的 `next/router`（应使用 `next/navigation`）。

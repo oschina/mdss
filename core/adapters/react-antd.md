@@ -3,7 +3,7 @@
 > 面向 React 18 + Ant Design v5 工程栈。配套编译产物 `products/<id>/generated/adapters/antd-theme.json`（含 `light`/`dark` 全量 16 组件族 Token 与 `charts` 图表色板）与 `shell-config.json`，支持 `preview-page.js --build --verify-states` 隔离缓存运行时一键预览。
 
 ## 1. 样式与 Token 接入方式
-- 在页面或应用根部导入 `./antd-theme.json`，通过 `<ConfigProvider theme={isDark ? antdTheme.dark : antdTheme.light}>` 注入产品专属主题（暗色模式组合 `theme.darkAlgorithm`）。
+- 在页面或应用根部导入 `./antd-theme.json`，通过 `<ConfigProvider theme={isDark ? antdTheme.dark : antdTheme.light}>` 注入产品专属主题（暗色模式组合 `theme.darkAlgorithm`）；若产品存在 `products/<id>/generated/fonts.css`，在入口样式中一并引入（`preview-page.js` 预览壳已自动注入）。
 - 局部自定义布局通过 `theme.useToken()` 读取 `token.colorBgContainer`、`token.colorBorderSecondary`、`token.colorTextSecondary`、`token.colorPrimary` 等语义 Token，严禁在 TSX/style 中手写 `#hex` 色值。
 
 ## 2. 高频 B 端核心组件 1:1 映射表
@@ -35,7 +35,8 @@
 - 栅格使用 `<Row gutter={[16, 16]}>` + `<Col xs={24} sm={12} lg={6}>`，`<Table scroll={{ x: 'max-content' }} />` 避免 375px 横向撑破。
 
 ## 5. 图标、动效与焦点契约
-- 图标统一使用 `@ant-design/icons`（如 `SearchOutlined`、`PlusOutlined`、`ReloadOutlined`）。
+- 图标优先复用源站已加载的图标资源（`manifest.json` 的 `iconFont` / `iconStylesheetUrls`，如 Iconfont / FontAwesome / Material Icons / Iconify）或宿主已有图标库；若无显式远程/宿主图标，默认使用 `@ant-design/icons`（如 `SearchOutlined`、`PlusOutlined`、`ReloadOutlined`）。
+- 视觉媒体仅直接引用 `hotlink-ok` 远程资源，防盗链资源回退本地；垂直领域库（`domainLibraries`）优先通过 `--repo <宿主目录>` 或远程资源复用。
 - 遵循 AntD v5 键盘焦点环与 motion Token，禁止全局 `outline: none` 破坏无障碍访问。
 
 ## 6. 常见反模式红线

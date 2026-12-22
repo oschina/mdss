@@ -3,7 +3,7 @@
 > 面向 Vue 3 + Element Plus 企业中后台栈。配套编译产物 `products/<id>/generated/adapters/element-plus.css`（含全语义与 Menu/Table/Card 等高频组件变量、明暗派生色阶与 `--mdss-chart-1..5`）与 `shell-config.json`，支持 `preview-page.js --build --verify-states` 隔离缓存运行时一键预览。
 
 ## 1. 样式与 Token 接入方式
-- 在宿主 Vue 入口 `main.ts` 中，**在 `element-plus/dist/index.css` 之后**引入 `./element-plus.css`（覆盖 `--el-color-primary` 及 `-light-3/5/7/8/9`、`-dark-2`、背景/边框/文字/圆角与 `html.dark` 暗色变量）。
+- 在宿主 Vue 入口 `main.ts` 中，**在 `element-plus/dist/index.css` 之后**引入 `./element-plus.css`（覆盖 `--el-color-primary` 及 `-light-3/5/7/8/9`、`-dark-2`、背景/边框/文字/圆角与 `html.dark` 暗色变量）；若产品存在 `products/<id>/generated/fonts.css`，同步引入以还原源站字体与图标字体（`preview-page.js` 预览壳已自动注入）。
 - 组件内仅使用 Element Plus 语义变量（`var(--el-bg-color)`、`var(--el-bg-color-page)`、`var(--el-text-color-primary)`、`var(--el-text-color-secondary)`、`var(--el-border-color)`、`var(--el-color-primary)`），严禁写裸 `#hex` 色值。
 
 ## 2. 高频 B 端核心组件 1:1 映射表
@@ -35,7 +35,8 @@
 - 栅格使用 `<el-row :gutter="16">` + `<el-col :xs="24" :sm="12" :lg="6">`，宽表自动横向滚动不撑破外层容器。
 
 ## 5. 图标、动效与焦点契约
-- 图标统一使用 `@element-plus/icons-vue`（按需导入 `Search` / `Plus` / `Refresh` 等）。
+- 图标优先复用源站已加载的图标资源（`manifest.json` 的 `iconFont` / `iconStylesheetUrls`，如 Iconfont / FontAwesome / Material Icons / Iconify）或宿主已有图标库；若无显式远程/宿主图标，默认使用 `@element-plus/icons-vue`（按需导入 `Search` / `Plus` / `Refresh` 等）。
+- 视觉媒体仅直接引用 `hotlink-ok` 远程资源，防盗链资源回退本地；垂直领域库（`domainLibraries`）优先通过 `--repo <宿主目录>` 或远程资源复用。
 - 保持 Element Plus 内置焦点与过渡体系，不通过 `outline: none` 破坏键盘可达性。
 
 ## 6. 常见反模式红线

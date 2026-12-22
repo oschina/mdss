@@ -21,7 +21,7 @@ const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 const { pathToFileURL } = require('url');
 const { resolveStack, inferStackFromFile, getPreviewDriver, getPreviewRuntime } = require('./lib/adapters');
-const { compileProductPack } = require('./compile-pack');
+const { compileProductPack, isGoogleFontFamily, normalizeNextFontFamily } = require('./compile-pack');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const WORKBENCH_DIR = path.join(REPO_ROOT, 'workbench');
@@ -205,6 +205,8 @@ const MIME_TYPES = {
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
 };
 
 function buildStaticHtmlPreview(opts) {
@@ -236,10 +238,30 @@ function buildStaticHtmlPreview(opts) {
 
   // 若同目录没有 vanilla-tokens.css，但产品编译目录有，则自动复制一份确保独立预览可用
   const resolvedProductsDir = opts.productsDir || PRODUCTS_DIR;
-  const fallbackTokens = path.join(resolvedProductsDir, opts.product, 'generated', 'adapters', 'vanilla-tokens.css');
+  const productDir = path.join(resolvedProductsDir, opts.product);
+  const fallbackTokens = path.join(productDir, 'generated', 'adapters', 'vanilla-tokens.css');
   const destTokens = path.join(outDir, 'vanilla-tokens.css');
   if (!fs.existsSync(destTokens) && fs.existsSync(fallbackTokens)) {
     fs.copyFileSync(fallbackTokens, destTokens);
+  }
+
+  // 补齐 html 栈字体闭环：若产品存在 generated/fonts.css 且输出目录缺失，自动拷贝（并自包含本地字体文件）
+  const fallbackFontsCss = path.join(productDir, 'generated', 'fonts.css');
+  const destFontsCss = path.join(outDir, 'fonts.css');
+  if (!fs.existsSync(destFontsCss) && fs.existsSync(fallbackFontsCss)) {
+    let fontsCssText = fs.readFileSync(fallbackFontsCss, 'utf8');
+    const sourceFontsDir = path.join(productDir, 'source', 'fonts');
+    if (fontsCssText.includes('../source/fonts/') && fs.existsSync(sourceFontsDir)) {
+      const outFontsDir = path.join(outDir, 'fonts');
+      fs.mkdirSync(outFontsDir, { recursive: true });
+      for (const f of fs.readdirSync(sourceFontsDir)) {
+        if (/\.(woff2|woff|ttf|otf)$/i.test(f)) {
+          fs.copyFileSync(path.join(sourceFontsDir, f), path.join(outFontsDir, f));
+        }
+      }
+      fontsCssText = fontsCssText.replace(/\.\.\/source\/fonts\//g, './fonts/');
+    }
+    fs.writeFileSync(destFontsCss, fontsCssText, 'utf8');
   }
 
   // 若 HTML 引用了本地离线兜底的 ./echarts.min.js（排除纯远程 http(s):// CDN 地址）且目标目录缺失，自动从 workbench 预置副本复制
@@ -264,7 +286,10 @@ async function startStaticHtmlServer(opts) {
   const srcDir = path.dirname(absPageFile);
   const entryName = path.basename(absPageFile);
   const resolvedProductsDir = opts.productsDir || PRODUCTS_DIR;
-  const adapterDir = path.join(resolvedProductsDir, opts.product, 'generated', 'adapters');
+  const productDir = path.join(resolvedProductsDir, opts.product);
+  const generatedDir = path.join(productDir, 'generated');
+  const adapterDir = path.join(generatedDir, 'adapters');
+  const sourceFontsDir = path.join(productDir, 'source', 'fonts');
 
   const server = http.createServer((req, res) => {
     const reqPath = decodeURIComponent((req.url || '/').split('?')[0]);
@@ -278,8 +303,18 @@ async function startStaticHtmlServer(opts) {
     if (!fs.existsSync(candidate) || !fs.statSync(candidate).isFile()) {
       const baseReqName = path.basename(relPath);
       const adapterFallback = path.join(adapterDir, baseReqName);
+      const generatedFontsFallback = path.join(generatedDir, 'fonts.css');
+      const localFontFallback = path.join(sourceFontsDir, baseReqName);
       if (fs.existsSync(adapterFallback) && fs.statSync(adapterFallback).isFile()) {
         candidate = adapterFallback;
+      } else if (baseReqName === 'fonts.css' && fs.existsSync(generatedFontsFallback)) {
+        candidate = generatedFontsFallback;
+      } else if (
+        /(?:^|\/)(?:source\/)?fonts\//.test(relPath) &&
+        /\.(woff2|woff|ttf|otf)$/i.test(baseReqName) &&
+        fs.existsSync(localFontFallback)
+      ) {
+        candidate = localFontFallback;
       } else if (baseReqName === 'echarts.min.js' && fs.existsSync(LOCAL_ECHARTS_MIN_JS)) {
         candidate = LOCAL_ECHARTS_MIN_JS;
       } else if (reqPath === '/favicon.ico') {
@@ -338,21 +373,9 @@ async function createPreviewContext(opts) {
   const defaultLocale = manifest.defaultLocale || 'zh-CN';
   const isEnglish = /^en\b/i.test(defaultLocale);
 
-  // 为常见开源 Web 字体自动注入 Google Fonts 链接（确保本机未安装 Geist / Inter 等字体时仍可精准还原）
-  const KNOWN_GOOGLE_FONTS = [
-    { match: /\bGeist Mono\b/i, query: 'family=Geist+Mono:wght@400;500;600;700' },
-    { match: /\bGeist\b/i, query: 'family=Geist:wght@400;500;600;700' },
-    { match: /\bInter\b/i, query: 'family=Inter:wght@400;500;600;700' },
-    { match: /\bIBM Plex Sans\b/i, query: 'family=IBM+Plex+Sans:wght@400;500;600;700' },
-    { match: /\bJetBrains Mono\b/i, query: 'family=JetBrains+Mono:wght@400;500;600' },
-    { match: /\bPlus Jakarta Sans\b/i, query: 'family=Plus+Jakarta+Sans:wght@400;500;600;700' },
-  ];
-  const fontText = Object.values((tokens.required && tokens.required.fonts) || {}).join(' ');
-  const fontQueries = KNOWN_GOOGLE_FONTS.filter((f) => f.match.test(fontText)).map((f) => f.query);
-  const googleFontsLink =
-    fontQueries.length > 0
-      ? `\n    <link rel="preconnect" href="https://fonts.googleapis.com" />\n    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />\n    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?${fontQueries.join('&')}&display=swap" />`
-      : '';
+  const productDir = path.join(resolvedProductsDir, opts.product);
+  const remoteAssetsHead = buildRemoteAssetHeadTags(productDir, manifest, tokens);
+  const faviconHref = resolveFaviconHref(manifest);
 
   const bareStyleTag = opts.bare
     ? `\n    <style id="mdss-bare-disable-motion">*, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; }</style>\n    <script>window.__MDSS_DISABLE_CHART_ANIMATION__ = true;</script>`
@@ -375,8 +398,8 @@ async function createPreviewContext(opts) {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" href="data:," />
-    <title>${opts.product} · ${pageName} ${isEnglish ? 'Preview' : '预览'}</title>${googleFontsLink}${bareStyleTag}
+    <link rel="icon" href="${faviconHref}" />
+    <title>${opts.product} · ${pageName} ${isEnglish ? 'Preview' : '预览'}</title>${remoteAssetsHead}${bareStyleTag}
   </head>
   <body>
     <div id="root"></div>
@@ -681,20 +704,87 @@ function buildDegradedPreviewPayload(stackMeta, opts, runtimeCheck) {
   };
 }
 
-function buildGoogleFontsLink(tokens) {
-  const KNOWN_GOOGLE_FONTS = [
-    { match: /\bGeist Mono\b/i, query: 'family=Geist+Mono:wght@400;500;600;700' },
-    { match: /\bGeist\b/i, query: 'family=Geist:wght@400;500;600;700' },
-    { match: /\bInter\b/i, query: 'family=Inter:wght@400;500;600;700' },
-    { match: /\bIBM Plex Sans\b/i, query: 'family=IBM+Plex+Sans:wght@400;500;600;700' },
-    { match: /\bJetBrains Mono\b/i, query: 'family=JetBrains+Mono:wght@400;500;600' },
-    { match: /\bPlus Jakarta Sans\b/i, query: 'family=Plus+Jakarta+Sans:wght@400;500;600;700' },
-  ];
-  const fontText = Object.values((tokens.required && tokens.required.fonts) || {}).join(' ');
-  const fontQueries = KNOWN_GOOGLE_FONTS.filter((f) => f.match.test(fontText)).map((f) => f.query);
-  return fontQueries.length > 0
-    ? `\n    <link rel="preconnect" href="https://fonts.googleapis.com" />\n    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />\n    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?${fontQueries.join('&')}&display=swap" />`
-    : '';
+function resolveFaviconHref(manifest = {}) {
+  const candidate =
+    (manifest && manifest.faviconUrl) ||
+    (manifest && manifest.remoteAssets && manifest.remoteAssets.faviconUrl) ||
+    '';
+  const clean = String(candidate || '').trim();
+  if (/^(?:https?:\/\/|data:)/i.test(clean)) {
+    return clean.replace(/"/g, '&quot;');
+  }
+  return 'data:,';
+}
+
+/**
+ * 动态构建预览页 <head> 远程字体与图标样式表标签：
+ * 1. 优先消费 products/<id>/source/fonts/fonts.json 与 manifest.json 登记的远程字体/图标样式表；
+ * 2. 若未登记任何远程字体样式表，则对 tokens.required.fonts 中确认在 Google Fonts 白名单内的字体动态生成 CSS2 <link>。
+ */
+function buildRemoteAssetHeadTags(productDir, manifest = {}, tokens = {}) {
+  const stylesheetUrls = [];
+  const seen = new Set();
+  let hasTextFontSheet = false;
+  const addSheet = (url, isTextFont = false) => {
+    const clean = String(url || '').trim();
+    if (!clean || !/^https?:\/\//i.test(clean) || seen.has(clean)) return;
+    seen.add(clean);
+    stylesheetUrls.push(clean);
+    if (isTextFont) hasTextFontSheet = true;
+  };
+
+  // 1. 读取 source/fonts/fonts.json
+  const fontsJsonPath = productDir ? path.join(productDir, 'source', 'fonts', 'fonts.json') : null;
+  if (fontsJsonPath && fs.existsSync(fontsJsonPath)) {
+    try {
+      const fontsJson = JSON.parse(fs.readFileSync(fontsJsonPath, 'utf8'));
+      for (const u of (fontsJson.fontStylesheetUrls || [])) addSheet(u, true);
+      for (const u of (fontsJson.iconStylesheetUrls || [])) addSheet(u, false);
+    } catch {
+      // ignore invalid json
+    }
+  }
+
+  // 2. 读取 manifest.json 登记的远程字体/图标样式表
+  const ra = (manifest && manifest.remoteAssets) || {};
+  for (const u of (ra.fontStylesheetUrls || [])) addSheet(u, true);
+  for (const u of (ra.iconStylesheetUrls || [])) addSheet(u, false);
+  for (const u of ((manifest && manifest.iconStylesheetUrls) || [])) addSheet(u, false);
+  for (const s of (ra.stylesheets || [])) {
+    if (s && s.url && (s.category === 'font' || s.category === 'icon-font')) {
+      addSheet(s.url, s.category === 'font');
+    }
+  }
+
+  // 3. 若未登记任何远程文本字体样式表（图标字体样式表不计入），按 tokens.required.fonts 动态生成确认在 Google Fonts 目录中的字体链接
+  if (!hasTextFontSheet) {
+    const fontValues = Object.values((tokens && tokens.required && tokens.required.fonts) || {});
+    const families = [];
+    for (const val of fontValues) {
+      for (const part of String(val || '').split(',')) {
+        const norm = normalizeNextFontFamily(part);
+        if (!norm || !isGoogleFontFamily(norm)) continue;
+        if (!families.some((f) => f.toLowerCase() === norm.toLowerCase())) {
+          families.push(norm);
+        }
+      }
+    }
+    if (families.length > 0) {
+      const queries = families.map((f) => `family=${encodeURIComponent(f).replace(/%20/g, '+')}:wght@400;500;600;700`);
+      addSheet(`https://fonts.googleapis.com/css2?${queries.join('&')}&display=swap`, true);
+    }
+  }
+
+  if (stylesheetUrls.length === 0) return '';
+  const tags = [];
+  if (stylesheetUrls.some((u) => /fonts\.googleapis\.com/i.test(u))) {
+    tags.push('<link rel="preconnect" href="https://fonts.googleapis.com" />');
+    tags.push('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />');
+  }
+  for (const url of stylesheetUrls) {
+    tags.push(`<link rel="stylesheet" href="${url.replace(/"/g, '&quot;')}" />`);
+  }
+  return `\n    ${tags.join('\n    ')}`;
 }
 
 /**
@@ -800,7 +890,8 @@ async function createCachedVitePreviewContext(opts, stackMeta, runtimeCheck) {
   const defaultDark = manifest.defaultTheme === 'dark';
   const defaultLocale = manifest.defaultLocale || 'zh-CN';
   const isEnglish = /^en\b/i.test(defaultLocale);
-  const googleFontsLink = buildGoogleFontsLink(tokens);
+  const remoteAssetsHead = buildRemoteAssetHeadTags(productDir, manifest, tokens);
+  const faviconHref = resolveFaviconHref(manifest);
   const bareStyleTag = opts.bare
     ? `\n    <style id="mdss-bare-disable-motion">*, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; }</style>\n    <script>window.__MDSS_DISABLE_CHART_ANIMATION__ = true;</script>`
     : '';
@@ -825,8 +916,8 @@ async function createCachedVitePreviewContext(opts, stackMeta, runtimeCheck) {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" href="data:," />
-    <title>${opts.product} · ${stackMeta.id} · ${pageName} ${isEnglish ? 'Preview' : '预览'}</title>${googleFontsLink}${bareStyleTag}
+    <link rel="icon" href="${faviconHref}" />
+    <title>${opts.product} · ${stackMeta.id} · ${pageName} ${isEnglish ? 'Preview' : '预览'}</title>${remoteAssetsHead}${bareStyleTag}
   </head>
   <body>
     <div id="${mountId}"></div>
@@ -1405,12 +1496,22 @@ async function verifyPageStates(opts, cachedRuntimeCheck = null) {
         const rect = el.getBoundingClientRect();
         return rect.width > 0 && rect.height > 0;
       });
+      const brokenImages = Array.from(document.querySelectorAll('img'))
+        .filter((img) => {
+          const style = window.getComputedStyle(img);
+          if (style.display === 'none' || style.visibility === 'hidden') return false;
+          return img.complete && img.naturalWidth === 0;
+        })
+        .map((img) => img.currentSrc || img.getAttribute('src') || '(empty-src)')
+        .slice(0, 10);
       return {
         innerWidth: window.innerWidth,
         scrollWidth: document.documentElement.scrollWidth,
         scrollHeight: document.documentElement.scrollHeight,
         overflowPx: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
         nativeSelectCount: visibleNativeSelects.length,
+        brokenImagesCount: brokenImages.length,
+        brokenImages,
       };
     });
     const desktopPngPath = path.join(qaOutDir, 'desktop.png');
@@ -1550,6 +1651,11 @@ async function verifyPageStates(opts, cachedRuntimeCheck = null) {
         nativeSelect: {
           passed: noNativeSelectPassed,
           nativeSelectCount,
+        },
+        mediaIntegrity: {
+          warningOnly: true,
+          brokenImagesCount: desktopMetrics.brokenImagesCount || 0,
+          brokenImages: desktopMetrics.brokenImages || [],
         },
         interactionProbe: {
           passed: interactionPassed,
@@ -1711,7 +1817,10 @@ async function main() {
 module.exports = {
   parseArgs,
   resolveHostRepoNodeModules,
+  resolveFaviconHref,
+  buildRemoteAssetHeadTags,
   buildStaticHtmlPreview,
+  startStaticHtmlServer,
   getPreviewCacheRoot,
   computeRuntimeHash,
   ensureCachedRuntime,
