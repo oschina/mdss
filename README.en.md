@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="./VERSION">🏷️ v0.5.0</a> ·
+  <a href="./VERSION">🏷️ v0.5.1</a> ·
   <a href="https://oschina.github.io/mdss/?lang=en">🌐 Interactive Docs & Website</a> ·
   <a href="https://github.com/oschina/mdss">🐙 GitHub</a> ·
   <a href="https://gitee.com/oschina/mdss">🇨🇳 Gitee Mirror</a> ·

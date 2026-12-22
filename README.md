@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="./VERSION">🏷️ v0.5.0</a> ·
+  <a href="./VERSION">🏷️ v0.5.1</a> ·
   <a href="https://oschina.github.io/mdss/">🌐 产品官网与交互文档</a> ·
   <a href="https://gitee.com/oschina/mdss">🇨🇳 Gitee 仓库（国内高速）</a> ·
   <a href="https://github.com/oschina/mdss">🐙 GitHub 仓库</a> ·
