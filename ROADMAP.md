@@ -34,7 +34,7 @@
 - [x] **版本更新提醒与一键安全升级（`update.js`）**：基于 `VERSION` + Git Tag 与 24h 本地缓存后台零阻塞检测（自动跟随 Gitee/GitHub 镜像源），在高频 CLI/MCP 入口透传 `[MDSS_UPDATE_AVAILABLE]` 信号由 Agent 末尾温和提醒；配套 `scripts/update.js` 安全快进升级，天然保留用户自建 `products/` 与 `output/` 资产，并在依赖变化时自动联动 `doctor.js --fix`。
 - [x] **源站与宿主资源智能探测与复用体系（告别自造轮子与资源丢失）**：引入 Playwright 网络层被动嗅探底座（绕过跨域 CSS / SVG Sprite CORS 限制），贯通图表库、Webfonts 字体、Icon Font 图标字体、视觉媒体与垂直领域库的全链路复用——存量仓库通过 `scan-repo.js` + `preview-page.js --repo` 自动复用宿主依赖；在线站点自动沿用源站图表库/远程脚本/固定色盘（无则默认轻量 `echarts/core` 封装 + `verify-page.js` 配色门禁）、修复中文/Next.js 字体分片与 `html` 栈 `fonts.css` 闭环、保护阿里 Iconfont/FontAwesome 等图标字体不被覆写、提取 CSS 背景图/双态 Logo/Favicon 并附带防盗链与破图探测，以及统一识别代码高亮、公式/流程图、动效/3D、地图、富文本与日历等垂直领域库。
 - [ ] **Figma 设计稿直连补料增强**：更顺滑地将 Figma Variables / 组件规范与线上 URL 实测融合（按 4 级可信度自动合并，绝不覆盖人工锁定项）。
-- [ ] **前端仓库直连补料增强**：直连存量业务前端仓库，自动提取真实组件接口、样式 Token 与路由结构并反向同步至产品档案。
+- [x] **前端仓库直连补料增强**：支持本地目录与 Gitee Remote MCP / v5 树索引零克隆直连（失败自动降级 MCP 遍历，完整兼容含斜杠分支与 Monorepo `--subpath`），解耦提取依赖栈、四层样式 Token（含 `var(--*)` 跨文件解引用、RGB 通道与 `darkTokens`）、真实组件接口（含 Storybook 白名单标记）、多模式路由图谱与宿主规范指针；独立落盘 `source/repo-*.json`、按 `official` 4 级可信度合并 `tokens.json`（保护 `human` 并产出 `driftWarnings`）、内置 `commitSha` 增量跳过与全链路自动定栈（`manifest.defaultStack` 自动贯通编译、检索、质检、预览与 MCP）。
 - [ ] **暗色主题全自动视觉回归**：将 6+1 全量节点审计与三联对比图原生扩展到 `dark` 主题双态校验。
 - [ ] **内测反馈与异常一键打包**：自动收集复现 URL、三联图与 `qa-report.json`，降低内测提单与定位成本。
 

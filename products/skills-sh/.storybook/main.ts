@@ -21,17 +21,18 @@ const config: StorybookConfig = {
       ...config.esbuild,
       jsx: "automatic",
     };
-    if (config.resolve) {
-      config.resolve.alias = {
-        ...config.resolve.alias,
-        "@": path.resolve(WORKBENCH_ROOT, "src"),
-        react: wbMod("react"),
-        "react-dom": wbMod("react-dom"),
-        "lucide-react": wbMod("lucide-react"),
-        "@storybook/addon-themes": wbMod("@storybook/addon-themes"),
-        "@storybook/react": wbMod("@storybook/react"),
-      };
-    }
+    config.resolve = config.resolve || {};
+    config.resolve.alias = {
+      ...(Array.isArray(config.resolve.alias) ? {} : config.resolve.alias),
+      "@": path.resolve(WORKBENCH_ROOT, "src"),
+      react: wbMod("react"),
+      "react-dom": wbMod("react-dom"),
+      "lucide-react": wbMod("lucide-react"),
+      "@radix-ui/react-select": wbMod("@radix-ui/react-select"),
+      echarts: wbMod("echarts"),
+      "@storybook/addon-themes": wbMod("@storybook/addon-themes"),
+      "@storybook/react": wbMod("@storybook/react"),
+    };
     config.server = {
       ...config.server,
       fs: {

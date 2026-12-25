@@ -22,6 +22,7 @@ const { spawnSync } = require('child_process');
 const { pathToFileURL } = require('url');
 const { resolveStack, inferStackFromFile, getPreviewDriver, getPreviewRuntime } = require('./lib/adapters');
 const { compileProductPack, isGoogleFontFamily, normalizeNextFontFamily } = require('./compile-pack');
+const { checkShellSnapshotGate } = require('./lib/verify-receipts');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const WORKBENCH_DIR = path.join(REPO_ROOT, 'workbench');
@@ -94,9 +95,11 @@ function parseArgs(argv) {
     build: false,
     bare: false,
     verifyStates: false,
+    allowUnverifiedShell: false,
     noInstall: false,
     qaOutDir: null,
     exportName: null,
+    props: null,
     port: 5178,
     outDir: null,
     json: false,
@@ -109,8 +112,12 @@ function parseArgs(argv) {
     else if (a === '--verify-states') {
       // 仅开启多态自检，不污染 --build 交付物的 opts.bare（verifyPageStates 内部独立启用 bare: true 截图）
       opts.verifyStates = true;
+    } else if (a === '--allow-unverified-shell') {
+      opts.allowUnverifiedShell = true;
     } else if (a === '--qa-out') opts.qaOutDir = argv[++i];
     else if (a === '--export') opts.exportName = argv[++i];
+    else if (a === '--props') opts.props = argv[++i];
+    else if (a.startsWith('--props=')) opts.props = a.slice('--props='.length);
     else if (a === '--product' || a === '-p') opts.product = argv[++i];
     else if (a === '--stack' || a === '-s') opts.stack = argv[++i];
     else if (a.startsWith('--stack=')) opts.stack = a.split('=')[1];
@@ -130,7 +137,40 @@ function resolvePreviewStack(opts) {
   }
   const absPageFile = path.resolve(process.cwd(), opts.file);
   const content = fs.existsSync(absPageFile) ? fs.readFileSync(absPageFile, 'utf8') : '';
-  return inferStackFromFile(absPageFile, content);
+  const inferred = inferStackFromFile(absPageFile, content);
+
+  // 官方产品档案库（products/<id>/blocks|components|templates|stories）始终以 react-tailwind 为单一参考栈真源
+  const resolvedProductsDir = opts.productsDir || PRODUCTS_DIR;
+  if (opts.product && /\.(?:tsx|jsx)$/i.test(absPageFile)) {
+    const packDirAbs = path.resolve(resolvedProductsDir, opts.product);
+    const inPackRefSource =
+      absPageFile === packDirAbs || absPageFile.startsWith(packDirAbs + path.sep);
+    if (inPackRefSource) {
+      return resolveStack('react-tailwind');
+    }
+  }
+
+  // 未显式传 --stack 时，自动读取产品 manifest.defaultStack（并尊重实际文件扩展名框架）
+  if (opts.product) {
+    const manifestPath = path.join(resolvedProductsDir, opts.product, 'manifest.json');
+    if (fs.existsSync(manifestPath)) {
+      try {
+        const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+        if (manifest && typeof manifest.defaultStack === 'string' && manifest.defaultStack.trim()) {
+          const manifestStack = resolveStack(manifest.defaultStack.trim());
+          if (
+            manifestStack.framework === inferred.framework &&
+            (inferred.id === 'react-tailwind' || inferred.id === 'vue-tailwind' || inferred.id === manifestStack.id)
+          ) {
+            return manifestStack;
+          }
+        }
+      } catch {
+        // 忽略损坏的 manifest，回退文件推断
+      }
+    }
+  }
+  return inferred;
 }
 
 function writeNextJsShims(tmpRoot) {
@@ -425,6 +465,27 @@ async function createPreviewContext(opts) {
         </button>
       </div>`;
 
+  let parsedInjectedProps = {};
+  if (opts.props) {
+    if (typeof opts.props === 'string') {
+      let parsed;
+      try {
+        parsed = JSON.parse(opts.props);
+      } catch (err) {
+        throw new Error(`--props 不是合法的 JSON 对象: ${err.message}`);
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('--props 必须是 JSON 对象（例如 \'{"title":"Demo"}\'）');
+      }
+      parsedInjectedProps = parsed;
+    } else if (typeof opts.props === 'object' && !Array.isArray(opts.props)) {
+      parsedInjectedProps = opts.props;
+    } else {
+      throw new Error('--props 必须是 JSON 对象');
+    }
+  }
+  const injectedPropsJson = JSON.stringify(parsedInjectedProps);
+
   fs.writeFileSync(
     path.join(tmpRoot, 'entry.tsx'),
     `import * as React from "react";
@@ -435,23 +496,76 @@ ${fontsImportLine}import * as PageMod from "${toPosix(absPageFile)}";
 
 const modObj = PageMod as Record<string, unknown>;
 const requestedExportName: string | null = ${requestedExport};
+const injectedProps: Record<string, any> = ${injectedPropsJson};
 
-function resolveComponent(): React.ComponentType | null {
-  if (requestedExportName && modObj[requestedExportName]) {
-    const exp = modObj[requestedExportName] as any;
-    if (typeof exp === "function") return exp;
-    if (exp && typeof exp.render === "function") {
-      const StoryComp = () => exp.render(exp.args || {}, {} as any);
-      return StoryComp;
+function isReactComponentType(val: unknown): val is React.ComponentType<any> {
+  return typeof val === "function" || (typeof val === "object" && val !== null && "$$typeof" in (val as Record<string, unknown>));
+}
+
+function wrapWithProps(Comp: React.ComponentType<any>, baseProps: Record<string, any> = {}): React.ComponentType {
+  const merged = { ...baseProps, ...injectedProps };
+  if (Object.keys(merged).length === 0) return Comp;
+  return function WrappedPreviewComponent() {
+    return React.createElement(Comp, merged);
+  };
+}
+
+function resolveStoryExport(exp: any, defaultMeta: any): React.ComponentType | null {
+  if (!exp) return null;
+  if (isReactComponentType(exp)) return wrapWithProps(exp);
+  if (typeof exp === "object") {
+    const mergedArgs = {
+      ...(defaultMeta && typeof defaultMeta.args === "object" ? defaultMeta.args : {}),
+      ...(typeof exp.args === "object" ? exp.args : {}),
+      ...injectedProps,
+    };
+    if (typeof exp.render === "function") {
+      return () => exp.render(mergedArgs, {} as any);
+    }
+    if (defaultMeta && isReactComponentType(defaultMeta.component)) {
+      return wrapWithProps(defaultMeta.component, mergedArgs);
     }
   }
-  if (typeof modObj.default === "function") return modObj.default as React.ComponentType;
-  if (modObj.Default && typeof (modObj.Default as any).render === "function") {
-    const StoryComp = () => (modObj.Default as any).render((modObj.Default as any).args || {}, {} as any);
-    return StoryComp;
+  return null;
+}
+
+function resolveComponent(): React.ComponentType | null {
+  const defaultMeta =
+    modObj.default && typeof modObj.default === "object" && !isReactComponentType(modObj.default)
+      ? (modObj.default as any)
+      : null;
+
+  if (requestedExportName && modObj[requestedExportName]) {
+    const resolved = resolveStoryExport(modObj[requestedExportName], defaultMeta);
+    if (resolved) return resolved;
   }
-  const firstFn = Object.values(modObj).find((v) => typeof v === "function") as React.ComponentType | undefined;
-  return firstFn || null;
+  if (isReactComponentType(modObj.default)) {
+    return wrapWithProps(modObj.default);
+  }
+  if (modObj.Default) {
+    const resolved = resolveStoryExport(modObj.Default, defaultMeta);
+    if (resolved) return resolved;
+  }
+  if (defaultMeta && isReactComponentType(defaultMeta.component)) {
+    const firstStory = Object.entries(modObj).find(
+      ([k, v]) =>
+        k !== "default" &&
+        v &&
+        typeof v === "object" &&
+        !isReactComponentType(v) &&
+        (typeof (v as any).render === "function" || typeof (v as any).args === "object")
+    );
+    if (firstStory) {
+      const resolved = resolveStoryExport(firstStory[1], defaultMeta);
+      if (resolved) return resolved;
+    }
+    return wrapWithProps(
+      defaultMeta.component,
+      defaultMeta.args && typeof defaultMeta.args === "object" ? defaultMeta.args : {}
+    );
+  }
+  const firstComp = Object.values(modObj).find((v) => isReactComponentType(v)) as React.ComponentType<any> | undefined;
+  return firstComp ? wrapWithProps(firstComp) : null;
 }
 
 const ResolvedPage = resolveComponent();
@@ -1199,6 +1313,26 @@ app.mount("#app");
   } else if (hostTemplate === 'react-antd') {
     const antdThemePath = path.join(adaptersDir, 'antd-theme.json');
     const requestedExport = opts.exportName ? JSON.stringify(opts.exportName) : 'null';
+    let parsedInjectedPropsExt = {};
+    if (opts.props) {
+      if (typeof opts.props === 'string') {
+        let parsed;
+        try {
+          parsed = JSON.parse(opts.props);
+        } catch (err) {
+          throw new Error(`--props 不是合法的 JSON 对象: ${err.message}`);
+        }
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          throw new Error('--props 必须是 JSON 对象（例如 \'{"title":"Demo"}\'）');
+        }
+        parsedInjectedPropsExt = parsed;
+      } else if (typeof opts.props === 'object' && !Array.isArray(opts.props)) {
+        parsedInjectedPropsExt = opts.props;
+      } else {
+        throw new Error('--props 必须是 JSON 对象');
+      }
+    }
+    const injectedPropsJsonExt = JSON.stringify(parsedInjectedPropsExt);
     fs.writeFileSync(
       path.join(tmpRoot, entryFileName),
       `import * as React from "react";
@@ -1210,15 +1344,74 @@ ${fontsImportLine}import * as PageMod from "${pagePosix}";
 
 const modObj = PageMod as Record<string, unknown>;
 const requestedExportName: string | null = ${requestedExport};
+const injectedProps: Record<string, any> = ${injectedPropsJsonExt};
 const isBare = ${Boolean(opts.bare)};
 
-function resolveComponent(): React.ComponentType | null {
-  if (requestedExportName && typeof modObj[requestedExportName] === "function") {
-    return modObj[requestedExportName] as React.ComponentType;
+function isReactComponentType(val: unknown): val is React.ComponentType<any> {
+  return typeof val === "function" || (typeof val === "object" && val !== null && "$$typeof" in (val as Record<string, unknown>));
+}
+
+function wrapWithProps(Comp: React.ComponentType<any>, baseProps: Record<string, any> = {}): React.ComponentType {
+  const merged = { ...baseProps, ...injectedProps };
+  if (Object.keys(merged).length === 0) return Comp;
+  return function WrappedPreviewComponent() {
+    return React.createElement(Comp, merged);
+  };
+}
+
+function resolveStoryExport(exp: any, defaultMeta: any): React.ComponentType | null {
+  if (!exp) return null;
+  if (isReactComponentType(exp)) return wrapWithProps(exp);
+  if (typeof exp === "object") {
+    const mergedArgs = {
+      ...(defaultMeta && typeof defaultMeta.args === "object" ? defaultMeta.args : {}),
+      ...(typeof exp.args === "object" ? exp.args : {}),
+      ...injectedProps,
+    };
+    if (typeof exp.render === "function") {
+      return () => exp.render(mergedArgs, {} as any);
+    }
+    if (defaultMeta && isReactComponentType(defaultMeta.component)) {
+      return wrapWithProps(defaultMeta.component, mergedArgs);
+    }
   }
-  if (typeof modObj.default === "function") return modObj.default as React.ComponentType;
-  const firstFn = Object.values(modObj).find((v) => typeof v === "function") as React.ComponentType | undefined;
-  return firstFn || null;
+  return null;
+}
+
+function resolveComponent(): React.ComponentType | null {
+  const defaultMeta =
+    modObj.default && typeof modObj.default === "object" && !isReactComponentType(modObj.default)
+      ? (modObj.default as any)
+      : null;
+  if (requestedExportName && modObj[requestedExportName]) {
+    const resolved = resolveStoryExport(modObj[requestedExportName], defaultMeta);
+    if (resolved) return resolved;
+  }
+  if (isReactComponentType(modObj.default)) return wrapWithProps(modObj.default);
+  if (modObj.Default) {
+    const resolved = resolveStoryExport(modObj.Default, defaultMeta);
+    if (resolved) return resolved;
+  }
+  if (defaultMeta && isReactComponentType(defaultMeta.component)) {
+    const firstStory = Object.entries(modObj).find(
+      ([k, v]) =>
+        k !== "default" &&
+        v &&
+        typeof v === "object" &&
+        !isReactComponentType(v) &&
+        (typeof (v as any).render === "function" || typeof (v as any).args === "object")
+    );
+    if (firstStory) {
+      const resolved = resolveStoryExport(firstStory[1], defaultMeta);
+      if (resolved) return resolved;
+    }
+    return wrapWithProps(
+      defaultMeta.component,
+      defaultMeta.args && typeof defaultMeta.args === "object" ? defaultMeta.args : {}
+    );
+  }
+  const firstComp = Object.values(modObj).find((v) => isReactComponentType(v)) as React.ComponentType<any> | undefined;
+  return firstComp ? wrapWithProps(firstComp) : null;
 }
 
 const ResolvedPage = resolveComponent();
@@ -1616,13 +1809,28 @@ async function verifyPageStates(opts, cachedRuntimeCheck = null) {
     await mobileCtx.close();
 
     const stackMeta = resolvePreviewStack(opts);
+    const shellGate = opts.allowUnverifiedShell
+      ? { passed: true, skipped: true, reason: 'allow-unverified-shell', required: [], failures: [], commands: [] }
+      : checkShellSnapshotGate({
+          productId: opts.product,
+          productsDir: opts.productsDir || PRODUCTS_DIR,
+          repoRoot: REPO_ROOT,
+          targetFileAbs: absPageFile,
+        });
     const zeroErrorsPassed = consoleErrors.length === 0 && pageErrors.length === 0;
     const desktopNoOverflow = desktopMetrics.scrollWidth <= desktopMetrics.innerWidth + 2;
     const mobileNoOverflow = mobileMetrics.scrollWidth <= mobileMetrics.innerWidth + 2;
     const interactionPassed = probeTriggeredErrors === 0;
     const nativeSelectCount = desktopMetrics.nativeSelectCount || 0;
     const noNativeSelectPassed = stackMeta.id === 'html' ? true : nativeSelectCount === 0;
-    const passed = zeroErrorsPassed && desktopNoOverflow && mobileNoOverflow && interactionPassed && noNativeSelectPassed;
+    const shellGatePassed = shellGate.passed;
+    const passed =
+      zeroErrorsPassed &&
+      desktopNoOverflow &&
+      mobileNoOverflow &&
+      interactionPassed &&
+      noNativeSelectPassed &&
+      shellGatePassed;
 
     const report = {
       product: opts.product,
@@ -1633,6 +1841,12 @@ async function verifyPageStates(opts, cachedRuntimeCheck = null) {
       passed,
       elapsedMs: Date.now() - startMs,
       checks: {
+        shellSnapshotGate: {
+          passed: shellGatePassed,
+          skipped: Boolean(shellGate.skipped),
+          failures: shellGate.failures || [],
+          commands: shellGate.commands || [],
+        },
         zeroErrors: {
           passed: zeroErrorsPassed,
           consoleErrorCount: consoleErrors.length,
@@ -1683,7 +1897,7 @@ async function main() {
   const opts = parseArgs(process.argv);
   if (!opts.file || !opts.product) {
     console.error(
-      '用法: node MDSS/scripts/preview-page.js <页面文件路径> --product <产品ID> [--stack <栈ID>] [--build] [--bare] [--verify-states] [--no-install] [--qa-out <目录>] [--export <名称>] [--port 5178] [--out <输出目录>] [--json]'
+      '用法: node MDSS/scripts/preview-page.js <页面文件路径> --product <产品ID> [--stack <栈ID>] [--build] [--bare] [--verify-states] [--allow-unverified-shell] [--no-install] [--qa-out <目录>] [--export <名称>] [--port 5178] [--out <输出目录>] [--json]'
     );
     process.exit(1);
   }
@@ -1779,6 +1993,15 @@ async function main() {
       console.log(
         `  ${report.checks.interactionProbe.passed ? '✅' : '❌'} 交互探活: tabs=${report.checks.interactionProbe.tabsClicked}, buttons=${report.checks.interactionProbe.buttonsClicked}, inputs=${report.checks.interactionProbe.inputsTyped}, errors=${report.checks.interactionProbe.triggeredErrors}`
       );
+      if (report.checks.shellSnapshotGate && !report.checks.shellSnapshotGate.passed) {
+        const failedIds = (report.checks.shellSnapshotGate.failures || []).map((f) => f.snapshotId).join(', ');
+        console.log(`  ❌ [P0 壳层三联门禁阻断] 必验壳层快照未通过验收: ${failedIds}`);
+        for (const f of report.checks.shellSnapshotGate.failures || []) {
+          console.log(`     - ${f.detail}`);
+          console.log(`       修复命令: ${f.command}`);
+          console.log(`       审阅要求: 必须用 read_file 审阅 ${f.sideBySideHint} 并修复至 0 P0 与 PASS`);
+        }
+      }
       console.log(`  🖼️ 桌面截图: ${report.artifacts.desktopPng}`);
       console.log(`  📱 移动截图: ${report.artifacts.mobilePng}`);
       console.log(`  📄 自检报告: ${report.artifacts.qaReportJson}`);
@@ -1816,6 +2039,7 @@ async function main() {
 
 module.exports = {
   parseArgs,
+  resolvePreviewStack,
   resolveHostRepoNodeModules,
   resolveFaviconHref,
   buildRemoteAssetHeadTags,

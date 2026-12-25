@@ -5,7 +5,7 @@
 ## 1. 样式与 Token 接入方式
 - 在 `app/globals.css` 顶部引入 `products/<id>/generated/semantic.css`（及可选 `generated/fonts.css`），确保 Tailwind `tailwind.config.*` 绑定 `hsl(var(--primary))` 等语义色。
 - 所有含交互状态（`useState` / `useEffect` / 事件回调）的页面或客户端区块顶部显式声明 `'use client';`。
-- 严禁在 TSX/CSS 中硬编码十六进制色值，统一通过 Tailwind 语义类或 `hsl(var(--...))` 消费。
+- 严禁在 TSX/CSS 中硬编码十六进制色值，统一通过 Tailwind 语义类或 `hsl(var(--...))` 消费。**注意**：`--status-*` / `--promo-*` 变量在 `semantic.css` 中本身已是完整色值，请直接使用语义类（如 `bg-status-success-bg text-status-success-fg border-status-success-border`）或 `var(--status-*)`，严禁套 `hsl(var(--status-*))`。
 
 ## 2. 高频 B 端核心组件 1:1 映射表
 | 业务语义 | Next.js + Tailwind 实现 | 关键约定 |

@@ -15,6 +15,7 @@ const path = require('path');
 const { resolveStack, getDefaultStack } = require('./lib/adapters');
 const { scanRepository } = require('./scan-repo');
 const { checkForUpdate, formatUpdateNotice } = require('./lib/update-checker');
+const { checkShellSnapshotGate } = require('./lib/verify-receipts');
 
 // 1. 加载 catalog.json 元数据与产品档案工具
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -30,26 +31,26 @@ try {
   process.exit(1);
 }
 
-function listAvailableProducts() {
-  if (!fs.existsSync(PRODUCTS_DIR)) return [];
+function listAvailableProducts(productsDir = PRODUCTS_DIR) {
+  if (!fs.existsSync(productsDir)) return [];
   return fs
-    .readdirSync(PRODUCTS_DIR, { withFileTypes: true })
+    .readdirSync(productsDir, { withFileTypes: true })
     .filter(e => e.isDirectory() && !e.name.startsWith('.'))
     .map(e => e.name)
-    .filter(id => fs.existsSync(path.join(PRODUCTS_DIR, id, 'manifest.json')))
+    .filter(id => fs.existsSync(path.join(productsDir, id, 'manifest.json')))
     .sort();
 }
 
-function loadProductPack(productId) {
+function loadProductPack(productId, productsDir = PRODUCTS_DIR) {
   const id = (productId || 'moark').trim().toLowerCase();
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) {
     console.error(`❌ 非法产品 ID: "${id}"（仅允许小写字母、数字和连字符 kebab-case）`);
     process.exit(1);
   }
-  const packDir = path.join(PRODUCTS_DIR, id);
+  const packDir = path.join(productsDir, id);
   const manifestPath = path.join(packDir, 'manifest.json');
   if (!fs.existsSync(manifestPath)) {
-    const available = listAvailableProducts();
+    const available = listAvailableProducts(productsDir);
     console.error(`❌ 未找到产品档案包: "${id}"`);
     console.error(`可用产品档案: ${available.length > 0 ? available.join(', ') : '(无)'}`);
     process.exit(1);
@@ -61,6 +62,37 @@ function loadProductPack(productId) {
     : [];
   const brandLogoRel = (manifest.files && manifest.files.brandLogo) || (fs.existsSync(path.join(packDir, 'components', 'brand-logo.tsx')) ? 'components/brand-logo.tsx' : null);
   const appShellRel = fs.existsSync(path.join(packDir, 'blocks', 'app-shell.tsx')) ? 'blocks/app-shell.tsx' : null;
+
+  // 可选加载前端仓库直连补料三件套摘要
+  const repoProfilePath = path.join(packDir, 'source', 'repo-profile.json');
+  const repoComponentsPath = path.join(packDir, 'source', 'repo-components.json');
+  const repoRoutesPath = path.join(packDir, 'source', 'repo-routes.json');
+  let repoEnrichment = null;
+  if (fs.existsSync(repoProfilePath) || fs.existsSync(repoComponentsPath) || fs.existsSync(repoRoutesPath)) {
+    const safeJson = (p) => {
+      if (!fs.existsSync(p)) return null;
+      try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; }
+    };
+    const rProfile = safeJson(repoProfilePath);
+    const rComps = safeJson(repoComponentsPath);
+    const rRoutes = safeJson(repoRoutesPath);
+    const compsList = (rComps && Array.isArray(rComps.components)) ? rComps.components : [];
+    const routesList = (rRoutes && Array.isArray(rRoutes.routes)) ? rRoutes.routes : [];
+    repoEnrichment = {
+      canonicalUrl: (rProfile && rProfile.canonicalUrl) || (rComps && rComps.canonicalUrl) || null,
+      ref: (rProfile && rProfile.ref) || null,
+      subpath: (rProfile && rProfile.subpath) || null,
+      compositeStackLabel: (rProfile && rProfile.compositeStackLabel) || null,
+      storybook: (rProfile && rProfile.storybook) || (rComps && rComps.storybook) || null,
+      totalComponents: compsList.length,
+      topComponents: compsList.slice(0, 8),
+      totalRoutes: routesList.length,
+      topRoutes: routesList.slice(0, 8).map((r) => r.path),
+      docsHints: (rProfile && rProfile.docsHints) || null,
+      darkTokensCount: rProfile && rProfile.darkTokens ? Object.keys(rProfile.darkTokens).length : 0,
+    };
+  }
+
   return {
     id: manifest.id,
     name: manifest.name,
@@ -80,6 +112,12 @@ function loadProductPack(productId) {
     brandLogoPath: brandLogoRel ? `products/${manifest.id}/${brandLogoRel}` : null,
     appShellPath: appShellRel ? `products/${manifest.id}/${appShellRel}` : null,
     domSkeletons,
+    repoEnrichment,
+    shellSnapshotGate: checkShellSnapshotGate({
+      productId: id,
+      productsDir,
+      repoRoot: REPO_ROOT,
+    }),
     sources: manifest.sources || []
   };
 }
@@ -352,6 +390,7 @@ function parseArgs(argv) {
     listProducts: false,
     noUpdateCheck: false,
     product: 'moark',
+    productsRoot: null,
     stack: null,
     repo: null
   };
@@ -397,6 +436,15 @@ function parseArgs(argv) {
         process.exit(1);
       }
       flags.repo = val;
+    } else if (arg === '--products-root') {
+      const next = argv[i + 1];
+      if (!next || next.startsWith('-')) {
+        console.error('❌ 参数 --products-root 缺少目录路径');
+        process.exit(1);
+      }
+      flags.productsRoot = path.resolve(process.cwd(), argv[++i]);
+    } else if (arg.startsWith('--products-root=')) {
+      flags.productsRoot = path.resolve(process.cwd(), arg.slice('--products-root='.length));
     } else if (arg === '--product' || arg === '-p') {
       const next = argv[i + 1];
       if (!next || next.startsWith('-')) {
@@ -962,9 +1010,14 @@ function analyzeQuery(query, productPack) {
   }
 
   const craftCards = selectCraftCards(matchMode, matchedPage, dynamicSkeleton);
-  const firstAction = matchedPage
+  const shellGate = product.shellSnapshotGate || null;
+  const baseFirstAction = matchedPage
     ? matchedPage.firstActionAdvice
     : `未在产品档案「${product.name}」中找到高匹配的现成页面切片。请先按 core/schemas/blueprint.schema.json 输出页面小蓝图，确认后再基于「${dynamicSkeleton.name}」与 ${product.packDir}/ 档案动态组装页面。`;
+  const firstAction =
+    shellGate && !shellGate.passed && Array.isArray(shellGate.failures) && shellGate.failures.length > 0
+      ? `⛔ [P0 壳层未验阻断] 必验壳层/业务Block快照 (${shellGate.failures.map((f) => f.snapshotId).join(', ')}) 未通过三联对比验收！先运行 ${shellGate.commands[0]} 并用 read_file 审阅 side-by-side.png 修复至 0 P0 与 PASS 后再生成业务页。`
+      : baseFirstAction;
 
   const ironLaws = isMoArkCatalog ? catalog.ironLaws : GENERIC_IRON_LAWS;
   const figmaSources = isMoArkCatalog ? catalog.figmaSources : null;
@@ -985,6 +1038,8 @@ function analyzeQuery(query, productPack) {
       brandLogoPath: product.brandLogoPath,
       appShellPath: product.appShellPath,
       domSkeletons: product.domSkeletons,
+      repoEnrichment: product.repoEnrichment || null,
+      shellSnapshotGate: product.shellSnapshotGate || null,
       sources: product.sources
     },
     matchMode,
@@ -1062,6 +1117,23 @@ ${(res.product.sources || []).map(s => `- [${s.trustLevel}] ${s.label}${s.url ? 
   const stackLine = `🛠️ 输出技术栈: ${stackMeta.displayName} (\`${stackMeta.id}\`) | 规范卡: \`${stackMeta.guidePath}\` | 入口: \`${stackMeta.entryFile}\`` +
     (bridgePaths.length > 0 ? `\n🌉 主题桥接: ${bridgePaths.map((p) => `\`${p}\``).join(', ')}（先执行 \`node scripts/compile-pack.js --product ${res.product.id} --stack ${stackMeta.id}\`）` : '');
 
+  const repoEnrich = res.product.repoEnrichment;
+  const repoSection = repoEnrich
+    ? `\n${subDivider}\n🧬 [宿主前端仓库真实资产补料 (Repo Enrichment)]\n${subDivider}\n` +
+      `- 复合技术栈: ${repoEnrich.compositeStackLabel || stackMeta.id} | 暗色 Token: ${repoEnrich.darkTokensCount} 项\n` +
+      `- 真实封装组件 (${repoEnrich.totalComponents} 个): ${
+        repoEnrich.topComponents.length > 0
+          ? repoEnrich.topComponents
+              .map((c) => `\`${c.name}\`${c.hasStory ? '(Story)' : ''}${c.props && c.props.length > 0 ? `[${c.props.slice(0, 3).map((p) => p.name).join(',')}]` : ''}`)
+              .join(', ')
+          : '（无）'
+      }\n` +
+      `- 路由样本 (${repoEnrich.totalRoutes} 条): ${repoEnrich.topRoutes.length > 0 ? repoEnrich.topRoutes.join(', ') : '（无）'}\n` +
+      (repoEnrich.docsHints && repoEnrich.docsHints.files && repoEnrich.docsHints.files.length > 0
+        ? `- 宿主规范指针: ${repoEnrich.docsHints.files.join(', ')}\n`
+        : '')
+    : '';
+
   return `
 ${divider}
 💎 MDSS 架构推荐构建建议书 (Meta Astryx Protocol)
@@ -1076,7 +1148,7 @@ ${subDivider}
 ${subDivider}
 👉 ${res.firstAction}
 
-${scaffoldSection}
+${scaffoldSection}${repoSection}
 
 ${subDivider}
 📚 [按需加载通用做页诀窍 (Core Craft Cards)]
@@ -1142,6 +1214,11 @@ function formatDense(res) {
   if (res.product.domSkeletons && res.product.domSkeletons.length > 0) {
     lines.push(`Source DOM Reference: ${res.product.domSkeletons.join(', ')}`);
   }
+  if (res.product.repoEnrichment) {
+    const re = res.product.repoEnrichment;
+    const compNames = (re.topComponents || []).slice(0, 5).map((c) => `${c.name}${c.hasStory ? '*' : ''}`).join(', ');
+    lines.push(`Host Repo: ${re.compositeStackLabel || stackMeta.id} | Comps(${re.totalComponents}): ${compNames || 'none'} | Routes(${re.totalRoutes}): ${(re.topRoutes || []).slice(0, 3).join(', ') || 'none'}`);
+  }
   const stylePath = primaryBridge
     ? `${res.product.packDir}/generated/adapters/${primaryBridge}`
     : res.product.compiledCssPath;
@@ -1164,10 +1241,21 @@ function formatDense(res) {
     res.ironLaws.slice(0, 3).forEach((law, idx) => {
       lines.push(`  ${idx + 1}. [${law.title}] ${law.summary}`);
     });
-    const firstSrc = (res.product.sources || [])[0];
-    lines.push(`Product Sources: ${firstSrc ? `[${firstSrc.trustLevel}] ${firstSrc.label}` : `${res.product.packDir}/manifest.json`}`);
+    const allSources = res.product.sources || [];
+    const trustOrder = { human: 0, official: 1, measured: 2, inferred: 3 };
+    const sortedSources = [...allSources].sort(
+      (a, b) => (trustOrder[a.trustLevel] ?? 9) - (trustOrder[b.trustLevel] ?? 9)
+    );
+    const sourceLine = sortedSources.length > 0
+      ? sortedSources.slice(0, 2).map((s) => `[${s.trustLevel}] ${s.label}`).join(' | ')
+      : `${res.product.packDir}/manifest.json`;
+    lines.push(`Product Sources: ${sourceLine}`);
   }
 
+  // 严格保证 dense 输出 <= 35 行
+  if (lines.length > 35) {
+    return lines.slice(0, 35).join('\n');
+  }
   return lines.join('\n');
 }
 
@@ -1186,11 +1274,13 @@ function main() {
     process.exit(0);
   }
 
+  const activeProductsDir = flags.productsRoot || PRODUCTS_DIR;
+
   if (flags.listProducts) {
-    const products = listAvailableProducts();
+    const products = listAvailableProducts(activeProductsDir);
     console.log(`\n📦 可用产品档案包 (${products.length}):`);
     for (const pid of products) {
-      const p = loadProductPack(pid);
+      const p = loadProductPack(pid, activeProductsDir);
       console.log(`  - ${p.id} (${p.name}) [${p.status}] -> ${p.packDir}/`);
     }
     const updateNotice = formatUpdateNotice(checkForUpdate({ argv }));
@@ -1201,7 +1291,7 @@ function main() {
     process.exit(0);
   }
 
-  const productPack = loadProductPack(flags.product);
+  const productPack = loadProductPack(flags.product, activeProductsDir);
 
   let resolvedStack = null;
   try {

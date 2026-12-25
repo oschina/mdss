@@ -150,6 +150,7 @@ function generateRulesContent(targetDir, productId = 'moark', stackId = null) {
   - 四层样式源头：\`products/${product}/tokens.json\`（编译产物：\`products/${product}/generated/semantic.css\`）
   - 业务词典与专属规矩：\`products/${product}/domain.md\`、\`products/${product}/rules.md\`
 - **通用底座按需诀窍卡**：\`core/craft/\`（\`b2b-density.md\` / \`data-tables.md\` / \`forms-and-validation.md\` / \`async-states.md\` / \`anti-ai-slop.md\` / \`accessibility-basics.md\`）
+- **跨产品绝对隔离红线（P0）**：为 \`${product}\` 建档或生页时，**严禁读取、模仿或 import 任何其他产品目录 \`products/<other-id>/\` 或 \`output/<other-id>/\`**；查询结构规范仅允许读取 \`core/\` 与 \`docs/\`。
 - **无现成模板时**：严禁硬套无关页面，先按 \`core/schemas/blueprint.schema.json\` 输出页面小蓝图，再基于通用骨架动态组装。
 
 ## 1. 单入口构建优先原则 (Build Tool First)

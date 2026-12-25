@@ -371,65 +371,294 @@ function scanRepository(repoDir, { emitPack = false } = {}) {
   return { profile, emittedDir };
 }
 
+/**
+ * 异步深度扫描存量前端仓库（支持本地目录与 Gitee Remote MCP / v5 树索引）
+ * 可选同步至 MDSS 产品档案（--sync-product <id>）。
+ */
+async function scanRepositoryAsync(target, opts = {}) {
+  const {
+    ref = null,
+    subpath = '',
+    deep = false,
+    maxFiles = 60,
+    emitPack = false,
+    syncProduct = null,
+    productsRoot = null,
+    force = false,
+    token = null,
+    mcpUrl = null,
+    apiBaseUrl = null,
+  } = opts;
+
+  const { parseRepoTarget, createRepoProvider } = require('./lib/repo-provider.js');
+  const parsed = parseRepoTarget(target, { ref, subpath });
+
+  // 非深度且纯本地无 subpath / syncProduct 时，沿用原有极速同步扫描路径，100% 向后兼容
+  if (parsed.providerType === 'local' && !deep && !subpath && !syncProduct) {
+    return scanRepository(target, { emitPack });
+  }
+
+  const provider = createRepoProvider(target, {
+    ref,
+    subpath,
+    maxFiles,
+    token,
+    mcpUrl,
+    apiBaseUrl,
+  });
+
+  // 增量快速短路：在拉取树与文件前先比对远端 commitSha，未变化则跳过全量网络读取
+  if (syncProduct && !force) {
+    const meta = await provider.getMeta();
+    const normalizedId = String(syncProduct).trim().toLowerCase();
+    const resolvedProductsDir = productsRoot
+      ? path.resolve(process.cwd(), productsRoot)
+      : path.join(path.resolve(__dirname, '..'), 'products');
+    const packDir = path.join(resolvedProductsDir, normalizedId);
+    const existingProfilePath = path.join(packDir, 'source', 'repo-profile.json');
+    if (meta && meta.commitSha && fs.existsSync(existingProfilePath)) {
+      try {
+        const cached = JSON.parse(fs.readFileSync(existingProfilePath, 'utf8'));
+        const sameSha = cached && cached.commitSha === meta.commitSha;
+        const sameSubpath = (cached && (cached.subpath || null)) === (meta.subpath || null);
+        const sameUrl = !cached.canonicalUrl || cached.canonicalUrl === meta.canonicalUrl;
+        if (sameSha && sameSubpath && sameUrl) {
+          const cachedStack = cached.stack || {
+            frameworks: ['Unknown'],
+            uiLibraries: ['Custom / Native'],
+            styling: ['Standard CSS'],
+            chartLibraries: [],
+          };
+          const cachedCharts = cachedStack.chartLibraries || [];
+          return {
+            profile: {
+              scannedAt: cached.syncedAt || todayStr(),
+              repoName: (cached.activePackage && cached.activePackage.name) || cached.repoName || parsed.repo,
+              canonicalUrl: cached.canonicalUrl || meta.canonicalUrl,
+              provider: meta.provider,
+              ref: meta.ref,
+              commitSha: meta.commitSha,
+              subpath: meta.subpath,
+              mode: 'brownfield',
+              mdssStack: cached.mdssStack || 'html',
+              compositeStackLabel: cached.compositeStackLabel || cached.mdssStack || 'html',
+              stack: cachedStack,
+              charting: {
+                library: cachedCharts.length > 0 ? cachedCharts[0] : 'echarts',
+                detectedLibraries: cachedCharts,
+                isFallback: cachedCharts.length === 0,
+                source: 'cached-repo-profile',
+              },
+              css: {
+                scannedCssFiles: (cached.tokenStats && cached.tokenStats.scannedStyleFiles) || 0,
+                cssVariablesCount:
+                  ((cached.tokenStats && cached.tokenStats.totalLightTokens) || 0) +
+                  ((cached.tokenStats && cached.tokenStats.totalDarkTokens) || 0),
+                sampleVariables: {},
+              },
+              existingComponentsCount: 0,
+              existingComponents: [],
+              storybook: cached.storybook || { detected: false, storyCount: 0, coveredComponents: [] },
+              coverage: cached.coverage || {},
+            },
+            deepResult: null,
+            emittedDir: null,
+            syncResult: {
+              productId: normalizedId,
+              packDir,
+              skipped: true,
+              reason: 'unchanged_commit',
+              commitSha: meta.commitSha,
+              fastPath: true,
+            },
+          };
+        }
+      } catch {
+        // 忽略损坏缓存，继续正常全量提取
+      }
+    }
+  }
+
+  const { runAllExtractors } = require('./lib/repo-extractors.js');
+  const deepResult = await runAllExtractors(provider, { subpath, maxFiles });
+
+  const stack = deepResult.workspace.stack;
+  const detectedCharts = stack.chartLibraries || [];
+  const profile = {
+    scannedAt: todayStr(),
+    repoName:
+      (deepResult.workspace.activePackage && deepResult.workspace.activePackage.name) ||
+      deepResult.meta.repoName ||
+      parsed.repo,
+    canonicalUrl: deepResult.meta.canonicalUrl,
+    provider: deepResult.meta.provider,
+    ref: deepResult.meta.ref,
+    commitSha: deepResult.meta.commitSha,
+    subpath: deepResult.meta.subpath,
+    mode: 'brownfield',
+    mdssStack: deepResult.workspace.mdssStack,
+    compositeStackLabel: deepResult.workspace.compositeStackLabel,
+    stack,
+    charting: {
+      library: detectedCharts.length > 0 ? detectedCharts[0] : 'echarts',
+      detectedLibraries: detectedCharts,
+      isFallback: detectedCharts.length === 0,
+      source: 'package.json',
+    },
+    css: {
+      scannedCssFiles: deepResult.tokens.scannedStyleFiles,
+      cssVariablesCount: deepResult.tokens.totalLightTokens + deepResult.tokens.totalDarkTokens,
+      sampleVariables: Object.fromEntries(
+        Object.entries(deepResult.tokens.rawTokens || {})
+          .slice(0, 30)
+          .map(([k, v]) => [k, v.resolved || v.raw])
+      ),
+    },
+    existingComponentsCount: deepResult.components.totalComponents,
+    existingComponents: (deepResult.components.components || []).slice(0, 60).map((c) => ({
+      name: c.name,
+      path: c.file,
+      hasStory: c.hasStory,
+    })),
+    routesCount: deepResult.routes.totalRoutes,
+    storybook: deepResult.components.storybook,
+    coverage: deepResult.coverage,
+  };
+
+  let emittedDir = null;
+  if (emitPack && parsed.providerType === 'local' && parsed.localPath) {
+    const legacy = scanRepository(parsed.localPath, { emitPack: true });
+    emittedDir = legacy.emittedDir;
+  }
+
+  let syncResult = null;
+  if (syncProduct) {
+    const { syncRepoToProduct } = require('./lib/sync-repo-to-product.js');
+    syncResult = syncRepoToProduct({
+      productId: syncProduct,
+      scanResult: deepResult,
+      ...(productsRoot ? { productsDir: path.resolve(process.cwd(), productsRoot) } : {}),
+      force: Boolean(force),
+      secretToken: provider._token || null,
+    });
+  }
+
+  return {
+    profile,
+    deepResult,
+    emittedDir,
+    syncResult,
+  };
+}
+
 if (require.main === module) {
-  try {
-    const args = process.argv.slice(2);
-    if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
-      console.log(`
-🔍 MDSS Scan Repo — 存量前端老项目扫描器 (Brownfield)
+  (async () => {
+    try {
+      const args = process.argv.slice(2);
+      if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
+        console.log(`
+🔍 MDSS Scan Repo — 存量前端仓库扫描与反向补料引擎 (Brownfield)
 
 用法:
-  node scripts/scan-repo.js --repo <项目路径> [--emit-pack] [--json]
+  node scripts/scan-repo.js --repo <本地路径|Gitee URL> [选项]
 
-说明:
-  - 自动识别框架 (React/Vue/Next/Nuxt)、既有 UI 库 (AntD/Element/MUI/Radix)、CSS 变量与已有组件；
-  - 加上 --emit-pack 会在目标项目根目录生成 .design-pack/ 复用档案。
+选项:
+  --repo, -r <target>     本地目录或 Gitee URL (如 https://gitee.com/owner/repo.git)
+  --ref <branch>          远程分支/标签/Commit（默认仓库主分支）
+  --subpath <dir>         聚焦 Monorepo 子包目录（如 packages/gitee-community-web）
+  --deep                  启用 5 维深度提取（多包/Token解引用/组件接口/路由/规范指针）
+  --max-files <n>         单次最大读取文件配额（默认 60）
+  --sync-product <id>     将提取结果反向同步至指定产品档案包
+  --products-root <dir>   自定义产品档案根目录（默认 MDSS/products，可用于沙箱验证）
+  --force                 忽略 commitSha 增量缓存强制重新同步
+  --emit-pack             在本地目标项目根目录生成 .design-pack/ 复用档案
+  --json                  以 JSON 格式输出完整结果
 `);
-      process.exit(0);
+        process.exit(0);
+      }
+
+      let repoTarget = null;
+      let ref = null;
+      let subpath = '';
+      let deep = false;
+      let maxFiles = 60;
+      let syncProduct = null;
+      let productsRoot = null;
+      let force = false;
+      let emitPack = false;
+      let asJson = false;
+
+      for (let i = 0; i < args.length; i++) {
+        if (args[i] === '--repo' || args[i] === '-r') repoTarget = args[++i];
+        else if (args[i] === '--ref') ref = args[++i];
+        else if (args[i] === '--subpath') subpath = args[++i];
+        else if (args[i] === '--deep') deep = true;
+        else if (args[i] === '--max-files') maxFiles = Math.max(1, parseInt(args[++i], 10) || 60);
+        else if (args[i] === '--sync-product') syncProduct = args[++i];
+        else if (args[i] === '--products-root') productsRoot = args[++i];
+        else if (args[i] === '--force') force = true;
+        else if (args[i] === '--emit-pack') emitPack = true;
+        else if (args[i] === '--json') asJson = true;
+        else if (!args[i].startsWith('-') && !repoTarget) repoTarget = args[i];
+      }
+
+      if (!repoTarget) throw new Error('请通过 --repo <项目目录或 Gitee URL> 指定要扫描的前端仓库');
+
+      const res = await scanRepositoryAsync(repoTarget, {
+        ref,
+        subpath,
+        deep,
+        maxFiles,
+        emitPack,
+        syncProduct,
+        productsRoot,
+        force,
+      });
+
+      if (asJson) {
+        console.log(JSON.stringify(res, null, 2));
+        return;
+      }
+
+      const { profile, emittedDir, syncResult } = res;
+      console.log(`\n🔍 存量仓库扫描完成: ${profile.repoName}`);
+      console.log('====================================================');
+      if (profile.canonicalUrl) console.log(`- 仓库地址: ${profile.canonicalUrl}${profile.ref ? ` @ ${profile.ref}` : ''}${profile.subpath ? ` (${profile.subpath})` : ''}`);
+      if (profile.commitSha) console.log(`- Commit SHA: ${profile.commitSha.slice(0, 12)}`);
+      console.log(`- 框架栈: ${profile.stack.frameworks.join(' + ')}`);
+      console.log(`- 已有 UI 库: ${profile.stack.uiLibraries.join(', ')}`);
+      console.log(`- 样式方案: ${profile.stack.styling.join(', ')}`);
+      console.log(`- 已有图表库: ${profile.stack.chartLibraries.length > 0 ? profile.stack.chartLibraries.join(', ') : '未检测到（默认 echarts）'}`);
+      console.log(`- MDSS 推荐输出栈: --stack ${profile.mdssStack}`);
+      console.log(`- 扫描到样式变量: ${profile.css.cssVariablesCount} 个（来自 ${profile.css.scannedCssFiles} 个样式文件）`);
+      console.log(`- 扫描到已有组件: ${profile.existingComponentsCount} 个${profile.storybook && profile.storybook.detected ? `（Storybook 覆盖 ${profile.storybook.coveredComponents.length} 个）` : ''}`);
+      if (typeof profile.routesCount === 'number') {
+        console.log(`- 扫描到路由条目: ${profile.routesCount} 条`);
+      }
+      if (syncResult) {
+        if (syncResult.skipped) {
+          console.log(`- ⏭️  增量跳过同步 (${syncResult.productId}): commitSha 未变化 (${String(syncResult.commitSha || '').slice(0, 12)})，加 --force 可强制重同步`);
+        } else {
+          console.log(`- ✅ 已反向同步至产品档案: ${syncResult.packDir}`);
+          console.log(`  · 自动定栈: ${syncResult.defaultStack || '(未变更)'}`);
+          console.log(`  · Token 合并: 升级 ${syncResult.mergeReport.applied.length} 项, 保护人工锁定 ${syncResult.mergeReport.conflicts.length} 项, 漂移预警 ${syncResult.driftWarnings.length} 项`);
+        }
+      } else if (emittedDir) {
+        console.log(`- ✅ 已在目标项目生成宿主复用档案: ${emittedDir}`);
+      } else {
+        console.log(`- 💡 提示: 追加 --deep --sync-product <产品ID> 可将真实组件/Token/路由反向同步至产品档案`);
+      }
+      console.log('');
+    } catch (err) {
+      console.error(`❌ 扫描失败: ${err.message}`);
+      process.exit(1);
     }
-
-    let repoDir = null;
-    let emitPack = false;
-    let asJson = false;
-
-    for (let i = 0; i < args.length; i++) {
-      if (args[i] === '--repo' || args[i] === '-r') repoDir = args[++i];
-      else if (args[i] === '--emit-pack') emitPack = true;
-      else if (args[i] === '--json') asJson = true;
-      else if (!args[i].startsWith('-') && !repoDir) repoDir = args[i];
-    }
-
-    if (!repoDir) throw new Error('请通过 --repo <项目目录> 指定要扫描的前端仓库');
-
-    const { profile, emittedDir } = scanRepository(repoDir, { emitPack });
-    if (asJson) {
-      console.log(JSON.stringify({ profile, emittedDir }, null, 2));
-      return;
-    }
-
-    console.log(`\n🔍 存量仓库扫描完成: ${profile.repoName}`);
-    console.log('====================================================');
-    console.log(`- 框架栈: ${profile.stack.frameworks.join(' + ')}`);
-    console.log(`- 已有 UI 库: ${profile.stack.uiLibraries.join(', ')}`);
-    console.log(`- 样式方案: ${profile.stack.styling.join(', ')}`);
-    console.log(`- 已有图表库: ${profile.stack.chartLibraries.length > 0 ? profile.stack.chartLibraries.join(', ') : '未检测到（默认 echarts）'}`);
-    console.log(`- MDSS 推荐输出栈: --stack ${profile.mdssStack}`);
-    console.log(`- 扫描到 CSS 变量: ${profile.css.cssVariablesCount} 个（来自 ${profile.css.scannedCssFiles} 个样式文件）`);
-    console.log(`- 扫描到已有组件: ${profile.existingComponentsCount} 个`);
-    if (emittedDir) {
-      console.log(`- ✅ 已在目标项目生成宿主复用档案: ${emittedDir}`);
-    } else {
-      console.log(`- 💡 提示: 追加 --emit-pack 可直接在目标项目生成 .design-pack/ 供 AI 复用`);
-    }
-    console.log('');
-  } catch (err) {
-    console.error(`❌ 扫描失败: ${err.message}`);
-    process.exit(1);
-  }
+  })();
 }
 
 module.exports = {
   detectStackFromPackageJson,
   inferMdssStack,
   scanRepository,
+  scanRepositoryAsync,
 };

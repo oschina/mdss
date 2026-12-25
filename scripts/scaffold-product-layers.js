@@ -947,6 +947,68 @@ export function ProductTooltip({
 // ============================================================
 // 1.5 BRAND LOGO 组件（无损承载从源站提取的真实内联矢量 SVG 或图片 Logo）
 // ============================================================
+const WIDE_WORDMARK_LOGO_RE = /(?:logo[-_]?black|logo[-_]?white|wordmark|(?:^|[-_/])full(?:[-_.]|$)|full[-_]?logo)/i;
+
+function extractSvgAspectRatio(svgStr) {
+  const openTagMatch = String(svgStr || '').match(/<svg\b[^>]*>/i);
+  if (!openTagMatch) return null;
+  const openTag = openTagMatch[0];
+  const vbMatch = openTag.match(/\bviewBox=["']([^"']+)["']/i);
+  if (vbMatch) {
+    const parts = vbMatch[1].trim().split(/[\s,]+/).map(Number);
+    if (parts.length === 4 && Number.isFinite(parts[2]) && Number.isFinite(parts[3]) && parts[2] > 0 && parts[3] > 0) {
+      return parts[2] / parts[3];
+    }
+  }
+  const wMatch = openTag.match(/\bwidth=["']([\d.]+)(?:px)?["']/i);
+  const hMatch = openTag.match(/\bheight=["']([\d.]+)(?:px)?["']/i);
+  if (wMatch && hMatch) {
+    const w = parseFloat(wMatch[1]);
+    const h = parseFloat(hMatch[1]);
+    if (w > 0 && h > 0) return w / h;
+  }
+  return null;
+}
+
+function isWideWordmarkLogo(brandLogo) {
+  if (!brandLogo || typeof brandLogo !== 'object') return false;
+  if (brandLogo.isWordmark === true) return true;
+  if (typeof brandLogo.aspectRatio === 'number' && brandLogo.aspectRatio >= 1.8) return true;
+  if (
+    typeof brandLogo.naturalWidth === 'number' &&
+    typeof brandLogo.naturalHeight === 'number' &&
+    brandLogo.naturalWidth > 0 &&
+    brandLogo.naturalHeight > 0 &&
+    brandLogo.naturalWidth / brandLogo.naturalHeight >= 1.8
+  ) {
+    return true;
+  }
+  const urlCandidate = brandLogo.sourceUrl || brandLogo.src || '';
+  if (urlCandidate) {
+    let pathname = urlCandidate;
+    try {
+      pathname = new URL(urlCandidate).pathname;
+    } catch {
+      // keep raw
+    }
+    const baseName = path.basename(pathname);
+    if (WIDE_WORDMARK_LOGO_RE.test(baseName)) return true;
+  }
+  if (brandLogo.kind === 'inline-svg') {
+    const svgs = Array.isArray(brandLogo.rawSvgs) && brandLogo.rawSvgs.length > 0
+      ? brandLogo.rawSvgs
+      : Array.isArray(brandLogo.jsxSvgs)
+        ? brandLogo.jsxSvgs
+        : [];
+    if (svgs.length >= 2 || /wordmark/i.test(svgs.join(''))) return true;
+    for (const s of svgs) {
+      const ratio = extractSvgAspectRatio(s);
+      if (ratio !== null && ratio >= 1.8) return true;
+    }
+  }
+  return false;
+}
+
 function generateBrandLogoTsx(manifest, analysis = null) {
   const brandLogo = (analysis && analysis.brandLogo) || null;
   const safeName = escapeTs((brandLogo && brandLogo.brandText) || manifest.name || manifest.id);
@@ -956,9 +1018,7 @@ function generateBrandLogoTsx(manifest, analysis = null) {
     const svgBlocks = brandLogo.jsxSvgs
       .map((jsx) => `      <span className="inline-flex shrink-0 items-center text-foreground" aria-hidden="true">${jsx}</span>`)
       .join('\n');
-    const hasEmbeddedWordmark =
-      brandLogo.jsxSvgs.length >= 2 || /wordmark/i.test(brandLogo.jsxSvgs.join(''));
-    const defaultShowLabel = hasEmbeddedWordmark ? 'false' : 'true';
+    const defaultShowLabel = isWideWordmarkLogo(brandLogo) ? 'false' : 'true';
 
     return `import * as React from "react";
 import { cn } from "../../../workbench/src/lib/utils";
@@ -990,6 +1050,7 @@ ${svgBlocks}
   }
 
   if (brandLogo && brandLogo.kind === 'image' && brandLogo.src) {
+    const defaultShowLabel = isWideWordmarkLogo(brandLogo) ? 'false' : 'true';
     return `import * as React from "react";
 import { cn } from "../../../workbench/src/lib/utils";
 
@@ -1001,7 +1062,7 @@ export interface ProductBrandLogoProps {
 
 export function ProductBrandLogo({
   label = "${safeName}",
-  showLabel = true,
+  showLabel = ${defaultShowLabel},
   className,
 }: ProductBrandLogoProps) {
   return (
@@ -1482,11 +1543,13 @@ function generateAppShellTsx(manifest, navItems, navGroups, analysis = null, pac
   const tokenSizes = resolveTokenFontSizes(packDir, analysis, inlineTokens);
   const snapSlots = (appShellSnapshot && appShellSnapshot.slots) || {};
   const snapHeaderActions = Array.isArray(snapSlots.headerActions) ? snapSlots.headerActions : [];
+  const snapHeaderSearch = snapSlots.headerSearch && typeof snapSlots.headerSearch === 'object' ? snapSlots.headerSearch : null;
   const snapNavTrigger = snapSlots.navTrigger || null;
   const snapSubmenuPanels = (snapSlots.submenuPanels && typeof snapSlots.submenuPanels === 'object') ? snapSlots.submenuPanels : {};
   const snapContainer = snapSlots.container || {};
   const hasSnapshotActions = snapHeaderActions.length > 0;
-  const showCmd = Boolean(layout.hasCommandSearch || (layout.hasHeaderSearch && !hasSnapshotActions));
+  const hasSnapshotSearch = Boolean(snapHeaderSearch && (snapHeaderSearch.placeholder || snapHeaderSearch.ariaLabel));
+  const showCmd = !hasSnapshotSearch && Boolean(layout.hasCommandSearch || (layout.hasHeaderSearch && !hasSnapshotActions));
   const headerHeight = escapeTs(snapContainer.height || layout.headerHeight || '56px');
   const headerBorderless = snapContainer.borderBottom === 'none';
   const navAlignment = layout.navAlignment || 'left';
@@ -1605,6 +1668,26 @@ function generateAppShellTsx(manifest, navItems, navGroups, analysis = null, pac
     slideDistancePx: (snapTransitions.switch && snapTransitions.switch.slideDistancePx) || 24,
   };
   const motionSpecJson = JSON.stringify(motionSpec, null, 2);
+  const normalizedHeaderSearch = hasSnapshotSearch
+    ? {
+        placeholder: snapHeaderSearch.placeholder || '搜索',
+        ariaLabel: snapHeaderSearch.ariaLabel || snapHeaderSearch.placeholder || '搜索',
+        width: snapHeaderSearch.width || '240px',
+        height: snapHeaderSearch.height || '32px',
+        iconPosition: snapHeaderSearch.iconPosition === 'right' ? 'right' : 'left',
+      }
+    : null;
+  const isMutedActionColor = (colorStr) => {
+    if (!colorStr) return false;
+    const m = String(colorStr).match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+    if (!m) return false;
+    const r = Number(m[1]);
+    const g = Number(m[2]);
+    const b = Number(m[3]);
+    const spread = Math.max(r, g, b) - Math.min(r, g, b);
+    const avg = (r + g + b) / 3;
+    return spread <= 28 && avg >= 110 && avg <= 200;
+  };
   const normalizedHeaderActions = snapHeaderActions.map((act) => {
     const st = act.styles || {};
     const hasBorder = Boolean(st.borderWidth && parseFloat(st.borderWidth) >= 0.5 && st.borderColor && st.borderColor !== 'rgba(0, 0, 0, 0)');
@@ -1613,6 +1696,8 @@ function generateAppShellTsx(manifest, navItems, navGroups, analysis = null, pac
       act.kind !== 'icon-button' && act.variant !== 'icon' && st.fontSize
         ? resolveTypographyClass(st.fontSize, tokenSizes, { fallback: 'text-label' })
         : undefined;
+    const colorRole =
+      (act.variant || 'ghost') === 'ghost' && isMutedActionColor(st.color) ? 'muted' : undefined;
     return {
       kind: act.kind || 'link',
       label: act.label || 'Action',
@@ -1622,6 +1707,7 @@ function generateAppShellTsx(manifest, navItems, navGroups, analysis = null, pac
       ...(hasBorder ? { hasBorder: true } : {}),
       ...(isPill ? { isPill: true } : {}),
       ...(fontClass ? { fontClass } : {}),
+      ...(colorRole ? { colorRole } : {}),
       ...(act.iconRef ? { iconRef: act.iconRef } : {}),
     };
   });
@@ -1647,13 +1733,21 @@ function generateAppShellTsx(manifest, navItems, navGroups, analysis = null, pac
     const footerFlatLinks = rawFooter && Array.isArray(rawFooter.flatLinks) ? rawFooter.flatLinks : [];
     const footerLegalLinks = rawFooter && Array.isArray(rawFooter.legalLinks) ? rawFooter.legalLinks : [];
     const footerCopyright = (rawFooter && rawFooter.copyright) || `© ${new Date().getFullYear()} ${safeName}. All rights reserved.`;
-    const hasMeasuredFooter = Boolean(rawFooter && (footerGroups.length > 0 || footerFlatLinks.length > 0 || footerLegalLinks.length > 0));
+    const footerFilingBar =
+      rawFooter && rawFooter.filingBar && Array.isArray(rawFooter.filingBar.items) && rawFooter.filingBar.items.length > 0
+        ? rawFooter.filingBar
+        : null;
+    const hasMeasuredFooter = Boolean(
+      rawFooter && (footerGroups.length > 0 || footerFlatLinks.length > 0 || footerLegalLinks.length > 0 || footerFilingBar)
+    );
     const footerGroupsJson = JSON.stringify(footerGroups, null, 2);
     const footerFlatJson = JSON.stringify(footerFlatLinks, null, 2);
     const footerLegalJson = JSON.stringify(footerLegalLinks, null, 2);
+    const footerFilingJson = JSON.stringify(footerFilingBar ? footerFilingBar.items : [], null, 2);
     const footerCopyrightSafe = escapeTs(footerCopyright);
     const footerProfile = deriveFooterVisualProfile(footerSnapshot, footerGroups, tokenSizes);
     const headerActionsJson = JSON.stringify(normalizedHeaderActions, null, 2);
+    const headerSearchJson = JSON.stringify(normalizedHeaderSearch, null, 2);
     const submenuPanelsJson = JSON.stringify(normalizedSubmenuPanels, null, 2);
     const footerTsxBlock = hasMeasuredFooter ? `
 export interface FooterLinkItem {
@@ -1663,23 +1757,32 @@ export interface FooterLinkItem {
 
 export interface FooterLinkGroup {
   title: string;
+  untitled?: boolean;
   links: FooterLinkItem[];
+}
+
+export interface FooterFilingItem {
+  label: string;
+  href?: string | null;
 }
 
 export const DEFAULT_FOOTER_GROUPS: FooterLinkGroup[] = ${footerGroupsJson};
 export const DEFAULT_FOOTER_FLAT_LINKS: FooterLinkItem[] = ${footerFlatJson};
 export const DEFAULT_FOOTER_LEGAL_LINKS: FooterLinkItem[] = ${footerLegalJson};
+export const DEFAULT_FOOTER_FILING_ITEMS: FooterFilingItem[] = ${footerFilingJson};
 
 export function ProductFooter({
   groups = DEFAULT_FOOTER_GROUPS,
   flatLinks = DEFAULT_FOOTER_FLAT_LINKS,
   legalLinks = DEFAULT_FOOTER_LEGAL_LINKS,
+  filingItems = DEFAULT_FOOTER_FILING_ITEMS,
   copyright = "${footerCopyrightSafe}",
   className,
 }: {
   groups?: FooterLinkGroup[];
   flatLinks?: FooterLinkItem[];
   legalLinks?: FooterLinkItem[];
+  filingItems?: FooterFilingItem[];
   copyright?: string;
   className?: string;
 }) {
@@ -1688,10 +1791,12 @@ export function ProductFooter({
       <div className="mx-auto w-full max-w-container px-4 py-12 sm:px-6">
         {groups.length > 0 ? (
           <div className="grid ${escapeTs(footerProfile.gridColsClass)} gap-8">
-            {groups.map((group) => (
-              <div key={group.title}>
-                <h3 className="${escapeTs(footerProfile.headingClass)}">{group.title}</h3>
-                <ul className="mt-3 space-y-2">
+            {groups.map((group, gIdx) => (
+              <nav key={group.title || \`footer-col-\${gIdx}\`} aria-label={group.title || \`Footer links \${gIdx + 1}\`}>
+                {group.title ? (
+                  <h3 className="${escapeTs(footerProfile.headingClass)}">{group.title}</h3>
+                ) : null}
+                <ul className={group.title ? "mt-3 space-y-2" : "space-y-2"}>
                   {group.links.map((link) => (
                     <li key={link.label}>
                       <a
@@ -1703,7 +1808,7 @@ export function ProductFooter({
                     </li>
                   ))}
                 </ul>
-              </div>
+              </nav>
             ))}
           </div>
         ) : flatLinks.length > 0 ? (
@@ -1719,25 +1824,57 @@ export function ProductFooter({
             ))}
           </div>
         ) : null}
-        <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6 text-caption text-muted-foreground">
-          <div className="flex items-center gap-3">
-            <ProductBrandLogo showLabel={false} />
-            <span>{copyright}</span>
+        {filingItems.length === 0 && (
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6 text-caption text-muted-foreground">
+            <div className="flex items-center gap-3">
+              <ProductBrandLogo showLabel={false} />
+              <span>{copyright}</span>
+            </div>
+            {legalLinks.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {legalLinks.map((link, idx) => (
+                  <React.Fragment key={link.label}>
+                    ${footerProfile.hasPipeLegalDivider ? '{idx > 0 && <span aria-hidden="true">|</span>}' : ''}
+                    <a href={link.href} className="transition-colors hover:text-foreground">
+                      {link.label}
+                    </a>
+                  </React.Fragment>
+                ))}
+              </div>
+            )}
           </div>
-          {legalLinks.length > 0 && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              {legalLinks.map((link, idx) => (
-                <React.Fragment key={link.label}>
-                  ${footerProfile.hasPipeLegalDivider ? '{idx > 0 && <span aria-hidden="true">|</span>}' : ''}
-                  <a href={link.href} className="transition-colors hover:text-foreground">
+        )}
+      </div>
+      {filingItems.length > 0 && (
+        <div className="w-full bg-foreground text-background/80 text-caption">
+          <div className="mx-auto flex w-full max-w-container flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              {filingItems.map((item, idx) =>
+                item.href ? (
+                  <a
+                    key={\`\${item.label}-\${idx}\`}
+                    href={item.href}
+                    className="transition-colors hover:text-background"
+                  >
+                    {item.label}
+                  </a>
+                ) : (
+                  <span key={\`\${item.label}-\${idx}\`}>{item.label}</span>
+                )
+              )}
+            </div>
+            {legalLinks.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {legalLinks.map((link) => (
+                  <a key={link.label} href={link.href} className="transition-colors hover:text-background">
                     {link.label}
                   </a>
-                </React.Fragment>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </footer>
   );
 }
@@ -1785,7 +1922,16 @@ export interface ShellHeaderAction {
   hasBorder?: boolean;
   isPill?: boolean;
   fontClass?: string;
+  colorRole?: "muted" | "foreground";
   iconRef?: string;
+}
+
+export interface ShellHeaderSearchSpec {
+  placeholder: string;
+  ariaLabel?: string;
+  width?: string;
+  height?: string;
+  iconPosition?: "left" | "right";
 }
 
 export interface ShellSubmenuColumn {
@@ -1842,6 +1988,7 @@ const MOTION_SPEC = ${motionSpecJson};
 export const DEFAULT_NAV_ITEMS: ShellNavItem[] = ${navJson};
 export const DEFAULT_NAV_GROUPS: ShellNavGroup[] = ${groupsJson};
 export const DEFAULT_HEADER_ACTIONS: ShellHeaderAction[] = ${headerActionsJson};
+export const DEFAULT_HEADER_SEARCH: ShellHeaderSearchSpec | null = ${headerSearchJson};
 export const DEFAULT_SUBMENU_PANELS: Record<string, ShellSubmenuPanelSpec> = ${submenuPanelsJson};
 
 export function ProductSideNav({
@@ -1884,8 +2031,10 @@ export interface ProductAppShellProps {
   activeNavId?: string;
   defaultOpenMenuId?: string;
   onSelectNav?: (id: string) => void;
+  onSearch?: (query: string) => void;
   headerActions?: React.ReactNode;
-  defaultActions?: ShellHeaderAction[];${showFooterPropDecl}
+  defaultActions?: ShellHeaderAction[];
+  headerSearch?: ShellHeaderSearchSpec | null;${showFooterPropDecl}
   children: React.ReactNode;
 }
 
@@ -1899,11 +2048,14 @@ export function ProductAppShell({
   activeNavId,
   defaultOpenMenuId,
   onSelectNav,
+  onSearch,
   headerActions,
-  defaultActions = DEFAULT_HEADER_ACTIONS,${showFooterParam}
+  defaultActions = DEFAULT_HEADER_ACTIONS,
+  headerSearch = DEFAULT_HEADER_SEARCH,${showFooterParam}
   children,
 }: ProductAppShellProps) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [searchQuery, setSearchQuery] = React.useState("");
   const [openMenuId, setOpenMenuId] = React.useState<string | null>(defaultOpenMenuId || null);
   const [lastOpenMenuId, setLastOpenMenuId] = React.useState<string | null>(defaultOpenMenuId || null);
   const [switchDirection, setSwitchDirection] = React.useState<1 | -1>(1);
@@ -1982,6 +2134,50 @@ export function ProductAppShell({
   const isMenuVisible = Boolean(openMenuId && activeMenuItem && activeMenuItem.id === openMenuId);
   const activePanelSpec = activeMenuItem ? DEFAULT_SUBMENU_PANELS[activeMenuItem.label] || null : null;
 
+  const renderHeaderSearch = () => {
+    if (!headerSearch) return null;
+    const isIconRight = headerSearch.iconPosition === "right";
+    return (
+      <form
+        role="search"
+        data-slot="header-search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (onSearch) onSearch(searchQuery.trim());
+        }}
+        style={{
+          width: headerSearch.width || "240px",
+          height: headerSearch.height || "32px",
+        }}
+        className="relative hidden items-center rounded-control border border-border bg-background transition-colors duration-fast ease-smooth focus-within:border-primary focus-within:ring-2 focus-within:ring-ring md:flex"
+      >
+        {!isIconRight && (
+          <Search className="pointer-events-none ml-2.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        )}
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder={headerSearch.placeholder}
+          aria-label={headerSearch.ariaLabel || headerSearch.placeholder}
+          className={cn(
+            "h-full w-full min-w-0 bg-transparent text-label text-foreground placeholder:text-muted-foreground focus:outline-none",
+            isIconRight ? "pl-3 pr-8" : "pl-2 pr-3"
+          )}
+        />
+        {isIconRight && (
+          <button
+            type="submit"
+            aria-label={headerSearch.ariaLabel || headerSearch.placeholder}
+            className="absolute right-2.5 inline-flex h-5 w-5 items-center justify-center text-muted-foreground transition-colors duration-fast hover:text-foreground"
+          >
+            <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+          </button>
+        )}
+      </form>
+    );
+  };
+
   const renderHeaderActions = () => {
     if (headerActions !== undefined) return headerActions;
     if (!defaultActions || defaultActions.length === 0) return null;
@@ -2010,13 +2206,15 @@ export function ProductAppShell({
             );
           }
           const actionClass = cn(
-            "inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-control px-3.5 font-medium transition-colors duration-fast ease-smooth active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-control px-3.5 transition-colors duration-fast ease-smooth active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             act.fontClass || "text-label",
             act.variant === "primary"
-              ? "bg-primary text-primary-foreground hover:bg-primary-hover"
+              ? "bg-primary font-medium text-primary-foreground hover:bg-primary-hover"
               : act.variant === "outline"
-                ? "border border-border bg-background text-foreground hover:bg-surface-subtle"
-                : "text-foreground hover:bg-surface-subtle"
+                ? "border border-border bg-background font-medium text-foreground hover:bg-surface-subtle"
+                : act.colorRole === "muted"
+                  ? "font-normal text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
+                  : "font-medium text-foreground hover:bg-surface-subtle"
           );
           if (act.href) {
             return (
@@ -2398,6 +2596,7 @@ export function ProductAppShell({
           ${isCenterAligned ? '{renderDesktopNav("absolute left-1/2 hidden -translate-x-1/2 items-center gap-2 lg:flex")}' : ''}
           <div className="flex items-center gap-3 lg:gap-4">
             ${isRightAligned ? '{renderDesktopNav("hidden items-center gap-2 lg:flex")}' : ''}
+            {renderHeaderSearch()}
             ${showCmd ? '<div className="hidden w-52 sm:block"><ProductCommandTrigger /></div>' : ''}
             {renderHeaderActions()}
             <button
@@ -4414,6 +4613,8 @@ export const Default: StoryObj = {
 
 module.exports = {
   scaffoldProductLayers,
+  isWideWordmarkLogo,
+  generateBrandLogoTsx,
   generateProductIconsTsx,
   generateAppShellTsx,
   resolveTokenFontSizes,

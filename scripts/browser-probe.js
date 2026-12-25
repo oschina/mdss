@@ -27,6 +27,7 @@ const {
   sanitizeHtmlSnapshot,
   sanitizeObject,
 } = require('./lib/sanitize-probe.js');
+const { resolveProxyConfig, toPlaywrightProxy } = require('./lib/proxy-utils.js');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 
@@ -281,6 +282,85 @@ function rewriteSvgIds(svgHtml, hashHint = null) {
   return { svgHtml: rewritten, hash };
 }
 
+const CN_ICON_NAME_MAP = {
+  关注: 'watch',
+  星标: 'star',
+  收藏: 'star',
+  复刻: 'fork',
+  分支: 'branch',
+  代码: 'code',
+  提交: 'commit',
+  标签: 'tag',
+  议题: 'issues',
+  问题: 'issues',
+  合并请求: 'pull-request',
+  拉取请求: 'pull-request',
+  服务: 'service',
+  管理: 'settings',
+  设置: 'settings',
+  统计: 'stats',
+  文档: 'wiki',
+  维基: 'wiki',
+  发行版: 'release',
+  流水线: 'pipeline',
+  克隆: 'clone',
+  下载: 'download',
+  搜索: 'search',
+  通知: 'bell',
+  新建: 'plus',
+  添加: 'plus',
+  仓库: 'repo',
+  开源: 'open-source',
+  复制: 'copy',
+  更多: 'more',
+  下拉: 'chevron-down',
+  展开: 'chevron-down',
+  安全: 'shield',
+  企业: 'building',
+  帮助: 'help',
+  文件: 'file',
+  文件夹: 'folder',
+  评论: 'comment',
+  点赞: 'thumbs-up',
+  捐赠: 'heart',
+};
+
+function resolveSemanticIconSlug(meta = {}) {
+  const candidates = [];
+  if (meta.iconClassHint) {
+    const rawCls = String(meta.iconClassHint).trim();
+    // 优先解析 iconify--<set>--<name> / icon-<name> / lucide-<name>
+    const iconifyM = rawCls.match(/iconify--[a-z0-9-]+--([a-z0-9_-]+)/i);
+    if (iconifyM) candidates.push(iconifyM[1]);
+    const prefixM = rawCls.match(/(?:^|\s)(?:icon|lucide|ri|mdi|fa|ant-icon|gitee-icon)[_-]([a-z0-9_-]+)/i);
+    if (prefixM) candidates.push(prefixM[1]);
+    candidates.push(rawCls);
+  }
+  if (meta.dataIcon) candidates.push(String(meta.dataIcon));
+  if (meta.ariaLabel) candidates.push(String(meta.ariaLabel));
+  if (meta.nameHint) candidates.push(String(meta.nameHint));
+  if (meta.label) candidates.push(String(meta.label));
+
+  for (const raw of candidates) {
+    const cleaned = String(raw || '')
+      .replace(/[▾▼⌄∨›»]+/g, ' ')
+      .replace(/\b\d+[kKmM+]?\b/g, ' ')
+      .trim();
+    if (!cleaned) continue;
+    // 先查中文业务词表
+    for (const [cnKey, enVal] of Object.entries(CN_ICON_NAME_MAP)) {
+      if (cleaned.includes(cnKey)) {
+        return slugifyId(enVal, 'icon');
+      }
+    }
+    const slug = slugifyId(cleaned, '');
+    if (slug && slug !== 'icon' && slug.length >= 2) {
+      return slug.slice(0, 32);
+    }
+  }
+  return 'icon';
+}
+
 /**
  * 清洗并规范化单个 SVG 资产：提取 viewBox/width/height，按内容去重并重写内部 ID。
  */
@@ -289,11 +369,22 @@ function extractCleanSvgAsset(svgHtml, meta = {}) {
   if (!raw || !raw.startsWith('<svg')) return null;
 
   // 移除 script/foreignObject 等不安全或多余节点
-  const sanitized = raw
+  let sanitized = raw
     .replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '')
     .replace(/\s+on[a-z]+="[^"]*"/gi, '')
     .trim();
+
+  // 对缺显式 fill/stroke 的纯单色 SVG（如 Iconify mask-image 解码出的图标）注入 fill="currentColor"
+  const openTagMatch = sanitized.match(/^<svg\b[^>]*>/i);
+  if (openTagMatch) {
+    const openTag = openTagMatch[0];
+    const hasRootPaint = /\b(?:fill|stroke)\s*=/i.test(openTag);
+    const hasInnerPaint = /\b(?:fill|stroke)\s*=\s*["'](?!none|currentColor)[^"']+["']/i.test(sanitized.slice(openTag.length));
+    if (!hasRootPaint && !hasInnerPaint) {
+      sanitized = openTag.replace(/>$/, ' fill="currentColor">') + sanitized.slice(openTag.length);
+    }
+  }
 
   const { svgHtml: cleanHtml, hash } = rewriteSvgIds(sanitized);
   const vbMatch = cleanHtml.match(/\bviewBox="([^"]+)"/i);
@@ -303,7 +394,7 @@ function extractCleanSvgAsset(svgHtml, meta = {}) {
   const width = meta.width || (wMatch ? Math.round(parseFloat(wMatch[1])) : 20);
   const height = meta.height || (hMatch ? Math.round(parseFloat(hMatch[1])) : 20);
   const viewBox = vbMatch ? vbMatch[1] : `0 0 ${width || 20} ${height || 20}`;
-  const slugBase = slugifyId(meta.nameHint || meta.ariaLabel || meta.label || 'icon', 'icon');
+  const slugBase = resolveSemanticIconSlug(meta);
   const id = `icon-${slugBase}-${hash.slice(0, 6)}`;
 
   return {
@@ -350,6 +441,127 @@ async function dismissCookieBanners(page) {
       }
     })
     .catch(() => {});
+}
+
+/**
+ * 截图前通用清理遮挡主内容区的非模态自动弹出推广引导浮层（例如含「不再自动展开」/「跳过」/「关闭引导」的居中高 z-index 浮层）。
+ * 严禁误关正文主骨架（header/nav/main/footer）或真实登录框（含 password 输入框或登录表单）。
+ */
+async function dismissPromotionalOverlays(page) {
+  const result = await page
+    .evaluate(() => {
+      const vw = window.innerWidth || 1440;
+      const vh = window.innerHeight || 900;
+      const DISMISS_BTN_RE =
+        /^(?:不再自动展开|不再提示|不再显示|跳过|跳过引导|关闭引导|稍后再说|暂不(?:体验|开启|升级)?|以后再说|知道了|我知道了|关闭弹窗|skip(?:\s+tour)?|dismiss|not\s+now|no\s+thanks|don['’]t\s+show\s+again)$/i;
+      const PROMO_OVERLAY_HINT_RE =
+        /(?:不再自动展开|跳过引导|关闭引导|新手引导|功能上新|立即体验|重磅上线|限时优惠|skip\s+tour|don['’]t\s+show\s+again|what['’]s\s+new)/i;
+      const LOGIN_FORM_HINT_RE = /(?:密码登录|账号登录|手机号登录|验证码登录|sign\s*in|log\s*in|forgot\s+password|记住密码)/i;
+
+      const isVisible = (el) => {
+        if (!el || el.nodeType !== 1) return false;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 4 && r.height > 4;
+      };
+
+      const isProtectedContainer = (el) => {
+        if (!el || el.nodeType !== 1) return true;
+        const tag = el.tagName;
+        if (['HTML', 'BODY', 'HEADER', 'NAV', 'MAIN', 'FOOTER', 'ARTICLE'].includes(tag)) return true;
+        // 严禁触碰包含真实密码框或登录表单的对话框
+        if (el.querySelector('input[type="password"]')) return true;
+        const hasTextInput = Boolean(el.querySelector('input[type="text"], input[type="email"], input[type="tel"], input:not([type])'));
+        const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (hasTextInput && LOGIN_FORM_HINT_RE.test(txt)) return true;
+        return false;
+      };
+
+      const findHighZOverlayAncestor = (el) => {
+        let cur = el;
+        let best = null;
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+          const cs = getComputedStyle(cur);
+          const pos = cs.position;
+          const z = parseInt(cs.zIndex, 10);
+          if ((pos === 'fixed' || pos === 'absolute') && (Number.isFinite(z) && z >= 50 || cur.getAttribute('role') === 'dialog')) {
+            const r = cur.getBoundingClientRect();
+            const coversMeaningfulArea = r.width >= 200 && r.height >= 120 && r.width <= vw * 0.98;
+            if (coversMeaningfulArea && !isProtectedContainer(cur)) {
+              best = cur;
+            }
+          }
+          cur = cur.parentElement;
+        }
+        return best;
+      };
+
+      let clickedCount = 0;
+      let hiddenCount = 0;
+      const dismissedLabels = [];
+
+      // 步骤 1：优先点击高 z-index 推广引导浮层内的显式关闭/不再展开/跳过按钮
+      const actionCandidates = Array.from(document.querySelectorAll('button, a, [role="button"], span, div'));
+      const clickedOverlays = new Set();
+      for (const el of actionCandidates) {
+        if (clickedCount >= 3) break;
+        if (!isVisible(el)) continue;
+        // 避免命中大容器（仅匹配叶子或轻量交互控件）
+        if (el.children.length > 2) continue;
+        const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!txt || txt.length > 24 || !DISMISS_BTN_RE.test(txt)) continue;
+        const overlay = findHighZOverlayAncestor(el);
+        if (!overlay || clickedOverlays.has(overlay)) continue;
+        const oRect = overlay.getBoundingClientRect();
+        // 确认该浮层确实在视口可视范围内且未包住整个主内容结构
+        if (oRect.bottom < 0 || oRect.top > vh) continue;
+        if (overlay.querySelector('main, header, footer')) continue;
+        try {
+          el.click();
+          clickedOverlays.add(overlay);
+          clickedCount++;
+          dismissedLabels.push(txt);
+        } catch {
+          // ignore click failure
+        }
+      }
+
+      // 步骤 2：兜底隐藏点击后仍残留的明确居中高 z-index 推广引导浮层
+      const fixedEls = Array.from(document.querySelectorAll('body *')).filter((el) => {
+        if (!isVisible(el)) return false;
+        const cs = getComputedStyle(el);
+        if (cs.position !== 'fixed') return false;
+        const z = parseInt(cs.zIndex, 10);
+        if (!Number.isFinite(z) || z < 100) return false;
+        return !isProtectedContainer(el);
+      });
+
+      for (const el of fixedEls) {
+        if (el.querySelector('main, header, footer')) continue;
+        const r = el.getBoundingClientRect();
+        const centerX = r.left + r.width / 2;
+        const centerY = r.top + r.height / 2;
+        const nearCenter = Math.abs(centerX - vw / 2) <= vw * 0.28 && Math.abs(centerY - vh / 2) <= vh * 0.32;
+        const areaRatio = (r.width * r.height) / Math.max(1, vw * vh);
+        const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!nearCenter || areaRatio < 0.04 || areaRatio > 0.95) continue;
+        if (!PROMO_OVERLAY_HINT_RE.test(txt)) continue;
+        el.style.setProperty('display', 'none', 'important');
+        el.style.setProperty('visibility', 'hidden', 'important');
+        el.style.setProperty('pointer-events', 'none', 'important');
+        hiddenCount++;
+        dismissedLabels.push('hidden-promo-overlay');
+      }
+
+      return { clickedCount, hiddenCount, dismissedLabels };
+    })
+    .catch(() => ({ clickedCount: 0, hiddenCount: 0, dismissedLabels: [] }));
+
+  if (result && result.clickedCount > 0) {
+    await page.waitForTimeout(180).catch(() => {});
+  }
+  return result || { clickedCount: 0, hiddenCount: 0, dismissedLabels: [] };
 }
 
 /**
@@ -2293,6 +2505,836 @@ async function captureComponentSnapshot(page, context, config) {
 }
 
 /**
+ * 共享容器图标提取器：扫描指定容器内的 inline <svg>（含 <use> 展开）与 Iconify CSS mask-image data:image/svg+xml，
+ * 过滤 >40px 插画与 BrandLogo，去重写入共享 svgRegistry 并返回去重后的 svgRefs 列表。
+ */
+async function collectIconsInContainer(page, selector, svgRegistry, options = {}) {
+  const {
+    maxIcons = 48,
+    excludeBrandLogo = true,
+    scopeLabel = 'main',
+  } = options;
+
+  if (!page || !selector || !svgRegistry) return [];
+
+  const rawIcons = await page
+    .evaluate(
+      ({ sel, limit, skipLogo }) => {
+        const root = document.querySelector(sel);
+        if (!root) return [];
+
+        const isVisible = (el) => {
+          if (!el || el.nodeType !== 1) return false;
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') < 0.05) return false;
+          const r = el.getBoundingClientRect();
+          return r.width >= 8 && r.height >= 8;
+        };
+
+        const isBrandLogoNode = (el) => {
+          if (!skipLogo) return false;
+          if (el.closest('[data-mdss-brand-logo="1"]')) return true;
+          const header = el.closest('header, [role="banner"]');
+          if (!header) return false;
+          const link = el.closest('a');
+          if (link) {
+            const href = (link.getAttribute('href') || '').trim();
+            if (href === '/' || href === './' || /logo|brand/i.test(String(link.className || ''))) return true;
+          }
+          if (/logo|brand/i.test(String(el.getAttribute('class') || ''))) return true;
+          return false;
+        };
+
+        const readMetaFromContext = (el) => {
+          const parentCtrl = el.closest('button, a, [role="button"], [role="tab"], [role="menuitem"], li');
+          const cls = typeof el.className === 'string'
+            ? el.className
+            : (el.className && el.className.baseVal) || '';
+          const parentCls = parentCtrl && typeof parentCtrl.className === 'string' ? parentCtrl.className : '';
+          const iconClassHint =
+            /iconify--|(?:^|\s)(?:icon|lucide|ri|mdi|fa|ant-icon|gitee-icon)[_-]/i.test(cls)
+              ? cls
+              : /iconify--|(?:^|\s)(?:icon|lucide|ri|mdi|fa|ant-icon|gitee-icon)[_-]/i.test(parentCls)
+                ? parentCls
+                : '';
+          const dataIcon =
+            el.getAttribute('data-icon') ||
+            el.getAttribute('data-lucide') ||
+            (parentCtrl && (parentCtrl.getAttribute('data-icon') || parentCtrl.getAttribute('data-testid'))) ||
+            '';
+          const ariaLabel =
+            el.getAttribute('aria-label') ||
+            el.getAttribute('title') ||
+            (parentCtrl && (parentCtrl.getAttribute('aria-label') || parentCtrl.getAttribute('title'))) ||
+            '';
+          let label = '';
+          if (parentCtrl) {
+            const txt = (parentCtrl.textContent || '').replace(/\s+/g, ' ').trim();
+            if (txt && txt.length <= 24) label = txt;
+          }
+          return { iconClassHint, dataIcon, ariaLabel, label };
+        };
+
+        const serializeSvgWithUse = (svgEl) => {
+          const clone = svgEl.cloneNode(true);
+          const uses = Array.from(clone.querySelectorAll('use'));
+          for (const u of uses) {
+            const href = u.getAttribute('href') || u.getAttribute('xlink:href') || '';
+            if (href.startsWith('#') && href.length > 1) {
+              const target = document.getElementById(href.slice(1));
+              if (target) {
+                const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                g.innerHTML = target.innerHTML;
+                if (!clone.getAttribute('viewBox') && target.getAttribute('viewBox')) {
+                  clone.setAttribute('viewBox', target.getAttribute('viewBox'));
+                }
+                u.replaceWith(g);
+              }
+            }
+          }
+          const r = svgEl.getBoundingClientRect();
+          if (!clone.getAttribute('viewBox')) {
+            const w = Math.max(1, Math.round(r.width));
+            const h = Math.max(1, Math.round(r.height));
+            clone.setAttribute('viewBox', `0 0 ${w} ${h}`);
+          }
+          clone.removeAttribute('class');
+          clone.removeAttribute('style');
+          return clone.outerHTML;
+        };
+
+        const out = [];
+        const seenEl = new Set();
+
+        // 1. 扫描 inline <svg>
+        for (const svg of Array.from(root.querySelectorAll('svg'))) {
+          if (out.length >= limit) break;
+          if (!isVisible(svg) || isBrandLogoNode(svg)) continue;
+          const r = svg.getBoundingClientRect();
+          if (r.width > 40 || r.height > 40 || r.width < 8 || r.height < 8) continue;
+          // 排除极窄装饰分割线（宽高比超过 4）
+          if (Math.max(r.width, r.height) / Math.max(1, Math.min(r.width, r.height)) > 4) continue;
+          const html = serializeSvgWithUse(svg);
+          if (!html || !html.startsWith('<svg') || html.length > 16384) continue;
+          seenEl.add(svg);
+          const meta = readMetaFromContext(svg);
+          out.push({
+            source: 'inline-svg',
+            svgHtml: html,
+            width: Math.round(r.width),
+            height: Math.round(r.height),
+            ...meta,
+          });
+        }
+
+        // 2. 扫描 Iconify CSS mask-image: url("data:image/svg+xml,...")
+        if (out.length < limit) {
+          const candidates = Array.from(
+            root.querySelectorAll('span, i, em, [class*="icon" i], [class*="iconify" i]')
+          );
+          for (const el of candidates) {
+            if (out.length >= limit) break;
+            if (seenEl.has(el) || !isVisible(el) || isBrandLogoNode(el)) continue;
+            const r = el.getBoundingClientRect();
+            if (r.width > 40 || r.height > 40 || r.width < 8 || r.height < 8) continue;
+            const cs = getComputedStyle(el);
+            const maskVal =
+              cs.maskImage && cs.maskImage !== 'none'
+                ? cs.maskImage
+                : cs.webkitMaskImage && cs.webkitMaskImage !== 'none'
+                  ? cs.webkitMaskImage
+                  : cs.backgroundImage && cs.backgroundImage.includes('data:image/svg+xml')
+                    ? cs.backgroundImage
+                    : '';
+            if (!maskVal || !maskVal.includes('data:image/svg+xml')) continue;
+            const meta = readMetaFromContext(el);
+            out.push({
+              source: 'css-mask-svg',
+              dataUri: maskVal,
+              width: Math.round(r.width),
+              height: Math.round(r.height),
+              ...meta,
+            });
+          }
+        }
+
+        return out;
+      },
+      { sel: selector, limit: maxIcons, skipLogo: excludeBrandLogo }
+    )
+    .catch(() => []);
+
+  const refs = [];
+  const seenRefs = new Set();
+
+  for (const item of rawIcons) {
+    if (svgRegistry.size >= 120) break;
+    let svgHtml = item.svgHtml || null;
+    if (!svgHtml && item.dataUri) {
+      const m = String(item.dataUri).match(/data:image\/svg\+xml(?:;charset=[^;,]+)?(;base64)?,([^"')]+)/i);
+      if (m) {
+        try {
+          svgHtml = m[1]
+            ? Buffer.from(m[2], 'base64').toString('utf8')
+            : decodeURIComponent(m[2]);
+        } catch {
+          svgHtml = null;
+        }
+      }
+    }
+    if (!svgHtml || !svgHtml.trim().startsWith('<svg')) continue;
+    const refId = registerSvgAsset(svgRegistry, svgHtml, {
+      iconClassHint: item.iconClassHint || '',
+      dataIcon: item.dataIcon || '',
+      ariaLabel: item.ariaLabel || '',
+      label: item.label || scopeLabel,
+      width: item.width,
+      height: item.height,
+    });
+    if (refId && !seenRefs.has(refId)) {
+      seenRefs.add(refId);
+      refs.push(refId);
+    }
+  }
+
+  return refs;
+}
+
+/**
+ * 采集 B 端业务 Block 静态快照（如 page-header-tabs / toolbar-bar）：
+ * - 捕获纯净 rest.png、dom、auditNodes
+ * - 提取语义槽位 slots: { titleRow, actionControls, tabs, icons, dropdownPanels }
+ * - 共享 svgRegistry 入库业务图标，并打标 data-mdss-biz-block 供阶段 1.6 交互探活精准回查
+ */
+async function captureBusinessBlockSnapshot(page, context, config) {
+  const {
+    id,
+    selector,
+    sourceUrl = '',
+    viewport = { width: 1440, height: 900, deviceScaleFactor: 1 },
+    snapshotsDir = null,
+    fontAudit = null,
+    svgRegistry = new Map(),
+    gatePolicy = 'when-block-present',
+    scrollIntoView = false,
+  } = config;
+
+  // 在目标容器打持久属性，避免阶段 1.5 交互改变 DOM 顺序后找不到节点
+  const tagged = await page
+    .evaluate(
+      ({ sel, blockId }) => {
+        const el = document.querySelector(sel);
+        if (!el) return false;
+        el.setAttribute('data-mdss-biz-block', blockId);
+        return true;
+      },
+      { sel: selector, blockId: id }
+    )
+    .catch(() => false);
+  if (!tagged) return null;
+
+  const blockSel = `[data-mdss-biz-block="${id}"]`;
+  const baseSnap = await captureComponentSnapshot(page, context, {
+    id,
+    kind: 'block',
+    selector: blockSel,
+    sourceUrl,
+    viewport,
+    snapshotsDir,
+    fontAudit,
+    scrollIntoView,
+  });
+  if (!baseSnap) return null;
+
+  const svgRefs = await collectIconsInContainer(page, blockSel, svgRegistry, {
+    maxIcons: 32,
+    excludeBrandLogo: true,
+    scopeLabel: id,
+  });
+
+  const blockSlots = await page
+    .evaluate((sel) => {
+      const root = document.querySelector(sel);
+      if (!root) return { titleRow: null, actionControls: [], tabs: [] };
+
+      const isVis = (el) => {
+        if (!el || el.nodeType !== 1) return false;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') < 0.05) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 2 && r.height > 2;
+      };
+      const cleanTxt = (el) => (el ? (el.textContent || '').replace(/\s+/g, ' ').trim() : '');
+
+      // 1. 标题行
+      const headingEl = root.querySelector('h1, h2, [class*="title" i], [class*="breadcrumb" i]');
+      const titleText = headingEl ? cleanTxt(headingEl).slice(0, 120) : '';
+      const badges = Array.from(root.querySelectorAll('[class*="badge" i], [class*="tag" i], [data-slot="badge"]'))
+        .filter(isVis)
+        .map((b) => cleanTxt(b))
+        .filter((t) => t && t.length <= 24)
+        .slice(0, 6);
+
+      // 2. 二级 Tabs / 水平导航
+      const tabEls = Array.from(
+        root.querySelectorAll('[role="tab"], .ant-tabs-tab, [data-slot="tabs-trigger"], ul[role="menu"] > li > a, ul[role="menu"] > li, nav a')
+      ).filter(isVis);
+      const tabs = [];
+      const seenTabs = new Set();
+      for (const t of tabEls) {
+        const label = cleanTxt(t).slice(0, 48);
+        if (!label || seenTabs.has(label)) continue;
+        seenTabs.add(label);
+        const active =
+          t.getAttribute('aria-selected') === 'true' ||
+          t.getAttribute('aria-current') === 'page' ||
+          /(?:^|\s|-)active(?:\s|$|-)|selected/i.test(String(t.className || ''));
+        tabs.push({ label, active });
+        if (tabs.length >= 16) break;
+      }
+
+      // 3. 紧凑操作控件（如 Watch / Star / Fork / 服务）
+      const actionControls = [];
+      const seenActions = new Set();
+      for (const ctrl of Array.from(root.querySelectorAll('button, [role="button"], .ant-dropdown-trigger, .el-dropdown-link'))) {
+        if (!isVis(ctrl)) continue;
+        if (ctrl.closest('[role="tab"]')) continue;
+        const r = ctrl.getBoundingClientRect();
+        if (r.height < 20 || r.height > 52 || r.width < 24 || r.width > 260) continue;
+        const rawText = cleanTxt(ctrl).slice(0, 48);
+        if (!rawText || seenActions.has(rawText)) continue;
+        seenActions.add(rawText);
+        const hasDropdownSignal =
+          Boolean(ctrl.getAttribute('aria-haspopup') || ctrl.getAttribute('aria-expanded')) ||
+          /dropdown/i.test(String(ctrl.className || '')) ||
+          /[▾▼⌄∨]/.test(rawText) ||
+          Array.from(ctrl.querySelectorAll('svg, i, span')).some((ic) => {
+            const icRect = ic.getBoundingClientRect();
+            const cls = typeof ic.className === 'string' ? ic.className : (ic.className && ic.className.baseVal) || '';
+            return (
+              icRect.width >= 6 &&
+              icRect.width <= 18 &&
+              icRect.left >= r.left + r.width * 0.5 &&
+              /caret|chevron|arrow|down|triangle|dropdown/i.test(cls)
+            );
+          });
+        actionControls.push({ label: rawText, hasDropdownSignal });
+        if (actionControls.length >= 12) break;
+      }
+
+      return {
+        titleRow: titleText || badges.length > 0 ? { text: titleText, badges } : null,
+        actionControls,
+        tabs,
+      };
+    }, blockSel)
+    .catch(() => ({ titleRow: null, actionControls: [], tabs: [] }));
+
+  return {
+    ...baseSnap,
+    kind: 'block',
+    gatePolicy,
+    svgRefs,
+    slots: {
+      ...(blockSlots.titleRow ? { titleRow: blockSlots.titleRow } : {}),
+      actionControls: blockSlots.actionControls || [],
+      tabs: blockSlots.tabs || [],
+      icons: svgRefs,
+      dropdownPanels: {},
+    },
+  };
+}
+
+/**
+ * 阶段 1.6 业务 Block 交互探活：
+ * 1. 多信号发现主内容区下拉触发器（含无 ARIA 的 Watch ▾ / 服务 ▾），真实点击并捕获 body Portal 浮层差集，
+ *    提取全部菜单项（含非 <a> 项）、截 unionBox 为 open-<slug>.png 并采集浮层 auditNodes；
+ * 2. 对非激活态二级 Tab 执行 measureRealHoverDiff 真实指针 Hover 采样并落盘 tab-rest.png / tab-hover.png。
+ */
+async function probeBusinessBlockInteractions(page, context, snapshot, options = {}) {
+  const {
+    snapshotsDir = null,
+    svgRegistry = new Map(),
+    maxDropdowns = 4,
+  } = options;
+
+  if (!page || !snapshot || !snapshot.id) return snapshot;
+
+  const blockSel = `[data-mdss-biz-block="${snapshot.id}"]`;
+  const blockExists = await page
+    .evaluate((sel) => Boolean(document.querySelector(sel)), blockSel)
+    .catch(() => false);
+  if (!blockExists) return snapshot;
+
+  await page.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+  await page.waitForTimeout(120);
+
+  const snapSvgSet = new Set(snapshot.svgRefs || []);
+  snapshot.slots = snapshot.slots || {};
+  snapshot.slots.dropdownPanels = snapshot.slots.dropdownPanels || {};
+  snapshot.states = snapshot.states || {};
+
+  // 1. 发现主内容区业务 Block 内的下拉触发器（显式 ARIA + 无 ARIA 多信号）
+  const triggers = await page
+    .evaluate(
+      ({ sel, limit }) => {
+        const root = document.querySelector(sel);
+        if (!root) return [];
+
+        const DESTRUCTIVE_RE =
+          /(?:删除|注销|退出|登出|清空|移除|销毁|购买|支付|结算|提交订单|delete|remove|logout|sign\s*out|pay|purchase|destroy)/i;
+
+        const isVis = (el) => {
+          if (!el || el.nodeType !== 1) return false;
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') < 0.05) return false;
+          const r = el.getBoundingClientRect();
+          return r.width >= 20 && r.height >= 18;
+        };
+
+        const stripTriggerLabel = (raw) => {
+          const cleaned = String(raw || '')
+            .replace(/[▾▼⌄∨›»]+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+          // 剥离尾部计数角标（如 "Watch 1" / "Star 128" -> "Watch" / "Star"），保留纯数字本身不动
+          const noCount = cleaned.replace(/\s+\d+(?:\.\d+)?[kKmM+]?$/, '').trim();
+          return noCount || cleaned;
+        };
+
+        // 清理旧标记
+        root.querySelectorAll('[data-mdss-biz-trigger]').forEach((n) => n.removeAttribute('data-mdss-biz-trigger'));
+
+        const candidates = Array.from(
+          root.querySelectorAll('button, [role="button"], a, [role="menuitem"], .ant-dropdown-trigger, .el-dropdown-link')
+        );
+
+        const picked = [];
+        const seenLabels = new Set();
+
+        for (const el of candidates) {
+          if (picked.length >= limit) break;
+          if (!isVis(el)) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width > 280 || r.height > 56) continue;
+
+          const rawText = (el.textContent || '').replace(/\s+/g, ' ').trim();
+          if (!rawText || rawText.length > 40 || DESTRUCTIVE_RE.test(rawText)) continue;
+
+          const hasAriaSignal =
+            Boolean(el.getAttribute('aria-haspopup')) ||
+            el.hasAttribute('aria-expanded') ||
+            el.hasAttribute('data-state') ||
+            /dropdown|popover|menu-trigger/i.test(String(el.className || ''));
+
+          const hasCaretChar = /[▾▼⌄∨]/.test(rawText);
+          const hasTrailingArrow = Array.from(el.querySelectorAll('svg, i, span')).some((ic) => {
+            if (!isVis(ic)) return false;
+            const icr = ic.getBoundingClientRect();
+            if (icr.width < 5 || icr.width > 18 || icr.height < 5 || icr.height > 18) return false;
+            const cls = typeof ic.className === 'string' ? ic.className : (ic.className && ic.className.baseVal) || '';
+            const isRightSide = icr.left >= r.left + r.width * 0.45;
+            if (/caret|chevron|arrow|down|triangle|dropdown/i.test(cls)) return true;
+            // 按钮右侧尾随的小型倒三角/箭头 SVG（且按钮不止一个图标或有文字）
+            if (ic.tagName.toLowerCase() === 'svg' && isRightSide && rawText.length >= 2) {
+              const allSvgs = el.querySelectorAll('svg');
+              if (allSvgs.length >= 2 || icr.width <= 14) return true;
+            }
+            return false;
+          });
+
+          // 对于普通 <a> 链接，若无明确下拉信号且 href 指向真实路由，避免误点跳页
+          if (el.tagName === 'A') {
+            const href = (el.getAttribute('href') || '').trim();
+            const isSafeHref = !href || href === '#' || href.startsWith('javascript:');
+            if (!hasAriaSignal && !(isSafeHref && (hasCaretChar || hasTrailingArrow))) continue;
+          }
+
+          if (!hasAriaSignal && !hasCaretChar && !hasTrailingArrow) continue;
+
+          const label = stripTriggerLabel(rawText);
+          if (!label || seenLabels.has(label.toLowerCase())) continue;
+          seenLabels.add(label.toLowerCase());
+
+          const idx = picked.length;
+          el.setAttribute('data-mdss-biz-trigger', String(idx));
+          const tag = el.tagName.toLowerCase();
+          const selectorHint = hasAriaSignal
+            ? `${tag}[aria-haspopup], ${tag}[aria-expanded], button, [role="button"], [role="menuitem"]`
+            : 'button, [role="button"], [role="menuitem"], a';
+          picked.push({
+            idx,
+            label,
+            rawText,
+            selectorHint,
+            rect: { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) },
+          });
+        }
+        return picked;
+      },
+      { sel: blockSel, limit: maxDropdowns }
+    )
+    .catch(() => []);
+
+  for (const trig of triggers) {
+    const trigSel = `${blockSel} [data-mdss-biz-trigger="${trig.idx}"]`;
+    const beforeUrl = page.url();
+    try {
+      // 点击前给当前已可见的潜在浮层/菜单打上基线标记，确保后续只捕获“新增出现”的 Portal 浮层
+      await page
+        .evaluate(() => {
+          document.querySelectorAll('[data-mdss-pre-overlay],[data-mdss-biz-open-panel]').forEach((n) => {
+            n.removeAttribute('data-mdss-pre-overlay');
+            n.removeAttribute('data-mdss-biz-open-panel');
+          });
+          const overlaySel =
+            '[role="menu"], [role="listbox"], .ant-dropdown, .ant-popover, [data-radix-popper-content-wrapper], .dropdown-menu, [data-state="open"], body > div';
+          for (const el of Array.from(document.querySelectorAll(overlaySel))) {
+            const cs = getComputedStyle(el);
+            const r = el.getBoundingClientRect();
+            const vis =
+              cs.display !== 'none' &&
+              cs.visibility !== 'hidden' &&
+              parseFloat(cs.opacity || '1') >= 0.05 &&
+              r.width > 10 &&
+              r.height > 10;
+            if (vis) el.setAttribute('data-mdss-pre-overlay', '1');
+          }
+        })
+        .catch(() => {});
+
+      const loc = page.locator(trigSel).first();
+      await loc.click({ timeout: 2500 }).catch(async () => {
+        await page.mouse.click(trig.rect.x + trig.rect.width / 2, trig.rect.y + trig.rect.height / 2);
+      });
+      await page.waitForTimeout(240);
+
+      // 防跳转守卫
+      if (page.url() !== beforeUrl) {
+        await page.goBack({ waitUntil: 'domcontentloaded', timeout: 5000 }).catch(() => {});
+        await page.waitForTimeout(200);
+        continue;
+      }
+
+      // 捕获新出现的 Portal 浮层差集（排除常驻水平导航 ul[role="menu"]）
+      const panelInfo = await page
+        .evaluate(
+          ({ bSel, tSel }) => {
+            const blockEl = document.querySelector(bSel);
+            const trigEl = document.querySelector(tSel);
+            if (!blockEl || !trigEl) return null;
+            const blockRect = blockEl.getBoundingClientRect();
+            const trigRect = trigEl.getBoundingClientRect();
+
+            const isPanelVis = (el) => {
+              if (!el || el.nodeType !== 1) return false;
+              const cs = getComputedStyle(el);
+              if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') < 0.05) return false;
+              const r = el.getBoundingClientRect();
+              return r.width >= 60 && r.height >= 28;
+            };
+
+            const isItemVis = (el) => {
+              if (!el || el.nodeType !== 1) return false;
+              const cs = getComputedStyle(el);
+              if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') < 0.05) return false;
+              const r = el.getBoundingClientRect();
+              return r.width >= 16 && r.height >= 14;
+            };
+
+            const isHorizontalPersistentNav = (el) => {
+              if (el.getAttribute('data-mdss-pre-overlay') === '1') return true;
+              const cs = getComputedStyle(el);
+              const isOutOfFlow = cs.position === 'fixed' || cs.position === 'absolute';
+              if (!isOutOfFlow && el.tagName === 'UL' && el.getAttribute('role') === 'menu') return true;
+              return false;
+            };
+
+            const prioritySels = [
+              '[data-radix-popper-content-wrapper]',
+              '.ant-dropdown:not(.ant-dropdown-hidden)',
+              '.ant-popover:not(.ant-popover-hidden)',
+              '[role="menu"]',
+              '[role="listbox"]',
+              '.dropdown-menu',
+              '[data-state="open"]',
+            ];
+
+            let panelEl = null;
+            for (const s of prioritySels) {
+              const found = Array.from(document.querySelectorAll(s)).filter((el) => {
+                if (!isPanelVis(el)) return false;
+                if (isHorizontalPersistentNav(el)) return false;
+                if (el === blockEl || el.contains(blockEl) || el === trigEl || el.contains(trigEl)) return false;
+                // 对通用 [data-state="open"]，要求脱离文档流，避免把 Radix 触发按钮或常驻折叠面板误判为浮层
+                if (s === '[data-state="open"]') {
+                  const cs = getComputedStyle(el);
+                  if (cs.position !== 'fixed' && cs.position !== 'absolute') return false;
+                }
+                const r = el.getBoundingClientRect();
+                // 过滤全屏容器
+                if (r.width >= window.innerWidth * 0.9 && r.height >= window.innerHeight * 0.7) return false;
+                return true;
+              });
+              if (found.length > 0) {
+                // 选择最靠近触发器的浮层
+                found.sort((a, b) => {
+                  const ar = a.getBoundingClientRect();
+                  const br = b.getBoundingClientRect();
+                  const da = Math.hypot(ar.left - trigRect.left, ar.top - trigRect.bottom);
+                  const db = Math.hypot(br.left - trigRect.left, br.top - trigRect.bottom);
+                  return da - db;
+                });
+                panelEl = found[0];
+                break;
+              }
+            }
+
+            // 兜底：查找 document.body 下新出现的 fixed/absolute 近邻浮层
+            if (!panelEl) {
+              const allNodes = Array.from(document.querySelectorAll('body *')).filter((el) => {
+                if (el.getAttribute('data-mdss-pre-overlay') === '1') return false;
+                if (el === blockEl || el.contains(blockEl) || el === trigEl || el.contains(trigEl)) return false;
+                if (!isPanelVis(el)) return false;
+                const cs = getComputedStyle(el);
+                if (cs.position !== 'fixed' && cs.position !== 'absolute') return false;
+                const r = el.getBoundingClientRect();
+                if (r.width >= window.innerWidth * 0.85 || r.height >= window.innerHeight * 0.7) return false;
+                const dist = Math.hypot(r.left - trigRect.left, r.top - trigRect.bottom);
+                return dist <= 360 && (el.textContent || '').trim().length >= 2;
+              });
+              if (allNodes.length > 0) {
+                // 取最外层的新增浮层容器（其父节点不是命中集内元素）
+                const set = new Set(allNodes);
+                const roots = allNodes.filter((n) => !set.has(n.parentElement));
+                panelEl = roots[0] || allNodes[0];
+              }
+            }
+
+            if (!panelEl) return null;
+            panelEl.setAttribute('data-mdss-biz-open-panel', '1');
+
+            const pRect = panelEl.getBoundingClientRect();
+            const pCs = getComputedStyle(panelEl);
+
+            // 提取菜单项（兼容非 <a> 的 li / role="menuitem" / role="option" / button / ant-dropdown-menu-item，使用菜单项尺寸门槛而非浮层容器门槛）
+            const itemSels = '[role="menuitem"], [role="option"], .ant-dropdown-menu-item, li, a, button';
+            const rawItems = Array.from(panelEl.querySelectorAll(itemSels)).filter((it) => {
+              if (!isItemVis(it)) return false;
+              // 避免既取 <li> 又取其内唯一的 <a>/<button> 造成重复
+              if (it.tagName === 'LI' && it.querySelector('a, button, [role="menuitem"]')) {
+                const inner = it.querySelector('a, button, [role="menuitem"]');
+                if (inner && (inner.textContent || '').trim() === (it.textContent || '').trim()) return false;
+              }
+              return true;
+            });
+
+            const items = [];
+            const seenItemText = new Set();
+            for (const it of rawItems) {
+              const txt = (it.textContent || '').replace(/\s+/g, ' ').trim();
+              if (!txt || txt.length > 120 || seenItemText.has(txt)) continue;
+              seenItemText.add(txt);
+              const selected =
+                it.getAttribute('aria-selected') === 'true' ||
+                it.getAttribute('aria-checked') === 'true' ||
+                /(?:^|\s|-)(?:active|selected|checked)(?:\s|$|-)/i.test(String(it.className || ''));
+              items.push({ label: txt, selected });
+              if (items.length >= 20) break;
+            }
+
+            const minX = Math.max(0, Math.floor(Math.min(blockRect.left, pRect.left)));
+            const minY = Math.max(0, Math.floor(Math.min(blockRect.top, pRect.top)));
+            const maxX = Math.ceil(Math.max(blockRect.right, pRect.right));
+            const maxY = Math.ceil(Math.max(blockRect.bottom, pRect.bottom));
+
+            return {
+              items,
+              panelStyles: {
+                backgroundColor: pCs.backgroundColor,
+                borderRadius: pCs.borderRadius,
+                boxShadow: pCs.boxShadow,
+                borderColor: pCs.borderTopColor,
+              },
+              panelRect: {
+                x: Math.max(0, Math.round(pRect.left)),
+                y: Math.max(0, Math.round(pRect.top)),
+                width: Math.round(pRect.width),
+                height: Math.round(pRect.height),
+              },
+              unionBox: {
+                x: minX,
+                y: minY,
+                width: Math.max(10, maxX - minX),
+                height: Math.max(10, maxY - minY),
+              },
+            };
+          },
+          { bSel: blockSel, tSel: trigSel }
+        )
+        .catch(() => null);
+
+      if (panelInfo && panelInfo.items && panelInfo.items.length >= 2) {
+        const panelSel = '[data-mdss-biz-open-panel="1"]';
+        const panelSvgRefs = await collectIconsInContainer(page, panelSel, svgRegistry, {
+          maxIcons: 16,
+          excludeBrandLogo: true,
+          scopeLabel: `${snapshot.id}-${trig.label}`,
+        });
+        for (const r of panelSvgRefs) snapSvgSet.add(r);
+
+        const panelDom = await captureElementDomTree(page, panelSel, { maxDepth: 4, maxNodes: 80 });
+        const panelAudit = await captureFullAuditNodes(page, panelSel, { maxNodes: 120 });
+
+        const stateSlug = slugifyId(trig.label, `dropdown-${trig.idx}`);
+        let openShotRel = null;
+        if (snapshotsDir && panelInfo.unionBox) {
+          const outPath = path.join(snapshotsDir, snapshot.id, `open-${stateSlug}.png`);
+          const saved = await takeClippedScreenshot(page, panelInfo.unionBox, outPath, 4);
+          if (saved) openShotRel = `source/snapshots/${snapshot.id}/open-${stateSlug}.png`;
+        }
+
+        snapshot.slots.dropdownPanels[trig.label] = {
+          triggerText: trig.label,
+          triggerRawText: trig.rawText,
+          panelStyles: panelInfo.panelStyles,
+          items: panelInfo.items,
+          ...(panelSvgRefs.length > 0 ? { iconRefs: panelSvgRefs } : {}),
+        };
+
+        snapshot.states[`open:${trig.label}`] = {
+          ...(openShotRel ? { screenshot: openShotRel } : {}),
+          trigger: {
+            action: 'click',
+            text: trig.label,
+            rawText: trig.rawText,
+            selectorHint: trig.selectorHint,
+          },
+          boundingBox: panelInfo.unionBox,
+          panelBoundingBox: panelInfo.panelRect,
+          ...(panelDom ? { dom: panelDom } : {}),
+          ...(panelAudit && panelAudit.auditNodes && panelAudit.auditNodes.length > 0
+            ? { auditNodes: panelAudit.auditNodes }
+            : {}),
+          ...(panelAudit && panelAudit.siblingGroups && panelAudit.siblingGroups.length > 0
+            ? { siblingGroups: panelAudit.siblingGroups }
+            : {}),
+        };
+      }
+    } catch {
+      // 单个下拉触发器失败不阻断其余交互探活
+    } finally {
+      await page.keyboard.press('Escape').catch(() => {});
+      await page.mouse.click(4, 4).catch(() => {});
+      await page.waitForTimeout(160);
+      await page
+        .evaluate(() => {
+          document.querySelectorAll('[data-mdss-pre-overlay],[data-mdss-biz-open-panel]').forEach((n) => {
+            n.removeAttribute('data-mdss-pre-overlay');
+            n.removeAttribute('data-mdss-biz-open-panel');
+          });
+        })
+        .catch(() => {});
+    }
+  }
+
+  // 2. 二级 Tab 真实指针 Hover 采样（挑 1 个非激活态 Tab 复用 measureRealHoverDiff）
+  try {
+    const tabSample = await page
+      .evaluate((sel) => {
+        const root = document.querySelector(sel);
+        if (!root) return null;
+        root.querySelectorAll('[data-mdss-tab-hover-sample]').forEach((n) => n.removeAttribute('data-mdss-tab-hover-sample'));
+        const isVis = (el) => {
+          if (!el || el.nodeType !== 1) return false;
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') < 0.05) return false;
+          const r = el.getBoundingClientRect();
+          return r.width >= 24 && r.height >= 20;
+        };
+        const candidates = Array.from(
+          root.querySelectorAll('[role="tab"], .ant-tabs-tab, [data-slot="tabs-trigger"], ul[role="menu"] > li > a, ul[role="menu"] > li > button, ul[role="menu"] > li, nav a')
+        ).filter((el) => {
+          if (!isVis(el)) return false;
+          // 若 <li> 内含交互子控件 <a>/<button>，优先由交互子节点参与采样，避免选到无 hover 态的外层 <li>
+          if (el.tagName === 'LI' && el.querySelector(':scope > a, :scope > button')) return false;
+          return true;
+        });
+        for (const t of candidates) {
+          const isActive =
+            t.getAttribute('aria-selected') === 'true' ||
+            t.getAttribute('aria-current') === 'page' ||
+            /(?:^|\s|-)active(?:\s|$|-)|selected/i.test(String(t.className || ''));
+          if (isActive) continue;
+          const label = (t.textContent || '').replace(/\s+/g, ' ').trim();
+          if (!label || label.length > 36) continue;
+          t.setAttribute('data-mdss-tab-hover-sample', '1');
+          return { label };
+        }
+        return null;
+      }, blockSel)
+      .catch(() => null);
+
+    if (tabSample) {
+      const restPngPath = snapshotsDir ? path.join(snapshotsDir, snapshot.id, 'tab-rest.png') : null;
+      const hoverPngPath = snapshotsDir ? path.join(snapshotsDir, snapshot.id, 'tab-hover.png') : null;
+      const restPngRel = snapshotsDir ? `source/snapshots/${snapshot.id}/tab-rest.png` : null;
+      const hoverPngRel = snapshotsDir ? `source/snapshots/${snapshot.id}/tab-hover.png` : null;
+
+      const hoverDiff = await measureRealHoverDiff(page, `${blockSel} [data-mdss-tab-hover-sample="1"]`, {
+        waitMs: 240,
+        screenshotRestPath: restPngPath,
+        screenshotHoverPath: hoverPngPath,
+        screenshotRestRel: restPngRel,
+        screenshotHoverRel: hoverPngRel,
+      });
+      await page.mouse.move(4, 4).catch(() => {});
+
+      if (hoverDiff && snapshot.states.rest) {
+        snapshot.states.rest.interactionDiffs = snapshot.states.rest.interactionDiffs || {};
+        snapshot.states.rest.interactionDiffs.tabHover = {
+          tabText: tabSample.label,
+          method: hoverDiff.method,
+          ...(hoverDiff.screenshotRest ? { screenshotRest: hoverDiff.screenshotRest } : {}),
+          ...(hoverDiff.screenshotHover ? { screenshotHover: hoverDiff.screenshotHover } : {}),
+          changedNodeRole: hoverDiff.changedNodeRole,
+          restBackgroundColor: hoverDiff.restBackgroundColor,
+          backgroundColor: hoverDiff.backgroundColor,
+          backgroundColorHex: hoverDiff.backgroundColorHex,
+          color: hoverDiff.color,
+          borderRadius: hoverDiff.borderRadius,
+          borderColor: hoverDiff.borderColor,
+          deltaE: hoverDiff.deltaE,
+        };
+      }
+      await page
+        .evaluate(() => {
+          document.querySelectorAll('[data-mdss-tab-hover-sample]').forEach((n) => n.removeAttribute('data-mdss-tab-hover-sample'));
+        })
+        .catch(() => {});
+    }
+  } catch {
+    // Tab hover 失败不阻断流程
+  }
+
+  snapshot.svgRefs = Array.from(snapSvgSet);
+  snapshot.slots.icons = snapshot.svgRefs;
+
+  // 若已存在 snapshotsDir，即时回写增强后的 spec.json
+  if (snapshotsDir) {
+    try {
+      const specDir = path.join(snapshotsDir, snapshot.id);
+      fs.mkdirSync(specDir, { recursive: true });
+      fs.writeFileSync(path.join(specDir, 'spec.json'), JSON.stringify(snapshot, null, 2) + '\n', 'utf8');
+    } catch {
+      // ignore write error
+    }
+  }
+
+  return snapshot;
+}
+
+/**
  * 采集 AppShell 完整渲染态快照（rest 含容器/触发器/右侧动作区 + 每个下拉菜单 open:<trigger> 态）。
  */
 async function captureAppShellSnapshot(page, context, cdp, options = {}) {
@@ -2594,6 +3636,77 @@ async function captureAppShellSnapshot(page, context, cdp, options = {}) {
 
       headerActions.sort((a, b) => a.box.x - b.box.x);
 
+      // 提取顶栏搜索输入框槽位（如 <input placeholder="搜开源"> / search / 查找）
+      let headerSearch = null;
+      const searchInputCandidates = Array.from(
+        header.querySelectorAll('input[type="search"], input[type="text"], input:not([type])')
+      ).filter((inp) => {
+        if (!isVis(inp)) return false;
+        const t = (inp.getAttribute('type') || 'text').toLowerCase();
+        if (['hidden', 'checkbox', 'radio', 'password', 'submit', 'button'].includes(t)) return false;
+        const r = inp.getBoundingClientRect();
+        if (r.width < 60 || r.width > 520 || r.height < 14 || r.height > 50) return false;
+        if (r.top < hRect.top - 8 || r.bottom > hRect.bottom + 8) return false;
+        const meta = [
+          t,
+          inp.getAttribute('placeholder') || '',
+          inp.getAttribute('aria-label') || '',
+          inp.getAttribute('name') || '',
+          inp.getAttribute('id') || '',
+          typeof inp.className === 'string' ? inp.className : '',
+        ].join(' ');
+        const hasSearchCue =
+          t === 'search' ||
+          /search|find|query|keyword|搜|查找/i.test(meta) ||
+          Boolean(inp.closest('[role="search"], form')) ||
+          Boolean(inp.parentElement && inp.parentElement.querySelector('svg'));
+        return hasSearchCue;
+      });
+      if (searchInputCandidates.length > 0) {
+        const inp = searchInputCandidates[0];
+        const inpRect = inp.getBoundingClientRect();
+        const inpCs = getComputedStyle(inp);
+        // 优先取带可见边框/背景的搜索框外层容器（宽度与高度接近输入框）作为几何盒
+        let boxEl = inp;
+        let cur = inp.parentElement;
+        for (let depth = 0; depth < 3 && cur && cur !== header; depth++) {
+          const cr = cur.getBoundingClientRect();
+          const ccs = getComputedStyle(cur);
+          const cbw = parseFloat(ccs.borderTopWidth) || 0;
+          const hasBoxStyle = cbw >= 0.5 && ccs.borderTopStyle !== 'none';
+          if (hasBoxStyle && cr.width >= inpRect.width && cr.width <= inpRect.width + 80 && cr.height <= 46) {
+            boxEl = cur;
+            break;
+          }
+          cur = cur.parentElement;
+        }
+        const boxRect = boxEl.getBoundingClientRect();
+        const boxCs = getComputedStyle(boxEl);
+        const iconSvg = boxEl.querySelector('svg') || (inp.parentElement && inp.parentElement.querySelector('svg'));
+        const iconRect = iconSvg ? iconSvg.getBoundingClientRect() : null;
+        const iconPosition =
+          iconRect && iconRect.width > 0 && iconRect.left > boxRect.left + boxRect.width * 0.5 ? 'right' : 'left';
+        headerSearch = {
+          placeholder: (inp.getAttribute('placeholder') || inp.getAttribute('aria-label') || '搜索').trim(),
+          ariaLabel: (inp.getAttribute('aria-label') || inp.getAttribute('placeholder') || '搜索').trim(),
+          width: `${Math.round(boxRect.width)}px`,
+          height: `${Math.round(boxRect.height)}px`,
+          iconPosition,
+          box: {
+            x: Math.round(boxRect.x),
+            y: Math.round(boxRect.y),
+            width: Math.round(boxRect.width),
+            height: Math.round(boxRect.height),
+          },
+          styles: {
+            borderRadius: boxCs.borderRadius,
+            borderColor: boxCs.borderTopColor,
+            backgroundColor: boxCs.backgroundColor,
+            fontSize: inpCs.fontSize,
+          },
+        };
+      }
+
       return {
         headerBox: {
           x: Math.max(0, Math.round(hRect.x)),
@@ -2604,6 +3717,7 @@ async function captureAppShellSnapshot(page, context, cdp, options = {}) {
         container: containerInfo,
         navTrigger,
         headerActions,
+        ...(headerSearch ? { headerSearch } : {}),
       };
     }, (headerNavItems || []).map((n) => n.label))
     .catch(() => null);
@@ -3684,6 +4798,7 @@ async function captureAppShellSnapshot(page, context, cdp, options = {}) {
     slots: {
       container: restExtract.container,
       ...(navTriggerSlot ? { navTrigger: navTriggerSlot } : {}),
+      ...(restExtract.headerSearch ? { headerSearch: restExtract.headerSearch } : {}),
       headerActions: headerActionsSlot,
       submenuPanels,
     },
@@ -3702,11 +4817,12 @@ async function captureStaticSectionSnapshots(page, context, options = {}) {
     snapshotsDir = null,
     lightMeasurement = {},
     fontAudit = null,
+    svgRegistry = new Map(),
   } = options;
 
   const snapshots = [];
 
-  // 1. 入口页代表性 section（最多前 2 个高优先级区块：hero / comparison-table / pricing-grid / feature-grid）
+  // 1. 入口页代表性 section / 业务 Block（最多前 2 个高优先级区块：page-header-tabs / toolbar-bar / hero / comparison-table / pricing-grid / feature-grid）
   const repSections = (lightMeasurement.pageSections || []).slice(0, 2);
   for (let i = 0; i < repSections.length; i++) {
     const sec = repSections[i];
@@ -3746,8 +4862,71 @@ async function captureStaticSectionSnapshots(page, context, options = {}) {
           }
           if (!target) return false;
 
-          // 语义内层容器收敛：避免 hero / comparison-table 把整页外框或相邻无关区块一并框入
-          if (secKind === 'comparison-table') {
+          // 语义内层容器收敛：避免 page-header-tabs / hero / comparison-table 把整页外框或兄弟公告条一并框入
+          if (secKind === 'page-header-tabs') {
+            const hasAlertInside = (el) =>
+              Boolean(
+                el &&
+                  Array.from(el.querySelectorAll('[role="alert"], .ant-alert, [class*="announcement" i], [class*="notice-bar" i]')).some((al) => {
+                    const cs = getComputedStyle(al);
+                    const r = al.getBoundingClientRect();
+                    return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 120 && r.height >= 20;
+                  })
+              );
+
+            // 若当前容器混入了 [role="alert"] 公告条或高度偏大，寻找不含公告条的最小公共祖先（LCA）
+            if (hasAlertInside(target) || target.getBoundingClientRect().height > 340) {
+              const titleAnchor = target.querySelector('h1, h2, [class*="breadcrumb" i], [class*="repo-title" i]');
+              const navAnchor = target.querySelector('[role="tablist"], .ant-tabs, [data-slot="tabs"], ul[role="menu"], nav');
+              const ctrlAnchor = target.querySelector('button, [role="button"]');
+              const anchors = [titleAnchor, navAnchor, ctrlAnchor].filter(Boolean);
+
+              if (anchors.length > 0) {
+                const primary = anchors[0];
+                // 向上找同时包含核心锚点但不包含 [role="alert"] 的最紧致容器
+                // 当标题与二级导航同时存在时，严禁只命中标题+按钮行而切丢二级导航
+                let cur = primary.parentElement;
+                let bestLca = null;
+                while (cur && cur !== document.body) {
+                  const cr = cur.getBoundingClientRect();
+                  const hasBothTitleAndNav =
+                    titleAnchor && navAnchor
+                      ? cur.contains(titleAnchor) && cur.contains(navAnchor)
+                      : anchors.filter((a) => cur.contains(a)).length >= Math.min(2, anchors.length);
+                  if (hasBothTitleAndNav && !hasAlertInside(cur) && cr.width >= 320 && cr.height >= 56 && cr.height <= 360) {
+                    bestLca = cur;
+                    break;
+                  }
+                  if (cur === target) break;
+                  cur = cur.parentElement;
+                }
+                if (bestLca) {
+                  target = bestLca;
+                } else {
+                  // 若兄弟公告条与页头直接共享父元素，优先挑选不含 alert 且同时保留标题与导航的直接子容器
+                  const cleanChildren = Array.from(target.children).filter((ch) => {
+                    if (!isVis(ch) || hasAlertInside(ch)) return false;
+                    if (ch.matches('[role="alert"], .ant-alert, [class*="announcement" i], [class*="notice-bar" i]')) return false;
+                    const cr = ch.getBoundingClientRect();
+                    return cr.height >= 56 && cr.height <= 340;
+                  });
+                  const fullCleanChild = cleanChildren.find(
+                    (ch) =>
+                      (!titleAnchor || ch.contains(titleAnchor)) &&
+                      (!navAnchor || ch.contains(navAnchor))
+                  );
+                  if (fullCleanChild) {
+                    target = fullCleanChild;
+                  } else if (!navAnchor) {
+                    const fallbackChild = cleanChildren.find((ch) =>
+                      Boolean(ch.querySelector('h1, h2, [role="tablist"], ul[role="menu"], nav, button'))
+                    );
+                    if (fallbackChild) target = fallbackChild;
+                  }
+                }
+              }
+            }
+          } else if (secKind === 'comparison-table') {
             const tableEl = target.querySelector('table, [role="table"]');
             if (tableEl && isVis(tableEl)) {
               let best = tableEl;
@@ -3794,16 +4973,30 @@ async function captureStaticSectionSnapshots(page, context, options = {}) {
       )
       .catch(() => false);
     if (marked) {
-      const snap = await captureComponentSnapshot(page, context, {
-        id: snapshots.some((s) => s.id === secId) ? `${secId}-${i + 1}` : secId,
-        kind: 'section',
-        selector: `[data-mdss-sec-snap="${i}"]`,
-        sourceUrl,
-        viewport,
-        snapshotsDir,
-        fontAudit,
-        scrollIntoView: i > 0,
-      });
+      const snapId = snapshots.some((s) => s.id === secId) ? `${secId}-${i + 1}` : secId;
+      const isBusinessBlock = sec.kind === 'page-header-tabs' || sec.kind === 'toolbar-bar';
+      const snap = isBusinessBlock
+        ? await captureBusinessBlockSnapshot(page, context, {
+            id: snapId,
+            selector: `[data-mdss-sec-snap="${i}"]`,
+            sourceUrl,
+            viewport,
+            snapshotsDir,
+            fontAudit,
+            svgRegistry,
+            gatePolicy: 'when-block-present',
+            scrollIntoView: i > 0,
+          })
+        : await captureComponentSnapshot(page, context, {
+            id: snapId,
+            kind: 'section',
+            selector: `[data-mdss-sec-snap="${i}"]`,
+            sourceUrl,
+            viewport,
+            snapshotsDir,
+            fontAudit,
+            scrollIntoView: i > 0,
+          });
       if (snap) snapshots.push(snap);
     }
   }
@@ -3867,9 +5060,10 @@ async function captureDefaultSnapshots(page, context, options = {}) {
     interactions = {},
     fontFaces = null,
     skipStaticSections = false,
+    svgRegistry = new Map(),
+    preCapturedSnapshots = [],
   } = options;
 
-  const svgRegistry = new Map();
   const snapshots = [];
   const fontAudit = fontFaces
     ? {
@@ -3908,6 +5102,7 @@ async function captureDefaultSnapshots(page, context, options = {}) {
     }
 
     // 2. 静态区块快照（若未在交互探针前提前采集，则在此补采）
+    const businessBlocksToProbe = [];
     if (!skipStaticSections) {
       const staticSnaps = await captureStaticSectionSnapshots(page, context, {
         sourceUrl,
@@ -3915,11 +5110,41 @@ async function captureDefaultSnapshots(page, context, options = {}) {
         snapshotsDir,
         lightMeasurement,
         fontAudit,
+        svgRegistry,
       });
       for (const s of staticSnaps) {
-        if (!snapshots.some((x) => x.id === s.id)) snapshots.push(s);
+        if (!snapshots.some((x) => x.id === s.id)) {
+          snapshots.push(s);
+          if (s.kind === 'block' && s.id !== 'app-shell' && s.id !== 'footer') {
+            businessBlocksToProbe.push(s);
+          }
+        }
+      }
+    } else if (Array.isArray(preCapturedSnapshots)) {
+      for (const s of preCapturedSnapshots) {
+        if (s && s.kind === 'block' && s.id !== 'app-shell' && s.id !== 'footer') {
+          businessBlocksToProbe.push(s);
+        }
       }
     }
+
+    // 3. 阶段 1.6 业务 Block 交互态与二级 Tab Hover 探活
+    for (const bizSnap of businessBlocksToProbe) {
+      await probeBusinessBlockInteractions(page, context, bizSnap, {
+        snapshotsDir,
+        svgRegistry,
+      }).catch(() => {});
+    }
+
+    // 4. 补扫 main 主内容区高频小图标入共享 svgRegistry（排除 >40px 插画与 BrandLogo，上限 48）
+    const mainSelector = await page
+      .evaluate(() => (document.querySelector('main') ? 'main' : 'body'))
+      .catch(() => 'body');
+    await collectIconsInContainer(page, mainSelector, svgRegistry, {
+      maxIcons: 48,
+      excludeBrandLogo: true,
+      scopeLabel: 'main',
+    }).catch(() => []);
 
     // 恢复滚动到顶部
     await page.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
@@ -4193,11 +5418,21 @@ async function acquireBrowserSession(pw, executablePath, options = {}) {
   ];
   if (headless) launchArgs.push('--disable-gpu');
 
-  const browser = await pw.chromium.launch({
+  const resolvedProxy = resolveProxyConfig({
+    proxy: options.proxy || null,
+    targetUrl: options.targetUrl || '',
+  });
+  const launchOpts = {
     headless,
     executablePath,
     args: launchArgs,
-  });
+  };
+  if (resolvedProxy && resolvedProxy.server) {
+    const pwProxy = toPlaywrightProxy(resolvedProxy.server);
+    if (pwProxy) launchOpts.proxy = pwProxy;
+  }
+
+  const browser = await pw.chromium.launch(launchOpts);
 
   try {
     const browserLocale = resolveBrowserLocale(auth.locale || options.locale || null);
@@ -5024,12 +6259,19 @@ async function probeMediaAssets(page, baseUrl = '') {
       // 2. 核心 <img> / <picture> / <video poster>
       const images = [];
       const seenImgUrl = new Set();
+      const NON_BRAND_MEDIA_HINT_RE =
+        /(?:icon[_-](?:star|eye|watch|fork|search|close|bell|menu|user)|notification-star|\bstar\b|\beye\b|\bwatch\b|\bfork\b|\bnotif|\bbell\b|\bsearch\b|\bclose\b|\bavatar\b|\bportrait\b|\buser\b|\bprofile\b|qrcode|beian|openatom|12377)/i;
       const inferRole = (el, rect) => {
         const cls = String(el.className || '');
         const alt = String(el.getAttribute('alt') || '');
         const src = String(el.currentSrc || el.getAttribute('src') || '');
         const hint = `${cls} ${alt} ${src}`.toLowerCase();
-        if (el.closest('header, nav') && (rect.height <= 64 || /logo|brand|wordmark/.test(hint))) return 'logo';
+        const isInTopNav = Boolean(el.closest('header, nav, [role="banner"]'));
+        const hasBrandHint = /(?:logo|brand|wordmark)/.test(hint);
+        const isSmallActionIcon = NON_BRAND_MEDIA_HINT_RE.test(hint) || (rect.width <= 18 && rect.height <= 18);
+        if (isInTopNav && !isSmallActionIcon && (hasBrandHint || (rect.height <= 64 && (rect.width >= 20 || rect.height >= 20)))) {
+          return 'logo';
+        }
         if (/avatar|portrait|user|profile/.test(hint) || (rect.width <= 72 && rect.height <= 72 && Math.abs(rect.width - rect.height) <= 8)) return 'avatar';
         if (rect.top < 720 && rect.width >= 360 && rect.height >= 160) return 'hero';
         if (/banner|cover|backdrop|bg/.test(hint)) return 'banner';
@@ -5107,25 +6349,50 @@ async function probeMediaAssets(page, baseUrl = '') {
         }
       }
 
-      // 4. 深浅双态 Brand Logo 识别（header / nav 内的 img 与 CSS 背景 Logo）
+      // 4. 深浅双态 Brand Logo 识别（header / nav / aside 左上角品牌 <a> 内的 img 与 CSS 背景 Logo）
       const brandLogos = { light: null, dark: null, cssBackgroundLogos: [] };
-      const headerRoot = document.querySelector('header, [role="banner"], nav');
-      if (headerRoot) {
-        headerRoot.querySelectorAll('img').forEach((img) => {
+      const headerRoots = Array.from(document.querySelectorAll('header, [role="banner"], nav, aside')).filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.top < 140 && r.height > 0 && r.width > 0;
+      });
+      const logoImgCandidates = [];
+      const seenLogoImgUrl = new Set();
+      for (const root of headerRoots) {
+        root.querySelectorAll('img').forEach((img) => {
           const absUrl = resolveAbs(img.currentSrc || img.getAttribute('src') || '');
-          if (!absUrl || absUrl.startsWith('data:')) return;
+          if (!absUrl || absUrl.startsWith('data:') || seenLogoImgUrl.has(absUrl)) return;
+          const r = img.getBoundingClientRect();
+          const w = Math.round(r.width || img.naturalWidth || 0);
+          const h = Math.round(r.height || img.naturalHeight || 0);
           const cls = `${img.className || ''} ${img.parentElement ? img.parentElement.className || '' : ''}`.toLowerCase();
           const hint = `${cls} ${img.getAttribute('alt') || ''} ${absUrl}`.toLowerCase();
-          if (!/logo|brand|wordmark/.test(hint) && !img.closest('a[href="/"], a[href="./"]')) return;
-          if (/dark:block|dark-logo|logo-dark|logo-white|white\.svg|white\.png/.test(hint)) {
-            if (!brandLogos.dark) brandLogos.dark = absUrl;
-          } else if (/dark:hidden|light-logo|logo-light|logo-black/.test(hint)) {
-            if (!brandLogos.light) brandLogos.light = absUrl;
-          } else if (!brandLogos.light) {
-            brandLogos.light = absUrl;
-          }
+          if (NON_BRAND_MEDIA_HINT_RE.test(hint)) return;
+          if (w > 0 && h > 0 && w <= 18 && h <= 18) return;
+          const anchor = img.closest('a');
+          const anchorHref = anchor ? (anchor.getAttribute('href') || '').trim() : '';
+          const anchorMeta = anchor
+            ? `${anchor.className || ''} ${anchor.id || ''} ${anchor.getAttribute('aria-label') || ''} ${anchor.getAttribute('title') || ''}`.toLowerCase()
+            : '';
+          const isHomeAnchor =
+            anchorHref === '/' ||
+            anchorHref === './' ||
+            (window.location && anchorHref === `${window.location.origin}/`) ||
+            (window.location && anchorHref === window.location.origin) ||
+            /logo|brand|home/.test(anchorMeta);
+          const hasBrandHint = /logo|brand|wordmark/.test(hint);
+          if (!hasBrandHint && !isHomeAnchor) return;
+          seenLogoImgUrl.add(absUrl);
+          let score = 0;
+          if (isHomeAnchor) score += 45;
+          if (hasBrandHint) score += 40;
+          if (r.left >= 0 && r.left < 280 && r.top >= 0 && r.top < 100) score += 25;
+          if (w >= 48 || w / Math.max(1, h) >= 1.5) score += 15;
+          const natW = img.naturalWidth || 0;
+          const natH = img.naturalHeight || 0;
+          const aspectRatio = natW > 0 && natH > 0 ? Number((natW / natH).toFixed(3)) : w > 0 && h > 0 ? Number((w / h).toFixed(3)) : null;
+          logoImgCandidates.push({ absUrl, hint, score, width: w, height: h, naturalWidth: natW, naturalHeight: natH, aspectRatio });
         });
-        headerRoot.querySelectorAll('a, div, span').forEach((el) => {
+        root.querySelectorAll('a, div, span').forEach((el) => {
           if (brandLogos.cssBackgroundLogos.length >= 4) return;
           const hint = `${el.id || ''} ${typeof el.className === 'string' ? el.className : ''}`.toLowerCase();
           if (!/logo|brand|wordmark/.test(hint)) return;
@@ -5136,6 +6403,31 @@ async function probeMediaAssets(page, baseUrl = '') {
             }
           }
         });
+      }
+      logoImgCandidates.sort((a, b) => b.score - a.score);
+      for (const item of logoImgCandidates) {
+        const meta = {
+          url: item.absUrl,
+          width: item.width,
+          height: item.height,
+          naturalWidth: item.naturalWidth,
+          naturalHeight: item.naturalHeight,
+          aspectRatio: item.aspectRatio,
+        };
+        if (/dark:block|dark-logo|logo-dark|logo-white|white\.svg|white\.png/.test(item.hint)) {
+          if (!brandLogos.dark) {
+            brandLogos.dark = item.absUrl;
+            brandLogos.darkMeta = meta;
+          }
+        } else if (/dark:hidden|light-logo|logo-light|logo-black/.test(item.hint)) {
+          if (!brandLogos.light) {
+            brandLogos.light = item.absUrl;
+            brandLogos.lightMeta = meta;
+          }
+        } else if (!brandLogos.light) {
+          brandLogos.light = item.absUrl;
+          brandLogos.lightMeta = meta;
+        }
       }
 
       return {
@@ -5259,7 +6551,12 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
   let capturedStorageState = null;
   let savedStorageStatePath = null;
   try {
-    session = await acquireBrowserSession(pw, executablePath, { viewport, auth });
+    session = await acquireBrowserSession(pw, executablePath, {
+      viewport,
+      auth,
+      proxy: options.proxy || null,
+      targetUrl,
+    });
     const { context, page } = session;
     page.setDefaultTimeout(timeoutMs);
 
@@ -5320,8 +6617,9 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
     // 轻微滚动再回到顶部，触发首屏懒渲染样式（不破坏首屏截图）
     await page.waitForTimeout(300);
 
-    // 隐藏常见 Cookie Consent / 隐私浮层，防止污染基准截图与交互探测
+    // 隐藏常见 Cookie Consent / 隐私浮层与自动弹出的非模态推广引导浮层，防止污染基准截图与交互探测
     await dismissCookieBanners(page);
+    await dismissPromotionalOverlays(page);
     await page.waitForTimeout(120);
 
     // 检测是否停留在登录墙
@@ -5457,6 +6755,56 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         return { r: 255, g: 255, b: 255, a: 1 };
       }
 
+      function blendOnBg(fg, bg) {
+        if (!fg) return bg || { r: 0, g: 0, b: 0, a: 1 };
+        const a = typeof fg.a === 'number' ? Math.max(0, Math.min(1, fg.a)) : 1;
+        if (a >= 0.999) return { r: fg.r, g: fg.g, b: fg.b, a: 1 };
+        const b = bg || { r: 255, g: 255, b: 255, a: 1 };
+        return {
+          r: Math.round(fg.r * a + b.r * (1 - a)),
+          g: Math.round(fg.g * a + b.g * (1 - a)),
+          b: Math.round(fg.b * a + b.b * (1 - a)),
+          a: 1,
+        };
+      }
+
+      function resolveBodyForegroundHex(rawFg, bgRgba, darkMode) {
+        const blended = blendOnBg(rawFg || { r: 0, g: 0, b: 0, a: 1 }, bgRgba);
+        let hex = rgbToHex(blended);
+        const isPureExtreme = (!darkMode && hex === '#000000') || (darkMode && hex === '#ffffff');
+        if (isPureExtreme) {
+          const scopeRoot = document.querySelector('main') || document.body;
+          const fgCounts = new Map();
+          const nodes = scopeRoot ? Array.from(scopeRoot.querySelectorAll('h1, h2, h3, p, span, a, li, td, div')) : [];
+          let sampled = 0;
+          for (const el of nodes) {
+            if (sampled >= 220) break;
+            if (!isVisible(el)) continue;
+            const txt = (el.textContent || '').trim();
+            if (!txt || txt.length > 240) continue;
+            const hasDirectText = Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim().length >= 2);
+            if (!hasDirectText) continue;
+            sampled++;
+            const c = parseRgba(getComputedStyle(el).color);
+            if (!c || c.a < 0.35) continue;
+            const eff = blendOnBg(c, getEffectiveBg(el));
+            const effHex = rgbToHex(eff);
+            if ((!darkMode && effHex === '#000000') || (darkMode && effHex === '#ffffff')) continue;
+            const effHsl = rgbToHsl(eff);
+            const isHighContrastBody = darkMode
+              ? effHsl.l >= 68 && effHsl.l <= 96 && effHsl.s <= 30
+              : effHsl.l >= 5 && effHsl.l <= 40 && effHsl.s <= 30;
+            if (!isHighContrastBody) continue;
+            const weight = Math.min(4, Math.ceil(txt.length / 12));
+            fgCounts.set(effHex, (fgCounts.get(effHex) || 0) + weight);
+          }
+          if (fgCounts.size > 0) {
+            hex = Array.from(fgCounts.entries()).sort((a, b) => b[1] - a[1])[0][0];
+          }
+        }
+        return hex;
+      }
+
       // --- 基础信息 ---
       const title = document.title || null;
       const descEl = document.querySelector('meta[name="description"]');
@@ -5467,9 +6815,10 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
       const bodyBgRgba = getEffectiveBg(document.body);
       const bodyBgHex = rgbToHex(bodyBgRgba);
       const bodyBgHsl = rgbToHsl(bodyBgRgba);
-      const bodyFgRgba = parseRgba(bodyCs.color) || { r: 0, g: 0, b: 0, a: 1 };
-      const bodyFgHex = rgbToHex(bodyFgRgba);
       const isDarkDefault = bodyBgHsl.l <= 22;
+      const rawBodyFgRgba = parseRgba(bodyCs.color) || { r: 0, g: 0, b: 0, a: 1 };
+      const bodyFgRgba = blendOnBg(rawBodyFgRgba, bodyBgRgba);
+      const bodyFgHex = resolveBodyForegroundHex(rawBodyFgRgba, bodyBgRgba, isDarkDefault);
 
       // --- 字体实测 ---
       const h1El = document.querySelector('h1');
@@ -5602,19 +6951,35 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
           }));
         }
 
-        // 真实可见搜索框判定（支持顶栏内搜索输入框、搜索图标触发按钮以及 Quick Find / ⌘K 命令面板触发器）
+        // 真实可见搜索框判定（支持中英文搜索输入框、搜索图标触发按钮以及 Quick Find / ⌘K 命令面板触发器）
         const searchInputs = Array.from(
           headerEl.querySelectorAll(
-            'input[type="search"], input[placeholder*="search" i], input[placeholder*="find" i], input[aria-label*="search" i], [role="search"], button[aria-label*="search" i], a[aria-label*="search" i], [role="button"][aria-label*="search" i], button, [role="button"]'
+            'input[type="search"], input[type="text"], input:not([type]), [role="search"], button[aria-label*="search" i], a[aria-label*="search" i], [role="button"][aria-label*="search" i], button, [role="button"]'
           )
         ).filter((el) => {
           if (!isVisible(el)) return false;
           const r = el.getBoundingClientRect();
           const isInput = el.tagName === 'INPUT';
+          if (isInput) {
+            const t = (el.getAttribute('type') || 'text').toLowerCase();
+            if (['hidden', 'checkbox', 'radio', 'password', 'submit', 'button'].includes(t)) return false;
+            const meta = [
+              t,
+              el.getAttribute('placeholder') || '',
+              el.getAttribute('aria-label') || '',
+              el.getAttribute('name') || '',
+              el.getAttribute('id') || '',
+            ].join(' ');
+            const looksLikeSearchInput =
+              t === 'search' ||
+              /search|find|query|keyword|搜|查找/i.test(meta) ||
+              Boolean(el.closest('[role="search"], form'));
+            if (!looksLikeSearchInput) return false;
+          }
           const isExplicitSearch =
             isInput ||
             el.getAttribute('role') === 'search' ||
-            /search|find/i.test(el.getAttribute('aria-label') || '');
+            /search|find|搜|查找/i.test(el.getAttribute('aria-label') || '');
           if (!isExplicitSearch) {
             const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
             if (!/(?:quick\s*find|search|搜索|查找)/i.test(txt) && !/(?:⌘\s*K|Ctrl\s*\+\s*K)/i.test(txt)) {
@@ -5623,7 +6988,7 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
             if (txt.length > 48) return false;
           }
           const minW = isInput ? 60 : 16;
-          const minH = isInput ? 20 : 16;
+          const minH = isInput ? 14 : 16;
           return r.width >= minW && r.height >= minH && r.top >= hRect.top - 6 && r.bottom <= hRect.bottom + 6;
         });
         hasHeaderSearch = searchInputs.length > 0;
@@ -5640,10 +7005,31 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         });
         hasHeaderCta = headerButtons.length > 0;
 
-        // --- 无损自包含 SVG Logo 提取（剔除隐藏图层与通用 UI 图标，固化真实渲染色）---
+        // --- 无损自包含 SVG Logo 提取（剔除隐藏图层与通用/业务 UI 图标，固化真实渲染色）---
         const headerLeftLimit = hRect.left + hRect.width * 0.38;
-        const UI_ICON_NOISE_RE = /\b(?:search|magnif|find|close|dismiss|chevron|caret|arrow|bell|notif|help|question|setting|gear|cog|menu|hamburger|sidebar|collapse|expand|toggle|theme|sun|moon|globe|lang|plus|add|user|avatar|profile|filter|sort)\b|搜索|查找|关闭|菜单|通知|设置|帮助/i;
-        const BRAND_HINT_RE = /\b(?:logo|brand|wordmark|home)\b/i;
+        const UI_ICON_NOISE_RE =
+          /\b(?:search|magnif|find|close|dismiss|chevron|caret|arrow|bell|notif|help|question|setting|gear|cog|menu|hamburger|sidebar|collapse|expand|toggle|theme|sun|moon|globe|lang|plus|add|user|avatar|profile|filter|sort|star|eye|watch|fork|branch|issue|pull|wiki|bookmark|heart|like|share|copy|edit|pencil|delete|trash|download|upload|link|external|lock|unlock|shield|check|info|warn|alert|error|spinner|loading|refresh|sync|mail|inbox|message|chat|comment|folder|file|play|pause|more|dots|ellipsis)\b|icon-(?:star|eye|watch|fork|search|close|menu|bell|user|setting|plus|edit|trash|share|copy|check|lock|shield|git|branch|issue|pull)|搜索|查找|关闭|菜单|通知|设置|帮助|收藏|星标|关注|克隆|分支|消息|评论|分享|复制|编辑|删除/i;
+        const ICON_LIBRARY_CLASS_RE =
+          /\b(?:iconify|iconify--[a-z0-9_-]+|lucide-[a-z0-9_-]+|icon-[a-z0-9_-]+|fa-[a-z0-9_-]+|el-icon|anticon|ri-[a-z0-9_-]+|tabler-icon|heroicon)\b/i;
+        const BRAND_HINT_RE = /(?:logo|brand|wordmark)/i;
+        const ACTION_TEXT_RE = /^(?:star|unstar|watch|unwatch|fork|search|login|sign\s*in|sign\s*up|收藏|星标|关注|克隆|搜索|登录|注册|\d+(?:\.\d+)?[kKmM]?)$/i;
+
+        // 检测导航栏左上角是否已存在显式可见品牌 <img>（如 <a href="/"><img alt="gitee logo" .../></a>）
+        const hasExplicitHeaderBrandImg = Array.from(headerEl.querySelectorAll('img')).some((img) => {
+          if (!isVisible(img)) return false;
+          const r = img.getBoundingClientRect();
+          if (r.top >= 120 || r.left >= headerLeftLimit || (r.width < 20 && r.height < 20)) return false;
+          const meta = `${img.getAttribute('alt') || ''} ${img.className || ''} ${img.currentSrc || img.getAttribute('src') || ''}`.toLowerCase();
+          if (UI_ICON_NOISE_RE.test(meta)) return false;
+          const anchor = img.closest('a');
+          const href = anchor ? (anchor.getAttribute('href') || '').trim() : '';
+          return (
+            BRAND_HINT_RE.test(meta) ||
+            href === '/' ||
+            href === './' ||
+            (window.location && (href === window.location.origin || href === `${window.location.origin}/`))
+          );
+        });
 
         const isLikelyUiIcon = (svg) => {
           const ownMeta = [
@@ -5653,9 +7039,13 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
             svg.getAttribute('data-icon') || '',
             svg.getAttribute('data-testid') || '',
           ].join(' ');
-          if (BRAND_HINT_RE.test(ownMeta)) return false;
+          const hasExplicitBrand = BRAND_HINT_RE.test(ownMeta);
+          if (hasExplicitBrand && !UI_ICON_NOISE_RE.test(ownMeta)) return false;
+          // 命中通用图标库类名（如 iconify--gitee icon-star / lucide-star / icon-eye）一律视为业务 UI 图标
+          if (ICON_LIBRARY_CLASS_RE.test(ownMeta) && !hasExplicitBrand) return true;
+          if (UI_ICON_NOISE_RE.test(ownMeta)) return true;
 
-          // 排除搜索框、输入框容器及通用动作按钮内的图标（如搜索放大镜）
+          // 排除搜索框、输入框容器及通用动作按钮内的图标（如搜索放大镜、Star/Watch/Fork 按钮）
           if (svg.closest('[role="search"], form[role="search"], [class*="search" i], [id*="search" i]')) {
             return true;
           }
@@ -5669,10 +7059,29 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
               nearInteractive.getAttribute('title') || '',
               nearInteractive.getAttribute('data-testid') || '',
             ].join(' ');
-            if (BRAND_HINT_RE.test(pMeta)) return false;
-            if (UI_ICON_NOISE_RE.test(pMeta)) return true;
+            const parentHasBrand = BRAND_HINT_RE.test(pMeta);
+            if (!parentHasBrand && UI_ICON_NOISE_RE.test(pMeta)) return true;
+            const nearText = (nearInteractive.textContent || '').replace(/\s+/g, ' ').trim();
+            if (!parentHasBrand && nearText && nearText.split(/\s+/).some((tok) => ACTION_TEXT_RE.test(tok))) {
+              return true;
+            }
           }
-          if (UI_ICON_NOISE_RE.test(ownMeta)) return true;
+
+          // 无任何品牌标识的小尺寸正方形图标（<= 20x20），若既不在首页品牌链接内、或顶栏已有品牌 <img>，一律排除
+          const r = svg.getBoundingClientRect();
+          const anchor = svg.closest('a');
+          const href = anchor ? (anchor.getAttribute('href') || '').trim() : '';
+          const isHomeAnchor =
+            href === '/' ||
+            href === './' ||
+            (window.location && (href === window.location.origin || href === `${window.location.origin}/`)) ||
+            /^https?:\/\/[^/]+\/?$/.test(href);
+          if (hasExplicitHeaderBrandImg && !hasExplicitBrand && !(anchor && BRAND_HINT_RE.test(`${anchor.className || ''} ${anchor.id || ''} ${anchor.getAttribute('aria-label') || ''}`))) {
+            return true;
+          }
+          if (!hasExplicitBrand && r.width <= 20 && r.height <= 20 && !isHomeAnchor) {
+            return true;
+          }
           return false;
         };
 
@@ -5813,6 +7222,7 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
 
       // --- 按钮 / CTA 实测（品牌主色、圆角、高度）---
       const primaryColorScores = new Map();
+      const styledButtonRadiusSamples = [];
       const buttonRadiusSamples = [];
       const buttonHeightSamples = [];
       const inputRadiusSamples = [];
@@ -5867,7 +7277,11 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
 
         const radPx = parseFloat(cs.borderTopLeftRadius) || 0;
         const isPill = radPx >= r.height / 2 - 1 || radPx >= 999;
-        buttonRadiusSamples.push(isPill ? 9999 : Math.round(radPx));
+        const normRad = isPill ? 9999 : Math.round(radPx);
+        buttonRadiusSamples.push(normRad);
+        if (hasFilledBg || hasVisibleBorder) {
+          styledButtonRadiusSamples.push(normRad);
+        }
         buttonHeightSamples.push(Math.round(r.height));
 
         if (hasFilledBg) {
@@ -5992,7 +7406,19 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
       const borderHex = pickTopKey(borderColorCounts);
       const mutedFgHex = pickTopKey(mutedFgCounts);
 
-      const modeButtonRadius = pickMode(buttonRadiusSamples);
+      let modeButtonRadius =
+        styledButtonRadiusSamples.length > 0
+          ? pickMode(styledButtonRadiusSamples)
+          : pickMode(buttonRadiusSamples);
+      if (modeButtonRadius === 0) {
+        const positiveButtonSamples = styledButtonRadiusSamples.filter((v) => v > 0);
+        const positiveInputSamples = inputRadiusSamples.filter((v) => v > 0);
+        if (positiveButtonSamples.length > 0) {
+          modeButtonRadius = pickMode(positiveButtonSamples);
+        } else if (positiveInputSamples.length > 0) {
+          modeButtonRadius = pickMode(positiveInputSamples);
+        }
+      }
       const modeButtonHeight = pickMode(buttonHeightSamples);
       const modeInputHeight = pickMode(inputHeightSamples);
       const modeCardRadius = pickMode(cardRadiusSamples);
@@ -6344,15 +7770,27 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         cloned.querySelectorAll('script, style, noscript').forEach((n) => n.remove());
         return (cloned.textContent || '').replace(/\s+/g, ' ').trim();
       };
-      // 展平仅有单一容器包裹的顶层节点
+      // 展平仅有单一容器包裹的顶层节点（高度门槛放宽至 36px，确保紧凑 toolbar-bar 不被提前过滤）
       const flatSectionEls = [];
       for (const el of rawSectionEls) {
         if (!isVisible(el)) continue;
         const r = el.getBoundingClientRect();
-        if (r.height < 60 || r.width < 320) continue;
+        if (r.height < 36 || r.width < 320) continue;
         const innerSections = Array.from(el.querySelectorAll(':scope > section'));
         if (innerSections.length >= 2 && el.tagName === 'DIV') {
           for (const s of innerSections) flatSectionEls.push(s);
+        } else if (rawSectionEls.length === 1 && el.tagName === 'DIV') {
+          const directBlocks = Array.from(el.children).filter((ch) => {
+            if (!isVisible(ch)) return false;
+            if (['HEADER', 'FOOTER', 'SCRIPT', 'STYLE', 'NOSCRIPT'].includes(ch.tagName)) return false;
+            const cr = ch.getBoundingClientRect();
+            return cr.width >= 320 && cr.height >= 36;
+          });
+          if (directBlocks.length >= 2) {
+            for (const b of directBlocks) flatSectionEls.push(b);
+          } else {
+            flatSectionEls.push(el);
+          }
         } else {
           flatSectionEls.push(el);
         }
@@ -6361,7 +7799,11 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
       for (const sec of flatSectionEls) {
         if (!isVisible(sec)) continue;
         const r = sec.getBoundingClientRect();
-        if (r.height < 60 || r.width < 320) continue;
+        if (r.height < 36 || r.width < 320) continue;
+        // 跳过纯顶栏公告提示条本身，不把它误标成首个业务区块
+        if (sec.matches('[role="alert"], .ant-alert, [class*="announcement" i], [class*="notice-bar" i]') && r.height < 90) {
+          continue;
+        }
 
         const headingEl = sec.querySelector('h1, h2, h3');
         const heading = headingEl ? getCleanText(headingEl).slice(0, 120) : null;
@@ -6373,7 +7815,7 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         const subheading = paraEl ? getCleanText(paraEl).slice(0, 180) : null;
 
         const hasTable = Array.from(sec.querySelectorAll('table, [role="table"]')).some(isVisible);
-        const hasTabs = Array.from(sec.querySelectorAll('[role="tablist"], [data-slot="tabs"]')).some(isVisible);
+        const hasTabs = Array.from(sec.querySelectorAll('[role="tablist"], [data-slot="tabs"], .ant-tabs')).some(isVisible);
         const hasAccordion = Array.from(sec.querySelectorAll('details, button[aria-expanded]')).filter(isVisible).length >= 2;
         const hasForm = Array.from(sec.querySelectorAll('form, input[type="email"], input[type="text"], textarea')).some(isVisible);
 
@@ -6381,7 +7823,7 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         for (const btn of Array.from(sec.querySelectorAll('a, button, [role="button"]'))) {
           if (!isVisible(btn)) continue;
           const br = btn.getBoundingClientRect();
-          if (br.width < 44 || br.height < 26 || br.height > 72) continue;
+          if (br.width < 44 || br.height < 24 || br.height > 72) continue;
           const txt = (btn.textContent || '').replace(/\s+/g, ' ').trim();
           if (txt.length >= 2 && txt.length <= 40 && !ctaTexts.includes(txt)) {
             ctaTexts.push(txt);
@@ -6412,9 +7854,92 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         const secBgHex = secBgRgba && secBgRgba.a >= 0.8 ? rgbToHex(secBgRgba) : bodyBgHex;
         const secBgHsl = secBgRgba && secBgRgba.a >= 0.8 ? rgbToHsl(secBgRgba) : bodyBgHsl;
 
+        // 检测 B 端业务页头 + 二级 Tabs（page-header-tabs）与紧凑工具栏（toolbar-bar）
+        const h1InSec = sec.querySelector('h1');
+        const h1FontPx = h1InSec ? parseFloat(getComputedStyle(h1InSec).fontSize || '0') : 0;
+        const hasResourcePathTitle = Boolean(
+          (heading && /\S+\s*\/\s*\S+/.test(heading)) ||
+            sec.querySelector('[aria-label*="breadcrumb" i], [class*="breadcrumb" i]') ||
+            (heading &&
+              h1FontPx <= 30 &&
+              Array.from(sec.querySelectorAll('[class*="badge" i], [class*="tag" i], [data-slot="badge"]')).some(isVisible))
+        );
+
+        const navLinkEls = Array.from(
+          sec.querySelectorAll('[role="tab"], .ant-tabs-tab, [data-slot="tabs-trigger"], ul[role="menu"] > li > a, ul[role="menu"] > li, nav a')
+        ).filter(isVisible);
+        let hasHorizontalSubNav = hasTabs;
+        if (!hasHorizontalSubNav && navLinkEls.length >= 4) {
+          // 检测是否存在 >= 4 个同行水平排列的二级导航项
+          const rowBuckets = new Map();
+          for (const el of navLinkEls) {
+            const nr = el.getBoundingClientRect();
+            const rowKey = Math.round(nr.top / 16);
+            rowBuckets.set(rowKey, (rowBuckets.get(rowKey) || 0) + 1);
+          }
+          for (const cnt of rowBuckets.values()) {
+            if (cnt >= 4) {
+              hasHorizontalSubNav = true;
+              break;
+            }
+          }
+        }
+
+        const compactActionBtns = Array.from(
+          sec.querySelectorAll('button, [role="button"], .ant-dropdown-trigger, .el-dropdown-link')
+        ).filter((b) => {
+          if (!isVisible(b) || b.closest('[role="tab"]')) return false;
+          const br = b.getBoundingClientRect();
+          return br.height >= 22 && br.height <= 44 && br.width >= 24 && br.width <= 220;
+        });
+        let hasCompactActionGroup = false;
+        if (compactActionBtns.length >= 2) {
+          const btnRows = new Map();
+          for (const b of compactActionBtns) {
+            const rk = Math.round(b.getBoundingClientRect().top / 18);
+            btnRows.set(rk, (btnRows.get(rk) || 0) + 1);
+          }
+          for (const cnt of btnRows.values()) {
+            if (cnt >= 2) {
+              hasCompactActionGroup = true;
+              break;
+            }
+          }
+        }
+
+        const bizHeaderSignals =
+          (hasResourcePathTitle ? 1 : 0) +
+          (hasHorizontalSubNav ? 1 : 0) +
+          (hasCompactActionGroup ? 1 : 0);
+        const isPageHeaderTabs =
+          r.top < 360 &&
+          r.height >= 64 &&
+          r.height <= 320 &&
+          (!h1InSec || h1FontPx <= 30) &&
+          bizHeaderSignals >= 2;
+
+        const toolbarControls = Array.from(
+          sec.querySelectorAll('button, [role="button"], input, select, [role="combobox"]')
+        ).filter((c) => {
+          if (!isVisible(c)) return false;
+          const cr = c.getBoundingClientRect();
+          return cr.height >= 22 && cr.height <= 48;
+        });
+        const isToolbarBar =
+          !isPageHeaderTabs &&
+          !h1InSec &&
+          !hasTable &&
+          r.height >= 36 &&
+          r.height <= 120 &&
+          toolbarControls.length >= 2;
+
         let kind = 'content-section';
         const isAppDashboardSurface = Boolean(sidebarEl) && (hasTable || r.height > window.innerHeight * 0.85);
-        if (pageSections.length === 0 && !isAppDashboardSurface && (sec.querySelector('h1') || r.top < 260)) {
+        if (isPageHeaderTabs) {
+          kind = 'page-header-tabs';
+        } else if (isToolbarBar) {
+          kind = 'toolbar-bar';
+        } else if (pageSections.length === 0 && !isAppDashboardSurface && (sec.querySelector('h1') || r.top < 260)) {
           kind = 'hero';
         } else if (hasTable) {
           kind = 'comparison-table';
@@ -6430,15 +7955,20 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
           kind = 'feature-grid';
         }
 
-        const layoutHint = hasTable
-          ? 'table'
-          : hasAccordion
-            ? 'accordion'
-            : maxGridCols >= 2
-              ? `grid-${maxGridCols}col`
-              : 'single-column';
+        const layoutHint =
+          kind === 'page-header-tabs'
+            ? 'header-tabs'
+            : kind === 'toolbar-bar'
+              ? 'toolbar-row'
+              : hasTable
+                ? 'table'
+                : hasAccordion
+                  ? 'accordion'
+                  : maxGridCols >= 2
+                    ? `grid-${maxGridCols}col`
+                    : 'single-column';
 
-        if (!heading && !subheading && ctaTexts.length === 0 && !hasTable) continue;
+        if (!heading && !subheading && ctaTexts.length === 0 && !hasTable && !isPageHeaderTabs && !isToolbarBar) continue;
 
         const secIdx = pageSections.length + 1;
         sec.setAttribute('data-mdss-section-idx', String(secIdx));
@@ -6525,6 +8055,50 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
           }
         }
 
+        // Phase 4 增强：若常规带标题列不足 2 组，支持提取无 headEl 标题的多 <nav> / 纵列链接组
+        if (groups.length < 2) {
+          const navCols = Array.from(footerEl.querySelectorAll('nav, ul')).filter((el) => {
+            if (!isVisible(el)) return false;
+            // 仅取不包含其他候选 nav 的叶子纵列
+            if (el.tagName === 'NAV' && el.querySelector('nav')) return false;
+            const links = Array.from(el.querySelectorAll('a')).filter(isVisible);
+            if (links.length < 2 || links.length > 16) return false;
+            // 验证链接基本呈纵向排列（至少存在 2 个不同 y 坐标）
+            const ys = new Set(links.map((a) => Math.round(a.getBoundingClientRect().top / 12)));
+            return ys.size >= 2;
+          });
+          if (navCols.length >= 2) {
+            const untitledGroups = [];
+            const seenHrefSet = new Set();
+            for (const col of navCols) {
+              if (untitledGroups.length >= 8) break;
+              const colLinks = [];
+              for (const a of Array.from(col.querySelectorAll('a')).filter(isVisible)) {
+                const label = getCleanText(a).slice(0, 48);
+                const href = a.getAttribute('href') || '#';
+                const key = `${label.toLowerCase()}|${href}`;
+                if (!label || seenHrefSet.has(key)) continue;
+                seenHrefSet.add(key);
+                colLinks.push({ label, href });
+                if (colLinks.length >= 10) break;
+              }
+              if (colLinks.length >= 2) {
+                const headEl = col.querySelector(':scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > p, :scope > span');
+                const maybeTitle = headEl && !headEl.querySelector('a') ? getCleanText(headEl).slice(0, 40).trim() : '';
+                const hasValidTitle = maybeTitle.length >= 2 && /[a-zA-Z0-9\u4e00-\u9fa5]/.test(maybeTitle);
+                untitledGroups.push({
+                  title: hasValidTitle ? maybeTitle : '',
+                  ...(!hasValidTitle ? { untitled: true } : {}),
+                  links: colLinks,
+                });
+              }
+            }
+            if (untitledGroups.length >= 2 && untitledGroups.length > groups.length) {
+              groups.splice(0, groups.length, ...untitledGroups);
+            }
+          }
+        }
+
         // 兜底：若未分组，平铺提取页脚主链接
         const flatLinks = [];
         if (groups.length === 0) {
@@ -6536,6 +8110,56 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
             seen.add(label.toLowerCase());
             flatLinks.push({ label, href });
             if (flatLinks.length >= 16) break;
+          }
+        }
+
+        // Phase 4 增强：识别页脚底部独立深底备案栏（filingBar，如 ICP / 公网安备 / 增值电信许可证）
+        let filingBar = null;
+        const fBgHsl = fBgRgba && fBgRgba.a >= 0.8 ? rgbToHsl(fBgRgba) : bodyBgHsl;
+        const FILING_RE = /(?:ICP备|公网安备|备案|许可证|营业执照|网信算备|粤公网安备|京ICP|沪ICP|粤ICP|版权所有|©|Copyright)/i;
+        const barCandidates = Array.from(footerEl.querySelectorAll('div, section')).filter((el) => {
+          if (!isVisible(el) || el === footerEl) return false;
+          const br = el.getBoundingClientRect();
+          if (br.width < fRect.width * 0.7 || br.height < 28 || br.height > 140) return false;
+          if (br.top < fRect.top + fRect.height * 0.45) return false;
+          const bcs = getComputedStyle(el);
+          const bBg = parseRgba(bcs.backgroundColor);
+          if (!bBg || bBg.a < 0.85) return false;
+          const bHsl = rgbToHsl(bBg);
+          const isDarkerBand = bHsl.l <= 35 && fBgHsl.l - bHsl.l >= 12;
+          const hasFilingText = FILING_RE.test(getCleanText(el));
+          return isDarkerBand || (hasFilingText && rgbToHex(bBg) !== fBgHex);
+        });
+        if (barCandidates.length > 0) {
+          barCandidates.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom);
+          const barEl = barCandidates[0];
+          const barCs = getComputedStyle(barEl);
+          const barBgRgba = parseRgba(barCs.backgroundColor);
+          const barFgRgba = parseRgba(barCs.color);
+          const barItems = [];
+          const seenBarText = new Set();
+          for (const a of Array.from(barEl.querySelectorAll('a')).filter(isVisible)) {
+            const label = getCleanText(a).slice(0, 80);
+            if (!label || seenBarText.has(label)) continue;
+            seenBarText.add(label);
+            barItems.push({ label, href: a.getAttribute('href') || '#' });
+            if (barItems.length >= 12) break;
+          }
+          for (const node of Array.from(barEl.querySelectorAll('span, p, small, div')).filter(isVisible)) {
+            if (node.querySelector('a') || node.children.length > 0) continue;
+            const label = getCleanText(node).slice(0, 100);
+            if (!label || label.length < 3 || seenBarText.has(label)) continue;
+            seenBarText.add(label);
+            barItems.push({ label, href: null });
+            if (barItems.length >= 14) break;
+          }
+          if (barItems.length > 0) {
+            filingBar = {
+              bgHex: rgbToHex(barBgRgba),
+              textHex: rgbToHex(blendOnBg(barFgRgba, barBgRgba)),
+              height: Math.round(barEl.getBoundingClientRect().height),
+              items: barItems,
+            };
           }
         }
 
@@ -6566,6 +8190,7 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
           flatLinks,
           copyright,
           legalLinks,
+          ...(filingBar ? { filingBar } : {}),
         };
       }
 
@@ -6638,6 +8263,7 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
           hasCommercialFallback: Boolean(fontFaces.hasCommercialFallback),
         }
       : null;
+    const sharedSvgRegistry = new Map();
     let preInteractionStaticSnapshots = [];
     try {
       preInteractionStaticSnapshots = await captureStaticSectionSnapshots(page, context, {
@@ -6646,6 +8272,7 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         snapshotsDir,
         lightMeasurement,
         fontAudit: fontAuditPre,
+        svgRegistry: sharedSvgRegistry,
       });
     } catch {
       preInteractionStaticSnapshots = [];
@@ -7828,11 +9455,14 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
           return { r: 255, g: 255, b: 255, a: 1 };
         }
         function blendOnBg(fg, bg) {
-          const a = fg.a;
+          if (!fg) return bg || { r: 0, g: 0, b: 0, a: 1 };
+          const a = typeof fg.a === 'number' ? Math.max(0, Math.min(1, fg.a)) : 1;
+          if (a >= 0.999) return { r: fg.r, g: fg.g, b: fg.b, a: 1 };
+          const b = bg || { r: 255, g: 255, b: 255, a: 1 };
           return {
-            r: Math.round(fg.r * a + bg.r * (1 - a)),
-            g: Math.round(fg.g * a + bg.g * (1 - a)),
-            b: Math.round(fg.b * a + bg.b * (1 - a)),
+            r: Math.round(fg.r * a + b.r * (1 - a)),
+            g: Math.round(fg.g * a + b.g * (1 - a)),
+            b: Math.round(fg.b * a + b.b * (1 - a)),
             a: 1,
           };
         }
@@ -7844,10 +9474,39 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         const bgRgba = getEffectiveBg(document.body);
         const bgHex = rgbToHex(bgRgba);
         const bgL = rgbToHsl(bgRgba).l;
-        const fgRgba = parseRgba(getComputedStyle(document.body).color);
-        const fgHex = rgbToHex(fgRgba);
-
         const isDarkMode = mode === 'dark';
+        const rawFgRgba = parseRgba(getComputedStyle(document.body).color);
+        const fgRgba = rawFgRgba ? blendOnBg(rawFgRgba, bgRgba) : null;
+        let fgHex = rgbToHex(fgRgba);
+        if ((!isDarkMode && fgHex === '#000000') || (isDarkMode && fgHex === '#ffffff')) {
+          const scopeRoot = document.querySelector('main') || document.body;
+          const fgCounts = new Map();
+          const nodes = scopeRoot ? Array.from(scopeRoot.querySelectorAll('h1, h2, h3, p, span, a, li, td, div')) : [];
+          let sampledFg = 0;
+          for (const el of nodes) {
+            if (sampledFg >= 220) break;
+            if (!isVisible(el)) continue;
+            const txt = (el.textContent || '').trim();
+            if (!txt || txt.length > 240) continue;
+            const hasDirectText = Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim().length >= 2);
+            if (!hasDirectText) continue;
+            sampledFg++;
+            const c = parseRgba(getComputedStyle(el).color);
+            if (!c || c.a < 0.35) continue;
+            const eff = blendOnBg(c, getEffectiveBg(el));
+            const effHex = rgbToHex(eff);
+            if ((!isDarkMode && effHex === '#000000') || (isDarkMode && effHex === '#ffffff')) continue;
+            const effHsl = rgbToHsl(eff);
+            const ok = isDarkMode
+              ? effHsl.l >= 68 && effHsl.l <= 96 && effHsl.s <= 30
+              : effHsl.l >= 5 && effHsl.l <= 40 && effHsl.s <= 30;
+            if (!ok) continue;
+            fgCounts.set(effHex, (fgCounts.get(effHex) || 0) + Math.min(4, Math.ceil(txt.length / 12)));
+          }
+          if (fgCounts.size > 0) {
+            fgHex = Array.from(fgCounts.entries()).sort((a, b) => b[1] - a[1])[0][0];
+          }
+        }
         const supported = isDarkMode
           ? bgL <= 24 && bgHex !== refBg
           : bgL >= 65 && bgHex !== refBg;
@@ -7998,7 +9657,7 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
       lottieUrls: (netSummary.lottieJsons || []).map((l) => l.url),
     };
 
-    // 1.6 采集 app-shell 交互态快照并合并交互前已采集的干净静态区块快照（保持默认主题态，不受后续暗色探测影响）
+    // 1.6 采集 app-shell 交互态快照、业务 Block 交互/Hover 态快照并合并交互前已采集的干净静态区块快照（保持默认主题态，不受后续暗色探测影响）
     let snapshotBundle = { snapshots: [], svgAssets: [] };
     try {
       snapshotBundle = await captureDefaultSnapshots(page, context, {
@@ -8009,6 +9668,8 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         interactions,
         fontFaces,
         skipStaticSections: preInteractionStaticSnapshots.length > 0,
+        svgRegistry: sharedSvgRegistry,
+        preCapturedSnapshots: preInteractionStaticSnapshots,
       });
       if (preInteractionStaticSnapshots.length > 0) {
         for (const s of preInteractionStaticSnapshots) {
@@ -8023,7 +9684,10 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         lightMeasurement.layout.headerContainerMaxWidth = appShellSnap.slots.container.maxWidth;
       }
     } catch {
-      snapshotBundle = { snapshots: preInteractionStaticSnapshots.slice(), svgAssets: [] };
+      snapshotBundle = {
+        snapshots: preInteractionStaticSnapshots.slice(),
+        svgAssets: Array.from(sharedSvgRegistry.values()),
+      };
     }
 
     let lightSupported = true;
@@ -8193,8 +9857,14 @@ async function probeMultiPagesSections(targets = [], options = {}) {
   let session = null;
   const results = [];
   const sanitizeStats = createSanitizeStats();
+  const firstTargetUrl = targets && targets[0] ? targets[0].url : '';
   try {
-    session = await acquireBrowserSession(pw, executablePath, { viewport, auth });
+    session = await acquireBrowserSession(pw, executablePath, {
+      viewport,
+      auth,
+      proxy: options.proxy || null,
+      targetUrl: firstTargetUrl,
+    });
     const { context } = session;
     // 多页扫描会为每个目标单独开 tab，先关闭 acquireBrowserSession 预建的空白 tab
     await session.page.close().catch(() => {});
@@ -8370,6 +10040,7 @@ function parseProbeCliArgs(argv) {
     loginTimeoutMs: 120000,
     saveStorageState: null,
     locale: null,
+    proxy: null,
     sanitize: true,
   };
   const positional = [];
@@ -8388,6 +10059,8 @@ function parseProbeCliArgs(argv) {
     else if (a === '--save-storage-state') opts.saveStorageState = nextVal('--save-storage-state');
     else if (a === '--locale') opts.locale = nextVal('--locale');
     else if (a.startsWith('--locale=')) opts.locale = a.slice('--locale='.length);
+    else if (a === '--proxy') opts.proxy = nextVal('--proxy');
+    else if (a.startsWith('--proxy=')) opts.proxy = a.slice('--proxy='.length);
     else if (a === '--screenshot') opts.screenshotPath = nextVal('--screenshot');
     else if (a === '--no-sanitize') opts.sanitize = false;
     else if (!a.startsWith('--')) positional.push(a);
@@ -8412,6 +10085,7 @@ module.exports = {
   rewriteSvgIds,
   extractCleanSvgAsset,
   dismissCookieBanners,
+  dismissPromotionalOverlays,
   normalizeFontFamilyName,
   normalizeFontStack,
   isIconFontFamily,
@@ -8445,6 +10119,9 @@ module.exports = {
   measureRealHoverDiff,
   probeStateTransitions,
   captureComponentSnapshot,
+  collectIconsInContainer,
+  captureBusinessBlockSnapshot,
+  probeBusinessBlockInteractions,
   captureAppShellSnapshot,
   captureStaticSectionSnapshots,
   captureDefaultSnapshots,
@@ -8462,7 +10139,7 @@ if (require.main === module) {
   }
   if (!cliOpts.url) {
     console.error(
-      '用法: node scripts/browser-probe.js <url> [screenshotPath] [--cdp-url <url> | --storage-state <file> | --interactive-login] [--login-timeout <ms>] [--save-storage-state <file>]'
+      '用法: node scripts/browser-probe.js <url> [screenshotPath] [--proxy <http://host:port>] [--cdp-url <url> | --storage-state <file> | --interactive-login] [--login-timeout <ms>] [--save-storage-state <file>]'
     );
     process.exit(1);
   }

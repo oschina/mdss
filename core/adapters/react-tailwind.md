@@ -5,7 +5,7 @@
 ## 1. 样式与 Token 接入方式
 - 样式源：`products/<id>/generated/semantic.css`（及可选 `generated/fonts.css`），由 `workbench` 预览壳自动注入；交付至业务仓库时在全局入口引入该 CSS。
 - 语义类映射：背景 `bg-background` / `bg-card` / `bg-muted`，正文 `text-foreground` / `text-muted-foreground`，主色 `bg-primary text-primary-foreground`，边框 `border-border`。
-- 禁止在组件或 JSX 中手写 `#hex`、`rgb()`、`hsl()`，所有自定义颜色必须通过 `hsl(var(--...))` 或 Tailwind 语义类消费。
+- 禁止在组件或 JSX 中手写 `#hex`、`rgb()`、`hsl()`，所有自定义颜色必须通过 `hsl(var(--...))`（裸 HSL 三元组变量）或 Tailwind 语义类消费。**注意**：`--status-*` / `--promo-*` 本身已是完整色值，直接使用 `bg-status-*-bg text-status-*-fg border-status-*-border` 或 `var(--status-*)`，严禁套 `hsl(var(--status-*))`。
 
 ## 2. 高频 B 端核心组件 1:1 映射表
 | 业务语义 | 参考实现 / 推荐写法 | 关键约定 |

@@ -15,6 +15,7 @@
 const fs = require('fs');
 const path = require('path');
 const { resolveStack, inferStackFromFile } = require('./lib/adapters');
+const { checkShellSnapshotGate } = require('./lib/verify-receipts');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const PRIMITIVES_CSS = path.join(REPO_ROOT, '01-primitives', 'primitives.css');
@@ -68,6 +69,77 @@ function loadAllowedTokens(productId = 'moark', repoRoot = REPO_ROOT) {
   return pool;
 }
 
+const BARE_HSL_TRIPLET_RE = /^\d+(?:\.\d+)?\s+\d+(?:\.\d+)?%\s+\d+(?:\.\d+)?%(?:\s*\/\s*[\d.%]+)?$/;
+const FULL_CSS_COLOR_RE = /^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\([\s\S]*\)|transparent|currentcolor)$/i;
+
+function parseCssVarDecls(cssText) {
+  const map = {};
+  if (!cssText) return map;
+  const stripped = cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+  // 优先保留首次定义（即 :root 浅色定义），避免 .dark 覆盖基础格式判断
+  for (const m of stripped.matchAll(/(--[a-zA-Z0-9_-]+)\s*:\s*([^;{}]+);/g)) {
+    const key = m[1].trim();
+    const val = m[2].replace(/\s+/g, ' ').trim();
+    if (!(key in map)) {
+      map[key] = val;
+    }
+  }
+  return map;
+}
+
+function resolveSimpleVarRef(rawValue, rawMap, depth = 0, visited = new Set()) {
+  if (!rawValue || depth > 8) return String(rawValue || '').trim();
+  const s = String(rawValue).trim();
+  const m = s.match(/^var\(\s*(--[a-zA-Z0-9_-]+)\s*(?:,\s*([\s\S]+))?\)$/);
+  if (!m) return s;
+  const target = m[1];
+  const fallback = m[2] ? m[2].trim() : '';
+  if (visited.has(target)) return s;
+  if (target in rawMap) {
+    const nextVisited = new Set(visited);
+    nextVisited.add(target);
+    return resolveSimpleVarRef(rawMap[target], rawMap, depth + 1, nextVisited);
+  }
+  if (fallback) {
+    return resolveSimpleVarRef(fallback, rawMap, depth + 1, visited);
+  }
+  return s;
+}
+
+/**
+ * 解析当前产品档案（semantic.css + primitives.css）中每个 CSS 变量的实际值形态：
+ *   - 'hsl-triplet': 裸 HSL 三元组（如 "228 82% 55%"），必须包裹 hsl(var(--...)) 使用
+ *   - 'css-color':   完整 CSS 颜色（如 "#16a34a" / "var(--green-600)" / "hsl(...)"），严禁再套 hsl(...)
+ *   - 'other':       非颜色 Token（尺寸、字体、阴影、时长等）
+ */
+function loadSemanticTokenKinds(productId = 'moark', repoRoot = REPO_ROOT) {
+  const rawMap = {};
+  const primPath = path.join(repoRoot, '01-primitives', 'primitives.css');
+  if (fs.existsSync(primPath)) {
+    Object.assign(rawMap, parseCssVarDecls(fs.readFileSync(primPath, 'utf8')));
+  }
+  const productSemPath = path.join(repoRoot, 'products', productId, 'generated', 'semantic.css');
+  const fallbackSemPath = path.join(repoRoot, '02-semantic', 'semantic.css');
+  const semPath = fs.existsSync(productSemPath) ? productSemPath : fallbackSemPath;
+  if (fs.existsSync(semPath)) {
+    const semDecls = parseCssVarDecls(fs.readFileSync(semPath, 'utf8'));
+    Object.assign(rawMap, semDecls);
+  }
+
+  const kinds = {};
+  for (const [tok, raw] of Object.entries(rawMap)) {
+    const resolved = resolveSimpleVarRef(raw, rawMap);
+    let kind = 'other';
+    if (BARE_HSL_TRIPLET_RE.test(resolved)) {
+      kind = 'hsl-triplet';
+    } else if (FULL_CSS_COLOR_RE.test(resolved)) {
+      kind = 'css-color';
+    }
+    kinds[tok] = { kind, raw, resolved };
+  }
+  return kinds;
+}
+
 function loadProductDefaultLocale(productId = 'moark', repoRoot = REPO_ROOT) {
   const manifestPath = path.join(repoRoot, 'products', productId, 'manifest.json');
   if (!fs.existsSync(manifestPath)) return null;
@@ -77,6 +149,35 @@ function loadProductDefaultLocale(productId = 'moark', repoRoot = REPO_ROOT) {
   } catch {
     return null;
   }
+}
+
+function loadProductDefaultStack(productId = 'moark', repoRoot = REPO_ROOT) {
+  const manifestPath = path.join(repoRoot, 'products', productId, 'manifest.json');
+  if (!fs.existsSync(manifestPath)) return null;
+  try {
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    if (manifest && typeof manifest.defaultStack === 'string' && manifest.defaultStack.trim()) {
+      return resolveStack(manifest.defaultStack.trim());
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function resolveEffectiveStackForFile(explicitStack, filePath, content, productId, repoRoot) {
+  if (explicitStack) {
+    return { stackMeta: resolveStack(explicitStack), stackSource: 'explicit' };
+  }
+  const inferred = inferStackFromFile(filePath, content);
+  const manifestStack = loadProductDefaultStack(productId, repoRoot);
+  if (manifestStack && manifestStack.framework === inferred.framework) {
+    // 若文件内容未显式命中其他具体 UI 库，或与 manifest.defaultStack 同框架且为通用默认推断，则继承 manifest.defaultStack
+    if (inferred.id === 'react-tailwind' || inferred.id === 'vue-tailwind' || inferred.id === manifestStack.id) {
+      return { stackMeta: manifestStack, stackSource: 'manifest-default' };
+    }
+  }
+  return { stackMeta: inferred, stackSource: 'inferred' };
 }
 
 function normalizeHexBase6(raw) {
@@ -195,33 +296,57 @@ function loadProductShellMeta(productId = 'moark', repoRoot = REPO_ROOT) {
 function stripBlockComments(line, state) {
   let out = '';
   let i = 0;
+  let quote = null;
   while (i < line.length) {
+    const ch = line[i];
     if (state.inComment) {
-      const end = line.indexOf('*/', i);
-      if (end === -1) return out;
-      state.inComment = false;
-      i = end + 2;
-    } else {
-      const start = line.indexOf('/*', i);
-      const sl = line.indexOf('//', i);
-      if (sl !== -1 && (start === -1 || sl < start)) {
-        // 避免误伤 https://
-        if (sl > 0 && line[sl - 1] === ':') {
-          out += line.slice(i, sl + 2);
-          i = sl + 2;
-          continue;
-        }
-        out += line.slice(i, sl);
-        return out;
+      if (ch === '*' && line[i + 1] === '/') {
+        state.inComment = false;
+        i += 2;
+      } else {
+        i++;
       }
-      if (start === -1) {
-        out += line.slice(i);
-        return out;
-      }
-      out += line.slice(i, start);
-      state.inComment = true;
-      i = start + 2;
+      continue;
     }
+    if (quote) {
+      if (ch === '\\' && i + 1 < line.length) {
+        out += line.slice(i, i + 2);
+        i += 2;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      out += ch;
+      i++;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      // 避免把 JSX 文本中的英文缩写撇号（如 It's / Don't）误判为单引号字符串起始
+      if (ch === "'" && i > 0 && /[a-zA-Z0-9]/.test(line[i - 1])) {
+        out += ch;
+        i++;
+        continue;
+      }
+      quote = ch;
+      out += ch;
+      i++;
+      continue;
+    }
+    if (ch === '/' && line[i + 1] === '*') {
+      state.inComment = true;
+      i += 2;
+      continue;
+    }
+    if (ch === '/' && line[i + 1] === '/') {
+      // 避免误伤裸写的 https://
+      if (i > 0 && line[i - 1] === ':') {
+        out += '//';
+        i += 2;
+        continue;
+      }
+      return out;
+    }
+    out += ch;
+    i++;
   }
   return out;
 }
@@ -423,16 +548,18 @@ function verifyPageContent(
     productId = 'moark',
     repoRoot = REPO_ROOT,
     allowedTokens = null,
+    semanticTokenKinds = null,
     interactionExpectations = null,
     shellMeta = null,
     locale = null,
     chartPolicy = null,
     allowCustomShell = false,
+    skipRenderGate = false,
+    _skipShellGateCheck = false,
     stack = null,
   } = {}
 ) {
-  const stackMeta = stack ? resolveStack(stack) : inferStackFromFile(filePath, content);
-  const stackSource = stack ? 'explicit' : 'inferred';
+  const { stackMeta, stackSource } = resolveEffectiveStackForFile(stack, filePath, content, productId, repoRoot);
   const stackId = stackMeta.id;
   const allowedCssVarPrefixes = Array.isArray(stackMeta.allowedCssVarPrefixes)
     ? stackMeta.allowedCssVarPrefixes
@@ -443,6 +570,7 @@ function verifyPageContent(
   const vueSfc = isVueFile ? splitVueSfc(content) : null;
 
   const tokenPool = allowedTokens || loadAllowedTokens(productId, repoRoot);
+  const tokenKinds = semanticTokenKinds || loadSemanticTokenKinds(productId, repoRoot);
   const interactionsExp = interactionExpectations || loadProductInteractionExpectations(productId, repoRoot);
   const resolvedShellMeta = shellMeta || loadProductShellMeta(productId, repoRoot);
   const effectiveLocale = locale || loadProductDefaultLocale(productId, repoRoot);
@@ -543,6 +671,68 @@ function verifyPageContent(
           line: lineNo,
           message: `引用了当前产品档案「${productId}」(${stackId}) 中不存在的幽灵变量: ${tok}`,
           fix: `请从 products/${productId}/generated/semantic.css 或对应栈桥接变量中选取已注册变量。`,
+          snippet: rawLine.trim().slice(0, 120),
+        });
+      }
+    }
+
+    // P0-4b: CSS 变量颜色包装格式错配（如对已是完整色值的 --status-* 再包 hsl(...)，对裸 HSL 三元组误包 rgb(...)，或 Tailwind 任意值漏包 hsl(...)）
+    const reportedWrapperTokens = new Set();
+    for (const m of line.matchAll(/\b(hsla?|rgba?)\(\s*var\(\s*(--[a-zA-Z0-9_-]+)\s*(?:,[^)]*)?\)/gi)) {
+      const fnName = m[1].toLowerCase();
+      const tok = m[2];
+      const info = tokenKinds[tok];
+      if (!info) continue;
+      const isHslFn = fnName === 'hsl' || fnName === 'hsla';
+      if (info.kind === 'hsl-triplet' && isHslFn) continue;
+      const dedupKey = `wrap:${fnName}:${tok}`;
+      if (reportedWrapperTokens.has(dedupKey)) continue;
+      reportedWrapperTokens.add(dedupKey);
+      const statusMatch = tok.match(/^--status-(success|warning|danger|info|neutral|running|pending|processing|error|paused)-(fg|bg|border)$/);
+      let message;
+      let fix;
+      if (info.kind === 'hsl-triplet') {
+        message = `非法颜色包装 ${fnName}(var(${tok}))：该变量在「${productId}」中是裸 HSL 三元组 (${info.resolved})，不能套入 ${fnName}(...)`;
+        fix = `请改用 hsl(var(${tok})) 或对应 Tailwind 语义类（如 bg-primary / text-foreground）。`;
+      } else {
+        message = `非法颜色包装 ${fnName}(var(${tok}))：该变量在「${productId}」中已是${info.kind === 'css-color' ? `完整 CSS 色值 (${info.resolved})` : `非 HSL 三元组 (${info.resolved})`}，外层再套 ${fnName}(...) 会被浏览器判定为非法 CSS 并丢弃样式`;
+        if (statusMatch && isTailwindStack) {
+          const [, cat, slot] = statusMatch;
+          const prefixHint = slot === 'fg' ? 'text' : slot === 'bg' ? 'bg' : 'border';
+          fix = `${tok} 在 semantic.css 中已是完整色值（${info.resolved}），严禁外包 ${fnName}(...)！Tailwind 栈请直接使用语义类 ${prefixHint}-status-${cat}-${slot}，或去掉 ${fnName}(...) 直接写 var(${tok})。`;
+        } else if (info.kind === 'css-color') {
+          fix = `${tok} 在 products/${productId}/generated/semantic.css 中已是完整 CSS 色值（${info.resolved}），请去掉外层 ${fnName}(...) 直接写 var(${tok}) 或改用对应 Tailwind 语义类。`;
+        } else {
+          fix = `${tok} 不是裸 HSL 三元组（当前解析值: ${info.resolved}），不可套入 ${fnName}(...)。`;
+        }
+      }
+      findings.push({
+        severity: 'P0',
+        rule: 'invalid-css-var-color-wrapper',
+        file: filePath,
+        line: lineNo,
+        message,
+        fix,
+        snippet: rawLine.trim().slice(0, 120),
+      });
+    }
+
+    if (isTailwindStack) {
+      const bareTwArbitraryVarRe =
+        /\b(?:bg|text|border|ring|outline|fill|stroke|from|to|via|divide|decoration|accent|caret)-\[var\(\s*(--[a-zA-Z0-9_-]+)\s*(?:,[^\]]*)?\)\]/g;
+      for (const m of line.matchAll(bareTwArbitraryVarRe)) {
+        const tok = m[1];
+        const info = tokenKinds[tok];
+        if (!info || info.kind !== 'hsl-triplet') continue;
+        if (reportedWrapperTokens.has(`bare:${tok}`)) continue;
+        reportedWrapperTokens.add(`bare:${tok}`);
+        findings.push({
+          severity: 'P0',
+          rule: 'invalid-css-var-color-wrapper',
+          file: filePath,
+          line: lineNo,
+          message: `裸 HSL 三元组变量 ${tok}（"${info.resolved}"）在 Tailwind 任意值类中未包裹 hsl(...) 直接作为颜色使用，浏览器无法解析`,
+          fix: `请改用 Tailwind 语义类（如 bg-primary / text-foreground / border-border）或显式包裹为 hsl(var(${tok}))。`,
           snippet: rawLine.trim().slice(0, 120),
         });
       }
@@ -1033,6 +1223,44 @@ function verifyPageContent(
     }
   }
 
+  // P0-10：跨产品绝对隔离门禁（严禁 import / export ... from / require / 动态 import / CSS @import 引用其他产品目录 products/<other-id>/ 或 output/<other-id>/）
+  if (productId) {
+    const normalizedPid = String(productId).trim().toLowerCase();
+    // 词法安全地剥离块注释与单行注释：保留单/双/反引号字符串字面量原貌（防止字符串内 "//" 被误截断），并保留换行准确计算行号
+    const strippedComments = content.replace(
+      /'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
+      (m) => {
+        if (m.startsWith('/*') || m.startsWith('//')) {
+          return m.replace(/[^\n]/g, ' ');
+        }
+        return m;
+      }
+    );
+    const importRegex =
+      /(?:@import\s+(?:url\s*\(\s*)?|(?:import|export)\s+(?:[^'"`]*?\s+from\s+)?|require\s*\(\s*|import\s*\(\s*)['"`]([^'"`\n]+)['"`]/g;
+    let impMatch;
+    while ((impMatch = importRegex.exec(strippedComments)) !== null) {
+      const spec = impMatch[1].replace(/\\/g, '/').replace(/\/+/g, '/');
+      const crossMatch = spec.match(/(?:^|\/)(products|output)\/([a-z0-9_-]+)(?:\/|$)/i);
+      if (crossMatch) {
+        const dirKind = crossMatch[1].toLowerCase();
+        const referencedId = crossMatch[2].toLowerCase();
+        if (referencedId !== normalizedPid) {
+          const lineNo = strippedComments.slice(0, impMatch.index).split(/\r?\n/).length;
+          findings.push({
+            severity: 'P0',
+            rule: 'cross-product-import',
+            file: filePath,
+            line: lineNo,
+            message: `检测到跨产品非法引用：当前产品为「${productId}」，禁止引用其他产品目录 ${dirKind}/${referencedId}/（路径: "${spec}"）`,
+            fix: `请移除跨产品导入，仅从当前产品 products/${productId}/ 或通用底座 core/ 中复用组件与 Token。`,
+            snippet: (lines[lineNo - 1] || impMatch[0]).trim().slice(0, 120),
+          });
+        }
+      }
+    }
+  }
+
   // P0-9：交付目录洁净门禁（严禁在 output/ 及其祖先交付目录下私建 .storybook / tsconfig.json / *.stories.tsx 等独立预览脚手架）
   if (isOutputPage && absFilePath && fs.existsSync(absFilePath)) {
     try {
@@ -1321,6 +1549,31 @@ function verifyPageContent(
     }
   }
 
+  // P0 硬门禁：产品存在必验壳层快照（requiredForGate / app-shell / footer）时，校验业务页面前必须具备有效且哈希匹配的 verify-receipts.json 凭证
+  if (!skipRenderGate && !_skipShellGateCheck) {
+    const productsDir = path.join(repoRoot, 'products');
+    const shellGate = checkShellSnapshotGate({
+      productId,
+      productsDir,
+      repoRoot,
+      targetFileAbs: absFilePath,
+      targetFilePath: filePath,
+    });
+    if (!shellGate.passed) {
+      for (const fail of shellGate.failures) {
+        findings.push({
+          severity: 'P0',
+          rule: 'unverified-product-shell-snapshot',
+          file: filePath,
+          line: 1,
+          message: `${fail.detail}（产品 "${productId}" 必验壳层快照未通过三联对比验收前，禁止放行业务页面）`,
+          fix: `请先执行：${fail.command} ，并用 read_file 亲自审阅 ${fail.sideBySideHint} 修复至 0 P0 且 PASS（自动签发 verify-receipts.json 后再复验本页）`,
+          snippet: `snapshot=${fail.snapshotId} (${fail.reason})`,
+        });
+      }
+    }
+  }
+
   const p0Count = findings.filter((f) => f.severity === 'P0').length;
   const p1Count = findings.filter((f) => f.severity === 'P1').length;
 
@@ -1359,7 +1612,14 @@ function collectTargetFiles(targetPath) {
 
 function verifyTarget(
   targetPath,
-  { productId = 'moark', repoRoot = REPO_ROOT, locale = null, allowCustomShell = false, stack = null } = {}
+  {
+    productId = 'moark',
+    repoRoot = REPO_ROOT,
+    locale = null,
+    allowCustomShell = false,
+    skipRenderGate = false,
+    stack = null,
+  } = {}
 ) {
   const resolvedExplicitStack = stack ? resolveStack(stack).id : null;
   const files = collectTargetFiles(targetPath);
@@ -1367,9 +1627,10 @@ function verifyTarget(
   const interactionExpectations = loadProductInteractionExpectations(productId, repoRoot);
   const shellMeta = loadProductShellMeta(productId, repoRoot);
   const effectiveLocale = locale || loadProductDefaultLocale(productId, repoRoot);
+  let shellGateApplied = false;
   const results = files.map((f) => {
     const content = fs.readFileSync(f, 'utf8');
-    return verifyPageContent(content, {
+    const res = verifyPageContent(content, {
       filePath: path.relative(process.cwd(), f) || f,
       absFilePath: f,
       productId,
@@ -1379,14 +1640,20 @@ function verifyTarget(
       shellMeta,
       locale: effectiveLocale,
       allowCustomShell,
+      skipRenderGate,
+      _skipShellGateCheck: shellGateApplied,
       stack: resolvedExplicitStack,
     });
+    if (res.findings.some((item) => item.rule === 'unverified-product-shell-snapshot')) {
+      shellGateApplied = true;
+    }
+    return res;
   });
 
   const totalP0 = results.reduce((s, r) => s + r.p0Count, 0);
   const totalP1 = results.reduce((s, r) => s + r.p1Count, 0);
   const detectedStack = resolvedExplicitStack || (results[0] && results[0].stack) || 'react-tailwind';
-  const stackSource = resolvedExplicitStack ? 'explicit' : 'inferred';
+  const stackSource = resolvedExplicitStack ? 'explicit' : (results[0] && results[0].stackSource) || 'inferred';
   return {
     productId,
     stack: detectedStack,
@@ -1399,6 +1666,23 @@ function verifyTarget(
   };
 }
 
+function inferProductIdFromTargetPath(targetPath, repoRoot = REPO_ROOT) {
+  if (!targetPath) return null;
+  const candidates = [
+    String(targetPath).replace(/\\/g, '/'),
+    path.resolve(process.cwd(), targetPath).replace(/\\/g, '/'),
+  ];
+  for (const p of candidates) {
+    const m = p.match(/(?:^|\/)(?:output|products)\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/|$)/i);
+    if (!m) continue;
+    const id = m[1].toLowerCase();
+    if (fs.existsSync(path.join(repoRoot, 'products', id, 'manifest.json'))) {
+      return id;
+    }
+  }
+  return null;
+}
+
 if (require.main === module) {
   try {
     const args = process.argv.slice(2);
@@ -1407,7 +1691,7 @@ if (require.main === module) {
 🛡️ MDSS Verify Page — 页面级自动质检员
 
 用法:
-  node scripts/verify-page.js <文件或目录> [--product <id>] [--stack <id>] [--json] [--strict]
+  node scripts/verify-page.js <文件或目录> [--product <id>] [--stack <id>] [--json] [--strict] [--skip-render-gate]
 
 说明:
   - 支持 TSX / JSX / Vue (.vue) / HTML (.html) 多技术栈页面质检；
@@ -1417,12 +1701,13 @@ if (require.main === module) {
       process.exit(0);
     }
 
-    let productId = 'moark';
+    let productId = null;
     let stackOverride = null;
     let localeOverride = null;
     let asJson = false;
     let strict = false;
     let allowCustomShell = false;
+    let skipRenderGate = false;
     let renderCheck = false;
     let snapshotId = null;
     let renderState = 'rest';
@@ -1444,6 +1729,8 @@ if (require.main === module) {
         strict = true;
       } else if (args[i] === '--allow-custom-shell') {
         allowCustomShell = true;
+      } else if (args[i] === '--skip-render-gate') {
+        skipRenderGate = true;
       } else if (args[i] === '--render') {
         renderCheck = true;
       } else if (args[i] === '--snapshot' || args[i] === '-s') {
@@ -1461,10 +1748,15 @@ if (require.main === module) {
       throw new Error('请指定待质检的页面文件或目录路径');
     }
 
+    if (!productId) {
+      productId = inferProductIdFromTargetPath(target, REPO_ROOT) || 'moark';
+    }
+
     const report = verifyTarget(target, {
       productId,
       locale: localeOverride,
       allowCustomShell,
+      skipRenderGate,
       stack: stackOverride,
     });
     if (asJson && !renderCheck) {
@@ -1521,7 +1813,9 @@ if (require.main === module) {
 
 module.exports = {
   loadAllowedTokens,
+  loadSemanticTokenKinds,
   loadProductChartingPolicy,
+  inferProductIdFromTargetPath,
   verifyPageContent,
   verifyTarget,
 };

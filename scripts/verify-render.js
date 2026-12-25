@@ -23,6 +23,7 @@ const {
   measureRealHoverDiff,
   computeColorDeltaE,
 } = require('./browser-probe');
+const { writeVerifyReceipt, readVerifyReceipts } = require('./lib/verify-receipts');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const WORKBENCH_DIR = path.join(REPO_ROOT, 'workbench');
@@ -144,6 +145,52 @@ function evaluateL1DomStructure(spec, actual, stateKey = 'rest') {
               : `下拉菜单 SVG 图标严重缺失（期望 ${expIcons}，实测 ${gotIcons}）`
           );
         }
+      }
+    }
+  } else if (spec && spec.kind === 'block') {
+    if (stateKey.startsWith('open:')) {
+      const triggerName = stateKey.slice('open:'.length);
+      const panelSpec = slots.dropdownPanels && slots.dropdownPanels[triggerName];
+      addCheck(
+        'dropdown-visible',
+        'P0',
+        Boolean(actual.panelVisible),
+        'visible',
+        actual.panelVisible ? 'visible' : 'hidden',
+        actual.panelVisible
+          ? `业务区块下拉浮层 "${triggerName}" 已正常展开`
+          : `业务区块下拉浮层 "${triggerName}" 未展开或不可见`
+      );
+      if (panelSpec && Array.isArray(panelSpec.items) && panelSpec.items.length > 0) {
+        const expItems = panelSpec.items.length;
+        const gotItems = actual.panelItemCount || 0;
+        addCheck(
+          'dropdown-items',
+          'P0',
+          gotItems >= expItems,
+          `>= ${expItems}`,
+          String(gotItems),
+          gotItems >= expItems
+            ? `业务区块下拉菜单项齐全 (${gotItems}/${expItems})`
+            : `业务区块下拉菜单项缺失（期望 >= ${expItems}，实测 ${gotItems}）`
+        );
+      }
+    } else if (stateKey === 'rest') {
+      const expSvgRefs = Array.isArray(spec.svgRefs) ? spec.svgRefs : [];
+      if (expSvgRefs.length > 0 && typeof actual.blockSvgCount === 'number') {
+        const ok = actual.blockSvgCount > 0 || Boolean(actual.hasIconFont);
+        addCheck(
+          'block-svg-coverage',
+          'P0',
+          ok,
+          '>= 1 svg (or icon-font)',
+          actual.hasIconFont ? `icon-font (svg=${actual.blockSvgCount})` : String(actual.blockSvgCount),
+          ok
+            ? actual.hasIconFont && actual.blockSvgCount === 0
+              ? '业务区块采用源站图标字体渲染（兼容放行）'
+              : `业务区块矢量图标正常渲染 (${actual.blockSvgCount} 个)`
+            : `业务区块缺失矢量图标（源站采集 ${expSvgRefs.length} 个 SVG，本地实测 0 个且未检测到图标字体）`
+        );
       }
     }
   }
@@ -469,10 +516,10 @@ function evaluateL2ComputedStyles(spec, actual, stateKey = 'rest') {
         appendTypographyChecks(expItemTypo, gotItemTypo);
       }
     }
-  } else if (spec && spec.states && spec.states[stateKey] && spec.states[stateKey].boundingBox) {
+  } else if (spec && spec.states && spec.states[stateKey]) {
     const expBox = spec.states[stateKey].boundingBox;
     const gotH = parsePx(actual.rootHeight);
-    if (expBox.height > 0 && gotH) {
+    if (expBox && expBox.height > 0 && gotH) {
       const ratio = Math.abs(gotH - expBox.height) / expBox.height;
       addCheck(
         'root-height-ratio',
@@ -486,6 +533,67 @@ function evaluateL2ComputedStyles(spec, actual, stateKey = 'rest') {
     const expGenericTypo = spec.states[stateKey].typography || spec.typography || null;
     const gotGenericTypo = actual.itemTypography || actual.typography || null;
     appendTypographyChecks(expGenericTypo, gotGenericTypo);
+
+    // 业务 Block 二级 Tab 真实指针 Hover 校验（P0）
+    const stateSpecObj = spec.states[stateKey] || {};
+    const expTabHover =
+      stateKey === 'rest' &&
+      stateSpecObj.interactionDiffs &&
+      stateSpecObj.interactionDiffs.tabHover
+        ? stateSpecObj.interactionDiffs.tabHover
+        : null;
+    if (expTabHover && typeof expTabHover.deltaE === 'number' && expTabHover.deltaE >= 1.5 && !actual.tabHoverCheck) {
+      addCheck(
+        'tab-hover-missing',
+        'P0',
+        false,
+        `visible non-active tab with hover ΔE >= 1.2 (source ΔE=${expTabHover.deltaE})`,
+        'missing',
+        `源站二级 Tab 具备明显 Hover 反馈（ΔE=${expTabHover.deltaE}），但本地业务区块未找到可交互的非激活态 Tab 节点`
+      );
+    } else if (expTabHover && actual.tabHoverCheck) {
+      if (
+        typeof expTabHover.deltaE === 'number' &&
+        expTabHover.deltaE >= 1.5 &&
+        typeof actual.tabHoverCheck.deltaE === 'number'
+      ) {
+        const hasVisibleHover = actual.tabHoverCheck.deltaE >= 1.2;
+        const hexDiff =
+          expTabHover.backgroundColorHex && actual.tabHoverCheck.backgroundColorHex
+            ? computeColorDeltaE(expTabHover.backgroundColorHex, actual.tabHoverCheck.backgroundColorHex)
+            : 0;
+        const colorClose = hexDiff <= 14;
+        const ok = hasVisibleHover && colorClose;
+        addCheck(
+          'tab-hover-bg-deltaE',
+          'P0',
+          ok,
+          `deltaE >= 1.2 & close to ${expTabHover.backgroundColorHex || expTabHover.backgroundColor} (source ΔE=${expTabHover.deltaE})`,
+          `bg=${actual.tabHoverCheck.backgroundColorHex || actual.tabHoverCheck.backgroundColor} (local ΔE=${actual.tabHoverCheck.deltaE}, diffFromSource=${hexDiff})`,
+          ok
+            ? `二级 Tab 真实 Hover 背景色清晰可见且与源站吻合 (local ΔE=${actual.tabHoverCheck.deltaE}, diff=${hexDiff})`
+            : !hasVisibleHover
+              ? `二级 Tab 真实 Hover 背景无可见变化（local ΔE=${actual.tabHoverCheck.deltaE}，源站 ΔE=${expTabHover.deltaE}）`
+              : `二级 Tab 真实 Hover 背景色与源站偏差过大（源站 ${expTabHover.backgroundColorHex} vs 本地 ${actual.tabHoverCheck.backgroundColorHex}, ΔE=${hexDiff}）`
+        );
+      }
+
+      const expTabRadius = parsePx(expTabHover.borderRadius);
+      const gotTabRadius = parsePx(actual.tabHoverCheck.borderRadius);
+      if (expTabRadius !== null && gotTabRadius !== null && expTabRadius <= 24) {
+        const notPillMismatch = gotTabRadius < 999 && Math.abs(gotTabRadius - expTabRadius) <= 8;
+        addCheck(
+          'tab-hover-radius',
+          'P0',
+          notPillMismatch,
+          `${expTabRadius}px (non-pill)`,
+          `${gotTabRadius}px`,
+          notPillMismatch
+            ? `二级 Tab Hover 局部圆角匹配 (${gotTabRadius}px)`
+            : `二级 Tab Hover 圆角失真（源站 ${expTabRadius}px，本地 ${gotTabRadius}px）`
+        );
+      }
+    }
   }
 
   const p0Count = checks.filter((c) => !c.passed && c.severity === 'P0').length;
@@ -856,11 +964,26 @@ function evaluateFullNodeAudit(
     : [];
 
   const normText = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  const isRedactedMatch = (expTxt, actTxt) => {
+    if (!expTxt.includes('[REDACTED_')) return false;
+    if (expTxt === '[REDACTED_EMAIL]') {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(actTxt);
+    }
+    if (expTxt === '[REDACTED_PHONE]') {
+      return /^\+?[\d\s-]{7,18}$/.test(actTxt) && (actTxt.match(/\d/g) || []).length >= 7;
+    }
+    // 混合文本中内嵌脱敏占位符时按模式匹配
+    const escaped = expTxt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = escaped
+      .replace(/\\\[REDACTED_EMAIL\\\]/g, '[^\\s@]+@[^\\s@]+\\.[^\\s@]+')
+      .replace(/\\\[REDACTED_PHONE\\\]/g, '\\+?[\\d\\s-]{7,18}');
+    return new RegExp(`^${pattern}$`, 'i').test(actTxt);
+  };
   const colorDeltaThreshold = typeof options.colorDeltaThreshold === 'number' ? options.colorDeltaThreshold : 10;
   const fontSizeTolerance = typeof options.fontSizeTolerance === 'number' ? options.fontSizeTolerance : 1;
   const siblingYSpreadMax = typeof options.siblingYSpreadMax === 'number' ? options.siblingYSpreadMax : 14;
 
-  // 1:1 按归一化文本匹配（同名文本按 relBox 欧氏距离最近匹配）
+  // 1:1 按归一化文本匹配（同名文本按 relBox 欧氏距离最近匹配，兼容脱敏占位符语义匹配）
   const usedActIdx = new Set();
   const matchedPairs = [];
   const missingNodes = [];
@@ -875,7 +998,7 @@ function evaluateFullNodeAudit(
       if (usedActIdx.has(i)) continue;
       const act = actTextNodes[i];
       const actTxt = normText(act.text);
-      if (actTxt === expTxt || actTxt.toLowerCase() === expLow) {
+      if (actTxt === expTxt || actTxt.toLowerCase() === expLow || isRedactedMatch(expTxt, actTxt)) {
         const dx = ((act.relBox && act.relBox.x) || 0) - ((exp.relBox && exp.relBox.x) || 0);
         const dy = ((act.relBox && act.relBox.y) || 0) - ((exp.relBox && exp.relBox.y) || 0);
         const dist = Math.hypot(dx, dy) + (actTxt === expTxt ? 0 : 5);
@@ -1416,46 +1539,189 @@ async function verifySingleStateWithSession(params) {
       .catch(() => {});
     await page.waitForTimeout(200);
 
-    // 若为交互展开态，复现触发动作
+    const resolvedRootSelector =
+      (typeof selector === 'string' && selector.trim()) ||
+      (stateSpec && (stateSpec.rootSelector || stateSpec.selector)) ||
+      (spec && (spec.rootSelector || spec.selector)) ||
+      null;
+
+    // 若为交互展开态，复现触发动作（修复 alreadyOpen 误把常驻水平 <ul role="menu"> 当已展开浮层的 Bug，并泛化支持业务 Block）
     if (state.startsWith('open:')) {
       const triggerText = (stateSpec.trigger && stateSpec.trigger.text) || state.slice('open:'.length);
-      const action = (stateSpec.trigger && stateSpec.trigger.action) || 'hover';
-      const alreadyOpen = await page.evaluate((targetLabel) => {
-        const m = document.querySelector('[role="menu"]');
-        if (!m || m.getAttribute('aria-hidden') === 'true') return false;
-        const menuLabel = (m.getAttribute('aria-label') || '').trim().toLowerCase();
-        return !menuLabel || menuLabel === String(targetLabel || '').trim().toLowerCase();
-      }, triggerText);
-      if (!alreadyOpen) {
-        const pos = await page.evaluate((lbl) => {
-          const header = document.querySelector('header, [role="banner"]');
-          if (!header) return null;
-          const btn = Array.from(header.querySelectorAll('nav button, nav a')).find(
-            (el) => (el.textContent || '').replace(/\s+/g, ' ').trim() === lbl
+      const triggerRawText = (stateSpec.trigger && stateSpec.trigger.rawText) || triggerText;
+      const triggerSelectorHint = (stateSpec.trigger && stateSpec.trigger.selectorHint) || null;
+      const action = (stateSpec.trigger && stateSpec.trigger.action) || (snapshot === 'app-shell' ? 'hover' : 'click');
+
+      // 仅将脱离文档流（fixed/absolute）或显式浮层组件判定为“已展开”，绝不误判常驻文档流水平 <ul role="menu">
+      const alreadyOpen = await page.evaluate(
+        ({ targetLabel, isAppShell }) => {
+          const isVis = (el) => {
+            if (!el || el.nodeType !== 1) return false;
+            if (el.getAttribute('aria-hidden') === 'true') return false;
+            const cs = getComputedStyle(el);
+            if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') < 0.05) return false;
+            const r = el.getBoundingClientRect();
+            return r.width > 10 && r.height > 10;
+          };
+          const isFloatingOverlay = (el) => {
+            const cs = getComputedStyle(el);
+            if (cs.position === 'fixed' || cs.position === 'absolute') return true;
+            if (
+              el.hasAttribute('data-radix-popper-content-wrapper') ||
+              el.querySelector('[data-slot="submenu-card"]') ||
+              el.matches('.ant-dropdown:not(.ant-dropdown-hidden), .ant-popover:not(.ant-popover-hidden)')
+            ) {
+              return true;
+            }
+            return false;
+          };
+          const candidates = Array.from(
+            document.querySelectorAll(
+              '[data-slot="submenu-card"], [data-radix-popper-content-wrapper], .ant-dropdown:not(.ant-dropdown-hidden), .ant-popover:not(.ant-popover-hidden), [role="menu"], [role="listbox"]'
+            )
           );
-          if (!btn) return null;
-          const r = btn.getBoundingClientRect();
-          return { cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
-        }, triggerText);
+          const normTarget = String(targetLabel || '').trim().toLowerCase();
+          for (const m of candidates) {
+            if (!isVis(m) || !isFloatingOverlay(m)) continue;
+            // 显式排除常驻水平导航 <ul role="menu">（未脱离文档流）
+            if (m.tagName === 'UL' && m.getAttribute('role') === 'menu') {
+              const cs = getComputedStyle(m);
+              if (cs.position !== 'fixed' && cs.position !== 'absolute') continue;
+            }
+            const menuLabel = (m.getAttribute('aria-label') || '').trim().toLowerCase();
+            if (isAppShell) {
+              if (!menuLabel || menuLabel === normTarget) return true;
+            } else {
+              if (menuLabel && menuLabel === normTarget) return true;
+            }
+          }
+          return false;
+        },
+        { targetLabel: triggerText, isAppShell: snapshot === 'app-shell' }
+      );
+
+      if (!alreadyOpen) {
+        // 触发点击/悬停前标记已存在的可见浮层与已存在的 fixed/absolute 容器，便于触发后精确识别新弹出的 Portal/自定义浮层
+        await page
+          .evaluate(() => {
+            document.querySelectorAll('[data-mdss-pre-overlay],[data-mdss-verify-trigger]').forEach((n) => {
+              n.removeAttribute('data-mdss-pre-overlay');
+              n.removeAttribute('data-mdss-verify-trigger');
+            });
+            const sels =
+              '[role="menu"], [role="listbox"], .ant-dropdown, .ant-popover, [data-radix-popper-content-wrapper], .dropdown-menu, [data-state="open"]';
+            const preSet = new Set(document.querySelectorAll(sels));
+            for (const el of Array.from(document.querySelectorAll('body *'))) {
+              const cs = getComputedStyle(el);
+              if (cs.position === 'fixed' || cs.position === 'absolute') {
+                preSet.add(el);
+              }
+            }
+            for (const el of preSet) {
+              const cs = getComputedStyle(el);
+              const r = el.getBoundingClientRect();
+              if (
+                cs.display !== 'none' &&
+                cs.visibility !== 'hidden' &&
+                parseFloat(cs.opacity || '1') >= 0.05 &&
+                r.width > 10 &&
+                r.height > 10
+              ) {
+                el.setAttribute('data-mdss-pre-overlay', '1');
+              }
+            }
+          })
+          .catch(() => {});
+
+        const pos = await page.evaluate(
+          ({ lbl, rawLbl, selHint, isAppShell, customRootSel }) => {
+            const normalizeBtnText = (txt) =>
+              String(txt || '')
+                .replace(/[▾▼⌄∨›»]+/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+            const stripBadgeCount = (txt) => normalizeBtnText(txt).replace(/\s+\d+(?:\.\d+)?[kKmM+]?$/, '').trim();
+            const normLbl = normalizeBtnText(lbl).toLowerCase();
+            const normRaw = normalizeBtnText(rawLbl).toLowerCase();
+
+            const matchText = (el) => {
+              const raw = normalizeBtnText(el.textContent || '').toLowerCase();
+              if (!raw) return false;
+              if (raw === normLbl || raw === normRaw) return true;
+              const stripped = stripBadgeCount(raw).toLowerCase();
+              if (stripped && stripped === normLbl) return true;
+              return false;
+            };
+
+            const isVis = (el) => {
+              if (!el || el.nodeType !== 1) return false;
+              const cs = getComputedStyle(el);
+              if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') < 0.05) return false;
+              const r = el.getBoundingClientRect();
+              return r.width > 8 && r.height > 8;
+            };
+
+            let scope = null;
+            if (isAppShell) {
+              scope = document.querySelector('header, [role="banner"]');
+            } else {
+              if (customRootSel) {
+                try {
+                  scope = document.querySelector(customRootSel);
+                } catch {
+                  scope = null;
+                }
+              }
+              scope = scope || document.querySelector('#root') || document.body;
+            }
+            if (!scope) return null;
+
+            const queryList = isAppShell
+              ? ['nav button, nav a']
+              : [
+                  ...(selHint ? [selHint] : []),
+                  'button, [role="button"], [role="menuitem"], .ant-dropdown-trigger, .el-dropdown-link, a',
+                ];
+
+            let btn = null;
+            for (const q of queryList) {
+              try {
+                const found = Array.from(scope.querySelectorAll(q)).find((el) => isVis(el) && matchText(el));
+                if (found) {
+                  btn = found;
+                  break;
+                }
+              } catch {
+                // ignore invalid selector hint
+              }
+            }
+            if (!btn) return null;
+            btn.setAttribute('data-mdss-verify-trigger', '1');
+            const r = btn.getBoundingClientRect();
+            return { cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+          },
+          {
+            lbl: triggerText,
+            rawLbl: triggerRawText,
+            selHint: triggerSelectorHint,
+            isAppShell: snapshot === 'app-shell',
+            customRootSel: resolvedRootSelector,
+          }
+        );
         if (pos) {
           if (action === 'click') {
             await page.mouse.click(pos.cx, pos.cy);
           } else {
             await page.mouse.move(pos.cx, pos.cy);
           }
-          await page.waitForTimeout(200);
+          await page.waitForTimeout(240);
         }
       }
     }
 
     // 采集实际 DOM、ComputedStyle 与 6 维全量审计节点指标
-    const resolvedRootSelector =
-      (typeof selector === 'string' && selector.trim()) ||
-      (stateSpec && (stateSpec.rootSelector || stateSpec.selector)) ||
-      (spec && (spec.rootSelector || spec.selector)) ||
-      null;
     const actualMetrics = await page.evaluate(
-      ({ snapId, stateName, customRootSelector, extractSurfaceFnSrc, extractAuditFnSrc }) => {
+      ({ snapId, stateName, customRootSelector, tabHoverText, extractSurfaceFnSrc, extractAuditFnSrc }) => {
         const extractLayers = new Function(`return (${extractSurfaceFnSrc});`)();
         const extractAudit = new Function(`return (${extractAuditFnSrc});`)();
         const isRenderableSvg = (svg) => {
@@ -1662,9 +1928,167 @@ async function verifySingleStateWithSession(params) {
             out.siblingGroups = restAudit.siblingGroups || [];
           }
         } else {
-          const genericAudit = extractAudit(root, { maxNodes: 240 });
-          out.auditNodes = genericAudit.auditNodes || [];
-          out.siblingGroups = genericAudit.siblingGroups || [];
+          if (stateName.startsWith('open:')) {
+            const isVis = (el) => {
+              if (!el || el.nodeType !== 1) return false;
+              if (el.getAttribute('aria-hidden') === 'true') return false;
+              const cs = getComputedStyle(el);
+              if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') < 0.05) return false;
+              const pr = el.getBoundingClientRect();
+              return pr.width >= 60 && pr.height >= 28;
+            };
+            const trigEl = document.querySelector('[data-mdss-verify-trigger="1"]');
+            const trigRect = trigEl ? trigEl.getBoundingClientRect() : r;
+            const isFloating = (el, matchedSel = '') => {
+              if (el.getAttribute('data-mdss-pre-overlay') === '1') return false;
+              if (trigEl && (el === trigEl || el.contains(trigEl))) return false;
+              const cs = getComputedStyle(el);
+              const isOutOfFlow = cs.position === 'fixed' || cs.position === 'absolute';
+              // 通用 [data-state="open"] 必须脱离文档流，防止将 Radix 触发器按钮自身误判为展开面板
+              if (matchedSel === '[data-state="open"]') return isOutOfFlow;
+              if (isOutOfFlow) return true;
+              if (
+                el.hasAttribute('data-radix-popper-content-wrapper') ||
+                el.matches('.ant-dropdown:not(.ant-dropdown-hidden), .ant-popover:not(.ant-popover-hidden)')
+              ) {
+                return true;
+              }
+              return false;
+            };
+            const panelSels = [
+              '[data-radix-popper-content-wrapper]',
+              '.ant-dropdown:not(.ant-dropdown-hidden)',
+              '.ant-popover:not(.ant-popover-hidden)',
+              '[role="menu"]',
+              '[role="listbox"]',
+              '.dropdown-menu',
+              '[data-state="open"]',
+            ];
+            let panelEl = null;
+            for (const s of panelSels) {
+              const found = Array.from(document.querySelectorAll(s)).filter((el) => {
+                if (!isVis(el) || !isFloating(el, s)) return false;
+                if (el === root || el.contains(root)) return false;
+                const pr = el.getBoundingClientRect();
+                if (pr.width >= window.innerWidth * 0.9 && pr.height >= window.innerHeight * 0.7) return false;
+                return true;
+              });
+              if (found.length > 0) {
+                found.sort((a, b) => {
+                  const ar = a.getBoundingClientRect();
+                  const br = b.getBoundingClientRect();
+                  const da = Math.hypot(ar.left - trigRect.left, ar.top - trigRect.bottom);
+                  const db = Math.hypot(br.left - trigRect.left, br.top - trigRect.bottom);
+                  return da - db;
+                });
+                panelEl = found[0];
+                break;
+              }
+            }
+            // 兜底：兼容纯 React + Tailwind 无 ARIA/无固定类名的自定义 fixed/absolute 近邻浮层
+            if (!panelEl) {
+              const dynamicOverlays = Array.from(document.querySelectorAll('body *')).filter((el) => {
+                if (el.getAttribute('data-mdss-pre-overlay') === '1') return false;
+                if (el === root || el.contains(root)) return false;
+                if (trigEl && (el === trigEl || el.contains(trigEl))) return false;
+                if (!isVis(el)) return false;
+                const cs = getComputedStyle(el);
+                if (cs.position !== 'fixed' && cs.position !== 'absolute') return false;
+                const pr = el.getBoundingClientRect();
+                if (pr.width >= window.innerWidth * 0.85 || pr.height >= window.innerHeight * 0.7) return false;
+                const dist = Math.hypot(pr.left - trigRect.left, pr.top - trigRect.bottom);
+                return dist <= 380 && (el.textContent || '').trim().length >= 2;
+              });
+              if (dynamicOverlays.length > 0) {
+                const set = new Set(dynamicOverlays);
+                const roots = dynamicOverlays.filter((n) => !set.has(n.parentElement));
+                panelEl = roots[0] || dynamicOverlays[0];
+              }
+            }
+            const isItemVis = (el) => {
+              if (!el || el.nodeType !== 1) return false;
+              if (el.getAttribute('aria-hidden') === 'true') return false;
+              const cs = getComputedStyle(el);
+              if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') < 0.05) return false;
+              const pr = el.getBoundingClientRect();
+              return pr.width >= 16 && pr.height >= 14;
+            };
+            out.panelVisible = Boolean(panelEl);
+            if (panelEl) {
+              panelEl.setAttribute('data-mdss-biz-verify-panel', '1');
+              const pr = panelEl.getBoundingClientRect();
+              const itemEls = Array.from(
+                panelEl.querySelectorAll('[role="menuitem"], [role="option"], .ant-dropdown-menu-item, li, button, a')
+              ).filter((it) => {
+                if (!isItemVis(it)) return false;
+                if (it.tagName === 'LI' && it.querySelector('a, button, [role="menuitem"]')) {
+                  const inner = it.querySelector('a, button, [role="menuitem"]');
+                  if (inner && (inner.textContent || '').trim() === (it.textContent || '').trim()) return false;
+                }
+                return (it.textContent || '').trim().length > 0;
+              });
+              out.panelItemCount = itemEls.length;
+              if (itemEls[0]) itemEls[0].setAttribute('data-mdss-verify-item', '1');
+              const panelAudit = extractAudit(panelEl, { maxNodes: 160 });
+              out.auditNodes = panelAudit.auditNodes || [];
+              out.siblingGroups = panelAudit.siblingGroups || [];
+              const minX = Math.max(0, Math.floor(Math.min(r.left, pr.left)));
+              const minY = Math.max(0, Math.floor(Math.min(r.top, pr.top)));
+              const maxX = Math.ceil(Math.max(r.right, pr.right));
+              const maxY = Math.ceil(Math.max(r.bottom, pr.bottom));
+              out.clipBox = {
+                x: minX,
+                y: minY,
+                width: Math.max(10, maxX - minX),
+                height: Math.max(10, maxY - minY),
+              };
+            } else {
+              const genericAudit = extractAudit(root, { maxNodes: 240 });
+              out.auditNodes = genericAudit.auditNodes || [];
+              out.siblingGroups = genericAudit.siblingGroups || [];
+            }
+          } else {
+            const genericAudit = extractAudit(root, { maxNodes: 240 });
+            out.auditNodes = genericAudit.auditNodes || [];
+            out.siblingGroups = genericAudit.siblingGroups || [];
+
+            // 统计业务 Block 矢量图标与图标字体覆盖（兼容 gitee-icon / iconfont 等图标字体不误报）
+            const visibleSvgs = Array.from(root.querySelectorAll('svg')).filter(isRenderableSvg);
+            out.blockSvgCount = visibleSvgs.length;
+            const iconFontRe = /(?:icon|iconfont|gitee-icon|anticon|fontawesome|material-icons|remixicon|bootstrap-icons|fa-)/i;
+            out.hasIconFont = Array.from(root.querySelectorAll('i, span, em')).some((el) => {
+              const cls = typeof el.className === 'string' ? el.className : '';
+              const ff = getComputedStyle(el).fontFamily || '';
+              return iconFontRe.test(cls) || iconFontRe.test(ff);
+            });
+
+            // 若规范含二级 Tab Hover 基线，标记待测非激活态 Tab
+            if (tabHoverText !== null) {
+              const tabCandidates = Array.from(
+                root.querySelectorAll('[role="tab"], .ant-tabs-tab, [data-slot="tabs-trigger"], ul[role="menu"] > li > a, ul[role="menu"] > li > button, ul[role="menu"] > li, nav a')
+              ).filter((el) => {
+                if (el.tagName === 'LI' && el.querySelector(':scope > a, :scope > button')) return false;
+                const cs = getComputedStyle(el);
+                if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+                const tr = el.getBoundingClientRect();
+                return tr.width >= 20 && tr.height >= 18;
+              });
+              const targetTab =
+                tabCandidates.find((t) => tabHoverText && (t.textContent || '').replace(/\s+/g, ' ').trim() === tabHoverText) ||
+                tabCandidates.find(
+                  (t) =>
+                    t.getAttribute('aria-selected') !== 'true' &&
+                    t.getAttribute('aria-current') !== 'page' &&
+                    !/(?:^|\s|-)active(?:\s|$|-)|selected/i.test(String(t.className || ''))
+                ) ||
+                null;
+              if (targetTab) {
+                targetTab.setAttribute('data-mdss-verify-tab', '1');
+                out.hasVerifyTabTarget = true;
+              }
+            }
+          }
+
           // 非 app-shell 通用 Component / Block：自动提取代表性槽位排版与主图标尺寸
           const slotCandidates = Array.from(
             root.querySelectorAll('[data-slot="item"], [role="listitem"], article, li, a')
@@ -1693,6 +2117,13 @@ async function verifySingleStateWithSession(params) {
         snapId: snapshot,
         stateName: state,
         customRootSelector: resolvedRootSelector,
+        tabHoverText:
+          state === 'rest' &&
+          stateSpec &&
+          stateSpec.interactionDiffs &&
+          stateSpec.interactionDiffs.tabHover
+            ? stateSpec.interactionDiffs.tabHover.tabText || ''
+            : null,
         extractSurfaceFnSrc: extractSurfaceLayerStack.toString(),
         extractAuditFnSrc: extractFullAuditNodesInDom.toString(),
       }
@@ -1731,6 +2162,35 @@ async function verifySingleStateWithSession(params) {
           borderRadius: realHover.borderRadius,
           deltaE: realHover.deltaE,
           titleColorChanged: realHover.titleColorChanged,
+        };
+      }
+    }
+
+    // 若为 rest 态且存在业务 Block 二级 Tab Hover 基线，执行真实指针 Hover 实测并落盘 tab-rest.png / tab-hover.png
+    let tabRestPngPath = null;
+    let tabHoverPngPath = null;
+    if (
+      state === 'rest' &&
+      actualMetrics.hasVerifyTabTarget &&
+      stateSpec &&
+      stateSpec.interactionDiffs &&
+      stateSpec.interactionDiffs.tabHover
+    ) {
+      tabRestPngPath = path.join(resolvedOutDir, 'tab-rest.png');
+      tabHoverPngPath = path.join(resolvedOutDir, 'tab-hover.png');
+      const realTabHover = await measureRealHoverDiff(page, '[data-mdss-verify-tab="1"]', {
+        waitMs: 240,
+        screenshotRestPath: tabRestPngPath,
+        screenshotHoverPath: tabHoverPngPath,
+      }).catch(() => null);
+      if (realTabHover) {
+        actualMetrics.tabHoverCheck = {
+          changedNodeRole: realTabHover.changedNodeRole,
+          restBackgroundColor: realTabHover.restBackgroundColor,
+          backgroundColor: realTabHover.backgroundColor,
+          backgroundColorHex: realTabHover.backgroundColorHex,
+          borderRadius: realTabHover.borderRadius,
+          deltaE: realTabHover.deltaE,
         };
       }
     }
@@ -1795,6 +2255,8 @@ async function verifySingleStateWithSession(params) {
         sideBySidePng: sideBySideRes ? sideBySideRes.path : null,
         itemRestPng: itemRestPngPath && fs.existsSync(itemRestPngPath) ? itemRestPngPath : null,
         itemHoverPng: itemHoverPngPath && fs.existsSync(itemHoverPngPath) ? itemHoverPngPath : null,
+        ...(tabRestPngPath && fs.existsSync(tabRestPngPath) ? { tabRestPng: tabRestPngPath } : {}),
+        ...(tabHoverPngPath && fs.existsSync(tabHoverPngPath) ? { tabHoverPng: tabHoverPngPath } : {}),
       },
     };
 
@@ -1815,6 +2277,7 @@ async function verifyRender(options = {}) {
     snapshot,
     state = 'rest',
     exportName = null,
+    props = null,
     outDir = null,
     selector = null,
     maxDiffRatio = null,
@@ -1863,8 +2326,8 @@ async function verifyRender(options = {}) {
       ownBrowser = true;
     }
 
-    server = await startBarePreviewServer({ file, product, exportName, productsDir });
-    return await verifySingleStateWithSession({
+    server = await startBarePreviewServer({ file, product, exportName, props, stack: 'react-tailwind', productsDir });
+    const report = await verifySingleStateWithSession({
       browser,
       serverUrl: server.url,
       file,
@@ -1880,6 +2343,42 @@ async function verifyRender(options = {}) {
       maxFgDiffRatio,
       verifyMotion,
     });
+    const l1P0 = report.layers && report.layers.l1 ? report.layers.l1.p0Count : 0;
+    const l2P0 = report.layers && report.layers.l2 ? report.layers.l2.p0Count : 0;
+    const auditP0 = report.layers && report.layers.audit ? report.layers.audit.p0Count : 0;
+    const requiredStates = Object.keys(spec.states || {});
+    const receiptRes = writeVerifyReceipt({
+      packDir,
+      product,
+      snapshot,
+      targetFile: file,
+      exportName,
+      verdict: report.verdict,
+      passed: report.passed,
+      l1P0,
+      l2P0,
+      auditP0,
+      verifiedStates: report.passed ? [state] : [],
+      requiredStates,
+      l3ForegroundDiffPercent:
+        report.layers && report.layers.l3 && report.layers.l3.available
+          ? report.layers.l3.foregroundDiffPercent || '-'
+          : '-',
+      sideBySidePng: report.artifacts ? report.artifacts.sideBySidePng : null,
+      repoRoot: REPO_ROOT,
+    });
+    if (receiptRes.written) {
+      report.receipt = {
+        path: receiptRes.receiptsPath,
+        passed: receiptRes.passed,
+        verifiedAt: receiptRes.entry.verifiedAt,
+        fileHash: receiptRes.entry.fileHash,
+        brandLogoHash: receiptRes.entry.brandLogoHash,
+        verifiedStates: receiptRes.entry.verifiedStates || [],
+        missingStates: receiptRes.missingStates || [],
+      };
+    }
+    return report;
   } finally {
     if (ownBrowser && browser) await browser.close().catch(() => {});
     if (server) await server.close().catch(() => {});
@@ -1941,6 +2440,7 @@ async function verifyRenderAllStates(options = {}) {
     snapshot,
     states = null,
     exportName = null,
+    props = null,
     outDir = null,
     selector = null,
     maxDiffRatio = null,
@@ -2005,7 +2505,7 @@ async function verifyRenderAllStates(options = {}) {
       ownBrowser = true;
     }
 
-    server = await startBarePreviewServer({ file, product, exportName, productsDir });
+    server = await startBarePreviewServer({ file, product, exportName, props, stack: 'react-tailwind', productsDir });
     for (const stateKey of targetStates) {
       const stateSpec = spec.states[stateKey];
       const stateSlug = stateKey.replace(/[^a-zA-Z0-9_-]+/g, '-').toLowerCase();
@@ -2031,6 +2531,7 @@ async function verifyRenderAllStates(options = {}) {
         resolvedOutDir: stateOutDir,
         selector,
         maxDiffRatio,
+        maxFgDiffRatio,
         verifyMotion: stateVerifyMotion,
       });
       reports.push(rep);
@@ -2048,6 +2549,53 @@ async function verifyRenderAllStates(options = {}) {
     reports,
     elapsedMs: Date.now() - startMs,
   });
+  const totalL1P0 = summary.states.reduce((s, r) => s + Number(r.l1P0 || 0), 0);
+  const totalL2P0 = summary.states.reduce((s, r) => s + Number(r.l2P0 || 0), 0);
+  const totalAuditP0 = summary.states.reduce((s, r) => s + Number(r.auditP0 || 0), 0);
+  let worstFgDiff = '-';
+  let worstFgNum = -1;
+  for (const row of summary.states) {
+    const rawFg = row.l3ForegroundDiffPercent;
+    if (rawFg && rawFg !== '-') {
+      const n = parseFloat(String(rawFg).replace('%', ''));
+      if (!Number.isNaN(n) && n > worstFgNum) {
+        worstFgNum = n;
+        worstFgDiff = String(rawFg);
+      }
+    }
+  }
+  const primarySideBySide =
+    (summary.states.find((r) => r.state === 'rest' && r.sideBySidePng) ||
+      summary.states.find((r) => r.sideBySidePng) ||
+      {}).sideBySidePng || null;
+  const receiptRes = writeVerifyReceipt({
+    packDir,
+    product,
+    snapshot,
+    targetFile: file,
+    exportName,
+    verdict: summary.verdict,
+    passed: summary.passed,
+    l1P0: totalL1P0,
+    l2P0: totalL2P0,
+    auditP0: totalAuditP0,
+    verifiedStates: summary.states.filter((r) => r.passed).map((r) => r.state),
+    requiredStates: allStateKeys,
+    l3ForegroundDiffPercent: worstFgDiff,
+    sideBySidePng: primarySideBySide,
+    repoRoot: REPO_ROOT,
+  });
+  if (receiptRes.written) {
+    summary.receipt = {
+      path: receiptRes.receiptsPath,
+      passed: receiptRes.passed,
+      verifiedAt: receiptRes.entry.verifiedAt,
+      fileHash: receiptRes.entry.fileHash,
+      brandLogoHash: receiptRes.entry.brandLogoHash,
+      verifiedStates: receiptRes.entry.verifiedStates || [],
+      missingStates: receiptRes.missingStates || [],
+    };
+  }
   fs.writeFileSync(path.join(baseOutDir, 'summary.json'), JSON.stringify(summary, null, 2) + '\n', 'utf8');
   return summary;
 }
@@ -2061,7 +2609,10 @@ async function verifyRenderBatch(options = {}) {
     batchFile,
     product: defaultProduct = null,
     outDir = null,
+    selector = null,
+    props = null,
     maxDiffRatio = null,
+    maxFgDiffRatio = null,
     verifyMotion = undefined,
     productsDir = PRODUCTS_DIR,
   } = options;
@@ -2123,6 +2674,8 @@ async function verifyRenderBatch(options = {}) {
         snapshot: item.snapshot,
         states: Array.isArray(item.states) ? item.states : null,
         exportName: item.exportName || null,
+        props: item.props !== undefined ? item.props : props,
+        selector: item.selector !== undefined ? item.selector : selector,
         outDir: itemOutDir,
         maxDiffRatio: item.maxDiffRatio !== undefined ? item.maxDiffRatio : maxDiffRatio,
         maxFgDiffRatio: item.maxFgDiffRatio !== undefined ? item.maxFgDiffRatio : maxFgDiffRatio,
@@ -2176,6 +2729,7 @@ function parseCliArgs(argv) {
     allStates: false,
     batchFile: null,
     exportName: null,
+    props: null,
     outDir: null,
     selector: null,
     maxDiffRatio: null,
@@ -2193,6 +2747,8 @@ function parseCliArgs(argv) {
     else if (a === '--all-states') opts.allStates = true;
     else if (a === '--batch') opts.batchFile = argv[++i];
     else if (a === '--export') opts.exportName = argv[++i];
+    else if (a === '--props') opts.props = argv[++i];
+    else if (a.startsWith('--props=')) opts.props = a.slice('--props='.length);
     else if (a === '--out' || a === '-o') opts.outDir = argv[++i];
     else if (a === '--selector') opts.selector = argv[++i];
     else if (a === '--max-diff') opts.maxDiffRatio = parseFloat(argv[++i]);
@@ -2223,6 +2779,11 @@ function printAllStatesTable(summary) {
   }
   console.log('------------------------------------------------------------------------------------');
   console.log(`📁 汇总报告: ${path.join(summary.outDir, 'summary.json')}`);
+  if (summary.receipt && summary.receipt.passed) {
+    console.log(`🪪 验收凭证已签发: ${summary.receipt.path}`);
+  } else if (summary.receipt && Array.isArray(summary.receipt.missingStates) && summary.receipt.missingStates.length > 0) {
+    console.log(`⚠️ 仅部分状态通过（尚缺: ${summary.receipt.missingStates.join(', ')}），暂未解锁壳层门禁，请运行 --all-states 补全`);
+  }
   console.log(`${icon} 总评: ${summary.verdict} (PASS: ${summary.passedCount}, WARN: ${summary.warnCount}, BLOCKED: ${summary.blockedCount})\n`);
 }
 
@@ -2329,6 +2890,11 @@ if (require.main === module) {
             }
           }
           console.log(`📁 产物目录: ${report.artifacts.outDir}`);
+          if (report.receipt && report.receipt.passed) {
+            console.log(`🪪 验收凭证已签发: ${report.receipt.path}`);
+          } else if (report.receipt && Array.isArray(report.receipt.missingStates) && report.receipt.missingStates.length > 0) {
+            console.log(`⚠️ 单态通过但尚缺必验状态 (${report.receipt.missingStates.join(', ')})，暂未解锁壳层门禁，请运行 --all-states`);
+          }
           console.log('====================================================');
           console.log(`${icon} 总评: ${report.verdict}\n`);
         }
@@ -2353,4 +2919,6 @@ module.exports = {
   verifyRender,
   verifyRenderAllStates,
   verifyRenderBatch,
+  writeVerifyReceipt,
+  readVerifyReceipts,
 };

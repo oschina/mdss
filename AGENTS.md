@@ -10,6 +10,17 @@
 > **版本更新提醒与安全升级**：执行脚本或 MCP 工具时若输出包含 `[MDSS_UPDATE_AVAILABLE]`，**不要打断当前任务**，仅在交付末尾用 1 句人话顺带提醒用户（同一会话最多提醒一次）；当用户回复“帮我更新 MDSS”时，自动执行 `node scripts/update.js` 安全升级（保护用户自建 `products/` 与 `output/`，依赖变更时自动联动 `doctor.js --fix`）。
 > 构建/修改任何页面前，先运行 `node scripts/mdss-build.js "<需求>" --product <产品ID> [--stack <栈ID>] --dense`，再按需读取对应 `core/adapters/<栈ID>.md`、`core/craft/` 卡片与 `products/<产品ID>/rules.md`。
 
+### 极速命令直达表（双源建档 / 三联验收 / 生页闭环）
+
+| 场景 | 一键命令 |
+|---|---|
+| 单 URL / URL+前端仓库双源建档 | `node scripts/onboard-product.js --id <id> --name "<名>" --preset enterprise-neutral --url <url> [--repo <local\|gitee-url> --ref <branch> --subpath <dir>]` |
+| 壳层与业务 Block 三联对比验收 | `node scripts/verify-render.js <block.tsx> --product <id> --snapshot <snapshot-id> --all-states --verify-motion`（多快照用 `--batch <manifest.json>`） |
+| 建页前单入口上下文检索 | `node scripts/mdss-build.js "<需求>" --product <id> [--stack <栈ID>] --dense` |
+| 交付页严格静态质检 + 编译预览 | `node scripts/verify-page.js output/<id>/<slug> --product <id> --strict && node scripts/preview-page.js output/<id>/<slug>/page.tsx --product <id> --build --verify-states` |
+
+> **跨产品绝对隔离红线（P0 铁律）**：为 `<id>` 建档、抽象区块或生成页面时，**严禁列举、读取、参考或 import 任何其他产品的 `products/<other-id>/` 或 `output/<other-id>/` 目录与文件**；查询规范或数据结构仅允许读取 `core/`（`core/schemas/`、`core/craft/`、`core/adapters/`）与 `docs/`。任何跨产品 `import` / `require` 均会被 `verify-page.js` 以 **`[P0:cross-product-import]`** 硬拦截。
+
 ## 一、通用底座规则（所有 B 端产品适用，详见 `core/craft/`）
 
 ### 取值
@@ -30,8 +41,10 @@
 - **全站完整建档**（用户明确要求“为某 URL 建立完整产品档案”）：读取 `source/snapshots/`、实测区块与截图为该产品抽象可复用的专属 `blocks/`、`templates/`、对应 Stories 并补齐 `domain.md`。
 - **从 0 到 1 轻量极速建档**（用户意图是“参考某 URL 直接做一个新页面”）：在阶段 1 完整底座（`Foundations + BrandLogo + ProductIcons + Motion + AppShell + Footer`）基础上，阶段 2 仅按需抽象与目标页面强相关的区块，跳过无关营销长页区块，避免无谓消耗时间与上下文。
 - **需登录的后台系统建档**：严禁因登录墙而放弃 Phase 1 确定性实测，直接通过 `onboard-product.js` 的 `--cdp-url`（复用已登录 Chrome）、`--storage-state`（导入登录态快照）或 `--interactive-login`（人工登录后自动接管）走通标准确定性采集；采集素材落盘前自动触发敏感凭据（Cookie / Bearer Token / JWT / API Key / URL Token）与隐私数据（真实邮箱 / 手机号 / 身份证号）脱敏守卫。
+- **前端仓库直连补料与全链路自动定栈**：当产品已有业务前端仓库（本地目录或 Gitee URL）时，通过 `scan-repo.js --repo <local|gitee-url> [--ref <branch>] [--subpath <dir>] --deep --sync-product <id>` 或 `onboard-product.js --repo ...` 反向同步真实组件接口（含 Storybook 白名单）、四层样式 Token（`official` 可信度，严禁覆盖 `human`）、多模式路由与宿主规范指针至 `source/repo-*.json`；同步后自动对齐 `manifest.defaultStack` 并连带编译适配器产物，`mdss-build.js`、`verify-page.js`、`preview-page.js` 与 MCP 工具在未传 `--stack` 时自动继承 `manifest.defaultStack`（同时尊重实际文件扩展名）。访问私有/限流 Gitee 仓库时通过 `GITEE_ACCESS_TOKEN` 环境变量或被 `.gitignore` 忽略的 `MDSS/.env.local`（参考 `.env.example`）内存读取，严禁将明文令牌写入任何产物或日志。
 - **建档收敛预算与反克隆红线（资产提炼 ≠ 存量页面复刻）**：单次建档的渲染态视觉回归 Snapshot 基准建议控制在 **3~4 个核心骨架/浮层基准**（如 AppShell、核心数据容器、关键弹窗/抽屉、页脚），高频导航与业务图标分层入库 `components/product-icons.tsx`（通用 UI 图标用 `lucide-react`）；**严禁整段拷贝源站生产 CSS 或使用 `!important` / 高权重选择器 hack（`[class*=...]`、`#root ...`）替代语义 Token 与组件抽象**。
 所有新建/修改的 Blocks 与 Templates 除通过静态门禁 `verify-page.js --strict`（0 P0 / 0 P1）外，凡有对应 `source/snapshots/<id>/` 基准的，默认优先运行批量复用命令 `node scripts/verify-render.js <文件> --product <产品ID> --snapshot <id> --all-states --verify-motion`（多快照连续校验可用 `--batch <manifest.json>`），亲自读取生成的 `side-by-side.png` 三联对比图并结合 6 维全量节点审计与 3×3 分区热力报告执行 **Auto-Repair Loop（最多 3~5 轮）**，直至全量审计 0 P0 且三联图肉眼无明显视觉差异才算建档完成。
+- **P0 壳层三联对比硬门禁（绝不可绕过）**：`onboard-product.js` 为 `kind === 'block'` 的核心壳层快照（如 `app-shell`、`footer`）自动标记 `requiredForGate: true`；仅当 `verify-render.js` 校验通过（`passed === true` 且 `l1P0 === 0 && l2P0 === 0 && auditP0 === 0`）时，才会自动签发带目标 TSX 与 `brand-logo.tsx` SHA-256 哈希防篡改的 `products/<id>/source/snapshots/verify-receipts.json`（修改任一文件后凭证自动失效须重验）。只要存在未通过验收的必验壳层快照，`verify-page.js`（校验业务页面时触发 **`[P0:unverified-product-shell-snapshot]`** 硬阻断，非 `blocks/` 本身且未传 `--skip-render-gate`）、`mdss-build.js --dense`（`First Action:` 首行醒目阻断）与 `preview-page.js --verify-states`（判 `FAIL`，除非显式 `--allow-unverified-shell`）三点联动守门，彻底杜绝跳过壳层三联对比。
 
 **新生成页面的界面文案语言默认严格跟随产品档案 `manifest.json` 的 `defaultLocale`（即参考 URL 源站的语言），仅当用户在 Prompt 中明确指定其他语言时才覆盖。**
 若源站壳层（`ProductAppShell`）为英文而新页面正文顺着中文提问写成中文，会造成严重的中英割裂感；英文产品档案（`defaultLocale: "en"`）默认全页输出英文，中文档案默认输出中文。当用户 Prompt 语言与 `defaultLocale` 不一致时，必须在 5 行极简蓝图第 1 行显式醒目标注提醒用户；采集建档时可通过 `onboard-product.js --locale <lang>` 显式透传浏览器采集语言。

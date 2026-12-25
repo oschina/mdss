@@ -25,6 +25,7 @@ const {
   detectChartingFromHtml,
   classifyRemoteStylesheet,
   detectDomainLibrariesFromHtml,
+  rewriteSvgIds,
 } = require('./browser-probe.js');
 const {
   createSanitizeStats,
@@ -33,6 +34,11 @@ const {
   sanitizeObject,
   formatSanitizeSummary,
 } = require('./lib/sanitize-probe.js');
+const {
+  resolveProxyConfig,
+  fetchTextViaProxy,
+  detectMacOsSystemProxy,
+} = require('./lib/proxy-utils.js');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const PRODUCTS_DIR = path.join(REPO_ROOT, 'products');
@@ -310,12 +316,39 @@ function normalizeColorToHex(val, allowAlpha = false) {
  * 将提取到的原生 HTML SVG 字符串转换为合法的 JSX 片段，保留 viewBox/fill="currentColor" 以便双主题自适应
  */
 function svgHtmlToJsx(svgHtml) {
-  return svgHtml
+  let out = String(svgHtml || '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<script\b[^>]*\/>/gi, '')
+    .replace(/<script\b[\s\S]*?<\/script>/gi, '')
+    .replace(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi, (_, attrs, cssText) => {
+      const safeCss = String(cssText || '')
+        .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gi, '$1')
+        .replace(/@import\b[^;]*;?/gi, '')
+        .replace(/url\(\s*['"]?\s*javascript:[^)]*\)/gi, '')
+        .replace(/expression\s*\([^)]*\)/gi, '')
+        .trim();
+      if (!safeCss) return '';
+      const cleanAttrs = String(attrs || '').replace(/\s+type=["'][^"']*["']/gi, '');
+      return `<style${cleanAttrs}>{${JSON.stringify(safeCss)}}</style>`;
+    })
     .replace(/\sdata-testid=["'][^"']*["']/gi, '')
     .replace(/\sstyle=["'][^"']*["']/gi, '')
+    .replace(/\sxml:space=["'][^"']*["']/gi, '')
+    .replace(/\sxml:lang=["'][^"']*["']/gi, '')
+    .replace(/\senable-background=["'][^"']*["']/gi, '')
+    .replace(/\sxmlns:ev=["'][^"']*["']/gi, '')
     .replace(/\sclass=/gi, ' className=')
     .replace(/\sfill-rule=/gi, ' fillRule=')
     .replace(/\sclip-rule=/gi, ' clipRule=')
+    .replace(/\sclip-path=/gi, ' clipPath=')
+    .replace(/\sshape-rendering=/gi, ' shapeRendering=')
+    .replace(/\stext-anchor=/gi, ' textAnchor=')
+    .replace(/\sdominant-baseline=/gi, ' dominantBaseline=')
+    .replace(/\salignment-baseline=/gi, ' alignmentBaseline=')
+    .replace(/\sbaseline-shift=/gi, ' baselineShift=')
+    .replace(/\scolor-interpolation-filters=/gi, ' colorInterpolationFilters=')
+    .replace(/\sflood-opacity=/gi, ' floodOpacity=')
+    .replace(/\sflood-color=/gi, ' floodColor=')
     .replace(/\sstroke-width=/gi, ' strokeWidth=')
     .replace(/\sstroke-linecap=/gi, ' strokeLinecap=')
     .replace(/\sstroke-linejoin=/gi, ' strokeLinejoin=')
@@ -326,58 +359,429 @@ function svgHtmlToJsx(svgHtml) {
     .replace(/\sstop-opacity=/gi, ' stopOpacity=')
     .replace(/\sfill-opacity=/gi, ' fillOpacity=')
     .replace(/\sstroke-opacity=/gi, ' strokeOpacity=')
+    .replace(/\svector-effect=/gi, ' vectorEffect=')
+    .replace(/\smask-type=/gi, ' maskType=')
+    .replace(/\spaint-order=/gi, ' paintOrder=')
+    .replace(/\smix-blend-mode=/gi, ' mixBlendMode=')
+    .replace(/\sfont-family=/gi, ' fontFamily=')
+    .replace(/\sfont-size=/gi, ' fontSize=')
+    .replace(/\sfont-weight=/gi, ' fontWeight=')
+    .replace(/\sletter-spacing=/gi, ' letterSpacing=')
     .replace(/\sxmlns:xlink=/gi, ' xmlnsXlink=')
     .replace(/\sxlink:href=/gi, ' xlinkHref=');
+  return out;
+}
+
+const WIDE_WORDMARK_URL_RE = /(?:logo[-_]?black|logo[-_]?white|wordmark|(?:^|[-_/])full(?:[-_.]|$)|full[-_]?logo)/i;
+
+function parseSvgDimensions(svgText) {
+  const openTagMatch = String(svgText || '').match(/<svg\b[^>]*>/i);
+  if (!openTagMatch) return { width: null, height: null, aspectRatio: null, viewBox: null };
+  const openTag = openTagMatch[0];
+  const vbMatch = openTag.match(/\bviewBox=["']([^"']+)["']/i);
+  let vbW = null;
+  let vbH = null;
+  if (vbMatch) {
+    const parts = vbMatch[1].trim().split(/[\s,]+/).map(Number);
+    if (parts.length === 4 && Number.isFinite(parts[2]) && Number.isFinite(parts[3]) && parts[2] > 0 && parts[3] > 0) {
+      vbW = parts[2];
+      vbH = parts[3];
+    }
+  }
+  const parseAttrLen = (attrName) => {
+    const m = openTag.match(new RegExp(`\\b${attrName}=["']([^"']+)["']`, 'i'));
+    if (!m) return null;
+    const raw = m[1].trim();
+    if (/%$/.test(raw)) return null;
+    const n = parseFloat(raw);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+  const attrW = parseAttrLen('width');
+  const attrH = parseAttrLen('height');
+  const width = vbW || attrW;
+  const height = vbH || attrH;
+  const aspectRatio = width && height ? Number((width / height).toFixed(3)) : null;
+  return {
+    width,
+    height,
+    aspectRatio,
+    viewBox: vbMatch ? vbMatch[1].trim() : null,
+  };
 }
 
 /**
- * 从页面 <header> / <aside> 品牌区无损提取真实品牌 Logo（内联 SVG 组合或 <img>）
+ * 清洗从远程 .svg URL 拉取的品牌 Logo SVG 源码：
+ *   - 剔除 <script> / <foreignObject> / on* 事件属性 / javascript: URI / XML 声明与注释；
+ *   - 补全缺失的 viewBox 并清理不合理的固定宽高，改为响应式 h-7 w-auto。
+ */
+function sanitizeFetchedBrandSvg(rawSvg) {
+  if (!rawSvg || typeof rawSvg !== 'string') return null;
+  const svgMatch = rawSvg.match(/<svg\b[\s\S]*?<\/svg>/i);
+  if (!svgMatch) return null;
+
+  let cleaned = svgMatch[0]
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<script\b[^>]*\/>/gi, '')
+    .replace(/<script\b[\s\S]*?<\/script>/gi, '')
+    .replace(/<foreignObject\b[^>]*\/>/gi, '')
+    .replace(/<foreignObject\b[\s\S]*?<\/foreignObject>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\b(?:xlink:)?href\s*=\s*["']\s*javascript:[^"']*["']/gi, '');
+
+  const dims = parseSvgDimensions(cleaned);
+  cleaned = cleaned.replace(/^<svg\b([^>]*)>/i, (_, attrs) => {
+    let nextAttrs = String(attrs || '');
+    if (!/\bviewBox=/i.test(nextAttrs) && dims.width && dims.height) {
+      nextAttrs += ` viewBox="0 0 ${dims.width} ${dims.height}"`;
+    }
+    // 清理不合理的固定/百分比宽高，交由响应式 class 控制高度并保持原始 viewBox 比例
+    nextAttrs = nextAttrs
+      .replace(/\s(?:width|height)=["'][^"']*["']/gi, '')
+      .replace(/\sclass=["'][^"']*["']/gi, '');
+    return `<svg${nextAttrs} class="h-7 w-auto shrink-0">`;
+  });
+
+  // 重写内部 SVG id 与 url(#id) 引用，防止页面多处渲染时与外部/重复 SVG ID 冲突
+  cleaned = rewriteSvgIds(cleaned).svgHtml;
+
+  return {
+    svg: cleaned.trim(),
+    aspectRatio: dims.aspectRatio,
+    width: dims.width,
+    height: dims.height,
+  };
+}
+
+function isWideWordmarkLogo(brandLogo) {
+  if (!brandLogo || typeof brandLogo !== 'object') return false;
+  if (brandLogo.isWordmark === true) return true;
+  if (typeof brandLogo.aspectRatio === 'number' && brandLogo.aspectRatio >= 1.8) return true;
+  if (
+    typeof brandLogo.naturalWidth === 'number' &&
+    typeof brandLogo.naturalHeight === 'number' &&
+    brandLogo.naturalWidth > 0 &&
+    brandLogo.naturalHeight > 0 &&
+    brandLogo.naturalWidth / brandLogo.naturalHeight >= 1.8
+  ) {
+    return true;
+  }
+  const urlCandidate = brandLogo.sourceUrl || brandLogo.src || '';
+  if (urlCandidate) {
+    let pathname = urlCandidate;
+    try {
+      pathname = new URL(urlCandidate).pathname;
+    } catch {
+      // keep original
+    }
+    const baseName = path.basename(pathname);
+    if (WIDE_WORDMARK_URL_RE.test(baseName)) return true;
+  }
+  if (brandLogo.kind === 'inline-svg') {
+    const svgs = Array.isArray(brandLogo.rawSvgs) && brandLogo.rawSvgs.length > 0
+      ? brandLogo.rawSvgs
+      : Array.isArray(brandLogo.jsxSvgs)
+        ? brandLogo.jsxSvgs
+        : [];
+    if (svgs.length >= 2 || /wordmark/i.test(svgs.join(''))) return true;
+    for (const s of svgs) {
+      const dims = parseSvgDimensions(s);
+      if (dims.aspectRatio !== null && dims.aspectRatio >= 1.8) return true;
+    }
+  }
+  return false;
+}
+
+function isSvgAssetUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  try {
+    const u = new URL(rawUrl);
+    return /\.svg$/i.test(u.pathname);
+  } catch {
+    return /\.svg(?:[?#].*)?$/i.test(rawUrl);
+  }
+}
+
+/**
+ * 当品牌 Logo 为远程 .svg URL 时，通过代理通道拉取 SVG 源码、清洗并转为内联 SVG（失败则降级保留 <img>）。
+ */
+async function localizeBrandSvgLogo(brandLogo, { fetchTextFn = null, proxy = null, timeoutMs = 10000 } = {}) {
+  if (!brandLogo || typeof brandLogo !== 'object') return brandLogo;
+  if (brandLogo.kind !== 'image' || !brandLogo.src || !isSvgAssetUrl(brandLogo.src)) {
+    return {
+      ...brandLogo,
+      isWordmark: isWideWordmarkLogo(brandLogo),
+    };
+  }
+
+  let res = null;
+  try {
+    if (typeof fetchTextFn === 'function') {
+      res = await fetchTextFn(brandLogo.src, timeoutMs);
+    } else {
+      const resolvedProxy = resolveProxyConfig({ proxy, targetUrl: brandLogo.src });
+      if (resolvedProxy && resolvedProxy.server) {
+        res = await fetchTextViaProxy(brandLogo.src, resolvedProxy.server, {
+          timeoutMs,
+          headers: { Accept: 'image/svg+xml,text/plain,*/*' },
+        });
+      } else {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const r = await fetch(brandLogo.src, {
+            signal: controller.signal,
+            headers: { Accept: 'image/svg+xml,text/plain,*/*' },
+          });
+          res = r.ok ? { ok: true, text: await r.text() } : { ok: false, status: r.status };
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+    }
+  } catch {
+    res = { ok: false };
+  }
+
+  if (res && res.ok && res.text) {
+    const cleaned = sanitizeFetchedBrandSvg(res.text);
+    if (cleaned && cleaned.svg) {
+      const localized = {
+        kind: 'inline-svg',
+        rawSvgs: [cleaned.svg],
+        jsxSvgs: [svgHtmlToJsx(cleaned.svg)],
+        sourceUrl: brandLogo.src,
+        alt: brandLogo.alt || null,
+        brandText: brandLogo.brandText || null,
+        aspectRatio: cleaned.aspectRatio || brandLogo.aspectRatio || null,
+        naturalWidth: brandLogo.naturalWidth || cleaned.width || null,
+        naturalHeight: brandLogo.naturalHeight || cleaned.height || null,
+        localizedFromSvgUrl: true,
+        cleanedByBrowser: Boolean(brandLogo.cleanedByBrowser),
+      };
+      localized.isWordmark = isWideWordmarkLogo(localized);
+      return localized;
+    }
+  }
+
+  // 拉取或清洗失败时优雅降级为原 <img>，并保留宽幅字标判定
+  return {
+    ...brandLogo,
+    isWordmark: isWideWordmarkLogo(brandLogo),
+  };
+}
+
+function parseRadiusPxValue(val) {
+  if (val === null || val === undefined) return null;
+  const s = String(val).trim().toLowerCase();
+  if (!s) return null;
+  if (s.endsWith('rem') || s.endsWith('em')) {
+    const n = parseFloat(s);
+    return Number.isFinite(n) ? n * 16 : null;
+  }
+  const m = s.match(/^(-?[\d.]+)(?:px)?$/);
+  if (!m) return null;
+  const n = parseFloat(m[1]);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * 防护 --radius-control: 0px 异常采样：
+ * 当站点存在明确正圆角证据（卡片/浮层/基础圆角/仓库圆角等 > 0）且并非极简锐角风格时，
+ * 拒绝把页面中个别无边框/图标按钮的 0px 误写入全站 --radius-control。
+ */
+function sanitizeControlRadius(rawControlRadius, context = {}) {
+  if (!rawControlRadius) return null;
+  const px = parseRadiusPxValue(rawControlRadius);
+  if (px === null) return rawControlRadius;
+  if (px > 0) return rawControlRadius;
+  if (context.isSharpMinimal === true) return rawControlRadius;
+
+  const otherCandidates = [
+    context.repoRadius,
+    context.radiusCard,
+    context.radiusPopover,
+    context.radius,
+    context.radiusChip,
+    context.radiusPanel,
+    context.composerRadius,
+  ];
+  const hasRoundedEvidence = otherCandidates.some((c) => {
+    const v = parseRadiusPxValue(c);
+    return v !== null && v > 0;
+  });
+  if (hasRoundedEvidence) {
+    return null;
+  }
+  return rawControlRadius;
+}
+
+const UTILITY_SVG_ICON_RE =
+  /\b(?:iconify|iconify--[a-z0-9_-]+|lucide-[a-z0-9_-]+|icon-(?:star|eye|watch|fork|search|close|menu|bell|notif|user|avatar|setting|gear|cog|plus|add|edit|pencil|trash|delete|share|copy|check|lock|unlock|shield|chevron|arrow|caret|git|branch|issue|pull|wiki|code|bookmark|heart|like|download|upload|link|external|sun|moon|globe|lang|filter|sort|refresh|sync|mail|inbox|message|chat|comment|folder|file|play|pause|more|dots|ellipsis)|fa-[a-z0-9_-]+|el-icon|anticon|ri-[a-z0-9_-]+|tabler-icon|heroicon)\b/i;
+
+const UTILITY_SVG_WORD_RE =
+  /\b(?:star|eye|watch|fork|search|close|dismiss|menu|hamburger|chevron|caret|arrow|sun|moon|bell|notif|user|avatar|profile|settings|gear|globe|plus|add|edit|trash|delete|share|copy|filter|sort|toggle)\b/i;
+
+const NON_BRAND_IMG_RE =
+  /(?:icon[_-](?:star|eye|watch|fork|search|close|bell|menu|user)|notification-star|\bstar\b|\beye\b|\bwatch\b|\bfork\b|\bnotif|\bbell\b|\bsearch\b|\bclose\b|\bavatar\b|\bportrait\b|\buser\b|\bprofile\b|qrcode|beian|openatom|12377)/i;
+
+const EXPLICIT_BRAND_HINT_RE = /(?:logo|brand|wordmark)/i;
+
+function isUtilityBrandSvg(svgTag) {
+  const openTagMatch = String(svgTag || '').match(/^<svg\b[^>]*>/i);
+  const openTag = openTagMatch ? openTagMatch[0] : String(svgTag || '');
+  const hasExplicitBrand = EXPLICIT_BRAND_HINT_RE.test(openTag);
+  if (hasExplicitBrand && !UTILITY_SVG_ICON_RE.test(openTag)) return false;
+  if (UTILITY_SVG_ICON_RE.test(openTag)) return true;
+  if (/aria-label=["'][^"']*(?:menu|search|close|toggle|star|eye|watch|fork|notif|bell|user|setting)/i.test(openTag)) {
+    return true;
+  }
+  const attrMeta = [
+    (openTag.match(/\bclass=["']([^"']*)["']/i) || [])[1] || '',
+    (openTag.match(/\bid=["']([^"']*)["']/i) || [])[1] || '',
+    (openTag.match(/\bdata-icon=["']([^"']*)["']/i) || [])[1] || '',
+  ].join(' ');
+  if (!hasExplicitBrand && UTILITY_SVG_WORD_RE.test(attrMeta)) return true;
+  // 1em × 1em 内联字形图标（常见于 iconify / icon-font SVG 替代）且无明确品牌词
+  if (!hasExplicitBrand && /\bwidth=["']1em["']/i.test(openTag) && /\bheight=["']1em["']/i.test(openTag)) {
+    return true;
+  }
+  return false;
+}
+
+function resolveImgUrl(rawSrc, sourceUrl) {
+  let src = rawSrc;
+  if (sourceUrl && src && !/^https?:|^data:/i.test(src)) {
+    try {
+      src = new URL(src, sourceUrl).toString();
+    } catch {
+      // keep original
+    }
+  }
+  return src;
+}
+
+function extractLogoImgFromSnippet(snippet, sourceUrl, { requireBrandHint = false } = {}) {
+  for (const m of snippet.matchAll(/<img\b[^>]*>/gi)) {
+    const tag = m[0];
+    const srcMatch = tag.match(/\bsrc=["']([^"']+)["']/i);
+    if (!srcMatch) continue;
+    const rawSrc = srcMatch[1];
+    const alt = (tag.match(/\balt=["']([^"']*)["']/i) || [])[1] || '';
+    const cls = (tag.match(/\bclass=["']([^"']*)["']/i) || [])[1] || '';
+    const idAttr = (tag.match(/\bid=["']([^"']*)["']/i) || [])[1] || '';
+    const hint = `${alt} ${cls} ${idAttr} ${rawSrc}`.toLowerCase();
+    if (NON_BRAND_IMG_RE.test(hint)) continue;
+    // 跳过极小装饰图标（显式声明 width/height <= 18）
+    const wMatch = tag.match(/\bwidth=["']?(\d+)(?:px)?["']?/i);
+    const hMatch = tag.match(/\bheight=["']?(\d+)(?:px)?["']?/i);
+    if (wMatch && hMatch && parseInt(wMatch[1], 10) <= 18 && parseInt(hMatch[1], 10) <= 18) continue;
+    if (requireBrandHint && !EXPLICIT_BRAND_HINT_RE.test(hint)) continue;
+    return {
+      kind: 'image',
+      src: resolveImgUrl(rawSrc, sourceUrl),
+      alt: alt || 'Brand Logo',
+    };
+  }
+  return null;
+}
+
+/**
+ * 从页面 <header> / <aside> / <nav> 品牌区无损提取真实品牌 Logo（优先导航栏左上角品牌 <a> 内的 <img> 或 <svg>）
  */
 function extractBrandLogo(html, sourceUrl = '') {
-  const headerMatch = html.match(/<header\b[^>]*>([\s\S]*?)<\/header>/i);
+  const headerMatches = Array.from(html.matchAll(/<header\b[^>]*>([\s\S]*?)<\/header>/gi)).map((m) => m[1]);
   const asideMatch = html.match(/<aside\b[^>]*>([\s\S]*?)<\/aside>/i);
-  const regions = [headerMatch && headerMatch[1], asideMatch && asideMatch[1]].filter(Boolean);
+  const navMatch = headerMatches.length === 0 ? html.match(/<nav\b[^>]*>([\s\S]*?)<\/nav>/i) : null;
+  const regions = [...headerMatches, asideMatch && asideMatch[1], navMatch && navMatch[1]].filter(Boolean);
   if (regions.length === 0) return null;
 
-  const isUtilityIcon = (svgTag) =>
-    /\blucide-(?:menu|x|search|chevron|sun|moon|panel-left|bell|user|settings|globe|plus)\b/i.test(svgTag) ||
-    /aria-label=["'][^"']*(?:menu|search|close|toggle)/i.test(svgTag);
+  let sourceOrigin = '';
+  if (sourceUrl) {
+    try {
+      sourceOrigin = new URL(sourceUrl).origin.toLowerCase();
+    } catch {
+      sourceOrigin = '';
+    }
+  }
 
   for (const region of regions) {
-    // 剔除 <nav> 与移动端 <dialog> 区域，避免把汉堡菜单/关闭/搜索图标当成 Logo
-    const brandArea = region
-      .replace(/<dialog\b[\s\S]*?<\/dialog>/gi, '')
-      .replace(/<nav\b[\s\S]*?<\/nav>/gi, '');
+    const cleanRegion = region.replace(/<dialog\b[\s\S]*?<\/dialog>/gi, '');
 
-    // 提取品牌区首页链接里的文字（如 <a href="/"><span>Skills</span></a>）
+    // 1) 优先识别导航栏左上角品牌 <a>（允许位于 <nav> 内，防止整个顶栏包在 <nav> 时丢失真 Logo）
     let brandText = null;
-    const homeLinkMatch = brandArea.match(/<a\b[^>]*href=["']\/["'][^>]*>([\s\S]*?)<\/a>/i);
-    if (homeLinkMatch) {
-      const txt = homeLinkMatch[1]
+    for (const am of cleanRegion.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) {
+      const attrs = am[1] || '';
+      const inner = am[2] || '';
+      const href = ((attrs.match(/\bhref=["']([^"']*)["']/i) || [])[1] || '').trim();
+      const lowerHref = href.toLowerCase();
+      const isHomeHref =
+        href === '/' ||
+        href === './' ||
+        (sourceOrigin && (lowerHref === sourceOrigin || lowerHref === `${sourceOrigin}/`));
+      const isBrandAnchor = isHomeHref || EXPLICIT_BRAND_HINT_RE.test(attrs);
+      if (!isBrandAnchor) continue;
+
+      const txt = inner
         .replace(/<svg[\s\S]*?<\/svg>/gi, '')
         .replace(/<[^>]+>/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
-      if (txt && txt.length <= 32) brandText = txt;
-    }
+      if (!brandText && txt && txt.length <= 32) brandText = txt;
 
-    // 1) 优先提取品牌区显式 alt=logo 的 <img>（SaaS 后台侧栏常见）
-    const explicitLogoImg = brandArea.match(/<img\b[^>]*alt=["'][^"']*logo[^"']*["'][^>]*src=["']([^"']+)["'][^>]*>|<img\b[^>]*src=["']([^"']+)["'][^>]*alt=["'][^"']*logo[^"']*["'][^>]*>/i);
-    if (explicitLogoImg) {
-      let src = explicitLogoImg[1] || explicitLogoImg[2];
-      if (sourceUrl && !/^https?:|^data:/i.test(src)) {
-        try { src = new URL(src, sourceUrl).toString(); } catch {}
+      // 1a) 品牌 <a> 内的品牌 <img> 最高优先级
+      const anchorImg = extractLogoImgFromSnippet(inner, sourceUrl, { requireBrandHint: false });
+      if (anchorImg) {
+        return { ...anchorImg, alt: anchorImg.alt === 'Brand Logo' ? (brandText || 'Brand Logo') : anchorImg.alt, brandText };
       }
-      const altMatch = explicitLogoImg[0].match(/alt=["']([^"']*)["']/i);
-      return { kind: 'image', src, alt: (altMatch && altMatch[1]) || brandText || 'Brand Logo', brandText };
+
+      // 1b) 品牌 <a> 内的品牌 <svg>（过滤业务操作图标）
+      const anchorSvgs = [];
+      for (const sm of inner.matchAll(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi)) {
+        const s = sm[0];
+        if (isUtilityBrandSvg(s)) continue;
+        if (s.length > 12000) continue;
+        anchorSvgs.push(s);
+        if (anchorSvgs.length >= 2) break;
+      }
+      if (anchorSvgs.length > 0) {
+        return {
+          kind: 'inline-svg',
+          rawSvgs: anchorSvgs,
+          jsxSvgs: anchorSvgs.map(svgHtmlToJsx),
+          brandText,
+        };
+      }
     }
 
-    // 2) 其次提取品牌区的内联 SVG（支持如 Vercel 三角 + 斜杠的双 SVG 组合）
+    // 2) 其次在完整顶栏/侧栏区提取显式 alt/class/src 含 logo/brand 的 <img>
+    const explicitLogoImg = extractLogoImgFromSnippet(cleanRegion, sourceUrl, { requireBrandHint: true });
+    if (explicitLogoImg) {
+      return {
+        ...explicitLogoImg,
+        alt: explicitLogoImg.alt === 'Brand Logo' ? (brandText || 'Brand Logo') : explicitLogoImg.alt,
+        brandText,
+      };
+    }
+
+    // 3) 剔除 <nav> / <dialog> / <form> 与非品牌 <button> 后提取品牌区内联 SVG（支持极简 <header><svg/></header>，避免误抓按钮/搜索图标）
+    const brandArea = cleanRegion
+      .replace(/<nav\b[\s\S]*?<\/nav>/gi, '')
+      .replace(/<form\b[\s\S]*?<\/form>/gi, '')
+      .replace(/<button\b([^>]*)>[\s\S]*?<\/button>/gi, (full, attrs) =>
+        EXPLICIT_BRAND_HINT_RE.test(attrs || '') ? full : ''
+      );
     const rawSvgs = [];
     for (const m of brandArea.matchAll(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi)) {
       const s = m[0];
-      if (isUtilityIcon(s)) continue;
+      if (isUtilityBrandSvg(s)) continue;
       if (s.length > 12000) continue; // 跳过超大插画
+      // 无显式品牌词且显式尺寸 <= 20×20 的小图标在兜底路径中跳过
+      const openTag = (s.match(/^<svg\b[^>]*>/i) || [''])[0];
+      if (!EXPLICIT_BRAND_HINT_RE.test(openTag)) {
+        const wM = openTag.match(/\bwidth=["']?(\d+)(?:px)?["']?/i);
+        const hM = openTag.match(/\bheight=["']?(\d+)(?:px)?["']?/i);
+        if (wM && hM && parseInt(wM[1], 10) <= 20 && parseInt(hM[1], 10) <= 20) continue;
+      }
       rawSvgs.push(s);
       if (rawSvgs.length >= 2) break;
     }
@@ -391,22 +795,12 @@ function extractBrandLogo(html, sourceUrl = '') {
       };
     }
 
-    // 3) 兜底提取品牌区的普通 <img> Logo
-    const imgMatch = brandArea.match(/<img\b[^>]*src=["']([^"']+)["'][^>]*>/i);
-    if (imgMatch) {
-      let src = imgMatch[1];
-      if (sourceUrl && !/^https?:|^data:/i.test(src)) {
-        try {
-          src = new URL(src, sourceUrl).toString();
-        } catch {
-          // keep original
-        }
-      }
-      const altMatch = imgMatch[0].match(/alt=["']([^"']*)["']/i);
+    // 4) 兜底提取品牌区非业务图标的普通 <img> Logo
+    const fallbackImg = extractLogoImgFromSnippet(brandArea, sourceUrl, { requireBrandHint: false });
+    if (fallbackImg) {
       return {
-        kind: 'image',
-        src,
-        alt: (altMatch && altMatch[1]) || brandText || 'Brand Logo',
+        ...fallbackImg,
+        alt: fallbackImg.alt === 'Brand Logo' ? (brandText || 'Brand Logo') : fallbackImg.alt,
         brandText,
       };
     }
@@ -1462,13 +1856,22 @@ function applyBrowserProbeToAnalysis(analysis, probeData) {
     m.fontMono = fonts.fontMono;
   }
 
-  // 4) 控件 / 卡片真实圆角、边框、间距与尺寸
-  if (radii.control) {
-    m.radiusControl = radii.control;
-    m.isPillButton = Boolean(radii.isPillButton);
-  }
+  // 4) 控件 / 卡片真实圆角、边框、间距与尺寸（防护个别 0px 图标按钮误采样为全站 --radius-control: 0px）
   if (radii.card) m.radiusCard = radii.card;
   if (radii.popover) m.radiusPopover = radii.popover;
+  if (radii.control) {
+    const safeControlRadius = sanitizeControlRadius(radii.control, {
+      radiusCard: radii.card || m.radiusCard,
+      radiusPopover: radii.popover || m.radiusPopover,
+      radius: m.radius,
+      radiusChip: m.radiusChip,
+      radiusPanel: m.radiusPanel,
+    });
+    if (safeControlRadius) {
+      m.radiusControl = safeControlRadius;
+      m.isPillButton = Boolean(radii.isPillButton);
+    }
+  }
   if (radii.borderWidth) m.borderWidth = radii.borderWidth;
   if (sizing.buttonHeight) m.buttonHeight = sizing.buttonHeight;
   if (sizing.controlHeight) m.controlHeight = sizing.controlHeight;
@@ -1540,19 +1943,50 @@ function applyBrowserProbeToAnalysis(analysis, probeData) {
     analysis.entryPage.navGroups = [{ collapsible: false, items: analysis.entryPage.navItems }];
   }
 
-  // 6) 无损自包含 SVG Logo（已剔除隐藏图层并固化真实渲染色）
-  if (Array.isArray(probeData.brandLogoSvgs) && probeData.brandLogoSvgs.length > 0) {
-    const rawSvgs = probeData.brandLogoSvgs.map((s) => s.html);
+  // 6) 无损自包含 SVG Logo（已剔除隐藏图层并固化真实渲染色）或实测品牌 <img> Logo
+  const cleanedProbeSvgs = Array.isArray(probeData.brandLogoSvgs)
+    ? probeData.brandLogoSvgs.filter((s) => s && s.html && !isUtilityBrandSvg(s.html))
+    : [];
+  const probedBrandImgLight = probeData.media && probeData.media.brandLogos && probeData.media.brandLogos.light;
+  const probedBrandImgDark = probeData.media && probeData.media.brandLogos && probeData.media.brandLogos.dark;
+  const probedBrandImgMeta =
+    (probeData.media && probeData.media.brandLogos && (probeData.media.brandLogos.lightMeta || probeData.media.brandLogos.darkMeta)) ||
+    null;
+  const probedBrandImg = probedBrandImgLight || probedBrandImgDark || null;
+
+  if (cleanedProbeSvgs.length > 0) {
+    const rawSvgs = cleanedProbeSvgs.map((s) => s.html);
     analysis.brandLogo = {
       kind: 'inline-svg',
       rawSvgs,
       jsxSvgs: rawSvgs.map((s) => svgHtmlToJsx(s)),
       cleanedByBrowser: true,
     };
+    analysis.brandLogo.isWordmark = isWideWordmarkLogo(analysis.brandLogo);
     const otherLogos = (analysis.logos || []).filter((l) => l.kind !== 'inline-header-svg');
     otherLogos.push({
       kind: 'inline-header-svg',
       ref: `已通过渲染态实测提取 ${rawSvgs.length} 段无损自包含 SVG Logo（已剔除隐藏图层并固化真实色值）`,
+    });
+    analysis.logos = otherLogos;
+  } else if (probedBrandImg && (!analysis.brandLogo || !analysis.brandLogo.cleanedByBrowser)) {
+    // 浏览器实测发现了顶栏品牌 <img>（如 Gitee 的 logo-black.svg），优先替代静态解析可能误抓的业务图标
+    analysis.brandLogo = {
+      kind: 'image',
+      src: probedBrandImg,
+      darkSrc: probedBrandImgDark || null,
+      alt: (analysis.brandLogo && analysis.brandLogo.alt) || analysis.title || 'Brand Logo',
+      brandText: (analysis.brandLogo && analysis.brandLogo.brandText) || null,
+      ...(probedBrandImgMeta && probedBrandImgMeta.naturalWidth ? { naturalWidth: probedBrandImgMeta.naturalWidth } : {}),
+      ...(probedBrandImgMeta && probedBrandImgMeta.naturalHeight ? { naturalHeight: probedBrandImgMeta.naturalHeight } : {}),
+      ...(probedBrandImgMeta && probedBrandImgMeta.aspectRatio ? { aspectRatio: probedBrandImgMeta.aspectRatio } : {}),
+      cleanedByBrowser: true,
+    };
+    analysis.brandLogo.isWordmark = isWideWordmarkLogo(analysis.brandLogo);
+    const otherLogos = (analysis.logos || []).filter((l) => l.kind !== 'inline-header-svg' && l.kind !== 'header-img');
+    otherLogos.push({
+      kind: 'header-img',
+      ref: probedBrandImg,
     });
     analysis.logos = otherLogos;
   }
@@ -1597,20 +2031,37 @@ function applyBrowserProbeToAnalysis(analysis, probeData) {
 async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
   const opts =
     typeof optionsOrTimeout === 'number'
-      ? { timeoutMs: optionsOrTimeout, crawl: true, maxPages: 20, probePages: 6, useBrowser: true, screenshotPath: null, fullPageScreenshotPath: null, screenshotsDir: null }
-      : { timeoutMs: 15000, crawl: true, maxPages: 20, probePages: 6, useBrowser: true, screenshotPath: null, fullPageScreenshotPath: null, screenshotsDir: null, ...optionsOrTimeout };
+      ? { timeoutMs: optionsOrTimeout, crawl: true, maxPages: 20, probePages: 6, useBrowser: true, screenshotPath: null, fullPageScreenshotPath: null, screenshotsDir: null, proxy: null }
+      : { timeoutMs: 15000, crawl: true, maxPages: 20, probePages: 6, useBrowser: true, screenshotPath: null, fullPageScreenshotPath: null, screenshotsDir: null, proxy: null, ...optionsOrTimeout };
+
+  const resolvedProxy = resolveProxyConfig({
+    proxy: opts.proxy || null,
+    targetUrl,
+  });
+
+  const fetchHeaders = {
+    'User-Agent': 'MDSS-Product-Onboarder/3.0 (Site Design Inspector)',
+    Accept: 'text/html,application/xhtml+xml,*/*;q=0.8',
+  };
 
   const fetchText = async (u, ms = opts.timeoutMs, retries = 0) => {
     for (let attempt = 0; attempt <= retries; attempt++) {
+      if (resolvedProxy && resolvedProxy.server) {
+        const pr = await fetchTextViaProxy(u, resolvedProxy.server, {
+          timeoutMs: ms,
+          headers: fetchHeaders,
+        });
+        if (pr.ok || pr.status || pr.unsupportedForNodeFetch || attempt >= retries) {
+          return pr;
+        }
+        continue;
+      }
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), ms);
       try {
         const res = await fetch(u, {
           signal: controller.signal,
-          headers: {
-            'User-Agent': 'MDSS-Product-Onboarder/3.0 (Site Design Inspector)',
-            Accept: 'text/html,application/xhtml+xml,*/*;q=0.8',
-          },
+          headers: fetchHeaders,
         });
         if (!res.ok) return { ok: false, status: res.status };
         return { ok: true, text: await res.text() };
@@ -1627,14 +2078,29 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
   const hasAuthBridge = Boolean(opts.cdpUrl || opts.storageState || opts.interactiveLogin);
   const sanitizeEnabled = opts.sanitize !== false;
   const sanitizeStats = createSanitizeStats();
+  const canUseBrowser = opts.useBrowser !== false && (Boolean(opts.cdpUrl) || isBrowserProbeAvailable());
 
   const entryRes = await fetchText(targetUrl, opts.timeoutMs, 1);
-  if (!entryRes.ok && !hasAuthBridge) {
+  const shouldFallbackToBrowserProxy =
+    !entryRes.ok &&
+    !hasAuthBridge &&
+    Boolean(entryRes.unsupportedForNodeFetch) &&
+    canUseBrowser;
+
+  if (!entryRes.ok && !hasAuthBridge && !shouldFallbackToBrowserProxy) {
+    const detectedSysProxy = !resolvedProxy ? detectMacOsSystemProxy() : null;
+    const proxyHint = resolvedProxy
+      ? `（当前代理: ${resolvedProxy.server} [${resolvedProxy.source}]）`
+      : detectedSysProxy
+        ? `（检测到系统代理可用，可尝试显式传 --proxy "${detectedSysProxy.httpsProxy || detectedSysProxy.httpProxy || detectedSysProxy.socksProxy}"）`
+        : '（若目标站需代理或内网访问，请传 --proxy "http://127.0.0.1:7890" 或配置 HTTPS_PROXY）';
     return {
       ok: false,
+      proxyUsed: resolvedProxy || null,
+      detectedSystemProxy: detectedSysProxy,
       reason: entryRes.status
-        ? `目标页面返回 HTTP ${entryRes.status}（可能存在登录墙或防爬限制，已自动降级；需登录的后台请使用 --cdp-url / --storage-state / --interactive-login）`
-        : `无法抓取目标网址 (${entryRes.error})，已自动降级为预设方案`,
+        ? `目标页面返回 HTTP ${entryRes.status}（可能存在登录墙或防爬限制，已降级；需登录的后台请使用 --cdp-url / --storage-state / --interactive-login）`
+        : `无法抓取目标网址 (${entryRes.error})${proxyHint}`,
     };
   }
 
@@ -1667,7 +2133,6 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
   // Headless 浏览器渲染态实测（可用时自动启用，鉴权模式必走浏览器会话采集）
   let browserProbeData = null;
   let capturedStorageState = null;
-  const canUseBrowser = opts.useBrowser !== false && (Boolean(opts.cdpUrl) || isBrowserProbeAvailable());
   if (canUseBrowser) {
     const probeRes = await probeUrlWithBrowser(targetUrl, {
       timeoutMs: Math.max(opts.timeoutMs, 20000),
@@ -1680,6 +2145,7 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
       loginTimeoutMs: opts.loginTimeoutMs || 120000,
       saveStorageState: opts.saveStorageState || null,
       locale: opts.locale || null,
+      proxy: (resolvedProxy && resolvedProxy.server) || opts.proxy || null,
       sanitize: sanitizeEnabled,
       captureHtml: hasAuthBridge || !html,
     });
@@ -1695,18 +2161,23 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
       if (Array.isArray(browserProbeData.renderedCssChunks) && browserProbeData.renderedCssChunks.length > 0) {
         cssChunks.push(...browserProbeData.renderedCssChunks);
       }
-    } else if (probeRes.reason) {
+    } else {
+      const failReason = probeRes.reason || '未知浏览器采集错误';
       if (!entryRes.ok) {
         return {
           ok: false,
-          reason: `鉴权浏览器采集失败：${probeRes.reason}`,
+          proxyUsed: resolvedProxy || null,
+          reason: `${hasAuthBridge ? '鉴权' : '代理'}浏览器采集失败：${failReason}`,
         };
       }
-      browserProbeData = { _fallbackReason: probeRes.reason };
+      if (probeRes.reason) {
+        browserProbeData = { _fallbackReason: probeRes.reason };
+      }
     }
   } else if (hasAuthBridge && !entryRes.ok) {
     return {
       ok: false,
+      proxyUsed: resolvedProxy || null,
       reason: '当前环境未检测到 playwright-core 或本机 Chrome，无法执行鉴权浏览器采集（请先运行 node scripts/doctor.js --fix）',
     };
   }
@@ -1851,6 +2322,7 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
             cdpUrl: opts.cdpUrl || null,
             storageState: capturedStorageState || opts.storageState || null,
             locale: opts.locale || null,
+            proxy: (resolvedProxy && resolvedProxy.server) || opts.proxy || null,
             sanitize: sanitizeEnabled,
           });
           analysis.multiPageSections = [
@@ -1885,14 +2357,33 @@ async function extractFromUrl(targetUrl, optionsOrTimeout = 15000) {
     }));
   }
 
+  // 品牌 .svg URL 自动内联本地化（复用代理通道，杜绝内网/离线裂图）
+  if (analysis.brandLogo && analysis.brandLogo.kind === 'image' && isSvgAssetUrl(analysis.brandLogo.src)) {
+    const localized = await localizeBrandSvgLogo(analysis.brandLogo, {
+      fetchTextFn: fetchText,
+      timeoutMs: Math.min(opts.timeoutMs || 15000, 12000),
+    });
+    if (localized) {
+      analysis.brandLogo = localized;
+      if (localized.kind === 'inline-svg' && localized.localizedFromSvgUrl) {
+        const otherLogos = (analysis.logos || []).filter((l) => l.kind !== 'inline-header-svg');
+        otherLogos.push({
+          kind: 'inline-header-svg',
+          ref: `已从远程 SVG URL 自动拉取并内联本地化品牌 Logo (${localized.sourceUrl})`,
+        });
+        analysis.logos = otherLogos;
+      }
+    }
+  }
+
   if (sanitizeEnabled) {
     const sanitizedAnalysis = sanitizeObject(analysis, sanitizeStats);
     sanitizedAnalysis.sanitization = sanitizeStats;
-    return { ok: true, analysis: sanitizedAnalysis };
+    return { ok: true, analysis: sanitizedAnalysis, proxyUsed: resolvedProxy || null };
   }
 
   analysis.sanitization = sanitizeStats;
-  return { ok: true, analysis };
+  return { ok: true, analysis, proxyUsed: resolvedProxy || null };
 }
 
 /**
@@ -2208,6 +2699,7 @@ function renderSynthesisBriefMarkdown(manifest, analysis, tokens) {
     '',
     `> 生成时间：${todayStr()} | 产品 ID：\`${manifest.id}\` | 默认语言：\`${manifest.defaultLocale || 'zh-CN'}\` | 默认主题：\`${manifest.defaultTheme || 'light'}\``,
     '> **强制要求**：阶段 1 脚本仅完成了 Foundations Token、真实 BrandLogo、真实 AppShell（含 Footer）与多页源站实测证据抓取。**请不要直接向用户汇报“建档完成”**，请立即基于下方多页实测素材完成阶段 2，按**全站覆盖率**抽象所有真实可复用的产品专属 Blocks、Templates、对应 Stories 并填实 `domain.md`。',
+    `> **跨产品绝对隔离红线（P0）**：当前任务仅服务于 \`products/${manifest.id}/\`，**严禁列举、读取、模仿或 import 任何其他产品目录 \`products/<other-id>/\` 或 \`output/<other-id>/\`**；如需核对规范或数据结构，仅允许读取 \`core/schemas/\`、\`core/craft/\` 与 \`docs/\`。`,
     '',
     '## 1. 阶段 1 已实测的 7 维 Foundations 设计基线',
     `- **Color（浅色主色 / 背景 / 文字）**：\`${lightReq['--primary'] || '-'}\` / \`${lightReq['--background'] || '-'}\` / \`${lightReq['--foreground'] || '-'}\``,
@@ -2417,6 +2909,8 @@ const config: StorybookConfig = {
         react: wbMod("react"),
         "react-dom": wbMod("react-dom"),
         "lucide-react": wbMod("lucide-react"),
+        "@radix-ui/react-select": wbMod("@radix-ui/react-select"),
+        echarts: wbMod("echarts"),
         "@storybook/addon-themes": wbMod("@storybook/addon-themes"),
         "@storybook/react": wbMod("@storybook/react"),
       };
@@ -2544,6 +3038,10 @@ async function onboardProduct(options = {}) {
     preset = 'enterprise-neutral',
     summary = '',
     url = null,
+    repo = null,
+    repoRef = null,
+    repoSubpath = '',
+    repoForce = false,
     figma = null,
     primary = null,
     bg = null,
@@ -2564,6 +3062,7 @@ async function onboardProduct(options = {}) {
     loginTimeoutMs = 120000,
     saveStorageState = null,
     locale = null,
+    proxy = null,
     sanitize = true,
     productsDir = PRODUCTS_DIR,
     presetsDir = PRESETS_DIR,
@@ -2694,6 +3193,7 @@ async function onboardProduct(options = {}) {
       loginTimeoutMs,
       saveStorageState,
       locale,
+      proxy,
       sanitize,
     });
     mergeReport.urlResult = res;
@@ -2792,9 +3292,22 @@ async function onboardProduct(options = {}) {
           fs.mkdirSync(itemDir, { recursive: true });
           const specPath = path.join(itemDir, 'spec.json');
           fs.writeFileSync(specPath, JSON.stringify(snap, null, 2) + '\n', 'utf8');
+          const snapKind = snap.kind || 'section';
+          const isCoreShellSnap = snap.id === 'app-shell' || snap.id === 'footer';
+          const gatePolicy =
+            snap.gatePolicy ||
+            (isCoreShellSnap
+              ? 'always'
+              : snapKind === 'block'
+                ? 'when-block-present'
+                : null);
+          const requiredForGate =
+            gatePolicy === 'always' || (gatePolicy === null && snapKind === 'block');
           snapIndexEntries.push({
             id: snap.id,
-            kind: snap.kind || 'section',
+            kind: snapKind,
+            ...(gatePolicy ? { gatePolicy } : {}),
+            ...(requiredForGate ? { requiredForGate: true } : {}),
             spec: `source/snapshots/${snap.id}/spec.json`,
             states: Object.keys(snap.states || {}),
             svgCount: (snap.svgRefs || []).length,
@@ -3106,7 +3619,17 @@ async function onboardProduct(options = {}) {
         urlUpdates['defaults.light.--radius'] = a.measured.radius;
       }
       if (a.measured.radiusControl) {
-        urlUpdates['defaults.layout.--radius-control'] = a.measured.radiusControl;
+        const safeControlRadius = sanitizeControlRadius(a.measured.radiusControl, {
+          radiusCard: a.measured.radiusCard,
+          radiusPopover: a.measured.radiusPopover,
+          radius: a.measured.radius,
+          radiusChip: a.measured.radiusChip,
+          radiusPanel: a.measured.radiusPanel,
+          composerRadius: a.componentSpecs && a.componentSpecs.chatComposer && a.componentSpecs.chatComposer.borderRadius,
+        });
+        if (safeControlRadius) {
+          urlUpdates['defaults.layout.--radius-control'] = safeControlRadius;
+        }
       }
       if (a.measured.radiusCard) {
         urlUpdates['defaults.layout.--radius-card'] = a.measured.radiusCard;
@@ -3583,6 +4106,37 @@ async function onboardProduct(options = {}) {
     fs.writeFileSync(openQuestionsPath, renderOpenQuestionsMarkdown(id, openQuestions), 'utf8');
   }
 
+  // 6.5 若传入 --repo，直连前端仓库执行 5 维深度补料（official 可信度，高于 measured，绝不覆盖 human）
+  let repoSyncResult = null;
+  if (repo) {
+    const { scanRepositoryAsync } = require('./scan-repo.js');
+    const { syncRepoToProduct } = require('./lib/sync-repo-to-product.js');
+    const { resolveGiteeToken } = require('./lib/repo-provider.js');
+    const repoScan = await scanRepositoryAsync(repo, {
+      ref: repoRef,
+      subpath: repoSubpath,
+      deep: true,
+    });
+    if (repoScan && repoScan.deepResult) {
+      repoSyncResult = syncRepoToProduct({
+        productId: id,
+        scanResult: repoScan.deepResult,
+        productsDir,
+        force: Boolean(repoForce || forceOverride),
+        compile: false,
+        secretToken: resolveGiteeToken(),
+      });
+      if (repoSyncResult && !repoSyncResult.skipped && repoSyncResult.mergeReport) {
+        mergeReport.applied.push(...repoSyncResult.mergeReport.applied);
+        mergeReport.skipped.push(...repoSyncResult.mergeReport.skipped);
+        mergeReport.conflicts.push(...repoSyncResult.mergeReport.conflicts);
+        if (mergeReport.conflicts.length > 0) {
+          fs.writeFileSync(conflictPath, renderConflictReviewMarkdown(id, mergeReport.conflicts), 'utf8');
+        }
+      }
+    }
+  }
+
   // 7. 自动触发单源编译，并在生成 generated/fonts.css 后确保 Storybook preview.ts 自动引入
   const compileResult = compileProductPack(id, { productsDir });
   if (compileResult && compileResult.outputs && compileResult.outputs.fontsCss) {
@@ -3601,6 +4155,17 @@ async function onboardProduct(options = {}) {
     needsStage2Synthesis: Boolean(synthesisBriefPath),
     synthesisBrief: synthesisBriefPath ? `products/${id}/source/synthesis-brief.md` : null,
     scaffoldedFiles: scaffoldResult.created,
+    repoSyncResult,
+    urlFetchStatus: url
+      ? {
+          requested: true,
+          url,
+          ok: Boolean(mergeReport.urlResult && mergeReport.urlResult.ok),
+          reason: (mergeReport.urlResult && mergeReport.urlResult.reason) || null,
+          proxyUsed: (mergeReport.urlResult && mergeReport.urlResult.proxyUsed) || null,
+          detectedSystemProxy: (mergeReport.urlResult && mergeReport.urlResult.detectedSystemProxy) || null,
+        }
+      : null,
     compileResult,
   };
 }
@@ -3636,6 +4201,9 @@ function parseCliArgs(argv) {
     else if (a === '--preset') opts.preset = nextVal('--preset');
     else if (a === '--summary') opts.summary = nextVal('--summary');
     else if (a === '--url') opts.url = nextVal('--url');
+    else if (a === '--repo') opts.repo = nextVal('--repo');
+    else if (a === '--repo-ref') opts.repoRef = nextVal('--repo-ref');
+    else if (a === '--repo-subpath') opts.repoSubpath = nextVal('--repo-subpath');
     else if (a === '--figma') opts.figma = nextVal('--figma');
     else if (a === '--primary') opts.primary = nextVal('--primary');
     else if (a === '--bg') opts.bg = nextVal('--bg');
@@ -3651,6 +4219,8 @@ function parseCliArgs(argv) {
     else if (a === '--save-storage-state') opts.saveStorageState = nextVal('--save-storage-state');
     else if (a === '--locale') opts.locale = nextVal('--locale');
     else if (a.startsWith('--locale=')) opts.locale = a.slice('--locale='.length);
+    else if (a === '--proxy') opts.proxy = nextVal('--proxy');
+    else if (a.startsWith('--proxy=')) opts.proxy = a.slice('--proxy='.length);
     else if (a === '--no-sanitize') opts.sanitize = false;
     else throw new Error(`未知参数: ${a}`);
   }
@@ -3683,12 +4253,16 @@ function printHelp() {
   --category <type>           分类: b2b-console | saas | ai-tool | dev-platform | data-platform | other
   --preset <id>               绿地预设: enterprise-neutral | high-density-pro | dark-tech
   --url <https://...>         线上网址（程序实测抓取真实配色、字体与 Logo）
+  --repo <path|gitee-url>     前端仓库本地路径或 Gitee URL（提取真实组件、official Token 与路由）
+  --repo-ref <branch>         前端仓库分支名（如 refactor/repo-revamp）
+  --repo-subpath <dir>        前端仓库 Monorepo 子包路径（如 packages/web）
   --cdp-url <http://...>      复用已登录浏览器的 CDP 调试端点（采集结束不关闭用户浏览器）
   --storage-state <path>      导入 Playwright storageState JSON 登录态快照
   --interactive-login         打开交互式浏览器等待人工登录后自动接管 Phase 1 确定性采集
   --login-timeout <ms>        交互式登录超时毫秒数（默认 120000）
   --save-storage-state <path> 交互式登录后将登录态导出为 JSON 供后续复用（请勿提交至 Git）
   --locale <lang>             浏览器采集语言（如 zh-CN / en-US；默认跟随系统 locale）
+  --proxy <http://host:port>  显式指定 HTTP/SOCKS 代理（未传时自动读取 HTTPS_PROXY/HTTP_PROXY 及 macOS 系统代理）
   --figma <url>               Figma 设计稿链接
   --primary <color>           品牌主色 (#RRGGBB 或 HSL 三元组)
   --bg <color>                页面背景色
@@ -3720,8 +4294,37 @@ if (require.main === module) {
       }
 
       const result = await onboardProduct(opts);
+      const urlFailed = Boolean(result.urlFetchStatus && result.urlFetchStatus.requested && !result.urlFetchStatus.ok);
+
+      if (urlFailed) {
+        const fsInfo = result.urlFetchStatus;
+        console.error(`\n❌ 线上站点抓取失败（0 个目标页抓取成功，当前仅按默认预设生成了降级骨架）: ${result.id}`);
+        console.error(`   目标 URL: ${fsInfo.url}`);
+        console.error(`   失败原因: ${fsInfo.reason || '未知网络错误'}`);
+        if (fsInfo.proxyUsed) {
+          console.error(`   代理通道: ${fsInfo.proxyUsed.server} (${fsInfo.proxyUsed.source})`);
+        } else if (fsInfo.detectedSystemProxy) {
+          const sp =
+            fsInfo.detectedSystemProxy.httpsProxy ||
+            fsInfo.detectedSystemProxy.httpProxy ||
+            fsInfo.detectedSystemProxy.socksProxy;
+          console.error(`   代理状态: 未启用代理（但检测到 macOS 系统代理 ${sp}，可尝试 --proxy "${sp}"）`);
+        } else {
+          console.error('   代理状态: 未使用代理（未配置 --proxy / HTTPS_PROXY，也未检测到启用的系统代理）');
+        }
+        console.error(`📁 降级骨架目录: products/${result.id}/（详情已写入 products/${result.id}/source/evidence.md）`);
+        console.error('🔧 排查与重试指引:');
+        console.error('   1. 若目标站需代理或内网访问，请传 --proxy "http://127.0.0.1:7890" 或设置 HTTPS_PROXY；');
+        console.error('   2. 若目标站有登录墙/WAF/证书限制，请复用已登录浏览器: --cdp-url "http://127.0.0.1:9222" 或 --interactive-login；');
+        console.error(`   3. 网络打通后可原地增量重抓: node scripts/onboard-product.js --id ${result.id} --update --url "${fsInfo.url}" --proxy "http://127.0.0.1:7890"\n`);
+        process.exit(2);
+      }
+
       console.log(`\n🎉 产品档案 ${result.mode === 'create' ? '新建' : '增量更新'}成功: ${result.id}`);
       console.log(`📁 档案目录: products/${result.id}/`);
+      if (result.urlFetchStatus && result.urlFetchStatus.proxyUsed) {
+        console.log(`🌐 代理通道: ${result.urlFetchStatus.proxyUsed.server} (${result.urlFetchStatus.proxyUsed.source})`);
+      }
       console.log(`✨ 本次升级/写入样式: ${result.applied.length} 项`);
       console.log(`📦 已自动编译生成: products/${result.id}/generated/semantic.css (${result.compileResult.tokenCount} 个语义变量)`);
       if (result.scaffoldedFiles && result.scaffoldedFiles.length > 0) {
@@ -3734,6 +4337,14 @@ if (require.main === module) {
       }
       if (result.conflicts.length > 0) {
         console.log(`⚠️  检测到 ${result.conflicts.length} 项与【人工拍板】冲突，已保护旧配置！请查看 products/${result.id}/CONFLICT-REVIEW.md`);
+      }
+      if (result.repoSyncResult) {
+        if (result.repoSyncResult.skipped) {
+          console.log(`⏭️  前端仓库直连补料增量跳过: commitSha 未变化 (${String(result.repoSyncResult.commitSha || '').slice(0, 12)})`);
+        } else {
+          const driftCount = Array.isArray(result.repoSyncResult.driftWarnings) ? result.repoSyncResult.driftWarnings.length : 0;
+          console.log(`🔗 前端仓库直连补料完成: 自动定栈=${result.repoSyncResult.defaultStack || '(未变更)'}, 漂移预警=${driftCount} 项 (source/repo-*.json)`);
+        }
       }
       if (result.hasOpenQuestions) {
         console.log(`📋 已生成待确认清单: products/${result.id}/OPEN-QUESTIONS.md`);
@@ -3758,10 +4369,18 @@ module.exports = {
   assignNeutralScale,
   detectDestructiveFromPalette,
   analyzeHtmlAndCss,
+  extractBrandLogo,
+  svgHtmlToJsx,
+  sanitizeFetchedBrandSvg,
+  isWideWordmarkLogo,
+  localizeBrandSvgLogo,
+  sanitizeControlRadius,
+  isUtilityBrandSvg,
   detectIconLibraryFromSignals,
   applyBrowserProbeToAnalysis,
   extractFromUrl,
   mergeTokenUpdates,
   onboardProduct,
+  parseCliArgs,
   listPresets,
 };

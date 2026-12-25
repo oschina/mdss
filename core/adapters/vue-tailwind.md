@@ -4,7 +4,7 @@
 
 ## 1. 样式与 Token 接入方式
 - 在宿主 Vue 项目入口 `main.ts`（或全局 `style.css`）引入 `products/<id>/generated/semantic.css`（及可选 `generated/fonts.css`），Tailwind 配置沿用 `hsl(var(--primary))` 等语义色映射。
-- 组件采用 `<script setup lang="ts">`，样式优先使用 Tailwind 语义工具类（`bg-background`、`bg-card`、`text-foreground`、`text-muted-foreground`、`border-border`、`bg-primary text-primary-foreground`）。
+- 组件采用 `<script setup lang="ts">`，样式优先使用 Tailwind 语义工具类（`bg-background`、`bg-card`、`text-foreground`、`text-muted-foreground`、`border-border`、`bg-primary text-primary-foreground`、`bg-status-success-bg text-status-success-fg border-status-success-border`）；`--status-*` / `--promo-*` 本身是完整色值，严禁外包 `hsl(...)`。
 - `<style scoped>` 仅用于极少量 keyframes 或局部过渡，严禁在 `<template>` 或 `<style>` 中手写 `#hex` / `rgb()`。
 
 ## 2. 高频 B 端核心组件 1:1 映射表

@@ -21,7 +21,7 @@ const { execFileSync } = require('child_process');
 const { listProducts } = require('./compile-pack.js');
 const { verifyTarget } = require('./verify-page.js');
 const { addRule } = require('./evolve-pack.js');
-const { scanRepository } = require('./scan-repo.js');
+const { scanRepository, scanRepositoryAsync } = require('./scan-repo.js');
 const { getValidStackIds } = require('./lib/adapters.js');
 const { getLocalVersion, checkForUpdate, formatUpdateNotice } = require('./lib/update-checker.js');
 
@@ -92,14 +92,20 @@ const TOOLS = [
   },
   {
     name: 'mdss_scan_repo',
-    description: '扫描存量前端代码库（React/Vue/AntD/Element 等），识别框架、既有 UI 库、CSS 变量与已有组件清单。',
+    description: '扫描存量前端代码库（支持本地路径或 Gitee URL），提取技术栈、样式 Token、真实组件接口与路由，并可选反向同步至产品档案。',
     inputSchema: {
       type: 'object',
       properties: {
-        repoPath: { type: 'string', description: '目标存量前端项目目录路径' },
-        emitPack: { type: 'boolean', description: '是否在目标仓库生成 .design-pack/ 复用档案', default: false },
+        repoPath: { type: 'string', description: '目标存量前端项目目录路径或 Gitee URL（兼容旧参数名）' },
+        repo: { type: 'string', description: '目标存量前端项目目录路径或 Gitee URL（如 https://gitee.com/owner/repo.git）' },
+        ref: { type: 'string', description: '可选远程分支/标签/Commit（如 refactor/repo-revamp）' },
+        subpath: { type: 'string', description: '可选 Monorepo 子包路径（如 packages/web）' },
+        deep: { type: 'boolean', description: '是否启用 5 维深度提取（Token/组件接口/路由/规范指针）', default: false },
+        syncProduct: { type: 'string', description: '可选目标产品档案 ID，启用后自动反向同步至产品档案' },
+        productsRoot: { type: 'string', description: '可选自定义产品档案根目录（沙箱测试用）' },
+        force: { type: 'boolean', description: '忽略 commitSha 增量缓存强制重同步', default: false },
+        emitPack: { type: 'boolean', description: '是否在本地目标仓库生成 .design-pack/ 复用档案', default: false },
       },
-      required: ['repoPath'],
       additionalProperties: false,
     },
   },
@@ -170,12 +176,27 @@ function handleToolCall(name, args = {}) {
   }
 
   if (name === 'mdss_scan_repo') {
-    const repoPath = String(args.repoPath || '').trim();
-    if (!repoPath) throw new Error('参数 repoPath 不能为空');
-    const res = scanRepository(repoPath, { emitPack: Boolean(args.emitPack) });
-    return {
+    const target = String(args.repo || args.repoPath || '').trim();
+    if (!target) throw new Error('参数 repo / repoPath 不能为空');
+    const isRemote = /^(?:https?:\/\/|git@|gitee:)/i.test(target);
+    const needsAsync = isRemote || Boolean(args.deep) || Boolean(args.subpath) || Boolean(args.syncProduct) || Boolean(args.ref);
+    if (!needsAsync) {
+      const res = scanRepository(target, { emitPack: Boolean(args.emitPack) });
+      return {
+        content: [{ type: 'text', text: JSON.stringify(res, null, 2) }],
+      };
+    }
+    return scanRepositoryAsync(target, {
+      ref: args.ref ? String(args.ref).trim() : null,
+      subpath: args.subpath ? String(args.subpath).trim() : '',
+      deep: Boolean(args.deep),
+      syncProduct: args.syncProduct ? String(args.syncProduct).trim() : null,
+      productsRoot: args.productsRoot ? String(args.productsRoot).trim() : null,
+      force: Boolean(args.force),
+      emitPack: Boolean(args.emitPack),
+    }).then((res) => ({
       content: [{ type: 'text', text: JSON.stringify(res, null, 2) }],
-    };
+    }));
   }
 
   throw new Error(`未知 MCP 工具: ${name}`);
@@ -227,6 +248,18 @@ function handleJsonRpcRequest(req) {
       const { name, arguments: toolArgs } = req.params || {};
       try {
         const toolResult = handleToolCall(name, toolArgs);
+        if (toolResult && typeof toolResult.then === 'function') {
+          return toolResult
+            .then((resolved) => ({ jsonrpc: '2.0', id: req.id, result: resolved }))
+            .catch((toolErr) => ({
+              jsonrpc: '2.0',
+              id: req.id,
+              result: {
+                content: [{ type: 'text', text: `Error: ${toolErr.message}` }],
+                isError: true,
+              },
+            }));
+        }
         return { jsonrpc: '2.0', id: req.id, result: toolResult };
       } catch (toolErr) {
         return {
@@ -256,26 +289,36 @@ function handleJsonRpcRequest(req) {
 
 if (require.main === module) {
   const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+  let serialQueue = Promise.resolve();
+
   rl.on('line', (line) => {
     const trimmed = line.trim();
     if (!trimmed) return;
-    let parsed;
-    try {
-      parsed = JSON.parse(trimmed);
-    } catch {
-      process.stdout.write(
-        JSON.stringify({
-          jsonrpc: '2.0',
-          id: null,
-          error: { code: -32700, message: 'Parse error' },
-        }) + '\n'
-      );
-      return;
-    }
-    const response = handleJsonRpcRequest(parsed);
-    if (response) {
-      process.stdout.write(JSON.stringify(response) + '\n');
-    }
+    serialQueue = serialQueue.then(async () => {
+      let parsed;
+      try {
+        parsed = JSON.parse(trimmed);
+      } catch {
+        process.stdout.write(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: null,
+            error: { code: -32700, message: 'Parse error' },
+          }) + '\n'
+        );
+        return;
+      }
+      const response = await handleJsonRpcRequest(parsed);
+      if (response) {
+        process.stdout.write(JSON.stringify(response) + '\n');
+      }
+    });
+  });
+
+  rl.on('close', () => {
+    serialQueue.finally(() => {
+      process.exit(0);
+    });
   });
 }
 

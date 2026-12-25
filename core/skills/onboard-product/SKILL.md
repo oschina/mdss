@@ -9,6 +9,8 @@ description: 接手任意新产品时，根据用户手头的零散资料（线�
 - 第一次接手一个非 MoArk 的新产品，需要为它建立配色、字体、业务词典与专属规矩；
 - 产品后续补交了新资料（如原先只有网址，现在补了 Figma 或 PRD），或品牌改版换了主色，需要**增量更新但不丢失人工拍板配置**。
 
+> **跨产品绝对隔离红线（P0）**：为 `<product-id>` 建档与执行阶段 2 语义抽象期间，**严禁列举、读取、模仿或 import 任何其他产品目录 `products/<other-id>/` 或 `output/<other-id>/`**（包括历史样板或其他已建档产品）；查阅结构规范仅允许读取 `core/schemas/`、`core/craft/` 与 `docs/`。
+
 ## 执行步骤（强制两阶段闭环）
 1. **收集手头物料（不挑食）**：哪怕只有一个线上网址、几张截图或一段产品描述都能开工。
 2. **阶段 1：脚本确定性实测建基（绝不凭空瞎猜）**：
@@ -53,6 +55,7 @@ description: 接手任意新产品时，根据用户手头的零散资料（线�
           需要连续验收多个 Snapshot 时，使用 `node scripts/verify-render.js --batch <manifest.json>` 共享单个浏览器实例；
         - **必须用 `read_file` 亲自审阅生成的 `side-by-side.png` 三联对比图**（源站 `expected.png` / 本地 `actual.png` / 差异高亮 `diff.png`），并结合 `summary.json`、**6 维全量节点 1:1 审计报告（`layers.audit`）** 与 **去白底前景掩码 + 3×3 分区热力图（`layers.l3`）**，逐项排查漏项、色彩层次错位（ΔE > 10）、水平底栏/平级排版错位、顶部分割线缺失与局部热区异常；
         - 只要存在任意 P0 或三联图肉眼可见差异，立即自动修复代码并重跑验证，**直到全量节点审计 0 P0、前景分区热力达标、且三联图视觉走查零明显差异**，才允许向用户汇报完成；
+        - **P0 硬门禁与验收凭证签发**：`onboard-product.js` 会为 `kind === 'block'` 的必验壳层快照（如 `app-shell`、`footer`）自动写入 `requiredForGate: true`；只有当 `verify-render.js` 校验完全通过（`passed === true` 且 `l1P0 === 0 && l2P0 === 0 && auditP0 === 0`）时，才会自动签发含目标 TSX 与 `brand-logo.tsx` SHA-256 哈希的 `source/snapshots/verify-receipts.json`（文件改动后凭证立即失效）。未签发有效凭证前，后续 `mdss-build.js --dense`、`verify-page.js --strict`（`[P0:unverified-product-shell-snapshot]`）与 `preview-page.js --verify-states` 将全面硬阻断业务页面交付；
         - **严禁针对单体截图做破坏真实页面的硬编码**：修复 `ProductFooter` 等可复用区块时，严禁为了凑齐截图视口高度而注入 `min-h-screen`、`h-screen` 或写死固定行高，确保其嵌入真实业务页时自然流式排布。
 4. **核对确认单与冲突单**：
    - 若生成了 `products/<id>/OPEN-QUESTIONS.md`，向产品经理或设计师列出简短待确认清单（标注哪些是实测、哪些是临时推断或待确认的商业字体）；

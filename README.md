@@ -109,14 +109,14 @@ node scripts/verify-page.js output/moark/billing --product moark --stack vue-ele
 node scripts/preview-page.js output/moark/billing/Page.vue --product moark --stack vue-element-plus --build --verify-states
 ```
 
-> **体验约定**：非程序员默认零负担走 `react-tailwind` 出可点击预览，验收满意后可一键转译导出至 `output/<product>/<slug>/<stack>/`；开发者提供项目路径时自动识别技术栈零废话直通。更多细节见 [docs/03-build-and-integrate.md](./docs/03-build-and-integrate.md)。
+> **体验约定**：非程序员默认零负担走 `react-tailwind` 出可点击预览，验收满意后可一键转译导出至 `output/<product>/<slug>/<stack>/`；开发者提供本地项目路径或 Gitee 仓库 URL 时自动识别技术栈并反向补料（支持 `--ref` / `--subpath` / `--deep` / `--sync-product`，详见 [docs/06-repo-enrichment.md](./docs/06-repo-enrichment.md) 与 [docs/03-build-and-integrate.md](./docs/03-build-and-integrate.md)）。
 
 ---
 
 ## 产品路线图速览
 
-- **✅ 已就绪（内测可用）**：URL 一键建档、多技术栈输出适配器（`--stack` 覆盖 React+Tailwind / Next.js / 原生 HTML / Vue 3+Tailwind / Vue 3+Element Plus / Vue 3+Ant Design Vue / React+Ant Design 及自动主题桥接与问答引导）、登录态与鉴权后台抓取（`--cdp-url` / `--storage-state` / `--interactive-login` + 自动脱敏守卫）、源站与宿主资源智能探测与复用体系（Playwright 网络被动嗅探、图表库/Webfonts 字体/Icon Font 图标字体/视觉媒体/代码高亮与动效等垂直领域库自动识别与复用、`--repo` 宿主依赖挂载、默认轻量 `echarts/core` 封装与配色/防盗链门禁）、4 层资产体系（`Tokens → Components → Blocks → Pages`）、侧栏壳层增量挂载（`extraNavItems` / `extraNavGroups`）、6 维节点审计 + 三联图自动修复、双层框/真实 Hover & Click 交互/零依赖动效原语、自绘 `@radix-ui/react-select` 与分层 Focus、默认语言跟随源站、`--all-states` 批量提速、`--verify-states` 一键多态自检、零命令行环境自愈（`doctor.js --fix`）、版本更新提醒与一键安全升级（`update.js`）。
-- **🚧 近期规划（Next）**：Figma 设计稿直连补料增强、前端仓库直连补料增强、暗色主题全自动视觉回归、内测反馈一键上报。
+- **✅ 已就绪（内测可用）**：URL 一键建档、**前端仓库直连补料增强**（支持本地目录与 Gitee Remote MCP 零克隆直连，5 维提取真实组件接口/Storybook 白名单/四层 Token 解引用与 `darkTokens`/多模式路由/宿主规范指针，`official` 可信度合并保护 `human` 并产出 `driftWarnings`，`commitSha` 增量跳过与全链路自动定栈，详见 [docs/06-repo-enrichment.md](./docs/06-repo-enrichment.md)）、多技术栈输出适配器（`--stack` 覆盖 React+Tailwind / Next.js / 原生 HTML / Vue 3+Tailwind / Vue 3+Element Plus / Vue 3+Ant Design Vue / React+Ant Design 及自动主题桥接与问答引导）、登录态与鉴权后台抓取（`--cdp-url` / `--storage-state` / `--interactive-login` + 自动脱敏守卫）、源站与宿主资源智能探测与复用体系（Playwright 网络被动嗅探、图表库/Webfonts 字体/Icon Font 图标字体/视觉媒体/代码高亮与动效等垂直领域库自动识别与复用、`--repo` 宿主依赖挂载、默认轻量 `echarts/core` 封装与配色/防盗链门禁）、4 层资产体系（`Tokens → Components → Blocks → Pages`）、侧栏壳层增量挂载（`extraNavItems` / `extraNavGroups`）、6 维节点审计 + 三联图自动修复、双层框/真实 Hover & Click 交互/零依赖动效原语、自绘 `@radix-ui/react-select` 与分层 Focus、默认语言跟随源站、`--all-states` 批量提速、`--verify-states` 一键多态自检、零命令行环境自愈（`doctor.js --fix`）、版本更新提醒与一键安全升级（`update.js`）。
+- **🚧 近期规划（Next）**：Figma 设计稿直连补料增强、暗色主题全自动视觉回归、内测反馈一键上报。
 - **🔭 远期愿景（Later）**：跨团队设计资产市场、组件级在线微调工作台、CI/CD 生产页面视觉回归门禁。
 
 完整路线图见 [ROADMAP.md](./ROADMAP.md)，在线产品官网与交互文档见 [https://oschina.github.io/mdss/](https://oschina.github.io/mdss/)，开源协议见 [MIT License](./LICENSE)。

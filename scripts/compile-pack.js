@@ -210,6 +210,24 @@ function rgbToHslTriplet(r, g, b) {
 }
 
 /**
+ * 规范化直接作为完整 CSS 颜色消费的状态/促销类语义 Token（--status-* / --promo-*）。
+ * 这类变量在 tailwind.config.js 中直接映射为 var(--status-*) 而非 hsl(var(--...))，
+ * 若产品 tokens.json 误填为裸 HSL 三元组（如 "142 76% 36%"），统一包装为合法 CSS 颜色 hsl(...)，
+ * 从源头杜绝格式分裂导致的浏览器解析丢弃；已是 var(--green-600) / #hex / rgb() / hsl() 的值原样保留。
+ */
+function normalizeDirectColorTokens(tokenMap, meta, mode) {
+  for (const [k, v] of Object.entries(tokenMap)) {
+    if (!k.startsWith('--status-') && !k.startsWith('--promo-')) continue;
+    const raw = String(v || '').trim();
+    if (/^\d+(?:\.\d+)?\s+\d+(?:\.\d+)?%\s+\d+(?:\.\d+)?%(?:\s*\/\s*[\d.%]+)?$/.test(raw)) {
+      const wrapped = `hsl(${raw})`;
+      tokenMap[k] = wrapped;
+      if (meta[k]) meta[k][mode] = wrapped;
+    }
+  }
+}
+
+/**
  * 将带斜杠透明度的 HSL（如 "0 0% 0% / 0.1"）按对应底色预混合为无斜杠标准 HSL 三元组。
  * 根治 Tailwind 透明度修饰符（如 border-border/60）展开为非法双斜杠 hsl(0 0% 0% / 0.1 / .6) 退化成纯黑的问题。
  */
@@ -309,8 +327,10 @@ function mergeFourLayers(tokens, baseDefaults, manifest = null) {
     applyLayer(dark, tokens.extensions && tokens.extensions.dark, 'extensions', 'dark', 'extensions.dark');
   }
 
+  normalizeDirectColorTokens(light, meta, 'light');
   flattenAlphaHslMap(light, meta, 'light');
   if (hasDark) {
+    normalizeDirectColorTokens(dark, meta, 'dark');
     flattenAlphaHslMap(dark, meta, 'dark');
   }
 
@@ -1811,6 +1831,41 @@ function compileProductPack(productId, options = {}) {
     }
   }
 
+  // 读取可选的前端仓库直连补料三件套，生成轻量级编译索引摘要（不改变无补料产品的输出字节）
+  const repoProfilePath = path.join(packDir, 'source', 'repo-profile.json');
+  const repoComponentsPath = path.join(packDir, 'source', 'repo-components.json');
+  const repoRoutesPath = path.join(packDir, 'source', 'repo-routes.json');
+  let repoEnrichment = null;
+  if (fs.existsSync(repoProfilePath) || fs.existsSync(repoComponentsPath) || fs.existsSync(repoRoutesPath)) {
+    const rProfile = fs.existsSync(repoProfilePath) ? readJson(repoProfilePath) : null;
+    const rComps = fs.existsSync(repoComponentsPath) ? readJson(repoComponentsPath) : null;
+    const rRoutes = fs.existsSync(repoRoutesPath) ? readJson(repoRoutesPath) : null;
+    const compsList = (rComps && Array.isArray(rComps.components)) ? rComps.components : [];
+    const routesList = (rRoutes && Array.isArray(rRoutes.routes)) ? rRoutes.routes : [];
+    repoEnrichment = {
+      canonicalUrl: (rProfile && rProfile.canonicalUrl) || (rComps && rComps.canonicalUrl) || null,
+      ref: (rProfile && rProfile.ref) || null,
+      subpath: (rProfile && rProfile.subpath) || null,
+      commitSha: (rProfile && rProfile.commitSha) || null,
+      mdssStack: (rProfile && rProfile.mdssStack) || manifest.defaultStack || null,
+      compositeStackLabel: (rProfile && rProfile.compositeStackLabel) || null,
+      storybook: (rProfile && rProfile.storybook) || (rComps && rComps.storybook) || { detected: false, storyCount: 0, coveredComponents: [] },
+      totalComponents: compsList.length,
+      topComponents: compsList.slice(0, 12).map((c) => ({
+        name: c.name,
+        file: c.file,
+        hasStory: Boolean(c.hasStory),
+        propsCount: Array.isArray(c.props) ? c.props.length : 0,
+      })),
+      totalRoutes: routesList.length,
+      topRoutes: routesList.slice(0, 12).map((r) => r.path),
+      darkTokensCount: rProfile && rProfile.darkTokens ? Object.keys(rProfile.darkTokens).length : 0,
+      driftWarningsCount: rProfile && Array.isArray(rProfile.driftWarnings) ? rProfile.driftWarnings.length : 0,
+      docsHintFiles: (rProfile && rProfile.docsHints && Array.isArray(rProfile.docsHints.files)) ? rProfile.docsHints.files : [],
+      docsHighlights: (rProfile && rProfile.docsHints && Array.isArray(rProfile.docsHints.highlights)) ? rProfile.docsHints.highlights.slice(0, 4) : [],
+    };
+  }
+
   const tokensIndex = {
     schemaVersion: '1.0.0',
     productId: manifest.id,
@@ -1818,7 +1873,8 @@ function compileProductPack(productId, options = {}) {
     hasDarkTheme: merged.hasDark,
     tokenCount: allTokenNames.length,
     sourceSummary,
-    tokens: merged.meta
+    tokens: merged.meta,
+    ...(repoEnrichment ? { repoEnrichment } : {}),
   };
 
   const trustSummary = { human: 0, official: 0, measured: 0, inferred: 0 };
@@ -1855,9 +1911,14 @@ function compileProductPack(productId, options = {}) {
     fontsCssContent = renderFontsCss(manifest, fontFaces, packDir);
   }
 
-  // 多技术栈适配器桥接产物（按需编译 + 已有即验漂移）
+  // 多技术栈适配器桥接产物（按需编译 + manifest.defaultStack 自动连带编译 + 已有即验漂移）
   const adaptersDir = path.join(generatedDir, 'adapters');
-  const requestedAdapterFiles = resolveRequestedAdapterFiles(stackOpt);
+  const effectiveStackOpt =
+    stackOpt ||
+    (!checkOnly && manifest.defaultStack && manifest.defaultStack !== 'react-tailwind'
+      ? manifest.defaultStack
+      : null);
+  const requestedAdapterFiles = resolveRequestedAdapterFiles(effectiveStackOpt);
   const existingAdapterFiles = fs.existsSync(adaptersDir)
     ? fs.readdirSync(adaptersDir).filter((f) =>
         ['element-plus.css', 'antd-theme.json', 'vanilla-tokens.css', 'shell-config.json'].includes(f)
@@ -2095,6 +2156,7 @@ module.exports = {
   listProducts,
   validateManifest,
   validateTokens,
+  normalizeDirectColorTokens,
   mergeFourLayers,
   GOOGLE_FONTS_ALLOWLIST,
   normalizeNextFontFamily,
@@ -2108,6 +2170,8 @@ module.exports = {
   buildResolvedTokenMap,
   hslTupleToHex,
   hslTupleToCss,
+  parseColorToRgb,
+  rgbToHslTriplet,
   mixRgb,
   buildCanonicalTokenIR,
   generateElementPlusCss,
