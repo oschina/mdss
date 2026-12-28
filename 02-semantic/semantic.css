@@ -44,10 +44,15 @@
   --destructive-hover: 0 74% 42%;
 
   --border: 214 32% 91%;
+  --border-hairline: 214 32% 91%;
   --input: 214 32% 91%;
   --ring: 221.2 83.2% 53.3%;
   --form: 213 27% 84%;
   --radius: 0.5rem;
+  --focus-border-color: hsl(var(--ring));
+  --focus-input-shadow: 0 0 0 2px hsl(var(--ring) / 0.16);
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
 
   /* ---------- 通用表面与字体语义槽位 (跨产品换肤核心) ---------- */
   --surface-subtle: 210 40% 98%;          /* 页头通栏 / 展开明细微凹陷底色 */
@@ -155,6 +160,7 @@
   --destructive-foreground: 210 40% 98%;
 
   --border: 217.2 32.6% 17.5%;
+  --border-hairline: 217.2 32.6% 17.5%;
   --input: 217.2 32.6% 17.5%;
   --ring: 224.3 76.3% 48%;
   --form: 217 19% 27%;
