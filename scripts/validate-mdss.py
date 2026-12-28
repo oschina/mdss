@@ -40,7 +40,7 @@ print(f"📁 仓库根目录: {REPO_ROOT}")
 print("==================================================\n")
 
 # 1. 检验所有内部 Markdown 链接有效性（排除依赖与构建产物目录）
-print("--- [1/5] 通用校验：内部 Markdown 链接有效性 ---")
+print("--- [1/4] 通用校验：内部 Markdown 链接有效性 ---")
 EXCLUDED_DIRS = {"node_modules", ".git", "storybook-static", "dist", ".next"}
 md_files = []
 for root, dirs, files in os.walk(REPO_ROOT):
@@ -70,7 +70,7 @@ if broken_links_count == 0:
     log_pass(f"扫描全库 {len(md_files)} 个 Markdown 文件，所有内部相对引用 100% 存在且有效！")
 
 # 2. 验证通用 CSS Token 池基准与引用合法性
-print("\n--- [2/5] 通用校验：CSS Token 池基准与引用合法性 ---")
+print("\n--- [2/4] 通用校验：CSS Token 池基准与引用合法性 ---")
 tokens_pool = set()
 # 优先纳入通用底座 core/defaults/tokens-defaults.json 中注册的标准语义 Token
 defaults_tokens_path = os.path.join(REPO_ROOT, "core", "defaults", "tokens-defaults.json")
@@ -130,7 +130,7 @@ if unknown_tokens_count == 0:
     log_pass("全部组件、区块、规则与技能文档引用的 CSS Token 100% 在设计系统 Token 池中已注册！")
 
 # 3. 验证通用底座 (core/) 与多产品档案包 (products/*/) 完整性与编译校验
-print("\n--- [3/5] 通用校验：底座 (core/)、多栈注册表、多产品编译与文档站 ---")
+print("\n--- [3/4] 通用校验：底座 (core/)、多栈注册表、多产品编译与文档站 ---")
 required_core_files = [
     "core/schemas/manifest.schema.json",
     "core/schemas/tokens.schema.json",
@@ -230,8 +230,51 @@ if os.path.exists(docs_site_script):
     else:
         log_pass("静态网页文档站 docs/index.html 与 docs/*.md 100% 同步一致。")
 
-# 4. 验证通用 B 端交互铁律遵守情况（适用于所有产品的跨产品基线）
-print("\n--- [4/5] 通用校验：跨产品 B 端交互铁律 ---")
+# 4. 验证通用参考文档库结构完整性与跨产品 B 端交互铁律
+print("\n--- [4/4] 通用校验：参考文档库结构与跨产品 B 端交互铁律 ---")
+
+if os.path.isdir(COMPONENTS_DIR):
+    comp_files = [f for f in glob.glob(os.path.join(COMPONENTS_DIR, "*.md")) if not f.endswith("README.md")]
+    comp_required_sections = [
+        ("何时用", r"何时用"),
+        ("默认变体", r"默认变体"),
+        ("规范映射", r"(真实视觉规范|变体与真实色值|真实变体|Figma 真实参数)"),
+        ("好例子", r"好例子"),
+        ("坏例子", r"坏例子"),
+        ("状态", r"状态"),
+    ]
+    comp_missing_count = 0
+    for cpath in sorted(comp_files):
+        name = os.path.basename(cpath)
+        with open(cpath, "r", encoding="utf-8") as f:
+            c_content = f.read()
+        missing_secs = [sname for sname, sregex in comp_required_sections if not re.search(sregex, c_content)]
+        if missing_secs:
+            log_error(f"参考组件文档 {name} 缺失必需章节: {', '.join(missing_secs)}")
+            comp_missing_count += 1
+    if comp_missing_count == 0:
+        log_pass(f"03-components/ 全部 {len(comp_files)} 篇组件参考文档具备完整 6 大章节。")
+
+if os.path.isdir(BLOCKS_DIR):
+    block_files = [f for f in glob.glob(os.path.join(BLOCKS_DIR, "*.md")) if not f.endswith("README.md")]
+    block_required_sections = [
+        ("用途", r"## 用途"),
+        ("依赖组件", r"## (依赖的组件|依赖的独立 Blocks|依赖)"),
+        ("视觉规范", r"## 真实视觉规范与 Token 映射"),
+        ("结构解构", r"## (结构解构|区域解构|骨架结构解构|卡片真实区域解构)"),
+        ("TSX示例", r"## 代码示例 \(TSX\)"),
+    ]
+    block_missing_count = 0
+    for bpath in sorted(block_files):
+        name = os.path.basename(bpath)
+        with open(bpath, "r", encoding="utf-8") as f:
+            b_content = f.read()
+        missing_secs = [sname for sname, sregex in block_required_sections if not re.search(sregex, b_content)]
+        if missing_secs:
+            log_error(f"参考区块文档 {name} 缺失必需章节: {', '.join(missing_secs)}")
+            block_missing_count += 1
+    if block_missing_count == 0:
+        log_pass(f"04-blocks/ 全部 {len(block_files)} 篇区块参考文档具备完整 5 大章节与 TSX 代码。")
 
 # 通用铁律 A: 空状态 (Empty) 严禁放 Primary 按钮
 for ep in [os.path.join(COMPONENTS_DIR, "empty.md"), os.path.join(BLOCKS_DIR, "empty-state-card.md")]:
@@ -255,76 +298,6 @@ if os.path.exists(toolbar_block):
         log_error("toolbar-row.md 在搜索工具行中放置了 Primary 按钮，违反通用搜索栏铁律！")
     else:
         log_pass("toolbar-row.md 搜索检索栏未放置 Primary 按钮，符合通用铁律。")
-
-# 5. 0 号样板参考包（MoArk）历史目录完整性校验（仅当样板目录存在时执行，非跨产品通用规则）
-print("\n--- [5/5] 0 号样板参考包校验 (MoArk 专属，非跨产品通用规则) ---")
-if os.path.isdir(COMPONENTS_DIR):
-    comp_files = [f for f in glob.glob(os.path.join(COMPONENTS_DIR, "*.md")) if not f.endswith("README.md")]
-    comp_required_sections = [
-        ("何时用", r"何时用"),
-        ("默认变体", r"默认变体"),
-        ("规范映射", r"(真实视觉规范|变体与真实色值|真实变体|Figma 真实参数)"),
-        ("好例子", r"好例子"),
-        ("坏例子", r"坏例子"),
-        ("状态", r"状态"),
-    ]
-    comp_missing_count = 0
-    for cpath in sorted(comp_files):
-        name = os.path.basename(cpath)
-        with open(cpath, "r", encoding="utf-8") as f:
-            c_content = f.read()
-        missing_secs = [sname for sname, sregex in comp_required_sections if not re.search(sregex, c_content)]
-        if missing_secs:
-            log_error(f"[MoArk 样板] 组件 {name} 缺失必需章节: {', '.join(missing_secs)}")
-            comp_missing_count += 1
-    if comp_missing_count == 0:
-        log_pass(f"[MoArk 样板] 03-components/ 全部 {len(comp_files)} 个组件文档具备完整 6 大章节。")
-
-if os.path.isdir(BLOCKS_DIR):
-    block_files = [f for f in glob.glob(os.path.join(BLOCKS_DIR, "*.md")) if not f.endswith("README.md")]
-    block_required_sections = [
-        ("用途", r"## 用途"),
-        ("依赖组件", r"## (依赖的组件|依赖的独立 Blocks|依赖)"),
-        ("视觉规范", r"## 真实视觉规范与 Token 映射"),
-        ("结构解构", r"## (结构解构|区域解构|骨架结构解构|卡片真实区域解构)"),
-        ("TSX示例", r"## 代码示例 \(TSX\)"),
-    ]
-    block_missing_count = 0
-    for bpath in sorted(block_files):
-        name = os.path.basename(bpath)
-        with open(bpath, "r", encoding="utf-8") as f:
-            b_content = f.read()
-        missing_secs = [sname for sname, sregex in block_required_sections if not re.search(sregex, b_content)]
-        if missing_secs:
-            log_error(f"[MoArk 样板] 区块 {name} 缺失必需章节: {', '.join(missing_secs)}")
-            block_missing_count += 1
-    if block_missing_count == 0:
-        log_pass(f"[MoArk 样板] 04-blocks/ 全部 {len(block_files)} 个区块文档具备完整 5 大章节与 TSX 代码。")
-
-    # MoArk 专属规则校验（归档于 products/moark/rules.md）：侧边栏 40px (h-10)
-    sidebar_path = os.path.join(BLOCKS_DIR, "sidebar.md")
-    if os.path.exists(sidebar_path):
-        with open(sidebar_path, "r", encoding="utf-8") as f:
-            sb_content = f.read()
-        if "40px" in sb_content and "h-10" in sb_content:
-            log_pass("[MoArk 样板] sidebar.md 符合 products/moark/rules.md 侧边栏 40px (h-10) 规范。")
-        else:
-            log_error("[MoArk 样板] sidebar.md 缺失 products/moark/rules.md 规定的 40px (h-10) 规范！")
-
-brand_dir = os.path.join(REPO_ROOT, "assets", "brand")
-icon_dir = os.path.join(REPO_ROOT, "assets", "icons")
-if os.path.isdir(brand_dir):
-    brand_assets = glob.glob(os.path.join(brand_dir, "*.svg"))
-    if len(brand_assets) < 5:
-        log_error(f"[MoArk 样板] assets/brand/ 缺少官方 Logo SVG 资产（当前仅 {len(brand_assets)} 个，应为 >= 5 个）。")
-    else:
-        log_pass(f"[MoArk 样板] assets/brand/ 已归档 {len(brand_assets)} 个官方标准 Logo SVG 资产。")
-if os.path.isdir(icon_dir):
-    icon_assets = glob.glob(os.path.join(icon_dir, "*.svg"))
-    if len(icon_assets) < 40:
-        log_error(f"[MoArk 样板] assets/icons/ 缺少 MoArk 专属业务图标 SVG 资产（当前仅 {len(icon_assets)} 个，应为 >= 40 个）。")
-    else:
-        log_pass(f"[MoArk 样板] assets/icons/ 已归档 {len(icon_assets)} 个 MoArk 专属业务图标 SVG 资产。")
 
 print("\n==================================================")
 if errors:
