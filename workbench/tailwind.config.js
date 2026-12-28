@@ -14,6 +14,7 @@ export default {
     extend: {
       colors: {
         border: "hsl(var(--border))",
+        "border-hairline": "hsl(var(--border-hairline, var(--border)))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
         background: "hsl(var(--background))",

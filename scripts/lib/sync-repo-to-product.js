@@ -217,18 +217,25 @@ function syncRepoToProduct({
   const storybookCatalogPath = path.join(sourceDir, 'storybook-catalog.json');
 
   // 1. 双指纹增量检测：commitSha + catalogHash + subpath 均未变化且未传 --force 快速跳过
+  //    注意：若本次携带了新的 Storybook L3 实测数据而历史缓存尚未采集过 L3（probedCount === 0），不跳过以便补齐 L3 Token
   const incomingSha = scanResult.meta && scanResult.meta.commitSha;
   const incomingSubpath = (scanResult.meta && scanResult.meta.subpath) || null;
   const incomingCatalogHash = (resolvedSbCatalog && resolvedSbCatalog.catalogHash) || null;
+  const incomingProbedCount = (resolvedSbCatalog && Array.isArray(resolvedSbCatalog.probedStyles))
+    ? resolvedSbCatalog.probedStyles.length
+    : 0;
   if (!force && (incomingSha || incomingCatalogHash) && fs.existsSync(repoProfilePath)) {
     try {
       const existingProfile = JSON.parse(fs.readFileSync(repoProfilePath, 'utf8'));
       const existingCatalogHash =
         (existingProfile && existingProfile.externalStorybook && existingProfile.externalStorybook.catalogHash) || null;
+      const existingProbedCount =
+        (existingProfile && existingProfile.externalStorybook && Number(existingProfile.externalStorybook.probedCount)) || 0;
       const shaMatch = incomingSha ? existingProfile.commitSha === incomingSha : true;
       const catalogMatch = incomingCatalogHash ? existingCatalogHash === incomingCatalogHash : true;
+      const probeSatisfied = incomingProbedCount === 0 || existingProbedCount > 0;
       const subpathMatch = (existingProfile.subpath || null) === incomingSubpath;
-      if (existingProfile && shaMatch && catalogMatch && subpathMatch) {
+      if (existingProfile && shaMatch && catalogMatch && probeSatisfied && subpathMatch) {
         return {
           productId: id,
           packDir,
@@ -252,28 +259,36 @@ function syncRepoToProduct({
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   const tokens = JSON.parse(fs.readFileSync(tokensPath, 'utf8'));
 
-  // 3. 4 级可信度合并 + 漂移检测 + 仓库圆角校准 --radius-control（修复 0px 异常采样）
+  // 3. 4 级可信度合并 + Storybook L3 实测归一化 + 漂移检测 + 联动校准
   const canonicalUrl = (scanResult.meta && scanResult.meta.canonicalUrl) || 'local:repo';
   const rawIncomingUpdates = (scanResult.tokens && scanResult.tokens.mdssTokenUpdates) || {};
-  const incomingUpdates = { ...rawIncomingUpdates };
+  const sbDerived =
+    resolvedSbCatalog && Array.isArray(resolvedSbCatalog.probedStyles) && resolvedSbCatalog.probedStyles.length > 0
+      ? require('./storybook-provider.js').deriveTokensFromStorybookProbe(resolvedSbCatalog.probedStyles)
+      : { updates: {}, details: [] };
+
+  // 合并顺序：Storybook L3 official 实测为基底，仓库源码显式定义覆盖其上（二者均为 official，互补校准；永不覆盖 human）
+  const incomingUpdates = { ...sbDerived.updates, ...rawIncomingUpdates };
+
+  const parsePx = (v) => {
+    if (v === null || v === undefined) return null;
+    const s = String(v).trim().toLowerCase();
+    if (!s) return null;
+    if (s.endsWith('rem') || s.endsWith('em')) {
+      const n = parseFloat(s);
+      return Number.isFinite(n) ? n * 16 : null;
+    }
+    const m = s.match(/^(-?[\d.]+)(?:px)?$/);
+    return m && Number.isFinite(parseFloat(m[1])) ? parseFloat(m[1]) : null;
+  };
+
+  // 仓库圆角校准 --radius-control（兜底修复 0px 或缺失采样）
   const repoBaseRadius = incomingUpdates['required.radius.--radius'];
   if (repoBaseRadius && !incomingUpdates['defaults.layout.--radius-control']) {
-    const parsePx = (v) => {
-      if (v === null || v === undefined) return null;
-      const s = String(v).trim().toLowerCase();
-      if (!s) return null;
-      if (s.endsWith('rem') || s.endsWith('em')) {
-        const n = parseFloat(s);
-        return Number.isFinite(n) ? n * 16 : null;
-      }
-      const m = s.match(/^(-?[\d.]+)(?:px)?$/);
-      return m && Number.isFinite(parseFloat(m[1])) ? parseFloat(m[1]) : null;
-    };
     const repoPx = parsePx(repoBaseRadius);
     const existingControl = getNestedToken(tokens, 'defaults.layout.--radius-control');
     const existingControlPx = parsePx(existingControl);
     const existingControlTrust = (manifest.provenance && manifest.provenance['defaults.layout.--radius-control']) || 'inferred';
-    // 当仓库提取出合理正圆角（2px~24px）且当前 --radius-control 为异常 0px / 缺失 / inferred 时，同步校准
     if (
       repoPx !== null &&
       repoPx >= 2 &&
@@ -284,6 +299,32 @@ function syncRepoToProduct({
       incomingUpdates['defaults.layout.--radius-control'] = repoBaseRadius;
     }
   }
+
+  // 当 required.light.--primary 被 official 升级时（且未被 human 锁定），联动更新非 human 锁定的 optional.light.--ring
+  // 以及既有暗色主题中仍为 inferred 的 required.dark.--primary（绝不为纯亮色产品凭空注入残缺 required.dark）
+  const officialLightPrimary = incomingUpdates['required.light.--primary'];
+  const lightPrimaryTrust = (manifest.provenance && manifest.provenance['required.light.--primary']) || 'inferred';
+  if (officialLightPrimary && lightPrimaryTrust !== 'human') {
+    const ringTrust = (manifest.provenance && manifest.provenance['optional.light.--ring']) || 'inferred';
+    if (!incomingUpdates['optional.light.--ring'] && ringTrust !== 'human') {
+      incomingUpdates['optional.light.--ring'] = officialLightPrimary;
+    }
+    const hasExistingDark = Boolean(
+      tokens.required && tokens.required.dark && Object.keys(tokens.required.dark).length > 0
+    );
+    const darkPrimaryTrust = (manifest.provenance && manifest.provenance['required.dark.--primary']) || 'inferred';
+    if (hasExistingDark && !incomingUpdates['required.dark.--primary'] && darkPrimaryTrust === 'inferred') {
+      incomingUpdates['required.dark.--primary'] = officialLightPrimary;
+      const darkPrimaryFgTrust = (manifest.provenance && manifest.provenance['required.dark.--primary-foreground']) || 'inferred';
+      if (!incomingUpdates['required.dark.--primary-foreground'] && darkPrimaryFgTrust === 'inferred') {
+        const parsed = parseHslTriplet(officialLightPrimary);
+        if (parsed) {
+          incomingUpdates['required.dark.--primary-foreground'] = parsed.l > 62 ? '222 47% 11%' : '0 0% 100%';
+        }
+      }
+    }
+  }
+
   const driftWarnings = detectTokenDriftWarnings(tokens, manifest, incomingUpdates);
 
   const { mergeTokenUpdates } = require('../onboard-product.js');
@@ -295,6 +336,24 @@ function syncRepoToProduct({
     sourceLabel: `repo:${canonicalUrl}`,
     forceOverride: false,
   });
+
+  // 合并后防字号倒挂保护（避免老站采样残留的 --text-caption 大于官方更新后的 --text-label）
+  const finalLabelPx = parsePx(getNestedToken(tokens, 'defaults.layout.--text-label'));
+  const finalCaptionPx = parsePx(getNestedToken(tokens, 'defaults.layout.--text-caption'));
+  const captionTrust = (manifest.provenance && manifest.provenance['defaults.layout.--text-caption']) || 'inferred';
+  if (
+    finalLabelPx !== null &&
+    finalCaptionPx !== null &&
+    finalCaptionPx > finalLabelPx &&
+    captionTrust !== 'human'
+  ) {
+    const fixedCaption = `${Math.max(11, Math.round(finalLabelPx - 2))}px`;
+    tokens.defaults = tokens.defaults || {};
+    tokens.defaults.layout = tokens.defaults.layout || {};
+    tokens.defaults.layout['--text-caption'] = fixedCaption;
+    manifest.provenance = manifest.provenance || {};
+    manifest.provenance['defaults.layout.--text-caption'] = 'official';
+  }
 
   // 4. 构造独立落盘三件套（含可选 Storybook 全量目录与 promotedToOfficial 收口检测）并强制脱敏
   const sanitizeStats = createSanitizeStats();
@@ -385,6 +444,7 @@ function syncRepoToProduct({
       protectedHumanConflicts: mergeReport.conflicts.length,
     },
     mappedTokenDetails: (scanResult.tokens && scanResult.tokens.mappedDetails) || [],
+    storybookDerivedTokens: sbDerived.details || [],
     rawTokens: (scanResult.tokens && scanResult.tokens.rawTokens) || {},
     darkTokens: (scanResult.tokens && scanResult.tokens.darkTokens) || {},
     driftWarnings,

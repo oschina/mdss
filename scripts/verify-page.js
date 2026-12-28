@@ -507,8 +507,15 @@ function splitVueSfc(content) {
   return result;
 }
 
+const CORE_BUILTIN_FOCUS_TOKENS = new Set([
+  '--focus-border-color',
+  '--focus-input-shadow',
+  '--focus-ring-width',
+  '--focus-ring-offset',
+]);
+
 function isAllowedCssVar(tok, tokenPool, allowedPrefixes = []) {
-  if (tokenPool.has(tok) || tok.startsWith('--radix-')) return true;
+  if (tokenPool.has(tok) || CORE_BUILTIN_FOCUS_TOKENS.has(tok) || tok.startsWith('--radix-')) return true;
   return allowedPrefixes.some((prefix) => tok.startsWith(prefix));
 }
 
@@ -599,6 +606,7 @@ function verifyPageContent(
   const hardcodedColorHits = [];
   const rawHexHits = [];
   const cjkUiHits = [];
+  const redactedPlaceholderHits = [];
 
   lines.forEach((rawLine, idx) => {
     const lineNo = idx + 1;
@@ -615,6 +623,16 @@ function verifyPageContent(
         const count = cjkMatches.reduce((sum, seg) => sum + seg.length, 0);
         if (count > 0) cjkUiHits.push({ lineNo, count, snippet: rawLine.trim().slice(0, 120) });
       }
+    }
+
+    // P1-10 采集：拦截 UI 代码中直接渲染原始脱敏占位标签（[REDACTED_EMAIL] / [REDACTED_PHONE] / [REDACTED_ID_CARD]）
+    const redactedMatches = line.match(/\[REDACTED_(?:EMAIL|PHONE|ID_CARD)\]/g);
+    if (redactedMatches) {
+      redactedPlaceholderHits.push({
+        line: lineNo,
+        tokens: Array.from(new Set(redactedMatches)),
+        snippet: rawLine.trim().slice(0, 120),
+      });
     }
 
     // P0-1: AI 廉价感双色渐变
@@ -823,6 +841,20 @@ function verifyPageContent(
     });
   }
 
+  // 汇总 UI 中直接渲染的原始脱敏占位标签（P1）
+  if (redactedPlaceholderHits.length > 0) {
+    const allTokens = Array.from(new Set(redactedPlaceholderHits.flatMap((h) => h.tokens)));
+    findings.push({
+      severity: 'P1',
+      rule: 'redacted-placeholder-in-ui',
+      file: filePath,
+      line: redactedPlaceholderHits[0].line,
+      message: `检测到 ${redactedPlaceholderHits.length} 处 UI 代码直接渲染原始脱敏标签（${allTokens.join(', ')}），疑似从 spec.json 直接拷贝`,
+      fix: '请替换为自然可读占位（如 contact@example.com / 400-000-0000 / 110101********0000），verify-render.js 原生支持脱敏占位语义等价放行。',
+      snippet: redactedPlaceholderHits[0].snippet,
+    });
+  }
+
   // P0-7 / P0-8 / P1-4 / P1-8 / P1-9：交互活性、浮层定位、裸原生 select 与表单焦点外扩质检
   const jsxTags = vueSfc && vueSfc.template
     ? extractJsxOpeningTags(vueSfc.template.content).map((t) => ({
@@ -983,7 +1015,7 @@ function verifyPageContent(
       file: filePath,
       line: formFocusOffsetHits[0].line,
       message: `检测到 ${formFocusOffsetHits.length} 处表单输入/选择控件误用焦点外扩（ring-offset-* / outline-offset-*），会产生白缝“游泳圈”`,
-      fix: '表单输入/选择类控件请使用 0 间距紧贴融合焦点环 CONTROL_FOCUS_RING（focus:border-ring focus:ring-2 focus:ring-ring/20 focus:ring-offset-0）。',
+      fix: '表单输入/选择类控件请使用全 Token 化 0 间距紧贴融合焦点环 CONTROL_FOCUS_RING（消费 var(--focus-border-color) 与 var(--focus-input-shadow)，并保留 focus:ring-offset-0）。',
       snippet: formFocusOffsetHits[0].snippet,
     });
   }
@@ -1077,7 +1109,7 @@ function verifyPageContent(
         file: filePath,
         line: missingFocusInput.line,
         message: `源站实测输入控件存在 Focus 高亮态，但 <${missingFocusInput.tagName}> 缺少 focus:/focus-visible: 反馈`,
-        fix: '请为输入控件补充 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus:border-primary。',
+        fix: '请优先复用 products/<id>/components/ 中的 ProductTextInput/ProductTextArea/ProductSelect，或消费全 Token 化焦点变量（focus:outline-none focus:[border-color:var(--focus-border-color)] focus:[box-shadow:var(--focus-input-shadow)]）。',
         snippet: missingFocusInput.raw.replace(/\s+/g, ' ').trim().slice(0, 120),
       });
     }

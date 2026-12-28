@@ -1636,8 +1636,8 @@ function generateVanillaTokensCss(resolvedLight, resolvedDark, hasDark, manifest
   lines.push('  -webkit-font-smoothing: antialiased;');
   lines.push('}');
   lines.push(':focus-visible {');
-  lines.push('  outline: var(--focus-ring-width, 2px) solid var(--ring);');
-  lines.push('  outline-offset: 2px;');
+  lines.push('  outline: var(--focus-ring-width, 2px) solid var(--focus-border-color, var(--ring));');
+  lines.push('  outline-offset: var(--focus-ring-offset, 2px);');
   lines.push('}');
   lines.push('');
   return lines.join('\n');

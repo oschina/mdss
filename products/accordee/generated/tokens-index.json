@@ -3,11 +3,11 @@
   "productId": "accordee",
   "productName": "Accordee",
   "hasDarkTheme": true,
-  "tokenCount": 109,
+  "tokenCount": 112,
   "sourceSummary": {
     "measured": 42,
     "inferred": 1,
-    "default": 66
+    "default": 69
   },
   "tokens": {
     "--card": {
@@ -485,7 +485,25 @@
       "source": "measured",
       "light": "106px"
     },
+    "--focus-border-color": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "source": "default",
+      "light": "hsl(var(--ring))"
+    },
+    "--focus-input-shadow": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "source": "default",
+      "light": "0 0 0 2px hsl(var(--ring) / 0.16)"
+    },
     "--focus-ring-width": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "source": "default",
+      "light": "2px"
+    },
+    "--focus-ring-offset": {
       "layer": "defaults-base",
       "trustLevel": "official",
       "source": "default",

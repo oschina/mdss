@@ -10,9 +10,9 @@
    - 工具栏里的搜索图标、复制图标、关闭弹窗 `×` 按钮，必须写清楚 `aria-label="复制密钥"` 等语义标签，方便键盘用户和屏幕阅读器识别。
 3. **键盘 Tab 顺序自然，聚焦环分层清晰**
    - 所有可点击元素使用语义化的 `<button>` 或 `<a>`，不要用裸 `<div onClick>` 充当按钮，不要用 `outline-none` 把焦点指示彻底抹掉。
-   - **分层 Focus 契约（统一复用 `components/focus-ring.ts` 常量）**：
-     - **表单输入/选择类控件**（`Input` / `TextArea` / `NumberInput` / `InputGroup` / `Select` / `Combobox`）：使用 **`CONTROL_FOCUS_RING`**（`0` 间距紧贴融合：`focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/20 focus:ring-offset-0`），禁止使用 `ring-offset-2` / `outline-offset-2` 产生白缝“游泳圈”；浮层触发器展开态叠加 **`CONTROL_OPEN_RING`**。
-     - **动作触发类控件**（`Button` / `IconButton` / `Tab` / `Checkbox` / `Switch` / `Link`）：使用 **`ACTION_FOCUS_RING`**，严格仅键盘触发（`focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background`），鼠标点击不出现突兀外框。
+   - **全 Token 化分层 Focus 契约（统一复用 `components/focus-ring.ts` 常量，禁止风格硬编码）**：
+     - **表单输入/选择类控件**（`Input` / `TextArea` / `NumberInput` / `InputGroup` / `Select` / `Combobox`）：使用 **`CONTROL_FOCUS_RING`** / **`CONTROL_FOCUS_WITHIN_RING`**（`0` 间距紧贴融合，消费 `var(--focus-border-color)` 与 `var(--focus-input-shadow)`，由产品真源决定是微光、实心粗环还是纯细边），禁止写死 `ring-2 ring-ring` 或使用 `ring-offset-2` / `outline-offset-2` 产生白缝“游泳圈”；浮层触发器展开态叠加 **`CONTROL_OPEN_RING`**。
+     - **动作触发类控件**（`Button` / `IconButton` / `Tab` / `Checkbox` / `Switch` / `Link`）：使用 **`ACTION_FOCUS_RING`**，严格仅键盘触发（消费 `var(--focus-ring-width)`、`var(--focus-border-color)` 与 `var(--focus-ring-offset)`），鼠标点击不出现突兀外框。
 4. **下拉选择与弹出浮层统一自绘可控**
    - 严禁在业务页面裸写原生 `<select>`（系统原生下拉菜单样式不可控且与设计体系割裂），统一使用基于 `@radix-ui/react-select` 封装的 `ProductSelect`。
    - 所有弹出浮层（Select / Combobox / DropdownMenu / Popover / ContextMenu）统一消费 **`OVERLAY_SURFACE_CLASS`**（`z-50 overflow-hidden rounded-popover border border-border bg-popover p-1 text-foreground shadow-med`），与触发器保持 `sideOffset={4}` 呼吸间距，选项高亮态统一使用 `bg-surface-hover` 并配选中态 `Check` 图标及完整键盘方向键支持。

@@ -149,7 +149,7 @@ export const ProductButton = React.forwardRef<HTMLButtonElement, ProductButtonPr
       type={type}
       disabled={disabled || loading}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-control text-label leading-none transition-all duration-fast ease-smooth active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45",
+        "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-control text-label leading-none transition-all duration-fast ease-smooth active:scale-[0.98] focus-visible:outline focus-visible:[outline-width:var(--focus-ring-width)] focus-visible:[outline-color:var(--focus-border-color)] focus-visible:[outline-offset:var(--focus-ring-offset)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45",
         size === "sm" ? "h-control px-3" : "h-button px-4",
         variant === "primary" && "bg-primary text-primary-foreground hover:opacity-90 font-emphasis shadow-low",
         variant === "secondary" && "border border-border bg-background text-foreground hover:bg-surface-panel hover:border-foreground/25 font-emphasis",
@@ -307,7 +307,7 @@ export function ProductCollapsible({
         aria-expanded={open}
         disabled={disabled}
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-1 rounded-control px-2 py-1 text-caption font-emphasis text-muted-foreground transition-colors duration-fast ease-smooth hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45"
+        className="flex w-full items-center gap-1 rounded-control px-2 py-1 text-caption font-emphasis text-muted-foreground transition-colors duration-fast ease-smooth hover:text-foreground focus-visible:outline focus-visible:[outline-width:var(--focus-ring-width)] focus-visible:[outline-color:var(--focus-border-color)] focus-visible:[outline-offset:var(--focus-ring-offset)] disabled:pointer-events-none disabled:opacity-45"
       >
         <span className="truncate">{title}</span>
         <ChevronRight
@@ -336,7 +336,7 @@ export const ProductTextInput = React.forwardRef<
   <input
     ref={ref}
     className={cn(
-      "h-control w-full rounded-control border border-border bg-background px-2.5 text-label text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow,background-color] duration-fast ease-smooth hover:border-foreground/30 focus:border-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus:ring-destructive/20 disabled:cursor-not-allowed disabled:bg-surface-panel disabled:opacity-55",
+      "h-control w-full rounded-control border border-border bg-background px-2.5 text-label text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow,background-color] duration-fast ease-smooth hover:border-foreground/30 focus:outline-none focus:ring-offset-0 focus:[border-color:var(--focus-border-color)] focus:[box-shadow:var(--focus-input-shadow)] aria-[invalid=true]:border-destructive aria-[invalid=true]:focus:[border-color:hsl(var(--destructive))] aria-[invalid=true]:focus:[box-shadow:0_0_0_2px_hsl(var(--destructive)/0.16)] disabled:cursor-not-allowed disabled:bg-surface-panel disabled:opacity-55",
       className
     )}
     {...props}
@@ -351,7 +351,7 @@ export const ProductTextArea = React.forwardRef<
   <textarea
     ref={ref}
     className={cn(
-      "min-h-[76px] w-full rounded-card border border-border bg-background px-2.5 py-2 text-label text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow] duration-fast ease-smooth hover:border-foreground/30 focus:border-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 aria-[invalid=true]:border-destructive disabled:cursor-not-allowed disabled:bg-surface-panel disabled:opacity-55",
+      "min-h-[76px] w-full rounded-card border border-border bg-background px-2.5 py-2 text-label text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow] duration-fast ease-smooth hover:border-foreground/30 focus:outline-none focus:ring-offset-0 focus:[border-color:var(--focus-border-color)] focus:[box-shadow:var(--focus-input-shadow)] aria-[invalid=true]:border-destructive aria-[invalid=true]:focus:[border-color:hsl(var(--destructive))] aria-[invalid=true]:focus:[box-shadow:0_0_0_2px_hsl(var(--destructive)/0.16)] disabled:cursor-not-allowed disabled:bg-surface-panel disabled:opacity-55",
       className
     )}
     {...props}
@@ -378,7 +378,7 @@ export function ProductSelect({
       disabled={disabled}
       onChange={(e) => onChange(e.target.value)}
       className={cn(
-        "h-control w-full rounded-control border border-border bg-background px-2 text-label text-foreground transition-[border-color,box-shadow] duration-fast ease-smooth hover:border-foreground/30 focus:border-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 disabled:cursor-not-allowed disabled:bg-surface-panel disabled:opacity-55",
+        "h-control w-full rounded-control border border-border bg-background px-2 text-label text-foreground transition-[border-color,box-shadow] duration-fast ease-smooth hover:border-foreground/30 focus:outline-none focus:ring-offset-0 focus:[border-color:var(--focus-border-color)] focus:[box-shadow:var(--focus-input-shadow)] disabled:cursor-not-allowed disabled:bg-surface-panel disabled:opacity-55",
         className
       )}
     >
@@ -409,7 +409,7 @@ export function ProductCheckbox({
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="inline-flex items-center gap-2 text-label text-foreground transition-opacity duration-fast ease-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-chip disabled:cursor-not-allowed disabled:opacity-45"
+      className="inline-flex items-center gap-2 text-label text-foreground transition-opacity duration-fast ease-smooth focus-visible:outline focus-visible:[outline-width:var(--focus-ring-width)] focus-visible:[outline-color:var(--focus-border-color)] focus-visible:[outline-offset:var(--focus-ring-offset)] rounded-chip disabled:cursor-not-allowed disabled:opacity-45"
     >
       <span
         className={cn(
@@ -442,7 +442,7 @@ export function ProductSwitch({
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="inline-flex items-center gap-2 text-label text-foreground transition-opacity duration-fast ease-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full disabled:cursor-not-allowed disabled:opacity-45"
+      className="inline-flex items-center gap-2 text-label text-foreground transition-opacity duration-fast ease-smooth focus-visible:outline focus-visible:[outline-width:var(--focus-ring-width)] focus-visible:[outline-color:var(--focus-border-color)] focus-visible:[outline-offset:var(--focus-ring-offset)] rounded-full disabled:cursor-not-allowed disabled:opacity-45"
     >
       <span
         className={cn(
@@ -639,7 +639,7 @@ export function ProductCard({
   className?: string;
 }) {
   return (
-    <div className={cn("rounded-card border border-border bg-card p-4 text-card-foreground", className)}>
+    <div className={cn("rounded-card border border-border-hairline bg-card p-4 text-card-foreground", className)}>
       {(title || description) && (
         <div className="mb-3">
           {title && <div className="text-body font-emphasis text-foreground">{title}</div>}
@@ -2178,7 +2178,7 @@ export function ProductAppShell({
           width: headerSearch.width || "240px",
           height: headerSearch.height || "32px",
         }}
-        className="relative hidden items-center rounded-control border border-border bg-background transition-colors duration-fast ease-smooth focus-within:border-primary focus-within:ring-2 focus-within:ring-ring md:flex"
+        className="relative hidden items-center rounded-control border border-border bg-background transition-[border-color,box-shadow] duration-fast ease-smooth focus-within:outline-none focus-within:ring-offset-0 focus-within:[border-color:var(--focus-border-color)] focus-within:[box-shadow:var(--focus-input-shadow)] md:flex"
       >
         {!isIconRight && (
           <Search className="pointer-events-none ml-2.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -2221,7 +2221,7 @@ export function ProductAppShell({
                 aria-label={act.ariaLabel || act.label}
                 onClick={() => handleSelect(act.href || "#search")}
                 className={cn(
-                  "inline-flex h-9 w-9 shrink-0 items-center justify-center text-foreground transition-colors duration-fast ease-smooth hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex h-9 w-9 shrink-0 items-center justify-center text-foreground transition-colors duration-fast ease-smooth hover:bg-surface-subtle focus-visible:outline focus-visible:[outline-width:var(--focus-ring-width)] focus-visible:[outline-color:var(--focus-border-color)] focus-visible:[outline-offset:var(--focus-ring-offset)]",
                   act.isPill ? "rounded-full" : "rounded-control",
                   act.hasBorder && "border border-border bg-background"
                 )}
@@ -2235,7 +2235,7 @@ export function ProductAppShell({
             );
           }
           const actionClass = cn(
-            "inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-control px-3.5 transition-colors duration-fast ease-smooth active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-control px-3.5 transition-colors duration-fast ease-smooth active:scale-[0.98] focus-visible:outline focus-visible:[outline-width:var(--focus-ring-width)] focus-visible:[outline-color:var(--focus-border-color)] focus-visible:[outline-offset:var(--focus-ring-offset)]",
             act.fontClass || "text-label",
             act.variant === "primary"
               ? "bg-primary font-medium text-primary-foreground hover:bg-primary-hover"
@@ -2317,7 +2317,7 @@ export function ProductAppShell({
                 }
               }}
               className={cn(
-                "inline-flex items-center gap-1 whitespace-nowrap rounded-control border px-2.5 py-1.5 ${navTriggerFontClass} transition-all duration-fast ease-smooth active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+                "inline-flex items-center gap-1 whitespace-nowrap rounded-control border px-2.5 py-1.5 ${navTriggerFontClass} transition-all duration-fast ease-smooth active:scale-[0.98] focus-visible:outline focus-visible:[outline-width:var(--focus-ring-width)] focus-visible:[outline-color:var(--focus-border-color)] focus-visible:[outline-offset:var(--focus-ring-offset)]",
                 isOpen
                   ? NAV_TRIGGER_ACTIVE_BORDER
                     ? "border-border bg-surface-subtle font-medium text-foreground"
@@ -2363,7 +2363,7 @@ export function ProductAppShell({
       const headingWeightClass = activePanelSpec.headingWeightClass || "font-normal";
       const renderFooterItemClass = (role?: "primary" | "foreground" | "muted", isCta?: boolean) =>
         cn(
-          "inline-flex items-center gap-1.5 rounded-popover px-2 py-1 transition-colors duration-fast ease-smooth hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "inline-flex items-center gap-1.5 rounded-popover px-2 py-1 transition-colors duration-fast ease-smooth hover:bg-surface-hover focus-visible:outline focus-visible:[outline-width:var(--focus-ring-width)] focus-visible:[outline-color:var(--focus-border-color)] focus-visible:[outline-offset:var(--focus-ring-offset)]",
           itemDescClass,
           isCta ? "font-medium" : "font-normal",
           role === "primary"
@@ -2420,7 +2420,7 @@ export function ProductAppShell({
                       }
                     }}
                     className={cn(
-                      "group flex items-start gap-2.5 p-2.5 transition-colors duration-fast ease-smooth hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "group flex items-start gap-2.5 p-2.5 transition-colors duration-fast ease-smooth hover:bg-surface-hover focus-visible:outline focus-visible:[outline-width:var(--focus-ring-width)] focus-visible:[outline-color:var(--focus-border-color)] focus-visible:[outline-offset:var(--focus-ring-offset)]",
                       itemRadiusClass
                     )}
                   >
@@ -2568,7 +2568,7 @@ export function ProductAppShell({
                 handleSelect(sub.href);
               }
             }}
-            className="group rounded-popover border border-transparent p-3 transition-all duration-fast ease-smooth hover:border-border hover:bg-surface-hover active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="group rounded-popover border border-transparent p-3 transition-all duration-fast ease-smooth hover:border-border hover:bg-surface-hover active:scale-[0.99] focus-visible:outline focus-visible:[outline-width:var(--focus-ring-width)] focus-visible:[outline-color:var(--focus-border-color)] focus-visible:[outline-offset:var(--focus-ring-offset)]"
           >
             {sub.group && (
               <div className="mb-0.5 font-mono text-micro uppercase tracking-wider text-muted-foreground">
@@ -2703,7 +2703,7 @@ export function ProductAppShell({
                                 handleSelect(sub.href);
                               }
                             }}
-                            className="block rounded-control px-2.5 py-1.5 text-caption text-muted-foreground transition-colors duration-fast ease-smooth hover:bg-surface-panel hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="block rounded-control px-2.5 py-1.5 text-caption text-muted-foreground transition-colors duration-fast ease-smooth hover:bg-surface-panel hover:text-foreground focus-visible:outline focus-visible:[outline-width:var(--focus-ring-width)] focus-visible:[outline-color:var(--focus-border-color)] focus-visible:[outline-offset:var(--focus-ring-offset)]"
                           >
                             {sub.label}
                           </a>
@@ -2870,7 +2870,7 @@ export function ProductSideNav({
   const renderItem = (item: ShellNavItem) => {
     const active = item.id === activeNavId;
     const itemClass = cn(
-      "flex h-control w-full items-center gap-2 rounded-control px-2 text-label transition-colors duration-fast ease-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+      "flex h-control w-full items-center gap-2 rounded-control px-2 text-label transition-colors duration-fast ease-smooth focus-visible:outline focus-visible:[outline-width:var(--focus-ring-width)] focus-visible:[outline-color:var(--focus-border-color)] focus-visible:[outline-offset:var(--focus-ring-offset)]",
       active
         ? "bg-sidebar-active text-foreground font-emphasis"
         : "text-muted-foreground hover:bg-sidebar-active hover:text-foreground",
@@ -3036,7 +3036,7 @@ export function ProductAppShell({
             onClick={() => setMobileOpen(true)}
             aria-label="打开导航菜单"
             aria-expanded={mobileOpen}
-            className="flex h-control w-control items-center justify-center rounded-control text-muted-foreground transition-colors duration-fast ease-smooth hover:bg-sidebar-active hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-control w-control items-center justify-center rounded-control text-muted-foreground transition-colors duration-fast ease-smooth hover:bg-sidebar-active hover:text-foreground focus-visible:outline focus-visible:[outline-width:var(--focus-ring-width)] focus-visible:[outline-color:var(--focus-border-color)] focus-visible:[outline-offset:var(--focus-ring-offset)]"
           >
             <Menu className="h-4 w-4" />
           </button>
@@ -3050,7 +3050,7 @@ export function ProductAppShell({
             onClick={() => setMobileOpen(true)}
             aria-label="打开导航菜单"
             aria-expanded={mobileOpen}
-            className="flex h-control w-control items-center justify-center rounded-control text-muted-foreground transition-colors duration-fast ease-smooth hover:bg-sidebar-active hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+            className="flex h-control w-control items-center justify-center rounded-control text-muted-foreground transition-colors duration-fast ease-smooth hover:bg-sidebar-active hover:text-foreground focus-visible:outline focus-visible:[outline-width:var(--focus-ring-width)] focus-visible:[outline-color:var(--focus-border-color)] focus-visible:[outline-offset:var(--focus-ring-offset)] md:hidden"
           >
             <Menu className="h-4 w-4" />
           </button>
@@ -3071,7 +3071,7 @@ export function ProductAppShell({
             {!collapsed && (
               <button
                 type="button"
-                className="flex min-w-0 flex-1 items-center gap-2 rounded-control px-1.5 py-1 text-left transition-colors duration-fast ease-smooth hover:bg-sidebar-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-control px-1.5 py-1 text-left transition-colors duration-fast ease-smooth hover:bg-sidebar-active focus-visible:outline focus-visible:[outline-width:var(--focus-ring-width)] focus-visible:[outline-color:var(--focus-border-color)] focus-visible:[outline-offset:var(--focus-ring-offset)]"
               >
                 <ProductBrandLogo label={workspaceName} className="min-w-0 flex-1" />
                 <ChevronsUpDown className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -3082,7 +3082,7 @@ export function ProductAppShell({
               onClick={() => setCollapsed((v) => !v)}
               aria-label="切换侧边栏"
               aria-expanded={!collapsed}
-              className="flex h-control w-7 shrink-0 items-center justify-center rounded-control text-muted-foreground transition-colors duration-fast ease-smooth hover:bg-sidebar-active hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex h-control w-7 shrink-0 items-center justify-center rounded-control text-muted-foreground transition-colors duration-fast ease-smooth hover:bg-sidebar-active hover:text-foreground focus-visible:outline focus-visible:[outline-width:var(--focus-ring-width)] focus-visible:[outline-color:var(--focus-border-color)] focus-visible:[outline-offset:var(--focus-ring-offset)]"
             >
               <PanelLeft className="h-4 w-4" />
             </button>
@@ -3121,7 +3121,7 @@ export function ProductAppShell({
                   type="button"
                   onClick={() => setMobileOpen(false)}
                   aria-label="关闭导航菜单"
-                  className="flex h-control w-control items-center justify-center rounded-control text-muted-foreground transition-colors duration-fast ease-smooth hover:bg-sidebar-active hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex h-control w-control items-center justify-center rounded-control text-muted-foreground transition-colors duration-fast ease-smooth hover:bg-sidebar-active hover:text-foreground focus-visible:outline focus-visible:[outline-width:var(--focus-ring-width)] focus-visible:[outline-color:var(--focus-border-color)] focus-visible:[outline-offset:var(--focus-ring-offset)]"
                 >
                   <X className="h-4 w-4" />
                 </button>

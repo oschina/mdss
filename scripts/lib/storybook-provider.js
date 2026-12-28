@@ -16,11 +16,13 @@
 const crypto = require('crypto');
 const path = require('path');
 const { resolveProxyConfig, fetchTextViaProxy, toPlaywrightProxy } = require('./proxy-utils.js');
-const { parseTsPropsBlock } = require('./repo-extractors.js');
+const { parseTsPropsBlock, colorToMdssHsl } = require('./repo-extractors.js');
 
 const DEFAULT_STORY_CONCURRENCY = 6;
 const DEFAULT_MAX_STORY_FILES = 36;
-const DEFAULT_MAX_PROBE_COMPONENTS = 6;
+const DEFAULT_MAX_PROBE_COMPONENTS = 7;
+
+const CORE_PROBE_ATOMS = ['button', 'input', 'select', 'tag', 'tabs', 'switch', 'card'];
 
 const CORE_ATOM_PRIORITY = [
   'button',
@@ -535,23 +537,51 @@ async function enrichCatalogFromRepo(catalog, provider, opts = {}) {
 }
 
 /**
- * 可选 L3（--storybook-probe）：使用无头 Playwright 访问精选核心组件 /iframe.html 采样纯净样式
+ * 为组件选择最适合采样的基础 Story（优先 Default/Basic/Primary，避免误采 Disabled/Loading/Mini 变体）
+ */
+function pickRepresentativeStory(comp) {
+  const stories = Array.isArray(comp && comp.stories) ? comp.stories : [];
+  if (stories.length === 0) {
+    return comp && comp.defaultIframeUrl
+      ? { id: comp.defaultStoryId, name: 'Default', iframeUrl: comp.defaultIframeUrl }
+      : null;
+  }
+  const preferred = stories.find((s) =>
+    /^(?:default|basic|base|primary|standard|normal|outlined|默认|基础|基本|主按钮|基础用法)$/i.test(
+      String(s.name || '').trim()
+    )
+  );
+  if (preferred) return preferred;
+  const nonExtreme = stories.find(
+    (s) => !/(?:disabled|loading|error|danger|ghost|link|icon|mini|small|large|group|size|compact|禁用|加载|错误)/i.test(String(s.name || ''))
+  );
+  return nonExtreme || stories[0];
+}
+
+/**
+ * L3（传入 --storybook-url 时默认开启，可由 --no-storybook-probe 跳过）：
+ * 使用无头 Playwright 访问精选核心原子组件 /iframe.html 采样真实计算样式与 Input 真实 click() 聚焦态；
+ * 无 Playwright/Chrome 时优雅静默降级返回 []。
  */
 async function probeStorybookComponents(catalog, opts = {}) {
   if (!catalog || !Array.isArray(catalog.components) || catalog.components.length === 0) {
     return [];
   }
   const maxProbe = opts.maxProbe || DEFAULT_MAX_PROBE_COMPONENTS;
-  const preferredNames = ['button', 'input', 'select', 'tag', 'tabs', 'listfilterbar'];
 
   const picked = [];
   const usedTitles = new Set();
-  for (const pref of preferredNames) {
-    const found = catalog.components.find(
+  for (const pref of CORE_PROBE_ATOMS) {
+    // 优先匹配 Atoms 分类下精确同名的原子组件，再兜底全目录同名组件
+    const candidates = catalog.components.filter(
       (c) => !usedTitles.has(c.title) && c.defaultIframeUrl && String(c.name || '').toLowerCase() === pref
     );
+    const found =
+      candidates.find((c) => /^atoms$/i.test(String(c.category || ''))) ||
+      candidates[0] ||
+      null;
     if (found) {
-      picked.push(found);
+      picked.push({ comp: found, role: pref });
       usedTitles.add(found.title);
     }
     if (picked.length >= maxProbe) break;
@@ -560,30 +590,44 @@ async function probeStorybookComponents(catalog, opts = {}) {
     for (const c of catalog.components) {
       if (picked.length >= maxProbe) break;
       if (!usedTitles.has(c.title) && c.defaultIframeUrl && !/^design\s*system$/i.test(c.category)) {
-        picked.push(c);
+        picked.push({ comp: c, role: String(c.name || '').toLowerCase() });
         usedTitles.add(c.title);
       }
     }
   }
 
   let chromium = null;
+  let executablePath = null;
   try {
-    const { getPlaywrightChromium } = require('../browser-probe.js');
-    chromium = getPlaywrightChromium ? getPlaywrightChromium() : null;
+    const bp = require('../browser-probe.js');
+    const pw = bp && bp.loadPlaywrightCore ? bp.loadPlaywrightCore() : null;
+    if (pw && pw.chromium) {
+      chromium = pw.chromium;
+      executablePath = bp.findChromeExecutable ? bp.findChromeExecutable() : null;
+    }
   } catch {
     chromium = null;
   }
   if (!chromium) {
-    try {
-      const wbPlaywright = path.resolve(__dirname, '..', '..', 'workbench', 'node_modules', 'playwright');
-      chromium = require(wbPlaywright).chromium;
-    } catch {
-      return [];
+    for (const pkgName of ['playwright-core', 'playwright']) {
+      try {
+        const mod = require(path.resolve(__dirname, '..', '..', 'workbench', 'node_modules', pkgName));
+        if (mod && mod.chromium) {
+          chromium = mod.chromium;
+          break;
+        }
+      } catch {
+        // try next
+      }
     }
   }
+  if (!chromium) return [];
 
   const proxyInfo = resolveProxyConfig(catalog.storybookUrl, { proxy: opts.proxy || null });
-  const launchOpts = { headless: true };
+  const launchOpts = {
+    headless: true,
+    ...(executablePath ? { executablePath } : {}),
+  };
   if (proxyInfo && proxyInfo.server) {
     launchOpts.proxy = toPlaywrightProxy(proxyInfo.server);
   }
@@ -595,53 +639,453 @@ async function probeStorybookComponents(catalog, opts = {}) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, ignoreHTTPSErrors: true });
     const page = await context.newPage();
 
-    for (const comp of picked) {
+    for (const { comp, role } of picked) {
+      const story = pickRepresentativeStory(comp);
+      if (!story || !story.iframeUrl) continue;
       try {
-        await page.goto(comp.defaultIframeUrl, { waitUntil: 'domcontentloaded', timeout: opts.timeoutMs || 15000 });
+        await page.goto(story.iframeUrl, { waitUntil: 'domcontentloaded', timeout: opts.timeoutMs || 15000 });
         await page.waitForSelector('#storybook-root > *', { timeout: 6000 }).catch(() => {});
-        await page.waitForTimeout(300);
+        await page.waitForTimeout(350);
 
-        const metrics = await page.evaluate(() => {
+        const baseInfo = await page.evaluate((compRole) => {
           const root = document.querySelector('#storybook-root');
           if (!root) return null;
-          const target =
-            root.querySelector('button, input, [role="tab"], [role="combobox"], .ant-btn, .ant-input, .ant-select, .ant-tag') ||
-            root.firstElementChild;
+
+          const selectorByRole = {
+            button: ['.ant-btn-primary', '.ant-btn', 'button'],
+            input: [
+              '.ant-input-affix-wrapper',
+              'input.ant-input',
+              'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"])',
+              'textarea',
+            ],
+            select: ['.ant-select-selector', '.ant-select', '[class*="select-trigger" i]', 'select', '[role="combobox"]'],
+            tag: ['.ant-tag', '[class*="tag" i]', '[class*="badge" i]'],
+            tabs: ['[role="tab"]', '.ant-tabs-tab'],
+            switch: ['[role="switch"]', '.ant-switch', 'button[aria-checked]'],
+            card: ['.ant-card', '[class*="card" i]'],
+          };
+
+          const isVisible = (el) => {
+            if (!el) return false;
+            const r = el.getBoundingClientRect();
+            const cs = window.getComputedStyle(el);
+            return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none';
+          };
+
+          const selectors = selectorByRole[compRole] || [
+            'button, input, [role="tab"], [role="combobox"], .ant-btn, .ant-input, .ant-select, .ant-tag, .ant-card',
+          ];
+
+          let target = null;
+          for (const sel of selectors) {
+            const list = Array.from(root.querySelectorAll(sel));
+            const visible = list.find((el) => isVisible(el) && !el.disabled && el.getAttribute('aria-disabled') !== 'true');
+            if (visible) {
+              target = visible;
+              break;
+            }
+          }
+          // 防御 AntD v5/v6 Select 内部搜索 <input role="combobox">（约 22px, 0px 圆角）误命中，提升至外层可见壳体
+          if (compRole === 'select' && target) {
+            const tr = target.getBoundingClientRect();
+            const isInnerInput = target.tagName.toLowerCase() === 'input' || tr.height < 26;
+            if (isInnerInput) {
+              const shell = target.closest('.ant-select-selector, .ant-select, [class*="select-trigger" i]');
+              if (shell && isVisible(shell) && shell.getBoundingClientRect().height >= 26) {
+                target = shell;
+              }
+            }
+          }
+          if (!target) target = root.firstElementChild;
           if (!target) return null;
+
           const cs = window.getComputedStyle(target);
           const rect = target.getBoundingClientRect();
-          return {
-            tag: target.tagName.toLowerCase(),
-            height: Math.round(rect.height),
-            width: Math.round(rect.width),
-            fontSize: cs.fontSize,
-            fontWeight: cs.fontWeight,
-            borderRadius: cs.borderRadius,
-            backgroundColor: cs.backgroundColor,
-            color: cs.color,
-            borderColor: cs.borderColor,
-          };
-        });
 
-        if (metrics) {
-          results.push({
-            title: comp.title,
-            name: comp.name,
-            storyId: comp.defaultStoryId,
-            iframeUrl: comp.defaultIframeUrl,
-            metrics,
-          });
+          // 定位真实可点击的输入元素及其样式承载节点（如 .ant-input-affix-wrapper）
+          let focusTargetPoint = null;
+          if (compRole === 'input') {
+            const inputEl =
+              target.tagName.toLowerCase() === 'input' || target.tagName.toLowerCase() === 'textarea'
+                ? target
+                : target.querySelector('input:not([type="hidden"]):not([disabled]), textarea:not([disabled])');
+            if (inputEl && isVisible(inputEl)) {
+              const ir = inputEl.getBoundingClientRect();
+              focusTargetPoint = {
+                x: Math.round(ir.left + Math.min(ir.width / 2, 40)),
+                y: Math.round(ir.top + ir.height / 2),
+              };
+            }
+          }
+
+          return {
+            metrics: {
+              tag: target.tagName.toLowerCase(),
+              height: Math.round(rect.height),
+              width: Math.round(rect.width),
+              fontSize: cs.fontSize,
+              fontWeight: cs.fontWeight,
+              borderRadius: cs.borderRadius,
+              backgroundColor: cs.backgroundColor,
+              color: cs.color,
+              borderColor: cs.borderTopColor || cs.borderColor,
+              borderWidth: cs.borderTopWidth || cs.borderWidth,
+              boxShadow: cs.boxShadow,
+            },
+            focusTargetPoint,
+          };
+        }, role);
+
+        if (!baseInfo || !baseInfo.metrics) continue;
+
+        let focusState = null;
+        if (role === 'input' && baseInfo.focusTargetPoint) {
+          try {
+            const restBorder = baseInfo.metrics.borderColor;
+            const restShadow = baseInfo.metrics.boxShadow;
+            await page.mouse.click(baseInfo.focusTargetPoint.x, baseInfo.focusTargetPoint.y);
+            await page.waitForTimeout(280);
+
+            focusState = await page.evaluate(
+              ({ prevBorder, prevShadow }) => {
+                const root = document.querySelector('#storybook-root');
+                if (!root) return null;
+                let active = document.activeElement;
+                if (!active || active === document.body || !root.contains(active)) {
+                  const fallbackInput = root.querySelector('input:not([type="hidden"]):not([disabled]), textarea:not([disabled])');
+                  if (fallbackInput) {
+                    fallbackInput.focus();
+                    active = fallbackInput;
+                  }
+                }
+                if (!active || active === document.body) return null;
+
+                // 候选视觉载体：输入元素本身 + 常见包裹容器（如 .ant-input-affix-wrapper）
+                const candidates = [active];
+                const wrapper = active.closest('.ant-input-affix-wrapper, .ant-input-outlined, [data-slot="header-search"]');
+                if (wrapper && wrapper !== active) candidates.unshift(wrapper);
+
+                const readFocus = (el) => {
+                  const cs = window.getComputedStyle(el);
+                  const borderColor = cs.borderTopColor || cs.borderColor || null;
+                  const borderWidth = cs.borderTopWidth || cs.borderWidth || null;
+                  const boxShadow = cs.boxShadow || 'none';
+                  const outlineStyle = cs.outlineStyle || 'none';
+                  const outlineWidth = cs.outlineWidth || '0px';
+                  const outlineColor = cs.outlineColor || null;
+                  const outlineOffset = cs.outlineOffset || '0px';
+                  const hasOutline = outlineStyle !== 'none' && parseFloat(outlineWidth) > 0;
+                  const hasShadow = Boolean(boxShadow && boxShadow !== 'none');
+                  const borderChanged = Boolean(borderColor && prevBorder && borderColor !== prevBorder);
+                  const shadowChanged = Boolean(boxShadow && prevShadow && boxShadow !== prevShadow);
+                  return {
+                    focusBorderColor: borderColor,
+                    focusBorderWidth: borderWidth,
+                    focusBoxShadow: boxShadow,
+                    focusOutline: hasOutline ? `${outlineWidth} ${outlineStyle} ${outlineColor}` : 'none',
+                    focusOutlineWidth: hasOutline ? outlineWidth : '0px',
+                    focusOutlineOffset: hasOutline ? outlineOffset : null,
+                    borderChanged,
+                    shadowChanged,
+                    score: (shadowChanged ? 4 : 0) + (hasShadow ? 3 : 0) + (borderChanged ? 2 : 0) + (hasOutline ? 2 : 0),
+                  };
+                };
+
+                const measured = candidates.map(readFocus).sort((a, b) => b.score - a.score);
+                const best = measured[0];
+                if (!best) return null;
+                return {
+                  focusBorderColor: best.focusBorderColor,
+                  focusBorderWidth: best.focusBorderWidth,
+                  focusBoxShadow: best.focusBoxShadow,
+                  focusOutline: best.focusOutline,
+                  focusOutlineWidth: best.focusOutlineWidth,
+                  focusOutlineOffset: best.focusOutlineOffset,
+                  borderChanged: best.borderChanged,
+                  shadowChanged: best.shadowChanged,
+                };
+              },
+              { prevBorder: restBorder, prevShadow: restShadow }
+            );
+          } catch {
+            focusState = null;
+          }
         }
+
+        results.push({
+          title: comp.title,
+          name: comp.name,
+          role,
+          storyId: story.id,
+          storyName: story.name,
+          iframeUrl: story.iframeUrl,
+          metrics: {
+            ...baseInfo.metrics,
+            ...(focusState ? { focusState } : {}),
+          },
+        });
       } catch {
         // 单组件采样失败静默跳过，不阻塞其余组件
       }
     }
+  } catch {
+    // 浏览器不可用或启动失败时优雅静默降级
+    return [];
   } finally {
     if (browser) await browser.close().catch(() => {});
   }
 
   catalog.probedStyles = results;
   return results;
+}
+
+function parseComputedPx(raw, min = 0, max = 9999) {
+  if (raw === null || raw === undefined) return null;
+  const first = String(raw).trim().split(/\s+/)[0];
+  const m = first.match(/^(\d+(?:\.\d+)?)px$/i);
+  if (!m) return null;
+  const val = parseFloat(m[1]);
+  if (!Number.isFinite(val) || val < min || val > max) return null;
+  return Math.round(val);
+}
+
+function splitTopLevelCommas(raw) {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === '(') depth++;
+    else if (ch === ')' && depth > 0) depth--;
+    else if (ch === ',' && depth === 0) {
+      parts.push(raw.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  parts.push(raw.slice(start).trim());
+  return parts.filter(Boolean);
+}
+
+function normalizeSingleBoxShadowLayer(layer) {
+  const s = String(layer || '').trim();
+  if (!s || /^none$/i.test(s)) return null;
+  // 将浏览器常见 "rgba(...) 0px 0px 0px 2px [inset]" 规整为标准 "[inset] 0 0 0 2px rgba(...)"
+  const colorFirst = s.match(/^(rgba?\([^)]+\)|hsla?\([^)]+\)|#[0-9a-fA-F]{3,8})\s+([-\d.]+px(?:\s+[-\d.]+px){1,3})(?:\s+(inset))?$/i);
+  if (colorFirst) {
+    const color = colorFirst[1].trim();
+    const lengths = colorFirst[2]
+      .trim()
+      .split(/\s+/)
+      .map((t) => {
+        if (t === '0px') return '0';
+        const pm = t.match(/^(-?\d+(?:\.\d+)?)px$/i);
+        if (pm) {
+          const n = parseFloat(pm[1]);
+          if (Math.abs(n - Math.round(n)) < 0.08) return `${Math.round(n)}px`;
+        }
+        return t;
+      })
+      .join(' ');
+    const inset = colorFirst[3] ? 'inset ' : '';
+    return `${inset}${lengths} ${color}`.trim();
+  }
+  return s;
+}
+
+function normalizeComputedBoxShadow(raw) {
+  if (typeof raw !== 'string') return null;
+  const s = raw.trim();
+  if (!s || /^none$/i.test(s)) return null;
+  if (s.length > 320) return null;
+  const layers = splitTopLevelCommas(s)
+    .map(normalizeSingleBoxShadowLayer)
+    .filter(Boolean);
+  if (layers.length === 0) return null;
+  return layers.join(', ');
+}
+
+function extractColorFromOutline(outlineStr) {
+  if (typeof outlineStr !== 'string') return null;
+  const s = outlineStr.trim();
+  if (!s || /^none$/i.test(s)) return null;
+  const m = s.match(/(rgba?\([^)]+\)|hsla?\([^)]+\)|#[0-9a-fA-F]{3,8})/i);
+  return m ? m[1].trim() : null;
+}
+
+function isTransparentOrEmptyColor(raw) {
+  if (!raw || typeof raw !== 'string') return true;
+  const s = raw.trim().toLowerCase();
+  return s === 'transparent' || s === 'none' || /^rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\)$/.test(s);
+}
+
+/**
+ * 将 Storybook L3 实测样式（probedStyles）归一化为 official 级 MDSS Token 更新集。
+ * 由 sync-repo-to-product.js 经 4 级可信度合并（永不覆盖 human 锁定项）。
+ */
+function deriveTokensFromStorybookProbe(probedStyles = []) {
+  const updates = {};
+  const details = [];
+  if (!Array.isArray(probedStyles) || probedStyles.length === 0) {
+    return { updates, details };
+  }
+
+  const byRole = new Map();
+  for (const item of probedStyles) {
+    if (!item || !item.metrics) continue;
+    const role = String(item.role || item.name || '').toLowerCase();
+    if (role && !byRole.has(role)) byRole.set(role, item);
+  }
+
+  const setDerived = (slot, value, sourceComp, metricKey, overwrite = false) => {
+    if (!value) return;
+    if (!overwrite && updates[slot] !== undefined) return;
+    updates[slot] = value;
+    details.push({ slot, value, source: `storybook-l3:${sourceComp}.${metricKey}` });
+  };
+
+  // 判断是否为明显未加载组件库 CSS 的浏览器原生裸控件（例如未加样式的裸 <button> 或 21px 裸 <input>）
+  const isUnstyledNativeFallback = (m) => {
+    if (!m) return true;
+    const h = Number(m.height) || 0;
+    const br = parseComputedPx(m.borderRadius, 0, 9999);
+    const bg = String(m.backgroundColor || '').replace(/\s+/g, '');
+    if (h < 18) return true;
+    if (m.tag === 'button' && br === 0 && (bg === 'rgb(239,239,239)' || bg === 'rgba(0,0,0,0)')) return true;
+    if (m.tag === 'input' && br === 0 && h <= 22) return true;
+    return false;
+  };
+
+  const btnItem = byRole.get('button');
+  const inputItem = byRole.get('input');
+  const selectItem = byRole.get('select');
+  const cardItem = byRole.get('card');
+  const tagItem = byRole.get('tag');
+
+  // 1. Button 几何实测（高度 / 圆角，兼容直角 0px 风格）
+  if (btnItem && !isUnstyledNativeFallback(btnItem.metrics)) {
+    const m = btnItem.metrics;
+    const h = Number(m.height);
+    if (Number.isFinite(h) && h >= 24 && h <= 52) {
+      setDerived('defaults.layout.--button-height', `${Math.round(h)}px`, btnItem.name, 'height');
+    }
+    const br = parseComputedPx(m.borderRadius, 0, 24);
+    if (br !== null) {
+      setDerived('defaults.layout.--radius-control', `${br}px`, btnItem.name, 'borderRadius');
+      setDerived('required.radius.--radius', `${br}px`, btnItem.name, 'borderRadius');
+    }
+  }
+
+  // 2. Input 几何 + 字号 + 真实 click() 聚焦态实测
+  if (inputItem && !isUnstyledNativeFallback(inputItem.metrics)) {
+    const m = inputItem.metrics;
+    const h = Number(m.height);
+    if (Number.isFinite(h) && h >= 24 && h <= 52) {
+      setDerived('defaults.layout.--control-height', `${Math.round(h)}px`, inputItem.name, 'height');
+    }
+    const br = parseComputedPx(m.borderRadius, 0, 24);
+    if (br !== null) {
+      setDerived('defaults.layout.--radius-control', `${br}px`, inputItem.name, 'borderRadius');
+      setDerived('required.radius.--radius', `${br}px`, inputItem.name, 'borderRadius');
+    }
+    const fs = parseComputedPx(m.fontSize, 12, 18);
+    if (fs !== null) {
+      setDerived('defaults.layout.--text-label', `${fs}px`, inputItem.name, 'fontSize');
+      setDerived('defaults.layout.--text-body', `${fs}px`, inputItem.name, 'fontSize');
+    }
+
+    const f = m.focusState;
+    if (f) {
+      // 仅当边框色在聚焦时真正发生变化（或旧夹具未显式标记 borderChanged=false 且非静息态）才写入 --focus-border-color；
+      // 若边框未变色，回退尝试提取 focusOutline 颜色，否则不覆写（保留默认 hsl(var(--ring)) 自动跟随品牌主色）
+      if (f.borderChanged !== false && f.focusBorderColor && !isTransparentOrEmptyColor(f.focusBorderColor)) {
+        setDerived('defaults.layout.--focus-border-color', f.focusBorderColor.trim(), inputItem.name, 'focusState.focusBorderColor');
+      } else {
+        const outlineColor = extractColorFromOutline(f.focusOutline);
+        if (outlineColor && !isTransparentOrEmptyColor(outlineColor)) {
+          setDerived('defaults.layout.--focus-border-color', outlineColor, inputItem.name, 'focusState.focusOutline');
+        }
+      }
+      const normShadow = normalizeComputedBoxShadow(f.focusBoxShadow);
+      if (normShadow) {
+        setDerived('defaults.layout.--focus-input-shadow', normShadow, inputItem.name, 'focusState.focusBoxShadow');
+      } else if (f.focusBoxShadow === 'none' && (!f.focusOutline || f.focusOutline === 'none') && f.borderChanged) {
+        // 明确测出“纯细边无光晕”产品风格
+        setDerived('defaults.layout.--focus-input-shadow', 'none', inputItem.name, 'focusState.focusBoxShadow');
+      }
+      if (f.focusOutline && f.focusOutline !== 'none') {
+        const ow = parseComputedPx(f.focusOutlineWidth, 1, 6);
+        if (ow !== null) setDerived('defaults.layout.--focus-ring-width', `${ow}px`, inputItem.name, 'focusState.focusOutlineWidth');
+        const off = parseComputedPx(f.focusOutlineOffset, 0, 6);
+        if (off !== null) setDerived('defaults.layout.--focus-ring-offset', `${off}px`, inputItem.name, 'focusState.focusOutlineOffset');
+      } else if (f.focusBorderWidth) {
+        const bw = parseComputedPx(f.focusBorderWidth, 1, 6);
+        if (bw !== null) setDerived('defaults.layout.--focus-ring-width', `${bw}px`, inputItem.name, 'focusState.focusBorderWidth');
+      }
+    }
+  }
+
+  // 3. Select 补齐控件高度与圆角
+  if (selectItem && !isUnstyledNativeFallback(selectItem.metrics)) {
+    const m = selectItem.metrics;
+    const h = Number(m.height);
+    if (Number.isFinite(h) && h >= 24 && h <= 52) {
+      setDerived('defaults.layout.--control-height', `${Math.round(h)}px`, selectItem.name, 'height');
+    }
+    const br = parseComputedPx(m.borderRadius, 0, 24);
+    if (br !== null) {
+      setDerived('defaults.layout.--radius-control', `${br}px`, selectItem.name, 'borderRadius');
+      setDerived('required.radius.--radius', `${br}px`, selectItem.name, 'borderRadius');
+    }
+  }
+
+  // 4. Card 卡片圆角 + 细浅边框色（--border-hairline）
+  if (cardItem && !isUnstyledNativeFallback(cardItem.metrics)) {
+    const m = cardItem.metrics;
+    const br = parseComputedPx(m.borderRadius, 0, 28);
+    if (br !== null) {
+      setDerived('defaults.layout.--radius-card', `${br}px`, cardItem.name, 'borderRadius');
+    }
+    if (m.borderColor && !isTransparentOrEmptyColor(m.borderColor)) {
+      const bw = parseComputedPx(m.borderWidth, 1, 4);
+      if (bw !== null && bw >= 1) {
+        const hsl = colorToMdssHsl(m.borderColor);
+        if (hsl) {
+          const lMatch = hsl.match(/\s(\d+)%$/);
+          const lVal = lMatch ? Number(lMatch[1]) : 50;
+          // 排除纯白/纯黑无意义默认边框，只采纳真实卡片浅灰/中性边框
+          if (lVal >= 70 && lVal <= 97) {
+            setDerived('optional.light.--border-hairline', hsl, cardItem.name, 'borderColor');
+          }
+        }
+      }
+    }
+  }
+
+  // 5. Tag 标签圆角与辅助字号（防 caption > label 倒挂）
+  if (tagItem && !isUnstyledNativeFallback(tagItem.metrics)) {
+    const m = tagItem.metrics;
+    const br = parseComputedPx(m.borderRadius, 0, 20);
+    if (br !== null) {
+      setDerived('defaults.layout.--radius-chip', `${br}px`, tagItem.name, 'borderRadius');
+    }
+    const fs = parseComputedPx(m.fontSize, 10, 15);
+    if (fs !== null) {
+      const labelPx = parseComputedPx(updates['defaults.layout.--text-label'], 11, 20);
+      const safeFs = labelPx !== null && fs > labelPx ? Math.max(11, labelPx - 2) : fs;
+      setDerived('defaults.layout.--text-caption', `${safeFs}px`, tagItem.name, 'fontSize');
+    }
+  }
+
+  // 若 Button 已有高度而未测出 Input/Select，且 Button 字号有效则补齐 label
+  if (btnItem && !isUnstyledNativeFallback(btnItem.metrics)) {
+    const fs = parseComputedPx(btnItem.metrics.fontSize, 11, 18);
+    if (fs !== null) {
+      setDerived('defaults.layout.--text-label', `${fs}px`, btnItem.name, 'fontSize');
+    }
+  }
+
+  return { updates, details };
 }
 
 /**
@@ -756,6 +1200,7 @@ module.exports = {
   fetchStorybookIndex,
   enrichCatalogFromRepo,
   probeStorybookComponents,
+  deriveTokensFromStorybookProbe,
   detectPromotedToOfficial,
   matchStorybookComponentsForQuery,
 };

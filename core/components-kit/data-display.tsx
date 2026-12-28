@@ -122,7 +122,7 @@ export function ProductCard({
   className?: string;
 }) {
   return (
-    <div className={cn("rounded-card border border-border bg-card p-4 text-card-foreground", className)}>
+    <div className={cn("rounded-card border border-border-hairline bg-card p-4 text-card-foreground", className)}>
       {(title || description) && (
         <div className="mb-3">
           {title && <div className="text-body font-emphasis text-foreground">{title}</div>}

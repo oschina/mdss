@@ -3,11 +3,11 @@
   "productId": "moark",
   "productName": "MoArk 模力方舟",
   "hasDarkTheme": true,
-  "tokenCount": 133,
+  "tokenCount": 136,
   "sourceSummary": {
     "measured": 57,
     "inferred": 0,
-    "default": 76
+    "default": 79
   },
   "tokens": {
     "--card": {
@@ -483,7 +483,25 @@
       "source": "default",
       "light": "96px"
     },
+    "--focus-border-color": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "source": "default",
+      "light": "hsl(var(--ring))"
+    },
+    "--focus-input-shadow": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "source": "default",
+      "light": "0 0 0 2px hsl(var(--ring) / 0.16)"
+    },
     "--focus-ring-width": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "source": "default",
+      "light": "2px"
+    },
+    "--focus-ring-offset": {
       "layer": "defaults-base",
       "trustLevel": "official",
       "source": "default",

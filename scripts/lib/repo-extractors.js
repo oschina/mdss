@@ -367,10 +367,20 @@ function extractTailwindTokens(raw, filePath) {
 
 function extractThemeConfigTokens(raw, filePath) {
   const tokens = {};
-  const tokenBlock = extractBalancedObjectBlock(raw, /\btoken\s*:\s*\{/) || raw;
-  const flat = flattenObjectEntries(tokenBlock, 'theme');
+  const tokenBlock = extractBalancedObjectBlock(raw, /\btoken\s*:\s*\{/);
+  const componentsBlock = extractBalancedObjectBlock(raw, /\bcomponents\s*:\s*\{/);
+  const flat = {};
+  if (tokenBlock) {
+    flattenObjectEntries(tokenBlock, 'theme', flat);
+  }
+  if (componentsBlock) {
+    flattenObjectEntries(componentsBlock, 'theme.components', flat);
+  }
+  if (!tokenBlock && !componentsBlock) {
+    flattenObjectEntries(raw, 'theme', flat);
+  }
   for (const [k, v] of Object.entries(flat)) {
-    if (/(?:color|bg|text|border|radius|font|primary|error|warning|success|info)/i.test(k)) {
+    if (/(?:color|bg|text|border|radius|font|primary|error|warning|success|info|shadow|outline|focus|ring|height|size|weight|active|control)/i.test(k)) {
       tokens[k] = { value: v, file: filePath };
     }
   }
@@ -566,11 +576,88 @@ const SLOT_RULES = [
       /^theme\.colorBgContainer$/i,
     ],
   },
+  {
+    slot: 'optional.light.--border-hairline',
+    darkSlot: 'optional.dark.--border-hairline',
+    patterns: [
+      /^--(?:[a-z0-9-]+-)?border-(?:secondary|hairline|subtle|light|split)$/i,
+      /^tw:(?:colors|borderColor)\.(?:border-?hairline|border-?secondary|subtle)(?:\.DEFAULT)?$/i,
+      /^theme(?:\.token)?\.colorBorderSecondary$/i,
+      /^theme(?:\.token)?\.colorSplit$/i,
+      /^[$@]border-color-(?:secondary|split|light|lighter)$/i,
+    ],
+  },
 ];
+
+function parseCssLengthToPx(raw) {
+  if (raw === null || raw === undefined) return null;
+  const s = String(raw).trim().toLowerCase();
+  if (!s) return null;
+  if (/^\d+(?:\.\d+)?$/.test(s)) return parseFloat(s);
+  const pxM = s.match(/^(\d+(?:\.\d+)?)px$/);
+  if (pxM) return parseFloat(pxM[1]);
+  const remM = s.match(/^(\d+(?:\.\d+)?)(?:rem|em)$/);
+  if (remM) return parseFloat(remM[1]) * 16;
+  return null;
+}
+
+function normalizeCssLengthValue(raw, { min = 0, max = 9999 } = {}) {
+  if (raw === null || raw === undefined) return null;
+  let s = String(raw).trim();
+  if (!s) return null;
+  if (/^\d+(?:\.\d+)?$/.test(s)) s = `${s}px`;
+  if (!/^\d+(?:\.\d+)?(?:px|rem|em)$/.test(s)) return null;
+  const px = parseCssLengthToPx(s);
+  if (px === null || !Number.isFinite(px) || px < min || px > max) return null;
+  return s;
+}
+
+function pickFirstMatchingEntry(resolvedMap, patterns) {
+  const keys = Object.keys(resolvedMap || {});
+  for (const pat of patterns) {
+    const hitKey = keys.find((k) => pat.test(k));
+    if (hitKey) {
+      return { key: hitKey, entry: resolvedMap[hitKey] };
+    }
+  }
+  return null;
+}
+
+function isValidCssColorExpression(raw) {
+  if (typeof raw !== 'string') return false;
+  const s = raw.trim();
+  if (!s || /^(?:inherit|initial|unset|transparent)$/i.test(s)) return false;
+  return (
+    Boolean(parseColorToRgb(s)) ||
+    /^rgba?\(\s*\d/i.test(s) ||
+    /^hsla?\(\s*(?:\d|var\()/i.test(s) ||
+    /^var\(\s*--[a-zA-Z0-9_-]+/.test(s)
+  );
+}
+
+function isValidBoxShadowExpression(raw) {
+  if (typeof raw !== 'string') return false;
+  const s = raw.trim();
+  if (!s) return false;
+  if (/^none$/i.test(s)) return true;
+  return /(?:^|[\s,])(?:-?\d+(?:\.\d+)?(?:px|rem|em)?\s+){1,3}-?\d+(?:\.\d+)?(?:px|rem|em)?(?=$|[\s,])/.test(s) && s.length <= 320;
+}
 
 function mapResolvedTokensToMdss(resolvedLightMap, resolvedDarkMap) {
   const mdssTokenUpdates = {};
   const mappedDetails = [];
+
+  const recordNonColor = (slot, hit, normalizedValue) => {
+    mdssTokenUpdates[slot] = normalizedValue;
+    mappedDetails.push({
+      slot,
+      sourceToken: hit.key,
+      rawValue: hit.entry.raw,
+      resolvedValue: hit.entry.resolved,
+      value: normalizedValue,
+      file: hit.entry.file,
+    });
+  };
 
   for (const rule of SLOT_RULES) {
     // 亮色映射
@@ -616,15 +703,152 @@ function mapResolvedTokensToMdss(resolvedLightMap, resolvedDarkMap) {
     }
   }
 
-  // 圆角映射
-  const radiusEntry = Object.entries(resolvedLightMap).find(([k]) =>
-    /^(?:--(?:[a-z0-9]+-)?radius(?:-base|-md|-default)?|tw:borderRadius\.(?:DEFAULT|md|base)|theme\.borderRadius)$/i.test(k)
-  );
-  if (radiusEntry) {
-    let rVal = radiusEntry[1].resolved;
-    if (/^\d+(?:\.\d+)?$/.test(rVal)) rVal = `${rVal}px`;
-    if (/^\d+(?:\.\d+)?(?:px|rem|em)$/.test(rVal)) {
-      mdssTokenUpdates['required.radius.--radius'] = rVal;
+  // 1. 圆角体系：组件级真值（Button / Input / Select）优先于全局兜底 theme.borderRadius
+  const controlRadiusHit = pickFirstMatchingEntry(resolvedLightMap, [
+    /^theme\.components\.(?:Button|Input|Select)\.borderRadius$/i,
+    /^--(?:[a-z0-9-]+-)?(?:radius-control|control-radius)$/i,
+    /^--(?:[a-z0-9-]+-)?radius(?:-base|-md|-default)?$/i,
+    /^tw:borderRadius\.(?:DEFAULT|md|base)$/i,
+    /^theme(?:\.token)?\.borderRadius$/i,
+  ]);
+  if (controlRadiusHit) {
+    const rVal = normalizeCssLengthValue(controlRadiusHit.entry.resolved, { min: 0, max: 32 });
+    if (rVal) {
+      recordNonColor('required.radius.--radius', controlRadiusHit, rVal);
+      recordNonColor('defaults.layout.--radius-control', controlRadiusHit, rVal);
+    }
+  }
+
+  const cardRadiusHit = pickFirstMatchingEntry(resolvedLightMap, [
+    /^theme\.components\.(?:Card|Modal)\.borderRadiusLG$/i,
+    /^theme\.components\.Card\.borderRadius$/i,
+    /^--(?:[a-z0-9-]+-)?(?:radius-card|card-radius)$/i,
+    /^theme(?:\.token)?\.borderRadiusLG$/i,
+    /^--(?:[a-z0-9-]+-)?radius-lg$/i,
+  ]);
+  if (cardRadiusHit) {
+    const rVal = normalizeCssLengthValue(cardRadiusHit.entry.resolved, { min: 0, max: 36 });
+    if (rVal) recordNonColor('defaults.layout.--radius-card', cardRadiusHit, rVal);
+  }
+
+  const chipRadiusHit = pickFirstMatchingEntry(resolvedLightMap, [
+    /^theme\.components\.(?:Tag|Badge)\.borderRadiusSM$/i,
+    /^theme\.components\.Tag\.borderRadius$/i,
+    /^--(?:[a-z0-9-]+-)?(?:radius-chip|chip-radius|tag-radius)$/i,
+    /^theme(?:\.token)?\.borderRadiusSM$/i,
+    /^--(?:[a-z0-9-]+-)?radius-sm$/i,
+  ]);
+  if (chipRadiusHit) {
+    const rVal = normalizeCssLengthValue(chipRadiusHit.entry.resolved, { min: 0, max: 24 });
+    if (rVal) recordNonColor('defaults.layout.--radius-chip', chipRadiusHit, rVal);
+  }
+
+  // 2. 控件与按钮高度
+  const controlHeightHit = pickFirstMatchingEntry(resolvedLightMap, [
+    /^theme\.components\.(?:Input|Select)\.controlHeight$/i,
+    /^--(?:[a-z0-9-]+-)?(?:control-height|input-height)$/i,
+    /^theme(?:\.token)?\.controlHeight$/i,
+  ]);
+  if (controlHeightHit) {
+    const hVal = normalizeCssLengthValue(controlHeightHit.entry.resolved, { min: 20, max: 64 });
+    if (hVal) recordNonColor('defaults.layout.--control-height', controlHeightHit, hVal);
+  }
+
+  const buttonHeightHit = pickFirstMatchingEntry(resolvedLightMap, [
+    /^theme\.components\.Button\.controlHeight$/i,
+    /^--(?:[a-z0-9-]+-)?button-height$/i,
+    /^theme(?:\.token)?\.controlHeight$/i,
+  ]);
+  if (buttonHeightHit) {
+    const hVal = normalizeCssLengthValue(buttonHeightHit.entry.resolved, { min: 20, max: 64 });
+    if (hVal) recordNonColor('defaults.layout.--button-height', buttonHeightHit, hVal);
+  }
+
+  // 3. 字号体系（含防 --text-caption > --text-label 倒挂保护）
+  const labelFontHit = pickFirstMatchingEntry(resolvedLightMap, [
+    /^theme\.components\.Input\.fontSize$/i,
+    /^theme\.components\.Form\.labelFontSize$/i,
+    /^theme\.components\.Table\.cellFontSize$/i,
+    /^theme\.components\.Button\.fontSize$/i,
+    /^--(?:[a-z0-9-]+-)?(?:text-label|font-size-base|font-size-md)$/i,
+    /^theme(?:\.token)?\.fontSize$/i,
+  ]);
+  if (labelFontHit) {
+    const fsVal = normalizeCssLengthValue(labelFontHit.entry.resolved, { min: 11, max: 20 });
+    if (fsVal) recordNonColor('defaults.layout.--text-label', labelFontHit, fsVal);
+  }
+
+  const bodyFontHit = pickFirstMatchingEntry(resolvedLightMap, [
+    /^theme\.components\.Table\.cellFontSize$/i,
+    /^theme\.components\.Input\.fontSize$/i,
+    /^--(?:[a-z0-9-]+-)?(?:text-body|font-size-base)$/i,
+    /^theme(?:\.token)?\.fontSize$/i,
+  ]);
+  if (bodyFontHit) {
+    const fsVal = normalizeCssLengthValue(bodyFontHit.entry.resolved, { min: 12, max: 22 });
+    if (fsVal) recordNonColor('defaults.layout.--text-body', bodyFontHit, fsVal);
+  }
+
+  const captionFontHit = pickFirstMatchingEntry(resolvedLightMap, [
+    /^theme\.components\.Badge\.textFontSize$/i,
+    /^theme\.components\.Tag\.fontSize$/i,
+    /^--(?:[a-z0-9-]+-)?(?:text-caption|font-size-sm|font-size-xs)$/i,
+    /^theme(?:\.token)?\.fontSizeSM$/i,
+  ]);
+  if (captionFontHit) {
+    const fsVal = normalizeCssLengthValue(captionFontHit.entry.resolved, { min: 10, max: 16 });
+    if (fsVal) {
+      const capPx = parseCssLengthToPx(fsVal);
+      const lblPx = parseCssLengthToPx(mdssTokenUpdates['defaults.layout.--text-label']);
+      const safeCap = lblPx !== null && capPx !== null && capPx > lblPx
+        ? `${Math.max(11, Math.round(lblPx - 2))}px`
+        : fsVal;
+      recordNonColor('defaults.layout.--text-caption', captionFontHit, safeCap);
+    }
+  }
+
+  // 4. Focus 交互态语义 Token（零风格硬编码）
+  const focusBorderHit = pickFirstMatchingEntry(resolvedLightMap, [
+    /^--(?:[a-z0-9-]+-)?focus-border-color$/i,
+    /^theme\.components\.(?:Input|Select)\.activeBorderColor$/i,
+  ]);
+  if (focusBorderHit && isValidCssColorExpression(focusBorderHit.entry.resolved)) {
+    recordNonColor('defaults.layout.--focus-border-color', focusBorderHit, focusBorderHit.entry.resolved.trim());
+  }
+
+  const focusWidthHit = pickFirstMatchingEntry(resolvedLightMap, [
+    /^--(?:[a-z0-9-]+-)?(?:focus-ring-width|focus-width)$/i,
+    /^theme(?:\.token)?\.controlOutlineWidth$/i,
+    /^theme(?:\.token)?\.lineWidthFocus$/i,
+  ]);
+  if (focusWidthHit) {
+    const wVal = normalizeCssLengthValue(focusWidthHit.entry.resolved, { min: 0, max: 6 });
+    if (wVal) recordNonColor('defaults.layout.--focus-ring-width', focusWidthHit, wVal);
+  }
+
+  const focusOffsetHit = pickFirstMatchingEntry(resolvedLightMap, [
+    /^--(?:[a-z0-9-]+-)?(?:focus-ring-offset|focus-offset)$/i,
+  ]);
+  if (focusOffsetHit) {
+    const offVal = normalizeCssLengthValue(focusOffsetHit.entry.resolved, { min: 0, max: 6 });
+    if (offVal) recordNonColor('defaults.layout.--focus-ring-offset', focusOffsetHit, offVal);
+  }
+
+  const focusShadowHit = pickFirstMatchingEntry(resolvedLightMap, [
+    /^theme\.components\.(?:Input|Select)\.activeShadow$/i,
+    /^--(?:[a-z0-9-]+-)?(?:focus-input-shadow|input-focus-shadow|focus-shadow)$/i,
+  ]);
+  if (focusShadowHit && isValidBoxShadowExpression(focusShadowHit.entry.resolved)) {
+    recordNonColor('defaults.layout.--focus-input-shadow', focusShadowHit, focusShadowHit.entry.resolved.trim());
+  } else {
+    const controlOutlineHit = pickFirstMatchingEntry(resolvedLightMap, [
+      /^theme(?:\.token)?\.controlOutline$/i,
+      /^--(?:[a-z0-9-]+-)?control-outline$/i,
+    ]);
+    if (controlOutlineHit && isValidCssColorExpression(controlOutlineHit.entry.resolved)) {
+      const outlineWidth = mdssTokenUpdates['defaults.layout.--focus-ring-width'] || '2px';
+      const composed = `0 0 0 ${outlineWidth} ${controlOutlineHit.entry.resolved.trim()}`;
+      recordNonColor('defaults.layout.--focus-input-shadow', controlOutlineHit, composed);
     }
   }
 
@@ -1567,6 +1791,9 @@ async function runAllExtractors(provider, opts = {}) {
 module.exports = {
   extractWorkspaceAndStack,
   extractStyleTokens,
+  extractThemeConfigTokens,
+  mapResolvedTokensToMdss,
+  parseCssLengthToPx,
   extractComponentInterfaces,
   extractRoutes,
   extractDocsHints,

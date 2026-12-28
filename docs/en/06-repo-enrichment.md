@@ -11,14 +11,14 @@
   - **L3 (Local Fallback)**: `LocalRepoProvider` — zero-network, zero-auth local directory scanner with built-in noise directory exclusions (`node_modules`, `dist`, `build`, `.next`, `.nuxt`, `coverage`, `backstop_data`, etc.).
 - **5-Dimension Fault-Tolerant Extractors (`scripts/lib/repo-extractors.js`)**:
   1. **Monorepo & Stack Detection**: Parses `workspaces`, `pnpm-workspace.yaml`, `packages/*`, and supports `--subpath` with root `package.json` dependency merging.
-  2. **4-Layer Style Tokens + Cross-File Resolution + Dark Capture**: Supports CSS / SCSS / Less / Stylus / `tailwind.config.*` / `themeConfig.*`, resolves `var(--*)` and RGB channel tokens (`140, 146, 164`) across files, captures `.dark` / `[data-theme="dark"]` / `dark.scss` overrides into `darkTokens`, and normalizes into MDSS HSL slots.
+  2. **4-Layer Style Tokens + Geometry/Typography/Focus Extraction + Dark Capture**: Supports CSS / SCSS / Less / Stylus / `tailwind.config.*` / `themeConfig.*`, resolves `var(--*)` and RGB channel tokens across files, prioritizes component-level geometry (`Button/Input/Select.borderRadius` → `--radius-control`, `Card/Modal.borderRadiusLG` → `--radius-card`, `Tag/Badge.borderRadiusSM` → `--radius-chip`), control heights, typography (preventing `--text-caption > --text-label` inversion), `--border-hairline` (`colorBorderSecondary`), and fully tokenized Focus variables (`--focus-border-color`, `--focus-input-shadow`, `--focus-ring-width`, `--focus-ring-offset`), while aligning `--ring` and `inferred` dark primary colors when light `--primary` is upgraded by `official` sources.
   3. **Real Component Interfaces + Storybook Whitelist**: Extracts props/emits from `.d.ts`, React TSX/JSX, and Vue SFCs; excludes `*.stories.*` from component lists while tagging covered components with `hasStory: true` and ranking them first.
   4. **Multi-Mode Route Graph**: Supports Next.js Pages/App Router, Nuxt `pages/`, nested JS/TS route arrays, and JSX `<Route>`, filtering non-route algorithm files.
   5. **Host Engineering Hints**: Lightly extracts component/styling rules from `AGENTS.md`, `CLAUDE.md`, and `docs/design-system/*` (capped at `<= 2 KB`).
 - **3-Layer Official Storybook Integration (`scripts/lib/storybook-provider.js`)**:
   - **L1 Full Catalog Fetch (Zero-Browser, Default)**: Normalizes `storybookUrl` and fetches `/index.json` (Storybook v7/v8) with `/stories.json` fallback via `proxy-utils.js` (supporting intranet proxies). Aggregates all stories by component `title` (splitting category, English/Chinese display names, `importPath`, `componentPath`, `iframeUrl`) and computes a deterministic SHA-256 `catalogHash`.
   - **L2 Repo Source Enrichment (Zero-Browser, Default)**: Uses category-balanced quotas (prioritizing `Common/`, `Project/`, and core `Atoms`) instead of alphabetical truncation to fetch `*.stories.tsx` and sibling `types.ts` files — extracting `parameters.docs.description.component`, story `args` snippets, and standalone TypeScript `Props` definitions (solving `propsCount: 0` on wrapped atom components). Gracefully degrades when a live Storybook story file does not exist on the target Git branch.
-  - **L3 Opt-In Headless Computed-Style Probe (`--storybook-probe`)**: When explicitly enabled, visits `/iframe.html?id=<encodedId>&viewMode=story` for up to 6 core components to sample clean computed styles from `#storybook-root` without business-page noise.
+  - **L3 Headless Computed-Style & Focus Probe (Default On with `--storybook-url`; pass `--no-storybook-probe` to skip)**: Aimed at maximum UI fidelity, automatically visits `/iframe.html?id=<encodedId>&viewMode=story` for core atoms (`Button`, `Input`, `Select`, `Tag`, `Tabs`, `Switch`, `Card`), samples real `borderRadius`, `height`, `fontSize`, `fontWeight`, `borderColor`, `boxShadow`, and live `Input` `click()` focus states (`focusBorderColor`, `focusBoxShadow`, `focusOutline`), then normalizes them via `deriveTokensFromStorybookProbe()` into `official`-trust tokens (never overwriting `human` locks; gracefully degrades to `[]` if Playwright/Chromium is unavailable).
 - **4-Tier Trust Authority & Dual-Fingerprint Sync (`scripts/lib/sync-repo-to-product.js`)**:
   - Repository tokens default to `official` trust (upgrading `inferred`/`measured`, **never overwriting `human` locks**) and emit `driftWarnings` when source tokens diverge from live measurements.
   - Persists `source/repo-profile.json`, `source/repo-components.json`, `source/repo-routes.json`, and `source/storybook-catalog.json`, registering `manifest.externalStorybookUrl` and `sources[]` (`type: "storybook", trustLevel: "official"`) **without touching existing `source/site-map.json` or hand-authored `components/README.md`**.
@@ -45,7 +45,7 @@ cp MDSS/.env.example MDSS/.env.local
 ### 3.1 Combined Repo + Official Storybook Sync (`scan-repo.js`)
 
 ```bash
-# 1. Remote deep scan + official Storybook catalog & source enrichment (L1 + L2, zero-browser)
+# 1. Remote deep scan + official Storybook catalog, source enrichment & L3 real style/focus probe (default)
 node scripts/scan-repo.js \
   --repo https://gitee.com/oschina/gitee-ent-web.git \
   --ref refactor/repo-revamp \
@@ -53,13 +53,13 @@ node scripts/scan-repo.js \
   --storybook-url https://storybook.runjs.cn/ \
   --deep --sync-product my-product
 
-# 2. Opt-in L3 headless computed-style probe (<= 6 core components)
+# 2. Skip L3 headless browser probe in offline or fast-check environments
 node scripts/scan-repo.js \
   --repo https://gitee.com/oschina/gitee-ent-web.git \
   --ref refactor/repo-revamp \
   --subpath packages/gitee-community-web \
   --storybook-url https://storybook.runjs.cn/ \
-  --storybook-probe --deep --sync-product my-product
+  --no-storybook-probe --deep --sync-product my-product
 
 # 3. Sandbox verification (isolated from official products/) with --force
 node scripts/scan-repo.js \
@@ -102,8 +102,8 @@ node scripts/export-to-host.js output/my-product/roles/RoleFilterBar.tsx \
 | `repo` / `repoPath` | `string` | Local path or Gitee URL (`repoPath` kept for backward compatibility) |
 | `ref` | `string` | Optional remote branch, tag, or commit |
 | `subpath` | `string` | Optional Monorepo subpackage path |
-| `storybookUrl` | `string` | Optional official Storybook URL (enables L1 + L2 enrichment) |
-| `storybookProbe` | `boolean` | Opt-in L3 headless computed-style sampling (default `false`) |
+| `storybookUrl` | `string` | Optional official Storybook URL (enables L1 + L2 + L3 enrichment by default) |
+| `storybookProbe` | `boolean` | Headless L3 computed-style & focus probe (defaults to `true` when `storybookUrl` is set; pass `false` to skip) |
 | `deep` | `boolean` | Enable 5-dimension deep extraction |
 | `syncProduct` | `string` | Optional product pack ID to sync & recompile |
 | `productsRoot` | `string` | Optional custom products root directory (e.g. sandbox) |
@@ -174,3 +174,9 @@ flowchart TD
 - **Layer 1 (AI Discovery & Proposal)**: Detects missing official components, cross-page reuse candidates (`>= 2` pages), or `human` token drift — proposes only, never auto-commits to host repositories.
 - **Layer 2 (Requester Confirmation)**: The designer, PM, or engineer confirms the asset is production-worthy rather than an exploratory draft, then runs `scripts/export-to-host.js` (which checks official Storybook overlap warnings and emits `<Name>.tsx`, CSF3 `<Name>.stories.tsx`, `token-diff.md`, and `PR-HANDOFF.md`).
 - **Layer 3 (Host `CODEOWNERS` Final Decision)**: Standard host PR review enforces the **Rule of Three** (keep one-off blocks in `modules/`; promote to `common/components/` once validated across 2–3 scenarios) and host CI gates. After merge and CI Storybook deployment, run the reconciliation `scan-repo.js` command in `PR-HANDOFF.md` to close the loop.
+
+### 4.4 Fully Tokenized Focus Engine, Component Reuse & Direct-PR Safety Guardrails
+
+- **Zero Hardcoded Focus Styles**: Product packs expose `--focus-border-color`, `--focus-input-shadow`, `--focus-ring-width`, and `--focus-ring-offset` calibrated from repo sources, Storybook L3, and live probes. `components/focus-ring.ts` and scaffolded shells consume these variables exclusively so soft-glow, bold-ring, and border-only styles adapt automatically.
+- **Reuse Product Pack Components First**: Generated pages should import `products/<id>/components/` primitives (`ProductButton`, `ProductTextInput`, `ProductSelect`, `ProductCard`, etc.) rather than writing raw HTML controls that bypass tokens.
+- **Direct Host PR Guardrails**: If the requester explicitly authorizes opening a PR directly against the host repository, always branch off the target ref (never push to main), ask for explicit confirmation of target repo/branch/files before pushing, and mark the PR as **Draft** whenever host `lint` / `type-check` / `build-storybook` cannot be verified locally.

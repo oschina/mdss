@@ -78,7 +78,10 @@
   --shadow-composer: var(--shadow-med);
   --shadow-composer-focus: 0 4px 20px rgba(0, 0, 0, 0.14);
   --composer-min-height: 96px;
+  --focus-border-color: hsl(var(--ring));
+  --focus-input-shadow: 0 0 0 2px hsl(var(--ring) / 0.16);
   --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
   --elevation-card: var(--shadow-low);
   --elevation-popover: var(--shadow-med);
   --elevation-dialog: var(--shadow-high);

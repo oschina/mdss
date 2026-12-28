@@ -389,9 +389,13 @@ async function scanRepositoryAsync(target, opts = {}) {
     mcpUrl = null,
     apiBaseUrl = null,
     storybookUrl = null,
-    storybookProbe = false,
+    storybookProbe = undefined,
     proxy = null,
   } = opts;
+  const resolvedStorybookProbe =
+    storybookProbe !== undefined && storybookProbe !== null
+      ? Boolean(storybookProbe)
+      : Boolean(storybookUrl);
 
   const { parseRepoTarget, createRepoProvider } = require('./lib/repo-provider.js');
   const parsed = parseRepoTarget(target, { ref, subpath });
@@ -434,10 +438,13 @@ async function scanRepositoryAsync(target, opts = {}) {
         const sameUrl = !cached.canonicalUrl || cached.canonicalUrl === meta.canonicalUrl;
         const cachedCatalogHash =
           (cached && cached.externalStorybook && cached.externalStorybook.catalogHash) || null;
+        const cachedProbedCount =
+          (cached && cached.externalStorybook && Number(cached.externalStorybook.probedCount)) || 0;
         const sameCatalog = storybookCatalog
           ? cachedCatalogHash === storybookCatalog.catalogHash
           : true;
-        if (sameSha && sameSubpath && sameUrl && sameCatalog) {
+        const probeSatisfied = !resolvedStorybookProbe || cachedProbedCount > 0;
+        if (sameSha && sameSubpath && sameUrl && sameCatalog && probeSatisfied) {
           const cachedStack = cached.stack || {
             frameworks: ['Unknown'],
             uiLibraries: ['Custom / Native'],
@@ -500,12 +507,12 @@ async function scanRepositoryAsync(target, opts = {}) {
   const { runAllExtractors } = require('./lib/repo-extractors.js');
   const deepResult = await runAllExtractors(provider, { subpath, maxFiles });
 
-  // L2 + 可选 L3：将 Storybook 目录与仓库 *.stories.tsx / types.ts 源码联动补齐
+  // L2 + L3（默认开启，可由 --no-storybook-probe 跳过）：将 Storybook 目录与仓库 *.stories.tsx / types.ts 联动补齐并采样真实样式
   let storybookEnrichStats = null;
   if (storybookCatalog) {
     const { enrichCatalogFromRepo, probeStorybookComponents } = require('./lib/storybook-provider.js');
     storybookEnrichStats = await enrichCatalogFromRepo(storybookCatalog, provider, { subpath });
-    if (storybookProbe) {
+    if (resolvedStorybookProbe) {
       await probeStorybookComponents(storybookCatalog, { proxy });
     }
     deepResult.storybookCatalog = storybookCatalog;
@@ -621,8 +628,9 @@ if (require.main === module) {
   --deep                  启用 5 维深度提取（多包/Token解引用/组件接口/路由/规范指针）
   --max-files <n>         单次最大读取文件配额（默认 60）
   --sync-product <id>     将提取结果反向同步至指定产品档案包
-  --storybook-url <url>   直连官方在线 Storybook（读取 /index.json + 联动仓库 Story 规范与 types.ts）
-  --storybook-probe       配合 --storybook-url，额外用无头浏览器采样核心组件 /iframe.html 纯净样式
+  --storybook-url <url>   直连官方在线 Storybook（读取 /index.json + 联动仓库 Story 规范 + 默认开启 L3 样式与聚焦态实测）
+  --storybook-probe       显式开启 L3 无头浏览器采样核心原子真实样式与聚焦态（传入 --storybook-url 时默认已开启）
+  --no-storybook-probe    跳过 L3 无头浏览器采样（适用于离线/极速场景）
   --proxy <url>           可选代理地址（如 http://127.0.0.1:1082，用于访问内网 Storybook）
   --products-root <dir>   自定义产品档案根目录（默认 MDSS/products，可用于沙箱验证）
   --force                 忽略 commitSha / catalogHash 增量缓存强制重新同步
@@ -643,7 +651,7 @@ if (require.main === module) {
       let emitPack = false;
       let asJson = false;
       let storybookUrl = null;
-      let storybookProbe = false;
+      let storybookProbe = undefined;
       let proxy = null;
 
       for (let i = 0; i < args.length; i++) {
@@ -655,6 +663,7 @@ if (require.main === module) {
         else if (args[i] === '--sync-product') syncProduct = args[++i];
         else if (args[i] === '--storybook-url') storybookUrl = args[++i];
         else if (args[i] === '--storybook-probe') storybookProbe = true;
+        else if (args[i] === '--no-storybook-probe') storybookProbe = false;
         else if (args[i] === '--proxy') proxy = args[++i];
         else if (args[i] === '--products-root') productsRoot = args[++i];
         else if (args[i] === '--force') force = true;

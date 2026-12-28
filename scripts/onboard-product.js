@@ -2016,6 +2016,11 @@ function applyBrowserProbeToAnalysis(analysis, probeData) {
     const fv = probeData.interactions.focusVisible || {};
     if (fv.ringWidth) m.focusRingWidth = fv.ringWidth;
     if (fv.ringHex) m.focusRingHex = fv.ringHex;
+    if (fv.inputFocus && typeof fv.inputFocus === 'object') {
+      if (fv.inputFocus.borderColor) m.focusBorderColor = fv.inputFocus.borderColor;
+      if (fv.inputFocus.boxShadow) m.focusInputShadow = fv.inputFocus.boxShadow;
+      if (fv.inputFocus.outlineOffset) m.focusRingOffset = fv.inputFocus.outlineOffset;
+    }
   }
   if (Array.isArray(probeData.pageSections) && probeData.pageSections.length > 0) {
     analysis.pageSections = probeData.pageSections;
@@ -3043,7 +3048,7 @@ async function onboardProduct(options = {}) {
     repoSubpath = '',
     repoForce = false,
     storybookUrl = null,
-    storybookProbe = false,
+    storybookProbe = undefined,
     figma = null,
     primary = null,
     bg = null,
@@ -3671,6 +3676,9 @@ async function onboardProduct(options = {}) {
       if (a.measured.iconMd) urlUpdates['defaults.layout.--icon-md'] = a.measured.iconMd;
       if (a.measured.iconStrokeWidth) urlUpdates['defaults.layout.--icon-stroke-width'] = a.measured.iconStrokeWidth;
       if (a.measured.focusRingWidth) urlUpdates['defaults.layout.--focus-ring-width'] = a.measured.focusRingWidth;
+      if (a.measured.focusBorderColor) urlUpdates['defaults.layout.--focus-border-color'] = a.measured.focusBorderColor;
+      if (a.measured.focusInputShadow) urlUpdates['defaults.layout.--focus-input-shadow'] = a.measured.focusInputShadow;
+      if (a.measured.focusRingOffset) urlUpdates['defaults.layout.--focus-ring-offset'] = a.measured.focusRingOffset;
       if (a.measured.durationFast) urlUpdates['defaults.layout.--duration-fast'] = a.measured.durationFast;
       if (a.measured.durationNormal) urlUpdates['defaults.layout.--duration-normal'] = a.measured.durationNormal;
       if (a.measured.durationPanel) urlUpdates['defaults.layout.--duration-panel'] = a.measured.durationPanel;
@@ -4109,6 +4117,10 @@ async function onboardProduct(options = {}) {
   }
 
   // 6.5 若传入 --repo 或 --storybook-url，执行深度补料与官方 Storybook 真源接入
+  const resolvedStorybookProbe =
+    storybookProbe !== undefined && storybookProbe !== null
+      ? Boolean(storybookProbe)
+      : Boolean(storybookUrl);
   let repoSyncResult = null;
   if (repo) {
     const { scanRepositoryAsync } = require('./scan-repo.js');
@@ -4119,7 +4131,7 @@ async function onboardProduct(options = {}) {
       subpath: repoSubpath,
       deep: true,
       storybookUrl,
-      storybookProbe,
+      storybookProbe: resolvedStorybookProbe,
       proxy,
     });
     if (repoScan && repoScan.deepResult) {
@@ -4145,7 +4157,7 @@ async function onboardProduct(options = {}) {
     const { fetchStorybookIndex, probeStorybookComponents } = require('./lib/storybook-provider.js');
     const { syncRepoToProduct } = require('./lib/sync-repo-to-product.js');
     const sbCatalog = await fetchStorybookIndex(storybookUrl, { proxy });
-    if (storybookProbe) {
+    if (resolvedStorybookProbe) {
       await probeStorybookComponents(sbCatalog, { proxy });
     }
     repoSyncResult = syncRepoToProduct({
@@ -4236,6 +4248,7 @@ function parseCliArgs(argv) {
     else if (a === '--storybook-url') opts.storybookUrl = nextVal('--storybook-url');
     else if (a.startsWith('--storybook-url=')) opts.storybookUrl = a.slice('--storybook-url='.length);
     else if (a === '--storybook-probe') opts.storybookProbe = true;
+    else if (a === '--no-storybook-probe') opts.storybookProbe = false;
     else if (a === '--figma') opts.figma = nextVal('--figma');
     else if (a === '--primary') opts.primary = nextVal('--primary');
     else if (a === '--bg') opts.bg = nextVal('--bg');
@@ -4288,8 +4301,9 @@ function printHelp() {
   --repo <path|gitee-url>     前端仓库本地路径或 Gitee URL（提取真实组件、official Token 与路由）
   --repo-ref <branch>         前端仓库分支名（如 refactor/repo-revamp）
   --repo-subpath <dir>        前端仓库 Monorepo 子包路径（如 packages/web）
-  --storybook-url <url>       直连官方在线 Storybook（如 https://storybook.runjs.cn/）作为组件层真源
-  --storybook-probe           配合 --storybook-url，额外用无头浏览器采样核心组件 /iframe.html 纯净样式
+  --storybook-url <url>       直连官方在线 Storybook（如 https://storybook.runjs.cn/），默认自动开启 L3 真实样式与聚焦态实测
+  --storybook-probe           显式开启 L3 无头浏览器采样核心组件样式（传入 --storybook-url 时默认已开启）
+  --no-storybook-probe        跳过 L3 无头浏览器采样（离线/快速场景）
   --cdp-url <http://...>      复用已登录浏览器的 CDP 调试端点（采集结束不关闭用户浏览器）
   --storage-state <path>      导入 Playwright storageState JSON 登录态快照
   --interactive-login         打开交互式浏览器等待人工登录后自动接管 Phase 1 确定性采集

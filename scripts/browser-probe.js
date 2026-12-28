@@ -9327,6 +9327,140 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         // ignore
       }
 
+      // (e2) 可见输入框真实点击聚焦态实测（采样 borderColor / borderWidth / boxShadow / outline）
+      try {
+        const inputTarget = await page.evaluate(() => {
+          const sel = 'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="file"]):not([type="range"]), textarea';
+          const list = Array.from(document.querySelectorAll(sel));
+          for (const el of list) {
+            if (el.disabled || el.readOnly) continue;
+            const cs = getComputedStyle(el);
+            if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
+            const r = el.getBoundingClientRect();
+            if (r.width < 80 || r.height < 18) continue;
+            if (r.top < -50 || r.top > 1800) continue;
+            el.setAttribute('data-mdss-focus-probe', '1');
+            const wrapper = el.closest('.ant-input-affix-wrapper, .ant-input-outlined, form[role="search"], [class*="search" i]');
+            const visualEl = wrapper && getComputedStyle(wrapper).borderTopWidth !== '0px' ? wrapper : el;
+            const vcs = getComputedStyle(visualEl);
+            return {
+              restBorderColor: vcs.borderTopColor || vcs.borderColor || null,
+              restBoxShadow: vcs.boxShadow || 'none',
+            };
+          }
+          return null;
+        });
+
+        if (inputTarget) {
+          const loc = page.locator('[data-mdss-focus-probe="1"]').first();
+          await loc.scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => {});
+          await loc.click({ timeout: 2000 }).catch(async () => {
+            await page.evaluate(() => {
+              const el = document.querySelector('[data-mdss-focus-probe="1"]');
+              if (el) el.focus();
+            });
+          });
+          await page.waitForTimeout(260);
+
+          const measuredInputFocus = await page.evaluate(({ restBorderColor, restBoxShadow }) => {
+            const el = document.querySelector('[data-mdss-focus-probe="1"]');
+            if (!el) return null;
+            const candidates = [el];
+            const wrapper = el.closest('.ant-input-affix-wrapper, .ant-input-outlined, form[role="search"], [class*="search" i]');
+            if (wrapper && wrapper !== el) candidates.unshift(wrapper);
+
+            const normalizeShadow = (raw) => {
+              if (!raw || raw === 'none') return null;
+              if (raw.length > 320) return null;
+              const parts = [];
+              let depth = 0;
+              let start = 0;
+              for (let i = 0; i < raw.length; i++) {
+                const ch = raw[i];
+                if (ch === '(') depth++;
+                else if (ch === ')' && depth > 0) depth--;
+                else if (ch === ',' && depth === 0) {
+                  parts.push(raw.slice(start, i).trim());
+                  start = i + 1;
+                }
+              }
+              parts.push(raw.slice(start).trim());
+              const normalized = parts
+                .filter(Boolean)
+                .map((layer) => {
+                  const cf = layer.match(/^(rgba?\([^)]+\)|hsla?\([^)]+\)|#[0-9a-fA-F]{3,8})\s+([-\d.]+px(?:\s+[-\d.]+px){1,3})(?:\s+(inset))?$/i);
+                  if (cf) {
+                    const lengths = cf[2].trim().split(/\s+/).map((t) => (t === '0px' ? '0' : t)).join(' ');
+                    return `${cf[3] ? 'inset ' : ''}${lengths} ${cf[1].trim()}`.trim();
+                  }
+                  return layer;
+                });
+              return normalized.length > 0 ? normalized.join(', ') : null;
+            };
+
+            const isTransparent = (c) =>
+              !c || c === 'transparent' || /^rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\)$/i.test(c.trim());
+
+            const readState = (node) => {
+              const cs = getComputedStyle(node);
+              const borderColor = cs.borderTopColor || cs.borderColor || null;
+              const borderWidth = cs.borderTopWidth || cs.borderWidth || null;
+              const rawShadow = cs.boxShadow || 'none';
+              const boxShadow = normalizeShadow(rawShadow);
+              const outlineStyle = cs.outlineStyle || 'none';
+              const outlineWidth = cs.outlineWidth || '0px';
+              const outlineColor = cs.outlineColor || null;
+              const outlineOffset = cs.outlineOffset || '0px';
+              const hasOutline = outlineStyle !== 'none' && parseFloat(outlineWidth) >= 1;
+              const borderChanged = Boolean(borderColor && restBorderColor && borderColor !== restBorderColor);
+              const shadowChanged = Boolean(rawShadow && restBoxShadow && rawShadow !== restBoxShadow);
+              // 仅在边框确实变色时采纳 borderColor；若边框未变色但有可见 outline，回退取 outlineColor；否则置空避免污染 --focus-border-color
+              const resolvedFocusColor = borderChanged && !isTransparent(borderColor)
+                ? borderColor
+                : (hasOutline && !isTransparent(outlineColor) ? outlineColor : null);
+              return {
+                matchedTag: node.tagName.toLowerCase(),
+                borderColor: resolvedFocusColor,
+                borderWidth,
+                boxShadow: shadowChanged
+                  ? (boxShadow || (rawShadow === 'none' && borderChanged && !hasOutline ? 'none' : null))
+                  : (rawShadow === 'none' && borderChanged && !hasOutline ? 'none' : null),
+                outline: hasOutline ? `${outlineWidth} ${outlineStyle} ${outlineColor}` : 'none',
+                outlineOffset: hasOutline ? outlineOffset : null,
+                borderChanged,
+                shadowChanged,
+                hasOutline,
+                score: (shadowChanged ? 4 : 0) + (boxShadow && shadowChanged ? 3 : 0) + (borderChanged ? 2 : 0) + (hasOutline ? 2 : 0),
+              };
+            };
+
+            const best = candidates.map(readState).sort((a, b) => b.score - a.score)[0];
+            el.blur();
+            el.removeAttribute('data-mdss-focus-probe');
+            // 无任何聚焦视觉变化时不返回静息态伪结果，避免静息灰边框污染 --focus-border-color
+            if (!best || (!best.borderChanged && !best.shadowChanged && !best.hasOutline)) return null;
+            return {
+              matchedTag: best.matchedTag,
+              borderColor: best.borderColor,
+              borderWidth: best.borderWidth,
+              boxShadow: best.boxShadow,
+              outline: best.outline,
+              ...(best.outlineOffset ? { outlineOffset: best.outlineOffset } : {}),
+            };
+          }, inputTarget);
+
+          if (measuredInputFocus) {
+            interactions.focusVisible = {
+              ...(interactions.focusVisible || {}),
+              inputFocus: measuredInputFocus,
+            };
+          }
+          await page.keyboard.press('Escape').catch(() => {});
+        }
+      } catch {
+        // ignore
+      }
+
       // (f) 7 类交互事件与状态矩阵汇总（供 synthesis-brief.md 与 AI 阶段 2 参照）
       const da = lightMeasurement.domAudit || {};
       interactions.stateMatrix = {
@@ -9340,8 +9474,9 @@ async function probeUrlWithBrowser(targetUrl, options = {}) {
         },
         keyboardFocus: {
           focusVisibleMeasured: Boolean(interactions.focusVisible),
-          ringWidth: interactions.focusVisible ? interactions.focusVisible.ringWidth : null,
-          ringHex: interactions.focusVisible ? interactions.focusVisible.ringHex : null,
+          ringWidth: interactions.focusVisible ? interactions.focusVisible.ringWidth || null : null,
+          ringHex: interactions.focusVisible ? interactions.focusVisible.ringHex || null : null,
+          inputFocusMeasured: Boolean(interactions.focusVisible && interactions.focusVisible.inputFocus),
         },
         selectionExpand: {
           hasTabs: Boolean(da['tabs']),

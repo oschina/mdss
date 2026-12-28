@@ -15,7 +15,7 @@ export const ProductTextInput = React.forwardRef<HTMLInputElement, React.InputHT
     <input
       ref={ref}
       className={cn(
-        "h-control w-full rounded-control border border-border bg-background px-2.5 text-label text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow,background-color] duration-fast ease-smooth hover:border-foreground/30 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus:ring-destructive/20 disabled:cursor-not-allowed disabled:bg-surface-panel disabled:opacity-55",
+        "h-control w-full rounded-control border border-border bg-background px-2.5 text-label text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow,background-color] duration-fast ease-smooth hover:border-foreground/30 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus:[border-color:hsl(var(--destructive))] aria-[invalid=true]:focus:[box-shadow:0_0_0_2px_hsl(var(--destructive)/0.16)] disabled:cursor-not-allowed disabled:bg-surface-panel disabled:opacity-55",
         CONTROL_FOCUS_RING,
         className
       )}
@@ -30,7 +30,7 @@ export const ProductTextArea = React.forwardRef<HTMLTextAreaElement, React.Texta
     <textarea
       ref={ref}
       className={cn(
-        "min-h-[76px] w-full rounded-card border border-border bg-background px-2.5 py-2 text-label text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow] duration-fast ease-smooth hover:border-foreground/30 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus:ring-destructive/20 disabled:cursor-not-allowed disabled:bg-surface-panel disabled:opacity-55",
+        "min-h-[76px] w-full rounded-card border border-border bg-background px-2.5 py-2 text-label text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow] duration-fast ease-smooth hover:border-foreground/30 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus:[border-color:hsl(var(--destructive))] aria-[invalid=true]:focus:[box-shadow:0_0_0_2px_hsl(var(--destructive)/0.16)] disabled:cursor-not-allowed disabled:bg-surface-panel disabled:opacity-55",
         CONTROL_FOCUS_RING,
         className
       )}

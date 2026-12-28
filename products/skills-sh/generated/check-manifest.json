@@ -38,6 +38,9 @@
     "--elevation-card",
     "--elevation-dialog",
     "--elevation-popover",
+    "--focus-border-color",
+    "--focus-input-shadow",
+    "--focus-ring-offset",
     "--focus-ring-width",
     "--font-mono",
     "--font-sans",
@@ -118,7 +121,7 @@
   ],
   "trustSummary": {
     "human": 0,
-    "official": 87,
+    "official": 90,
     "measured": 22,
     "inferred": 0
   }

@@ -11,14 +11,14 @@
   - **L3（万能保底）**：`LocalRepoProvider` — 本地文件系统只读扫描，零网络、零鉴权，内置噪音目录黑名单（`node_modules`、`dist`、`build`、`.next`、`.nuxt`、`coverage`、`backstop_data` 等）。
 - **5 维缺项免疫提取（`scripts/lib/repo-extractors.js`）**：
   1. **多包与依赖栈识别**：解析 Monorepo `workspaces` / `pnpm-workspace.yaml` / `packages/*`，支持 `--subpath` 聚焦子包并自动合并根 `package.json` 共享依赖。
-  2. **四层样式 Token + 跨文件解引用 + 暗色捕获**：支持 CSS / SCSS / Less / Stylus / `tailwind.config.*` / `themeConfig.*`，自动跨文件解引用 `var(--*)` 与 RGB 通道（`140, 146, 164`），捕获 `.dark` / `[data-theme="dark"]` / `dark.scss` 暗色变量，并归一化为 MDSS HSL 语义槽位。
+  2. **四层样式 Token + 几何/字号/Focus 交互态提取 + 暗色捕获**：支持 CSS / SCSS / Less / Stylus / `tailwind.config.*` / `themeConfig.*`，自动跨文件解引用 `var(--*)` 与 RGB 通道（`140, 146, 164`），优先提取组件级圆角（`Button/Input/Select.borderRadius` → `--radius-control`、`Card/Modal.borderRadiusLG` → `--radius-card`、`Tag/Badge.borderRadiusSM` → `--radius-chip`）、控件高度、字号（防 `--text-caption > --text-label` 倒挂）、`--border-hairline`（`colorBorderSecondary`）与全 Token 化 Focus 变量（`--focus-border-color` / `--focus-input-shadow` / `--focus-ring-width` / `--focus-ring-offset`），并在 `official` 升级 `--primary` 时联动校准 `--ring` 与 `inferred` 暗色主色。
   3. **真实组件接口 + Storybook 白名单标记**：提取 `.d.ts`、React TSX/JSX、Vue SFC 组件 Props/Emits；自动过滤 `*.stories.*` 不作为组件重复提取，而在对应组件条目附加 `hasStory: true` 并排序置前。
   4. **多模式路由图谱**：支持 Next.js Pages/App Router、Nuxt `pages/`、JS/TS 嵌套路由数组与 JSX `<Route>`，自动过滤同名算法文件（如 `manhattan/router`）。
   5. **宿主规范指针感知**：轻量摘录 `AGENTS.md` / `CLAUDE.md` / `docs/design-system/*` 中的核心组件与样式约束（严控 `<= 2 KB`）。
 - **官方在线 Storybook 三层协议直连（`scripts/lib/storybook-provider.js`）**：
   - **L1 全量目录直读（零浏览器，默认开启）**：自动规范化 URL 并依次请求 `/index.json`（Storybook v7/v8）与 `/stories.json`（旧版兜底），复用 `proxy-utils.js` 透明支持系统代理/内网 Storybook；按 `title` 聚合全量组件、中文业务分类、Story 状态名、`importPath`、`componentPath`、`iframeUrl` 并计算稳定 SHA-256 `catalogHash`。
   - **L2 仓库源码深度联动（零浏览器，默认开启）**：打破字母序截断，采用分类均衡配额（优先覆盖 `Common/`、`Project/` 及核心 `Atoms`）并发拉取对应 `*.stories.tsx` 与同目录 `types.ts`，提取 `parameters.docs.description.component`（官方中文用法与设计约束）、Story `args` 片段以及独立类型文件中的完整 `Props` 定义（彻底解决原子封装组件 `propsCount: 0` 问题）；跨分支个别文件缺失时静默降级保留目录与预览链接。
-  - **L3 无头单组件样式采样（`--storybook-probe`，按需显式开启）**：访问精选 `<= 6` 个高频核心组件的 `/iframe.html?id=<encodedId>&viewMode=story`，提取 `#storybook-root` 纯净计算样式写入 `source/storybook-catalog.json#probedStyles`，零业务页噪音干扰。
+  - **L3 无头单组件样式与聚焦态实测（传入 `--storybook-url` 默认开启，可传 `--no-storybook-probe` 跳过）**：面向极致 UI 统一目标，自动无头访问精选核心原子（`Button / Input / Select / Tag / Tabs / Switch / Card`）的 `/iframe.html?id=<encodedId>&viewMode=story`，采样真实 `borderRadius` / `height` / `fontSize` / `fontWeight` / `borderColor` / `boxShadow` 及 `Input` 真实 `click()` 聚焦态（`focusBorderColor` / `focusBoxShadow` / `focusOutline`），经 `deriveTokensFromStorybookProbe()` 归一化为 `official` 级 Token 合并入 `tokens.json`（永不覆盖 `human` 锁定；无 Playwright/Chrome 时优雅静默降级）。
 - **4 级可信度与双指纹增量同步（`scripts/lib/sync-repo-to-product.js`）**：
   - 仓库提取的样式 Token 默认标记为 `official`（可升级 `inferred`/`measured`，**严禁覆盖 `human` 人工锁定项**），并自动产出 `driftWarnings` 提示源码与线上实测的色差漂移。
   - 独立落盘 `source/repo-profile.json`、`source/repo-components.json`、`source/repo-routes.json` 与 `source/storybook-catalog.json`，并在 `manifest.json` 登记 `externalStorybookUrl` 与 `sources[]`（`type: "storybook", trustLevel: "official"`），**绝不破坏既有 `source/site-map.json` 与手写 `components/README.md`**。
@@ -45,7 +45,7 @@ cp MDSS/.env.example MDSS/.env.local
 ### 3.1 联合直连仓库 + 官方 Storybook 同步（`scan-repo.js`）
 
 ```bash
-# 1. 远程深度扫描 Gitee 仓库 + 联合直连官方在线 Storybook（默认 L1 + L2，零浏览器极速）
+# 1. 远程深度扫描 Gitee 仓库 + 联合直连官方在线 Storybook（默认开启 L1 + L2 + L3 真实样式与聚焦态实测）
 node scripts/scan-repo.js \
   --repo https://gitee.com/oschina/gitee-ent-web.git \
   --ref refactor/repo-revamp \
@@ -53,13 +53,13 @@ node scripts/scan-repo.js \
   --storybook-url https://storybook.runjs.cn/ \
   --deep --sync-product my-product
 
-# 2. 按需开启 L3 无头浏览器采样核心组件纯净计算样式（<= 6 个组件）
+# 2. 离线或纯目录快检场景，可传 --no-storybook-probe 跳过 L3 无头浏览器采样
 node scripts/scan-repo.js \
   --repo https://gitee.com/oschina/gitee-ent-web.git \
   --ref refactor/repo-revamp \
   --subpath packages/gitee-community-web \
   --storybook-url https://storybook.runjs.cn/ \
-  --storybook-probe --deep --sync-product my-product
+  --no-storybook-probe --deep --sync-product my-product
 
 # 3. 沙箱目录验证（不污染官方 products/ 目录）与 --force 强制重同步
 node scripts/scan-repo.js \
@@ -108,8 +108,8 @@ node scripts/export-to-host.js output/my-product/roles/RoleFilterBar.tsx \
 | `repo` / `repoPath` | `string` | 本地目录路径或 Gitee URL（兼容旧字段 `repoPath`） |
 | `ref` | `string` | 可选远程分支、标签或 Commit |
 | `subpath` | `string` | 可选 Monorepo 子包路径 |
-| `storybookUrl` | `string` | 可选官方在线 Storybook 地址（触发 L1+L2 认主归宗） |
-| `storybookProbe` | `boolean` | 可选是否开启 L3 无头单组件样式采样（默认 `false`） |
+| `storybookUrl` | `string` | 可选官方在线 Storybook 地址（触发 L1+L2+L3 认主归宗与真实样式校准） |
+| `storybookProbe` | `boolean` | 可选是否开启 L3 无头单组件样式与聚焦态采样（传入 `storybookUrl` 时默认 `true`，传 `false` 可跳过） |
 | `deep` | `boolean` | 是否启用 5 维深度提取 |
 | `syncProduct` | `string` | 可选目标产品档案 ID（自动反向同步与重编译） |
 | `productsRoot` | `string` | 可选自定义产品档案根目录 |
@@ -206,6 +206,18 @@ flowchart TD
 2. **`<ComponentName>.stories.tsx`**：标准 CSF3（`Meta`/`StoryObj`、`tags: ['autodocs']`），内置 `Default`、`Loading`、`Empty`、`Error`、`Disabled` 五态矩阵模板。
 3. **`token-diff.md`**：自动梳理 `manifest.provenance` 中的 `human` 锁定 Token 与 `repo-profile.json#driftWarnings`，对照 `rawTokens` 给出宿主样式文件补丁建议。
 4. **`PR-HANDOFF.md`**：包含官方同名组件预警（若命中官方 Storybook 目录）、推荐落点与评审人、三次法则自检清单、宿主 `AGENTS.md` 红线摘录（来自 `docsHints`），以及 PR 合入后的反向收口命令。
+
+#### 全 Token 化 Focus 交互引擎与档案组件优先复用
+
+- **零风格硬编码 Focus 引擎**：`tokens-defaults.json` 与产品 `tokens.json` 共同提供 `--focus-border-color`、`--focus-input-shadow`、`--focus-ring-width`、`--focus-ring-offset` 四个通用语义 Token（由代码仓库、官方 Storybook L3 与线上实测按 4 级可信度自动校准）。`components/focus-ring.ts`（`CONTROL_FOCUS_RING` / `CONTROL_FOCUS_WITHIN_RING` / `ACTION_FOCUS_RING`）与脚手架顶栏搜索框仅消费变量，自动忠实还原细框微光、粗框实心或纯细边无光晕等不同产品风格。
+- **优先复用档案组件库**：在 MDSS 内生成页面时，按钮、输入框、选择器、开关与卡片应优先导入 `products/<id>/components/` 基础组件，避免手写原生标签绕过语义 Token 与统一焦点契约。
+
+#### 用户授权直提宿主 PR 时的安全护栏
+
+当需求发起人除了生成本地 4 件套外，进一步明确授权 Agent 直接向宿主仓库切分支提 PR 时，必须严格遵守以下 3 条安全护栏：
+1. **强制二次确认**：提交前向用户列出目标仓库、目标基础分支、新建功能分支名与改动文件清单，确认无误后再推送（严禁直推主分支）。
+2. **默认 Draft PR**：若当前环境未安装宿主依赖、未能本地跑通宿主 `lint` / `type-check` / `build-storybook`，创建 PR 时**默认标为 Draft PR**（草稿态），并在 PR 描述中显式注明待宿主 CI 与 `CODEOWNERS` 复核项。
+3. **零凭据与零 MDSS 内部导入残留**：所有 `TODO(host-handoff)` 内部导入替换为宿主真实原子组件与图标库，确保无明文 Token、无 `[REDACTED_*]` 原始脱敏标签落盘。
 
 #### 合入收口（闭环保鲜）
 
