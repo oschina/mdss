@@ -194,6 +194,7 @@ function assertNoTokenLeak(serialized, secretToken) {
 function syncRepoToProduct({
   productId,
   scanResult,
+  storybookCatalog = null,
   productsDir = DEFAULT_PRODUCTS_DIR,
   force = false,
   compile = true,
@@ -207,29 +208,34 @@ function syncRepoToProduct({
     throw new Error('syncRepoToProduct 缺少 scanResult');
   }
 
+  const resolvedSbCatalog = storybookCatalog || scanResult.storybookCatalog || null;
   const packDir = path.join(productsDir, id);
   const sourceDir = path.join(packDir, 'source');
   const repoProfilePath = path.join(sourceDir, 'repo-profile.json');
   const repoComponentsPath = path.join(sourceDir, 'repo-components.json');
   const repoRoutesPath = path.join(sourceDir, 'repo-routes.json');
+  const storybookCatalogPath = path.join(sourceDir, 'storybook-catalog.json');
 
-  // 1. commitSha 增量检测：相同 commitSha + subpath 且未传 --force 快速跳过
+  // 1. 双指纹增量检测：commitSha + catalogHash + subpath 均未变化且未传 --force 快速跳过
   const incomingSha = scanResult.meta && scanResult.meta.commitSha;
   const incomingSubpath = (scanResult.meta && scanResult.meta.subpath) || null;
-  if (!force && incomingSha && fs.existsSync(repoProfilePath)) {
+  const incomingCatalogHash = (resolvedSbCatalog && resolvedSbCatalog.catalogHash) || null;
+  if (!force && (incomingSha || incomingCatalogHash) && fs.existsSync(repoProfilePath)) {
     try {
       const existingProfile = JSON.parse(fs.readFileSync(repoProfilePath, 'utf8'));
-      if (
-        existingProfile &&
-        existingProfile.commitSha === incomingSha &&
-        (existingProfile.subpath || null) === incomingSubpath
-      ) {
+      const existingCatalogHash =
+        (existingProfile && existingProfile.externalStorybook && existingProfile.externalStorybook.catalogHash) || null;
+      const shaMatch = incomingSha ? existingProfile.commitSha === incomingSha : true;
+      const catalogMatch = incomingCatalogHash ? existingCatalogHash === incomingCatalogHash : true;
+      const subpathMatch = (existingProfile.subpath || null) === incomingSubpath;
+      if (existingProfile && shaMatch && catalogMatch && subpathMatch) {
         return {
           productId: id,
           packDir,
           skipped: true,
-          reason: 'unchanged_commit',
-          commitSha: incomingSha,
+          reason: incomingCatalogHash ? 'unchanged_commit_and_storybook' : 'unchanged_commit',
+          commitSha: incomingSha || null,
+          catalogHash: incomingCatalogHash || null,
         };
       }
     } catch {
@@ -290,8 +296,56 @@ function syncRepoToProduct({
     forceOverride: false,
   });
 
-  // 4. 构造独立落盘三件套并强制脱敏
+  // 4. 构造独立落盘三件套（含可选 Storybook 全量目录与 promotedToOfficial 收口检测）并强制脱敏
   const sanitizeStats = createSanitizeStats();
+
+  // 将 Storybook L2 补齐的 docsDescription / props / storyArgs / usageSnippet 融合进组件清单
+  const baseComponents = (scanResult.components && Array.isArray(scanResult.components.components))
+    ? scanResult.components.components.map((c) => ({ ...c }))
+    : [];
+  if (resolvedSbCatalog && Array.isArray(resolvedSbCatalog.components)) {
+    const byNameLower = new Map(baseComponents.map((c) => [String(c.name || '').toLowerCase(), c]));
+    for (const sbComp of resolvedSbCatalog.components) {
+      if (/^design\s*system$/i.test(sbComp.category || '')) continue;
+      const key = String(sbComp.name || '').toLowerCase();
+      const existing = byNameLower.get(key);
+      if (existing) {
+        existing.hasStory = true;
+        if (sbComp.zhName) existing.zhName = sbComp.zhName;
+        if (sbComp.category) existing.category = sbComp.category;
+        if (sbComp.defaultStoryUrl) existing.storybookUrl = sbComp.defaultStoryUrl;
+        if (sbComp.docsDescription && !existing.docsDescription) existing.docsDescription = sbComp.docsDescription;
+        if (Array.isArray(sbComp.props) && sbComp.props.length > 0 && (!existing.props || existing.props.length === 0)) {
+          existing.props = sbComp.props;
+        }
+        if (Array.isArray(sbComp.storyArgs) && sbComp.storyArgs.length > 0) existing.storyArgs = sbComp.storyArgs;
+        if (sbComp.usageSnippet) existing.usageSnippet = sbComp.usageSnippet;
+      } else if (sbComp.sourceEnriched || /^(?:common|project|pull requests|issues)$/i.test(sbComp.category || '')) {
+        const added = {
+          name: sbComp.name,
+          zhName: sbComp.zhName || null,
+          category: sbComp.category || null,
+          file: sbComp.componentPath || sbComp.importPath || null,
+          storyFile: sbComp.importPath || null,
+          storybookUrl: sbComp.defaultStoryUrl || null,
+          hasStory: true,
+          framework: 'react',
+          props: Array.isArray(sbComp.props) ? sbComp.props : [],
+          storyArgs: Array.isArray(sbComp.storyArgs) ? sbComp.storyArgs : [],
+          docsDescription: sbComp.docsDescription || null,
+          usageSnippet: sbComp.usageSnippet || null,
+        };
+        baseComponents.push(added);
+        byNameLower.set(key, added);
+      }
+    }
+  }
+
+  let promotedToOfficial = [];
+  if (resolvedSbCatalog) {
+    const { detectPromotedToOfficial } = require('./storybook-provider.js');
+    promotedToOfficial = detectPromotedToOfficial(packDir, resolvedSbCatalog);
+  }
 
   const rawRepoProfile = {
     schemaVersion: '1.0.0',
@@ -311,6 +365,18 @@ function syncRepoToProduct({
     packages: (scanResult.workspace && scanResult.workspace.packages) || [],
     coverage: scanResult.coverage || {},
     storybook: (scanResult.components && scanResult.components.storybook) || { detected: false, storyCount: 0, coveredComponents: [] },
+    externalStorybook: resolvedSbCatalog
+      ? {
+          storybookUrl: resolvedSbCatalog.storybookUrl,
+          catalogHash: resolvedSbCatalog.catalogHash,
+          totalComponents: resolvedSbCatalog.totalComponents,
+          totalStories: resolvedSbCatalog.totalStories,
+          totalDocs: resolvedSbCatalog.totalDocs || 0,
+          categoryCounts: resolvedSbCatalog.categoryCounts || {},
+          probedCount: Array.isArray(resolvedSbCatalog.probedStyles) ? resolvedSbCatalog.probedStyles.length : 0,
+        }
+      : null,
+    promotedToOfficial,
     tokenStats: {
       scannedStyleFiles: (scanResult.tokens && scanResult.tokens.scannedStyleFiles) || 0,
       totalLightTokens: (scanResult.tokens && scanResult.tokens.totalLightTokens) || 0,
@@ -331,8 +397,9 @@ function syncRepoToProduct({
     canonicalUrl,
     subpath: incomingSubpath,
     storybook: rawRepoProfile.storybook,
-    totalComponents: (scanResult.components && scanResult.components.totalComponents) || 0,
-    components: (scanResult.components && scanResult.components.components) || [],
+    externalStorybookUrl: resolvedSbCatalog ? resolvedSbCatalog.storybookUrl : null,
+    totalComponents: baseComponents.length,
+    components: baseComponents,
   };
 
   const rawRepoRoutes = {
@@ -371,6 +438,14 @@ function syncRepoToProduct({
     'source/repo-components.json',
     'source/repo-routes.json',
   ];
+
+  if (resolvedSbCatalog) {
+    const sanitizedSb = sanitizeObject(resolvedSbCatalog, sanitizeStats);
+    const sbJson = JSON.stringify(sanitizedSb, null, 2) + '\n';
+    assertNoTokenLeak(sbJson, secretToken);
+    fs.writeFileSync(storybookCatalogPath, sbJson, 'utf8');
+    filesWritten.push('source/storybook-catalog.json');
+  }
 
   // 4.5 增量合并仓库第 6 维 SVG 图标入 source/icons/index.json，并立即刷新 components/product-icons.tsx
   let iconSync = { added: 0, total: 0, refreshedComponent: false };
@@ -464,30 +539,54 @@ function syncRepoToProduct({
     }
   }
 
-  // 5. 更新 manifest.json（sources + files 指针 + 自动定栈 defaultStack）
+  // 5. 更新 manifest.json（sources + files 指针 + externalStorybookUrl + 自动定栈 defaultStack）
   manifest.files = manifest.files || {};
   manifest.files.repoProfile = 'source/repo-profile.json';
   manifest.files.repoComponents = 'source/repo-components.json';
   manifest.files.repoRoutes = 'source/repo-routes.json';
+  if (resolvedSbCatalog) {
+    manifest.files.storybookCatalog = 'source/storybook-catalog.json';
+    manifest.externalStorybookUrl = resolvedSbCatalog.storybookUrl;
+  }
 
   manifest.sources = Array.isArray(manifest.sources) ? manifest.sources : [];
-  const repoSourceEntry = {
-    type: 'repo',
-    label: `前端仓库直连 (${canonicalUrl}${incomingSubpath ? ` @ ${incomingSubpath}` : ''})`,
-    url: canonicalUrl,
-    ...(repoProfile.ref ? { ref: repoProfile.ref } : {}),
-    ...(incomingSubpath ? { subpath: incomingSubpath } : {}),
-    ...(incomingSha ? { commitSha: incomingSha } : {}),
-    trustLevel: 'official',
-    capturedAt: todayStr(),
-  };
-  const existingRepoSrcIdx = manifest.sources.findIndex(
-    (s) => s && s.type === 'repo' && s.url === canonicalUrl
-  );
-  if (existingRepoSrcIdx >= 0) {
-    manifest.sources[existingRepoSrcIdx] = repoSourceEntry;
-  } else {
-    manifest.sources.push(repoSourceEntry);
+  if (canonicalUrl && canonicalUrl !== 'storybook:external') {
+    const repoSourceEntry = {
+      type: 'repo',
+      label: `前端仓库直连 (${canonicalUrl}${incomingSubpath ? ` @ ${incomingSubpath}` : ''})`,
+      url: canonicalUrl,
+      ...(repoProfile.ref ? { ref: repoProfile.ref } : {}),
+      ...(incomingSubpath ? { subpath: incomingSubpath } : {}),
+      ...(incomingSha ? { commitSha: incomingSha } : {}),
+      trustLevel: 'official',
+      capturedAt: todayStr(),
+    };
+    const existingRepoSrcIdx = manifest.sources.findIndex(
+      (s) => s && s.type === 'repo' && s.url === canonicalUrl
+    );
+    if (existingRepoSrcIdx >= 0) {
+      manifest.sources[existingRepoSrcIdx] = repoSourceEntry;
+    } else {
+      manifest.sources.push(repoSourceEntry);
+    }
+  }
+
+  if (resolvedSbCatalog && resolvedSbCatalog.storybookUrl) {
+    const sbSourceEntry = {
+      type: 'storybook',
+      label: `官方 Storybook 真源 (${resolvedSbCatalog.storybookUrl} · ${resolvedSbCatalog.totalComponents} 组件 / ${resolvedSbCatalog.totalStories} Stories)`,
+      url: resolvedSbCatalog.storybookUrl,
+      trustLevel: 'official',
+      capturedAt: todayStr(),
+    };
+    const existingSbIdx = manifest.sources.findIndex(
+      (s) => s && s.type === 'storybook' && s.url === resolvedSbCatalog.storybookUrl
+    );
+    if (existingSbIdx >= 0) {
+      manifest.sources[existingSbIdx] = sbSourceEntry;
+    } else {
+      manifest.sources.push(sbSourceEntry);
+    }
   }
 
   // 自动定栈：当仓库识别出有效栈且 manifest.defaultStack 未被人工锁定时自动对齐
@@ -517,6 +616,9 @@ function syncRepoToProduct({
     packDir,
     skipped: false,
     commitSha: incomingSha || null,
+    catalogHash: incomingCatalogHash || null,
+    externalStorybookUrl: resolvedSbCatalog ? resolvedSbCatalog.storybookUrl : null,
+    promotedToOfficial,
     defaultStack: manifest.defaultStack || null,
     filesWritten,
     iconSync,

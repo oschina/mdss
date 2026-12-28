@@ -67,6 +67,10 @@
       "default": "react-tailwind",
       "description": "该产品默认的输出技术栈（未在对话或仓库中显式指定时生效）"
     },
+    "externalStorybookUrl": {
+      "type": "string",
+      "description": "产品官方在线 Storybook 地址（认主归宗组件真源）"
+    },
     "themes": {
       "type": "array",
       "items": {
@@ -163,7 +167,7 @@
         "properties": {
           "type": {
             "type": "string",
-            "enum": ["human", "figma", "repo", "url", "doc", "screenshot", "preset"]
+            "enum": ["human", "figma", "repo", "storybook", "url", "doc", "screenshot", "preset"]
           },
           "trustLevel": {
             "type": "string",
@@ -208,6 +212,7 @@
         "rules": { "type": "string", "default": "rules.md" },
         "components": { "type": "string", "default": "components/README.md" },
         "blocks": { "type": "string", "default": "blocks/README.md" },
+        "storybookCatalog": { "type": "string", "default": "source/storybook-catalog.json" },
         "templates": { "type": "string", "default": "templates/README.md" },
         "siteMap": { "type": "string", "default": "source/site-map.json" },
         "snapshots": { "type": "string", "default": "source/snapshots/index.json" },

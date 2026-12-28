@@ -3042,6 +3042,8 @@ async function onboardProduct(options = {}) {
     repoRef = null,
     repoSubpath = '',
     repoForce = false,
+    storybookUrl = null,
+    storybookProbe = false,
     figma = null,
     primary = null,
     bg = null,
@@ -4106,7 +4108,7 @@ async function onboardProduct(options = {}) {
     fs.writeFileSync(openQuestionsPath, renderOpenQuestionsMarkdown(id, openQuestions), 'utf8');
   }
 
-  // 6.5 若传入 --repo，直连前端仓库执行 5 维深度补料（official 可信度，高于 measured，绝不覆盖 human）
+  // 6.5 若传入 --repo 或 --storybook-url，执行深度补料与官方 Storybook 真源接入
   let repoSyncResult = null;
   if (repo) {
     const { scanRepositoryAsync } = require('./scan-repo.js');
@@ -4116,11 +4118,15 @@ async function onboardProduct(options = {}) {
       ref: repoRef,
       subpath: repoSubpath,
       deep: true,
+      storybookUrl,
+      storybookProbe,
+      proxy,
     });
     if (repoScan && repoScan.deepResult) {
       repoSyncResult = syncRepoToProduct({
         productId: id,
         scanResult: repoScan.deepResult,
+        storybookCatalog: repoScan.storybookCatalog || null,
         productsDir,
         force: Boolean(repoForce || forceOverride),
         compile: false,
@@ -4135,6 +4141,29 @@ async function onboardProduct(options = {}) {
         }
       }
     }
+  } else if (storybookUrl) {
+    const { fetchStorybookIndex, probeStorybookComponents } = require('./lib/storybook-provider.js');
+    const { syncRepoToProduct } = require('./lib/sync-repo-to-product.js');
+    const sbCatalog = await fetchStorybookIndex(storybookUrl, { proxy });
+    if (storybookProbe) {
+      await probeStorybookComponents(sbCatalog, { proxy });
+    }
+    repoSyncResult = syncRepoToProduct({
+      productId: id,
+      scanResult: {
+        meta: { provider: 'storybook', canonicalUrl: 'storybook:external', repoName: id, ref: null, commitSha: null, subpath: null },
+        workspace: { stack: {}, mdssStack: null, compositeStackLabel: null, isMonorepo: false, packages: [] },
+        tokens: { mdssTokenUpdates: {}, mappedDetails: [], rawTokens: {}, darkTokens: {}, scannedStyleFiles: 0, totalLightTokens: 0, totalDarkTokens: 0 },
+        components: { totalComponents: 0, components: [], storybook: { detected: true, storyCount: sbCatalog.totalStories, coveredComponents: [] } },
+        routes: { modes: [], totalRoutes: 0, routes: [] },
+        docsHints: { detected: false, files: [], highlights: [], bytes: 0 },
+        coverage: { externalStorybook: { status: sbCatalog.totalComponents > 0 ? 'ok' : 'empty', count: sbCatalog.totalComponents, stories: sbCatalog.totalStories } },
+      },
+      storybookCatalog: sbCatalog,
+      productsDir,
+      force: Boolean(repoForce || forceOverride),
+      compile: false,
+    });
   }
 
   // 7. 自动触发单源编译，并在生成 generated/fonts.css 后确保 Storybook preview.ts 自动引入
@@ -4204,6 +4233,9 @@ function parseCliArgs(argv) {
     else if (a === '--repo') opts.repo = nextVal('--repo');
     else if (a === '--repo-ref') opts.repoRef = nextVal('--repo-ref');
     else if (a === '--repo-subpath') opts.repoSubpath = nextVal('--repo-subpath');
+    else if (a === '--storybook-url') opts.storybookUrl = nextVal('--storybook-url');
+    else if (a.startsWith('--storybook-url=')) opts.storybookUrl = a.slice('--storybook-url='.length);
+    else if (a === '--storybook-probe') opts.storybookProbe = true;
     else if (a === '--figma') opts.figma = nextVal('--figma');
     else if (a === '--primary') opts.primary = nextVal('--primary');
     else if (a === '--bg') opts.bg = nextVal('--bg');
@@ -4256,6 +4288,8 @@ function printHelp() {
   --repo <path|gitee-url>     前端仓库本地路径或 Gitee URL（提取真实组件、official Token 与路由）
   --repo-ref <branch>         前端仓库分支名（如 refactor/repo-revamp）
   --repo-subpath <dir>        前端仓库 Monorepo 子包路径（如 packages/web）
+  --storybook-url <url>       直连官方在线 Storybook（如 https://storybook.runjs.cn/）作为组件层真源
+  --storybook-probe           配合 --storybook-url，额外用无头浏览器采样核心组件 /iframe.html 纯净样式
   --cdp-url <http://...>      复用已登录浏览器的 CDP 调试端点（采集结束不关闭用户浏览器）
   --storage-state <path>      导入 Playwright storageState JSON 登录态快照
   --interactive-login         打开交互式浏览器等待人工登录后自动接管 Phase 1 确定性采集

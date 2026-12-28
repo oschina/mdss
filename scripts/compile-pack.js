@@ -1866,6 +1866,24 @@ function compileProductPack(productId, options = {}) {
     };
   }
 
+  const storybookCatalogPath = path.join(packDir, 'source', 'storybook-catalog.json');
+  let storybookEnrichment = null;
+  if (fs.existsSync(storybookCatalogPath)) {
+    const sbCat = readJson(storybookCatalogPath);
+    if (sbCat && typeof sbCat === 'object') {
+      const comps = Array.isArray(sbCat.components) ? sbCat.components : [];
+      storybookEnrichment = {
+        storybookUrl: sbCat.storybookUrl || manifest.externalStorybookUrl || null,
+        catalogHash: sbCat.catalogHash || null,
+        totalComponents: sbCat.totalComponents || comps.length,
+        totalStories: sbCat.totalStories || 0,
+        categoryCounts: sbCat.categoryCounts || {},
+        enrichedCount: comps.filter((c) => c.sourceEnriched).length,
+        probedCount: Array.isArray(sbCat.probedStyles) ? sbCat.probedStyles.length : 0,
+      };
+    }
+  }
+
   const tokensIndex = {
     schemaVersion: '1.0.0',
     productId: manifest.id,
@@ -1875,6 +1893,7 @@ function compileProductPack(productId, options = {}) {
     sourceSummary,
     tokens: merged.meta,
     ...(repoEnrichment ? { repoEnrichment } : {}),
+    ...(storybookEnrichment ? { storybookEnrichment } : {}),
   };
 
   const trustSummary = { human: 0, official: 0, measured: 0, inferred: 0 };

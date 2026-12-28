@@ -102,6 +102,8 @@ const TOOLS = [
         subpath: { type: 'string', description: '可选 Monorepo 子包路径（如 packages/web）' },
         deep: { type: 'boolean', description: '是否启用 5 维深度提取（Token/组件接口/路由/规范指针）', default: false },
         syncProduct: { type: 'string', description: '可选目标产品档案 ID，启用后自动反向同步至产品档案' },
+        storybookUrl: { type: 'string', description: '可选官方在线 Storybook 地址（如 https://storybook.runjs.cn/），拉取全量组件目录并联动 Story 规范' },
+        storybookProbe: { type: 'boolean', description: '配合 storybookUrl 开启 L3 无头浏览器单组件样式采样', default: false },
         productsRoot: { type: 'string', description: '可选自定义产品档案根目录（沙箱测试用）' },
         force: { type: 'boolean', description: '忽略 commitSha 增量缓存强制重同步', default: false },
         emitPack: { type: 'boolean', description: '是否在本地目标仓库生成 .design-pack/ 复用档案', default: false },
@@ -179,7 +181,7 @@ function handleToolCall(name, args = {}) {
     const target = String(args.repo || args.repoPath || '').trim();
     if (!target) throw new Error('参数 repo / repoPath 不能为空');
     const isRemote = /^(?:https?:\/\/|git@|gitee:)/i.test(target);
-    const needsAsync = isRemote || Boolean(args.deep) || Boolean(args.subpath) || Boolean(args.syncProduct) || Boolean(args.ref);
+    const needsAsync = isRemote || Boolean(args.deep) || Boolean(args.subpath) || Boolean(args.syncProduct) || Boolean(args.ref) || Boolean(args.storybookUrl);
     if (!needsAsync) {
       const res = scanRepository(target, { emitPack: Boolean(args.emitPack) });
       return {
@@ -191,6 +193,8 @@ function handleToolCall(name, args = {}) {
       subpath: args.subpath ? String(args.subpath).trim() : '',
       deep: Boolean(args.deep),
       syncProduct: args.syncProduct ? String(args.syncProduct).trim() : null,
+      storybookUrl: args.storybookUrl ? String(args.storybookUrl).trim() : null,
+      storybookProbe: Boolean(args.storybookProbe),
       productsRoot: args.productsRoot ? String(args.productsRoot).trim() : null,
       force: Boolean(args.force),
       emitPack: Boolean(args.emitPack),

@@ -93,6 +93,16 @@ function loadProductPack(productId, productsDir = PRODUCTS_DIR) {
     };
   }
 
+  const storybookCatalogPath = path.join(packDir, 'source', 'storybook-catalog.json');
+  let storybookCatalog = null;
+  if (fs.existsSync(storybookCatalogPath)) {
+    try {
+      storybookCatalog = JSON.parse(fs.readFileSync(storybookCatalogPath, 'utf8'));
+    } catch {
+      storybookCatalog = null;
+    }
+  }
+
   return {
     id: manifest.id,
     name: manifest.name,
@@ -102,6 +112,8 @@ function loadProductPack(productId, productsDir = PRODUCTS_DIR) {
     defaultTheme: manifest.defaultTheme || 'light',
     defaultLocale: manifest.defaultLocale || 'zh-CN',
     defaultStack: manifest.defaultStack || null,
+    externalStorybookUrl: manifest.externalStorybookUrl || (storybookCatalog && storybookCatalog.storybookUrl) || null,
+    storybookCatalog,
     layout: manifest.layout || null,
     packDir: `products/${manifest.id}`,
     manifestPath: `products/${manifest.id}/manifest.json`,
@@ -1022,6 +1034,10 @@ function analyzeQuery(query, productPack) {
   const ironLaws = isMoArkCatalog ? catalog.ironLaws : GENERIC_IRON_LAWS;
   const figmaSources = isMoArkCatalog ? catalog.figmaSources : null;
 
+  const matchedStorybookComponents = product.storybookCatalog
+    ? require('./lib/storybook-provider.js').matchStorybookComponentsForQuery(product.storybookCatalog, cleanQuery, 8)
+    : [];
+
   return {
     query: cleanQuery,
     stack: null,
@@ -1039,6 +1055,15 @@ function analyzeQuery(query, productPack) {
       appShellPath: product.appShellPath,
       domSkeletons: product.domSkeletons,
       repoEnrichment: product.repoEnrichment || null,
+      externalStorybookUrl: product.externalStorybookUrl || null,
+      storybookSummary: product.storybookCatalog
+        ? {
+            storybookUrl: product.storybookCatalog.storybookUrl || product.externalStorybookUrl || null,
+            totalComponents: product.storybookCatalog.totalComponents || 0,
+            totalStories: product.storybookCatalog.totalStories || 0,
+            matchedComponents: matchedStorybookComponents,
+          }
+        : null,
       shellSnapshotGate: product.shellSnapshotGate || null,
       sources: product.sources
     },
@@ -1134,6 +1159,22 @@ ${(res.product.sources || []).map(s => `- [${s.trustLevel}] ${s.label}${s.url ? 
         : '')
     : '';
 
+  const sbSummary = res.product.storybookSummary;
+  const storybookSection = sbSummary
+    ? `\n${subDivider}\n📖 [官方 Storybook 组件真源 (${sbSummary.totalComponents} 组件 / ${sbSummary.totalStories} Stories · ${sbSummary.storybookUrl})]\n${subDivider}\n` +
+      (sbSummary.matchedComponents || [])
+        .map((c) => {
+          const desc = c.docsDescription ? ` — ${c.docsDescription.split('\n')[0].slice(0, 90)}` : '';
+          const propsPreview = Array.isArray(c.props) && c.props.length > 0
+            ? ` | Props: ${c.props.slice(0, 5).map((p) => p.name).join(', ')}`
+            : '';
+          const pathHint = c.componentPath || c.importPath ? ` (${c.componentPath || c.importPath})` : '';
+          return `- \`${c.name}\`${c.zhName ? ` ${c.zhName}` : ''} [${c.category}]${pathHint}${propsPreview}${desc}`;
+        })
+        .join('\n') +
+      '\n'
+    : '';
+
   return `
 ${divider}
 💎 MDSS 架构推荐构建建议书 (Meta Astryx Protocol)
@@ -1148,7 +1189,7 @@ ${subDivider}
 ${subDivider}
 👉 ${res.firstAction}
 
-${scaffoldSection}${repoSection}
+${scaffoldSection}${repoSection}${storybookSection}
 
 ${subDivider}
 📚 [按需加载通用做页诀窍 (Core Craft Cards)]
@@ -1218,6 +1259,14 @@ function formatDense(res) {
     const re = res.product.repoEnrichment;
     const compNames = (re.topComponents || []).slice(0, 5).map((c) => `${c.name}${c.hasStory ? '*' : ''}`).join(', ');
     lines.push(`Host Repo: ${re.compositeStackLabel || stackMeta.id} | Comps(${re.totalComponents}): ${compNames || 'none'} | Routes(${re.totalRoutes}): ${(re.topRoutes || []).slice(0, 3).join(', ') || 'none'}`);
+  }
+  if (res.product.storybookSummary) {
+    const sb = res.product.storybookSummary;
+    const matchedNames = (sb.matchedComponents || [])
+      .slice(0, 6)
+      .map((c) => `${c.name}${c.zhName ? `(${c.zhName})` : ''}`)
+      .join(', ');
+    lines.push(`Storybook(${sb.totalComponents}): ${matchedNames || 'none'} | ${sb.storybookUrl || ''}`);
   }
   const stylePath = primaryBridge
     ? `${res.product.packDir}/generated/adapters/${primaryBridge}`

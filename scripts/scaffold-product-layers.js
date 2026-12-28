@@ -1728,14 +1728,43 @@ function generateAppShellTsx(manifest, navItems, navGroups, analysis = null, pac
     const isRightAligned = navAlignment === 'right';
     const isCenterAligned = navAlignment === 'center';
     const cmdImport = showCmd ? 'import { ProductCommandTrigger } from "../components/forms";\n' : '';
+    const humanizeFooterText = (value) => {
+      if (typeof value !== 'string' || !value.includes('[REDACTED_')) return value;
+      return value
+        .replace(/\[REDACTED_EMAIL\]/g, 'contact@example.com')
+        .replace(/\[REDACTED_PHONE\]/g, '400-000-0000');
+    };
+    const humanizeFooterLink = (item) =>
+      item && typeof item === 'object'
+        ? {
+            ...item,
+            label: humanizeFooterText(item.label),
+            ...(typeof item.href === 'string' ? { href: humanizeFooterText(item.href) } : {}),
+          }
+        : item;
     const rawFooter = (analysis && analysis.footer) || null;
-    const footerGroups = rawFooter && Array.isArray(rawFooter.groups) ? rawFooter.groups : [];
-    const footerFlatLinks = rawFooter && Array.isArray(rawFooter.flatLinks) ? rawFooter.flatLinks : [];
-    const footerLegalLinks = rawFooter && Array.isArray(rawFooter.legalLinks) ? rawFooter.legalLinks : [];
-    const footerCopyright = (rawFooter && rawFooter.copyright) || `© ${new Date().getFullYear()} ${safeName}. All rights reserved.`;
+    const footerGroups = rawFooter && Array.isArray(rawFooter.groups)
+      ? rawFooter.groups.map((g) => ({
+          ...g,
+          title: humanizeFooterText(g.title),
+          links: Array.isArray(g.links) ? g.links.map(humanizeFooterLink) : [],
+        }))
+      : [];
+    const footerFlatLinks = rawFooter && Array.isArray(rawFooter.flatLinks)
+      ? rawFooter.flatLinks.map(humanizeFooterLink)
+      : [];
+    const footerLegalLinks = rawFooter && Array.isArray(rawFooter.legalLinks)
+      ? rawFooter.legalLinks.map(humanizeFooterLink)
+      : [];
+    const footerCopyright = humanizeFooterText(
+      (rawFooter && rawFooter.copyright) || `© ${new Date().getFullYear()} ${safeName}. All rights reserved.`
+    );
     const footerFilingBar =
       rawFooter && rawFooter.filingBar && Array.isArray(rawFooter.filingBar.items) && rawFooter.filingBar.items.length > 0
-        ? rawFooter.filingBar
+        ? {
+            ...rawFooter.filingBar,
+            items: rawFooter.filingBar.items.map(humanizeFooterLink),
+          }
         : null;
     const hasMeasuredFooter = Boolean(
       rawFooter && (footerGroups.length > 0 || footerFlatLinks.length > 0 || footerLegalLinks.length > 0 || footerFilingBar)

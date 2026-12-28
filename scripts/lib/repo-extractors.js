@@ -1572,6 +1572,7 @@ module.exports = {
   extractDocsHints,
   extractSvgIcons,
   runAllExtractors,
+  parseTsPropsBlock,
   resolveTokenValue,
   colorToMdssHsl,
 };

@@ -463,6 +463,9 @@ class GiteeMcpProvider {
   }
 
   async _fetchV5Json(endpointPath) {
+    if (this._v5NetworkDown) {
+      throw new Error('Gitee v5 API 网络超时不可达（已熔断，自动降级 MCP）');
+    }
     const base = `${this.apiBaseUrl}${endpointPath}`;
     const headers = {
       Accept: 'application/json',
@@ -472,15 +475,22 @@ class GiteeMcpProvider {
       headers.Authorization = `Bearer ${this._token}`;
     }
 
-    let res = await this._fetchWithRetry(base, { method: 'GET', headers });
-    // Gitee v5 部分接口仅接受 access_token query 参数，遇到 401/403 时仅在内存请求中回退一次
-    if ((res.status === 401 || res.status === 403) && this._token) {
-      const sep = base.includes('?') ? '&' : '?';
-      const fallbackUrl = `${base}${sep}access_token=${encodeURIComponent(this._token)}`;
-      res = await this._fetchWithRetry(fallbackUrl, {
-        method: 'GET',
-        headers: { Accept: 'application/json', 'User-Agent': 'mdss-repo-enrich/1.0' },
-      });
+    let res;
+    try {
+      res = await this._fetchWithRetry(base, { method: 'GET', headers });
+      // Gitee v5 部分接口仅接受 access_token query 参数，遇到 401/403 时仅在内存请求中回退一次
+      if ((res.status === 401 || res.status === 403) && this._token) {
+        const sep = base.includes('?') ? '&' : '?';
+        const fallbackUrl = `${base}${sep}access_token=${encodeURIComponent(this._token)}`;
+        res = await this._fetchWithRetry(fallbackUrl, {
+          method: 'GET',
+          headers: { Accept: 'application/json', 'User-Agent': 'mdss-repo-enrich/1.0' },
+        });
+      }
+    } catch (err) {
+      // 仅对网络级不可达/超时触发熔断（HTTP 4xx/5xx 不触发）
+      this._v5NetworkDown = true;
+      throw err;
     }
 
     if (!res.ok) {
@@ -527,6 +537,16 @@ class GiteeMcpProvider {
 
   async getMeta() {
     if (this._metaCache) return this._metaCache;
+    if (this._metaPromise) return this._metaPromise;
+    this._metaPromise = this._loadMetaOnce();
+    try {
+      return await this._metaPromise;
+    } finally {
+      this._metaPromise = null;
+    }
+  }
+
+  async _loadMetaOnce() {
 
     let effectiveRef = this.ref;
     let defaultBranch = null;

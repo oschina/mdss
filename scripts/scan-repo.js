@@ -388,13 +388,16 @@ async function scanRepositoryAsync(target, opts = {}) {
     token = null,
     mcpUrl = null,
     apiBaseUrl = null,
+    storybookUrl = null,
+    storybookProbe = false,
+    proxy = null,
   } = opts;
 
   const { parseRepoTarget, createRepoProvider } = require('./lib/repo-provider.js');
   const parsed = parseRepoTarget(target, { ref, subpath });
 
-  // 非深度且纯本地无 subpath / syncProduct 时，沿用原有极速同步扫描路径，100% 向后兼容
-  if (parsed.providerType === 'local' && !deep && !subpath && !syncProduct) {
+  // 非深度且纯本地无 subpath / syncProduct / storybookUrl 时，沿用原有极速同步扫描路径，100% 向后兼容
+  if (parsed.providerType === 'local' && !deep && !subpath && !syncProduct && !storybookUrl) {
     return scanRepository(target, { emitPack });
   }
 
@@ -407,7 +410,14 @@ async function scanRepositoryAsync(target, opts = {}) {
     apiBaseUrl,
   });
 
-  // 增量快速短路：在拉取树与文件前先比对远端 commitSha，未变化则跳过全量网络读取
+  // L1：若传入 --storybook-url，先拉取轻量 /index.json 以参与双指纹（commitSha + catalogHash）快检
+  let storybookCatalog = null;
+  if (storybookUrl) {
+    const { fetchStorybookIndex } = require('./lib/storybook-provider.js');
+    storybookCatalog = await fetchStorybookIndex(storybookUrl, { proxy });
+  }
+
+  // 双指纹增量快速短路：在拉取树与文件前先比对远端 commitSha 与 Storybook catalogHash，均未变化则跳过全量网络读取
   if (syncProduct && !force) {
     const meta = await provider.getMeta();
     const normalizedId = String(syncProduct).trim().toLowerCase();
@@ -422,7 +432,12 @@ async function scanRepositoryAsync(target, opts = {}) {
         const sameSha = cached && cached.commitSha === meta.commitSha;
         const sameSubpath = (cached && (cached.subpath || null)) === (meta.subpath || null);
         const sameUrl = !cached.canonicalUrl || cached.canonicalUrl === meta.canonicalUrl;
-        if (sameSha && sameSubpath && sameUrl) {
+        const cachedCatalogHash =
+          (cached && cached.externalStorybook && cached.externalStorybook.catalogHash) || null;
+        const sameCatalog = storybookCatalog
+          ? cachedCatalogHash === storybookCatalog.catalogHash
+          : true;
+        if (sameSha && sameSubpath && sameUrl && sameCatalog) {
           const cachedStack = cached.stack || {
             frameworks: ['Unknown'],
             uiLibraries: ['Custom / Native'],
@@ -459,16 +474,19 @@ async function scanRepositoryAsync(target, opts = {}) {
               existingComponentsCount: 0,
               existingComponents: [],
               storybook: cached.storybook || { detected: false, storyCount: 0, coveredComponents: [] },
+              externalStorybook: cached.externalStorybook || null,
               coverage: cached.coverage || {},
             },
             deepResult: null,
+            storybookCatalog,
             emittedDir: null,
             syncResult: {
               productId: normalizedId,
               packDir,
               skipped: true,
-              reason: 'unchanged_commit',
+              reason: storybookCatalog ? 'unchanged_commit_and_storybook' : 'unchanged_commit',
               commitSha: meta.commitSha,
+              catalogHash: storybookCatalog ? storybookCatalog.catalogHash : null,
               fastPath: true,
             },
           };
@@ -481,6 +499,28 @@ async function scanRepositoryAsync(target, opts = {}) {
 
   const { runAllExtractors } = require('./lib/repo-extractors.js');
   const deepResult = await runAllExtractors(provider, { subpath, maxFiles });
+
+  // L2 + 可选 L3：将 Storybook 目录与仓库 *.stories.tsx / types.ts 源码联动补齐
+  let storybookEnrichStats = null;
+  if (storybookCatalog) {
+    const { enrichCatalogFromRepo, probeStorybookComponents } = require('./lib/storybook-provider.js');
+    storybookEnrichStats = await enrichCatalogFromRepo(storybookCatalog, provider, { subpath });
+    if (storybookProbe) {
+      await probeStorybookComponents(storybookCatalog, { proxy });
+    }
+    deepResult.storybookCatalog = storybookCatalog;
+    deepResult.coverage = {
+      ...(deepResult.coverage || {}),
+      externalStorybook: {
+        status: storybookCatalog.totalComponents > 0 ? 'ok' : 'empty',
+        count: storybookCatalog.totalComponents,
+        stories: storybookCatalog.totalStories,
+        enrichedFromRepo: storybookEnrichStats.enrichedCount,
+        propsRecovered: storybookEnrichStats.propsRecoveredCount,
+        probedStyles: (storybookCatalog.probedStyles || []).length,
+      },
+    };
+  }
 
   const stack = deepResult.workspace.stack;
   const detectedCharts = stack.chartLibraries || [];
@@ -522,6 +562,16 @@ async function scanRepositoryAsync(target, opts = {}) {
     })),
     routesCount: deepResult.routes.totalRoutes,
     storybook: deepResult.components.storybook,
+    externalStorybook: storybookCatalog
+      ? {
+          storybookUrl: storybookCatalog.storybookUrl,
+          catalogHash: storybookCatalog.catalogHash,
+          totalComponents: storybookCatalog.totalComponents,
+          totalStories: storybookCatalog.totalStories,
+          enrichedFromRepo: storybookEnrichStats ? storybookEnrichStats.enrichedCount : 0,
+          propsRecovered: storybookEnrichStats ? storybookEnrichStats.propsRecoveredCount : 0,
+        }
+      : null,
     coverage: deepResult.coverage,
   };
 
@@ -537,6 +587,7 @@ async function scanRepositoryAsync(target, opts = {}) {
     syncResult = syncRepoToProduct({
       productId: syncProduct,
       scanResult: deepResult,
+      storybookCatalog,
       ...(productsRoot ? { productsDir: path.resolve(process.cwd(), productsRoot) } : {}),
       force: Boolean(force),
       secretToken: provider._token || null,
@@ -546,6 +597,7 @@ async function scanRepositoryAsync(target, opts = {}) {
   return {
     profile,
     deepResult,
+    storybookCatalog,
     emittedDir,
     syncResult,
   };
@@ -569,8 +621,11 @@ if (require.main === module) {
   --deep                  启用 5 维深度提取（多包/Token解引用/组件接口/路由/规范指针）
   --max-files <n>         单次最大读取文件配额（默认 60）
   --sync-product <id>     将提取结果反向同步至指定产品档案包
+  --storybook-url <url>   直连官方在线 Storybook（读取 /index.json + 联动仓库 Story 规范与 types.ts）
+  --storybook-probe       配合 --storybook-url，额外用无头浏览器采样核心组件 /iframe.html 纯净样式
+  --proxy <url>           可选代理地址（如 http://127.0.0.1:1082，用于访问内网 Storybook）
   --products-root <dir>   自定义产品档案根目录（默认 MDSS/products，可用于沙箱验证）
-  --force                 忽略 commitSha 增量缓存强制重新同步
+  --force                 忽略 commitSha / catalogHash 增量缓存强制重新同步
   --emit-pack             在本地目标项目根目录生成 .design-pack/ 复用档案
   --json                  以 JSON 格式输出完整结果
 `);
@@ -587,6 +642,9 @@ if (require.main === module) {
       let force = false;
       let emitPack = false;
       let asJson = false;
+      let storybookUrl = null;
+      let storybookProbe = false;
+      let proxy = null;
 
       for (let i = 0; i < args.length; i++) {
         if (args[i] === '--repo' || args[i] === '-r') repoTarget = args[++i];
@@ -595,6 +653,9 @@ if (require.main === module) {
         else if (args[i] === '--deep') deep = true;
         else if (args[i] === '--max-files') maxFiles = Math.max(1, parseInt(args[++i], 10) || 60);
         else if (args[i] === '--sync-product') syncProduct = args[++i];
+        else if (args[i] === '--storybook-url') storybookUrl = args[++i];
+        else if (args[i] === '--storybook-probe') storybookProbe = true;
+        else if (args[i] === '--proxy') proxy = args[++i];
         else if (args[i] === '--products-root') productsRoot = args[++i];
         else if (args[i] === '--force') force = true;
         else if (args[i] === '--emit-pack') emitPack = true;
@@ -613,6 +674,9 @@ if (require.main === module) {
         syncProduct,
         productsRoot,
         force,
+        storybookUrl,
+        storybookProbe,
+        proxy,
       });
 
       if (asJson) {
@@ -635,13 +699,19 @@ if (require.main === module) {
       if (typeof profile.routesCount === 'number') {
         console.log(`- 扫描到路由条目: ${profile.routesCount} 条`);
       }
+      if (profile.externalStorybook) {
+        console.log(`- 官方 Storybook 真源: ${profile.externalStorybook.storybookUrl} (${profile.externalStorybook.totalComponents} 组件 / ${profile.externalStorybook.totalStories} Stories, 源码补齐 ${profile.externalStorybook.enrichedFromRepo || 0} 个 / 恢复 Props ${profile.externalStorybook.propsRecovered || 0} 个)`);
+      }
       if (syncResult) {
         if (syncResult.skipped) {
-          console.log(`- ⏭️  增量跳过同步 (${syncResult.productId}): commitSha 未变化 (${String(syncResult.commitSha || '').slice(0, 12)})，加 --force 可强制重同步`);
+          console.log(`- ⏭️  增量跳过同步 (${syncResult.productId}): ${syncResult.reason || 'unchanged_commit'} (${String(syncResult.commitSha || '').slice(0, 12)})，加 --force 可强制重同步`);
         } else {
           console.log(`- ✅ 已反向同步至产品档案: ${syncResult.packDir}`);
           console.log(`  · 自动定栈: ${syncResult.defaultStack || '(未变更)'}`);
           console.log(`  · Token 合并: 升级 ${syncResult.mergeReport.applied.length} 项, 保护人工锁定 ${syncResult.mergeReport.conflicts.length} 项, 漂移预警 ${syncResult.driftWarnings.length} 项`);
+          if (Array.isArray(syncResult.promotedToOfficial) && syncResult.promotedToOfficial.length > 0) {
+            console.log(`  · 🎓 检测到 ${syncResult.promotedToOfficial.length} 个本地孵化组件已被官方 Storybook 收录: ${syncResult.promotedToOfficial.map((p) => `${p.localComponent} -> ${p.officialTitle}`).join(', ')}`);
+          }
         }
       } else if (emittedDir) {
         console.log(`- ✅ 已在目标项目生成宿主复用档案: ${emittedDir}`);
