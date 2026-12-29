@@ -82,7 +82,9 @@ node scripts/onboard-product.js \
   --storybook-url "https://storybook.example.com/"
 ```
 
-> 若暂未提供 `--repo`，也可单独传入 `--storybook-url` 先接入官方 Storybook 全量目录（L1），后续再随时补齐仓库源码联动。
+> 若暂未提供 `--repo`，也可单独传入 `--storybook-url` 先接入官方 Storybook 全量目录与 L3 实测校准，后续再随时补齐仓库源码联动。
+>
+> **参考源 Fail-Fast 保护**：用户显式指定的 `--url`、`--repo` 或 `--storybook-url` 任一来源失效（如 HTTP 404/403、登录墙、缺令牌、分支不存在或不可达）时，`onboard-product.js` 与 `scan-repo.js` 默认**立即以退出码 `2` 终止且不落盘半成品目录**，并输出 `[STOP_AND_ASK_USER]` 提示先向用户确认决策；仅在用户明确同意放弃失效源、只用其余可用源继续时，才可显式追加 `--allow-partial-sources`。
 
 ### 3.3 下游检索、自动定栈与受控回流导出
 

@@ -81,6 +81,8 @@ node scripts/onboard-product.js \
   --storybook-url "https://storybook.example.com/"
 ```
 
+> **Fail-Fast Source Guard**: If any user-specified source (`--url`, `--repo`, or `--storybook-url`) fails (HTTP 404/403, login wall, missing token, invalid ref, or unreachable), `onboard-product.js` and `scan-repo.js` abort immediately with exit code `2` without leaving a half-baked product pack, printing `[STOP_AND_ASK_USER]` so the agent asks the user before proceeding. Pass `--allow-partial-sources` only after the user explicitly confirms skipping the failed source.
+
 ### 3.3 Downstream Recall, Verification & Controlled Export
 
 ```bash

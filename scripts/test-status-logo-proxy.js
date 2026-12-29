@@ -681,7 +681,7 @@ export default function ApostropheDemo() {
       }
     }
 
-    // 函数级 onboardProduct：抓站失败时返回 urlFetchStatus.ok === false（同时保留优雅降级）
+    // 函数级 onboardProduct：抓站失败时默认 Fail-Fast 中止（aborted=true、不落盘半成品目录、返回 urlFetchStatus.ok === false）
     const failPack = await onboardProduct({
       id: 'unreachable-demo',
       name: '不可达测试',
@@ -692,8 +692,72 @@ export default function ApostropheDemo() {
       failPack.urlFetchStatus && failPack.urlFetchStatus.requested === true && failPack.urlFetchStatus.ok === false,
       'onboardProduct 返回显式 urlFetchStatus.ok === false 与失败原因'
     );
+    assert(
+      failPack.aborted === true &&
+        Array.isArray(failPack.failedSources) &&
+        failPack.failedSources.some((s) => s.type === 'url') &&
+        !fs.existsSync(path.join(tmpProductsDir, 'unreachable-demo')),
+      'URL 抓取失败默认 Fail-Fast 中止且不落盘半成品 products/<id>/ 目录'
+    );
 
-    // CLI 级 onboard-product.js：显式传 --url 但 0 页抓成功时，严禁报“🎉 新建成功”且必须非零退出
+    // HTTP 404 站点 Fail-Fast：模拟用户提供了返回 404 的 URL
+    const server404 = await new Promise((resolve) => {
+      const s = http.createServer((req, res) => {
+        res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end('<html><body><h1>404 Not Found</h1></body></html>');
+      });
+      s.listen(0, '127.0.0.1', () => resolve({ server: s, port: s.address().port }));
+    });
+    try {
+      const pack404 = await onboardProduct({
+        id: 'http404-demo',
+        name: '404测试',
+        url: `http://127.0.0.1:${server404.port}/missing-repo`,
+        productsDir: tmpProductsDir,
+      });
+      assert(
+        pack404.aborted === true &&
+          pack404.urlFetchStatus &&
+          pack404.urlFetchStatus.ok === false &&
+          !fs.existsSync(path.join(tmpProductsDir, 'http404-demo')),
+        '目标 URL 返回 HTTP 404 时立即 Fail-Fast 阻断且不生成半成品目录'
+      );
+    } finally {
+      server404.server.close();
+    }
+
+    // Storybook URL 不可达时同样 Fail-Fast 且回滚新建目录
+    const sbFailPack = await onboardProduct({
+      id: 'sb-fail-demo',
+      name: 'Storybook失败测试',
+      storybookUrl: `http://127.0.0.1:${deadPort}/`,
+      productsDir: tmpProductsDir,
+    });
+    assert(
+      sbFailPack.aborted === true &&
+        Array.isArray(sbFailPack.failedSources) &&
+        sbFailPack.failedSources.some((s) => s.type === 'storybook') &&
+        !fs.existsSync(path.join(tmpProductsDir, 'sb-fail-demo')),
+      '官方 Storybook URL 不可达时 Fail-Fast 阻断且自动回滚半成品目录'
+    );
+
+    // 显式授权 allowPartialSources: true 时允许跳过失效源继续建档
+    const partialOkPack = await onboardProduct({
+      id: 'partial-ok-demo',
+      name: '授权降级测试',
+      url: `http://127.0.0.1:${deadPort}/`,
+      allowPartialSources: true,
+      productsDir: tmpProductsDir,
+    });
+    assert(
+      partialOkPack.aborted === false &&
+        Array.isArray(partialOkPack.failedSources) &&
+        partialOkPack.failedSources.length === 1 &&
+        fs.existsSync(path.join(tmpProductsDir, 'partial-ok-demo', 'manifest.json')),
+      '显式传入 allowPartialSources: true 时按用户授权降级完成建档'
+    );
+
+    // CLI 级 onboard-product.js：显式传 --url 但 0 页抓成功时，严禁报“🎉 新建成功”、必须输出 [STOP_AND_ASK_USER] 且非零退出 2
     const cliProc = spawnSync(
       process.execPath,
       [
@@ -717,10 +781,34 @@ export default function ApostropheDemo() {
       'CLI 抓站失败时 stdout 绝不输出误导性的“新建成功”'
     );
     assert(
-      String(cliProc.stderr || '').includes('线上站点抓取失败') &&
+      String(cliProc.stderr || '').includes('[STOP_AND_ASK_USER]') &&
+        String(cliProc.stderr || '').includes('线上站点抓取失败') &&
         String(cliProc.stderr || '').includes('--proxy') &&
-        String(cliProc.stderr || '').includes('--cdp-url'),
-      'CLI 抓站失败时 stderr 输出醒目错误状态与 --proxy / --cdp-url 排查指引'
+        String(cliProc.stderr || '').includes('--cdp-url') &&
+        !fs.existsSync(cliPackDir),
+      'CLI 抓站失败时 stderr 输出 [STOP_AND_ASK_USER] 与排查指引，且不残留半成品目录'
+    );
+
+    // CLI 级 scan-repo.js：--storybook-url 不可达时同样返回退出码 2 与 [STOP_AND_ASK_USER]
+    const scanFailProc = spawnSync(
+      process.execPath,
+      [
+        path.join(REPO_ROOT, 'scripts', 'scan-repo.js'),
+        '--repo',
+        tmpDir,
+        '--deep',
+        '--storybook-url',
+        `http://127.0.0.1:${deadPort}/`,
+      ],
+      {
+        cwd: REPO_ROOT,
+        encoding: 'utf8',
+        env: { ...process.env, MDSS_DISABLE_SYSTEM_PROXY: '1' },
+      }
+    );
+    assert(
+      scanFailProc.status === 2 && String(scanFailProc.stderr || '').includes('[STOP_AND_ASK_USER]'),
+      `scan-repo.js 遇到失效 --storybook-url 返回退出码 2 与 [STOP_AND_ASK_USER] (实际: ${scanFailProc.status})`
     );
   } finally {
     targetServer.close();

@@ -418,7 +418,13 @@ async function scanRepositoryAsync(target, opts = {}) {
   let storybookCatalog = null;
   if (storybookUrl) {
     const { fetchStorybookIndex } = require('./lib/storybook-provider.js');
-    storybookCatalog = await fetchStorybookIndex(storybookUrl, { proxy });
+    try {
+      storybookCatalog = await fetchStorybookIndex(storybookUrl, { proxy });
+    } catch (err) {
+      err.code = err.code || 'SOURCE_UNREACHABLE';
+      err.sourceType = 'storybook';
+      throw err;
+    }
   }
 
   // 双指纹增量快速短路：在拉取树与文件前先比对远端 commitSha 与 Storybook catalogHash，均未变化则跳过全量网络读取
@@ -506,6 +512,16 @@ async function scanRepositoryAsync(target, opts = {}) {
 
   const { runAllExtractors } = require('./lib/repo-extractors.js');
   const deepResult = await runAllExtractors(provider, { subpath, maxFiles });
+
+  // 远程仓库 Fail-Fast 守卫：若远程仓索引出 0 个可读文件（多因 403 缺令牌 / 404 分支或子包不存在 / 网络不可达），立即阻断而非落盘空壳
+  if (parsed.providerType !== 'local' && (!deepResult || Number(deepResult.totalIndexedFiles || 0) === 0)) {
+    const err = new Error(
+      `远程仓库 "${parsed.canonicalUrl}"（ref=${ref || 'default'}${subpath ? `, subpath=${subpath}` : ''}）读取到 0 个有效文件，可能原因：缺少只读令牌 GITEE_ACCESS_TOKEN、无仓库访问权限(403)、分支或子包路径不存在(404)`
+    );
+    err.code = 'SOURCE_UNREACHABLE';
+    err.sourceType = 'repo';
+    throw err;
+  }
 
   // L2 + L3（默认开启，可由 --no-storybook-probe 跳过）：将 Storybook 目录与仓库 *.stories.tsx / types.ts 联动补齐并采样真实样式
   let storybookEnrichStats = null;
@@ -729,6 +745,12 @@ if (require.main === module) {
       }
       console.log('');
     } catch (err) {
+      if (err && err.code === 'SOURCE_UNREACHABLE') {
+        console.error(`\n🛑 [STOP_AND_ASK_USER] 指定的参考源不可用（${err.sourceType || 'source'}），扫描已立即终止！`);
+        console.error(`   失败原因: ${err.message}`);
+        console.error('⚠️  Agent 必须立即停止后续同步与生页流程，第一时间向用户汇报上述错误并请用户确认下一步（提供令牌/修正分支或地址/放弃该源）。\n');
+        process.exit(2);
+      }
       console.error(`❌ 扫描失败: ${err.message}`);
       process.exit(1);
     }

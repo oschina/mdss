@@ -137,16 +137,29 @@ async function runTests() {
     );
     assert(fs.existsSync(path.join(tmpProductsDir, 'pulse-bi', 'generated', 'semantic.css')), '自动编译生成 semantic.css');
 
-    const blockedPack = await onboardProduct({
+    const blockedDefaultPack = await onboardProduct({
       id: 'blocked-app',
       name: '防爬测试应用',
       url: `${baseUrl}/blocked`,
       productsDir: tmpProductsDir,
     });
-    assert(blockedPack.hasOpenQuestions === true, '遇 403 反爬不崩溃，优雅降级并生成 OPEN-QUESTIONS.md');
+    assert(
+      blockedDefaultPack.aborted === true &&
+        !fs.existsSync(path.join(tmpProductsDir, 'blocked-app')),
+      '遇 403 反爬默认立即 Fail-Fast 中止且不落盘半成品目录'
+    );
+
+    const blockedPack = await onboardProduct({
+      id: 'blocked-app',
+      name: '防爬测试应用',
+      url: `${baseUrl}/blocked`,
+      allowPartialSources: true,
+      productsDir: tmpProductsDir,
+    });
+    assert(blockedPack.hasOpenQuestions === true, '用户显式授权 allowPartialSources 时遇 403 优雅降级并生成 OPEN-QUESTIONS.md');
     assert(
       fs.existsSync(path.join(tmpProductsDir, 'blocked-app', 'templates', 'starter-workspace.tsx')),
-      '降级/无实测模式下仍保留通用 B 端模板兜底'
+      '授权降级/无实测模式下仍保留通用 B 端模板兜底'
     );
     const blockedEv = fs.readFileSync(path.join(tmpProductsDir, 'blocked-app', 'source', 'evidence.md'), 'utf8');
     assert(blockedEv.includes('HTTP 403'), 'evidence.md 透明记录 403 降级原因');

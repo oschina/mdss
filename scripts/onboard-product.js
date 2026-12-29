@@ -3071,6 +3071,7 @@ async function onboardProduct(options = {}) {
     locale = null,
     proxy = null,
     sanitize = true,
+    allowPartialSources = false,
     productsDir = PRODUCTS_DIR,
     presetsDir = PRESETS_DIR,
     urlFetchFn = extractFromUrl,
@@ -3094,6 +3095,16 @@ async function onboardProduct(options = {}) {
   const openQuestionsPath = path.join(packDir, 'OPEN-QUESTIONS.md');
 
   const packExists = fs.existsSync(manifestPath);
+  const cleanupFreshPackDir = () => {
+    if (!update && !packExists && fs.existsSync(packDir)) {
+      try {
+        fs.rmSync(packDir, { recursive: true, force: true });
+      } catch {
+        // 清理失败不掩盖原始失败原因
+      }
+    }
+  };
+  const failedSources = [];
 
   if (update && !packExists) {
     throw new Error(`产品档案 "${id}" 不存在，无法执行 --update 增量更新；请去掉 --update 先新建档案`);
@@ -3204,6 +3215,42 @@ async function onboardProduct(options = {}) {
       sanitize,
     });
     mergeReport.urlResult = res;
+
+    if (!res.ok) {
+      failedSources.push({
+        type: 'url',
+        target: url,
+        reason: res.reason || '未知网络或页面错误',
+      });
+      if (!allowPartialSources) {
+        cleanupFreshPackDir();
+        return {
+          id,
+          packDir,
+          mode: update ? 'update' : 'create',
+          aborted: true,
+          failedSources,
+          applied: [],
+          skipped: [],
+          conflicts: [],
+          hasConflictFile: false,
+          hasOpenQuestions: false,
+          needsStage2Synthesis: false,
+          synthesisBrief: null,
+          scaffoldedFiles: [],
+          repoSyncResult: null,
+          urlFetchStatus: {
+            requested: true,
+            url,
+            ok: false,
+            reason: res.reason || null,
+            proxyUsed: res.proxyUsed || null,
+            detectedSystemProxy: res.detectedSystemProxy || null,
+          },
+          compileResult: null,
+        };
+      }
+    }
 
     if (res.ok && res.analysis) {
       const a = res.analysis;
@@ -4123,59 +4170,145 @@ async function onboardProduct(options = {}) {
       : Boolean(storybookUrl);
   let repoSyncResult = null;
   if (repo) {
-    const { scanRepositoryAsync } = require('./scan-repo.js');
-    const { syncRepoToProduct } = require('./lib/sync-repo-to-product.js');
-    const { resolveGiteeToken } = require('./lib/repo-provider.js');
-    const repoScan = await scanRepositoryAsync(repo, {
-      ref: repoRef,
-      subpath: repoSubpath,
-      deep: true,
-      storybookUrl,
-      storybookProbe: resolvedStorybookProbe,
-      proxy,
-    });
-    if (repoScan && repoScan.deepResult) {
+    try {
+      const { scanRepositoryAsync } = require('./scan-repo.js');
+      const { syncRepoToProduct } = require('./lib/sync-repo-to-product.js');
+      const { resolveGiteeToken } = require('./lib/repo-provider.js');
+      const repoScan = await scanRepositoryAsync(repo, {
+        ref: repoRef,
+        subpath: repoSubpath,
+        deep: true,
+        storybookUrl,
+        storybookProbe: resolvedStorybookProbe,
+        proxy,
+      });
+      if (repoScan && repoScan.deepResult) {
+        repoSyncResult = syncRepoToProduct({
+          productId: id,
+          scanResult: repoScan.deepResult,
+          storybookCatalog: repoScan.storybookCatalog || null,
+          productsDir,
+          force: Boolean(repoForce || forceOverride),
+          compile: false,
+          secretToken: resolveGiteeToken(),
+        });
+        if (repoSyncResult && !repoSyncResult.skipped && repoSyncResult.mergeReport) {
+          mergeReport.applied.push(...repoSyncResult.mergeReport.applied);
+          mergeReport.skipped.push(...repoSyncResult.mergeReport.skipped);
+          mergeReport.conflicts.push(...repoSyncResult.mergeReport.conflicts);
+          if (mergeReport.conflicts.length > 0) {
+            fs.writeFileSync(conflictPath, renderConflictReviewMarkdown(id, mergeReport.conflicts), 'utf8');
+          }
+        }
+      }
+    } catch (err) {
+      const failType = err && err.sourceType ? err.sourceType : 'repo';
+      const failTarget = failType === 'storybook' && storybookUrl ? storybookUrl : repo;
+      failedSources.push({
+        type: failType,
+        target: failTarget,
+        reason: err && err.message ? err.message : String(err),
+      });
+      if (!allowPartialSources) {
+        cleanupFreshPackDir();
+        return {
+          id,
+          packDir,
+          mode: update ? 'update' : 'create',
+          aborted: true,
+          failedSources,
+          applied: [],
+          skipped: [],
+          conflicts: [],
+          hasConflictFile: false,
+          hasOpenQuestions: false,
+          needsStage2Synthesis: false,
+          synthesisBrief: null,
+          scaffoldedFiles: [],
+          repoSyncResult: null,
+          urlFetchStatus: url
+            ? {
+                requested: true,
+                url,
+                ok: Boolean(mergeReport.urlResult && mergeReport.urlResult.ok),
+                reason: (mergeReport.urlResult && mergeReport.urlResult.reason) || null,
+                proxyUsed: (mergeReport.urlResult && mergeReport.urlResult.proxyUsed) || null,
+                detectedSystemProxy: (mergeReport.urlResult && mergeReport.urlResult.detectedSystemProxy) || null,
+              }
+            : null,
+          compileResult: null,
+        };
+      }
+      openQuestions.push(
+        `**[来源降级]** 用户已授权跳过失效源（${failType}: ${failTarget}）：${err && err.message ? err.message : String(err)}`
+      );
+      fs.writeFileSync(openQuestionsPath, renderOpenQuestionsMarkdown(id, openQuestions), 'utf8');
+    }
+  } else if (storybookUrl) {
+    try {
+      const { fetchStorybookIndex, probeStorybookComponents } = require('./lib/storybook-provider.js');
+      const { syncRepoToProduct } = require('./lib/sync-repo-to-product.js');
+      const sbCatalog = await fetchStorybookIndex(storybookUrl, { proxy });
+      if (resolvedStorybookProbe) {
+        await probeStorybookComponents(sbCatalog, { proxy });
+      }
       repoSyncResult = syncRepoToProduct({
         productId: id,
-        scanResult: repoScan.deepResult,
-        storybookCatalog: repoScan.storybookCatalog || null,
+        scanResult: {
+          meta: { provider: 'storybook', canonicalUrl: 'storybook:external', repoName: id, ref: null, commitSha: null, subpath: null },
+          workspace: { stack: {}, mdssStack: null, compositeStackLabel: null, isMonorepo: false, packages: [] },
+          tokens: { mdssTokenUpdates: {}, mappedDetails: [], rawTokens: {}, darkTokens: {}, scannedStyleFiles: 0, totalLightTokens: 0, totalDarkTokens: 0 },
+          components: { totalComponents: 0, components: [], storybook: { detected: true, storyCount: sbCatalog.totalStories, coveredComponents: [] } },
+          routes: { modes: [], totalRoutes: 0, routes: [] },
+          docsHints: { detected: false, files: [], highlights: [], bytes: 0 },
+          coverage: { externalStorybook: { status: sbCatalog.totalComponents > 0 ? 'ok' : 'empty', count: sbCatalog.totalComponents, stories: sbCatalog.totalStories } },
+        },
+        storybookCatalog: sbCatalog,
         productsDir,
         force: Boolean(repoForce || forceOverride),
         compile: false,
-        secretToken: resolveGiteeToken(),
       });
-      if (repoSyncResult && !repoSyncResult.skipped && repoSyncResult.mergeReport) {
-        mergeReport.applied.push(...repoSyncResult.mergeReport.applied);
-        mergeReport.skipped.push(...repoSyncResult.mergeReport.skipped);
-        mergeReport.conflicts.push(...repoSyncResult.mergeReport.conflicts);
-        if (mergeReport.conflicts.length > 0) {
-          fs.writeFileSync(conflictPath, renderConflictReviewMarkdown(id, mergeReport.conflicts), 'utf8');
-        }
+    } catch (err) {
+      failedSources.push({
+        type: 'storybook',
+        target: storybookUrl,
+        reason: err && err.message ? err.message : String(err),
+      });
+      if (!allowPartialSources) {
+        cleanupFreshPackDir();
+        return {
+          id,
+          packDir,
+          mode: update ? 'update' : 'create',
+          aborted: true,
+          failedSources,
+          applied: [],
+          skipped: [],
+          conflicts: [],
+          hasConflictFile: false,
+          hasOpenQuestions: false,
+          needsStage2Synthesis: false,
+          synthesisBrief: null,
+          scaffoldedFiles: [],
+          repoSyncResult: null,
+          urlFetchStatus: url
+            ? {
+                requested: true,
+                url,
+                ok: Boolean(mergeReport.urlResult && mergeReport.urlResult.ok),
+                reason: (mergeReport.urlResult && mergeReport.urlResult.reason) || null,
+                proxyUsed: (mergeReport.urlResult && mergeReport.urlResult.proxyUsed) || null,
+                detectedSystemProxy: (mergeReport.urlResult && mergeReport.urlResult.detectedSystemProxy) || null,
+              }
+            : null,
+          compileResult: null,
+        };
       }
+      openQuestions.push(
+        `**[来源降级]** 用户已授权跳过失效的官方 Storybook（${storybookUrl}）：${err && err.message ? err.message : String(err)}`
+      );
+      fs.writeFileSync(openQuestionsPath, renderOpenQuestionsMarkdown(id, openQuestions), 'utf8');
     }
-  } else if (storybookUrl) {
-    const { fetchStorybookIndex, probeStorybookComponents } = require('./lib/storybook-provider.js');
-    const { syncRepoToProduct } = require('./lib/sync-repo-to-product.js');
-    const sbCatalog = await fetchStorybookIndex(storybookUrl, { proxy });
-    if (resolvedStorybookProbe) {
-      await probeStorybookComponents(sbCatalog, { proxy });
-    }
-    repoSyncResult = syncRepoToProduct({
-      productId: id,
-      scanResult: {
-        meta: { provider: 'storybook', canonicalUrl: 'storybook:external', repoName: id, ref: null, commitSha: null, subpath: null },
-        workspace: { stack: {}, mdssStack: null, compositeStackLabel: null, isMonorepo: false, packages: [] },
-        tokens: { mdssTokenUpdates: {}, mappedDetails: [], rawTokens: {}, darkTokens: {}, scannedStyleFiles: 0, totalLightTokens: 0, totalDarkTokens: 0 },
-        components: { totalComponents: 0, components: [], storybook: { detected: true, storyCount: sbCatalog.totalStories, coveredComponents: [] } },
-        routes: { modes: [], totalRoutes: 0, routes: [] },
-        docsHints: { detected: false, files: [], highlights: [], bytes: 0 },
-        coverage: { externalStorybook: { status: sbCatalog.totalComponents > 0 ? 'ok' : 'empty', count: sbCatalog.totalComponents, stories: sbCatalog.totalStories } },
-      },
-      storybookCatalog: sbCatalog,
-      productsDir,
-      force: Boolean(repoForce || forceOverride),
-      compile: false,
-    });
   }
 
   // 7. 自动触发单源编译，并在生成 generated/fonts.css 后确保 Storybook preview.ts 自动引入
@@ -4188,6 +4321,8 @@ async function onboardProduct(options = {}) {
     id,
     packDir,
     mode: update ? 'update' : 'create',
+    aborted: false,
+    failedSources,
     applied: mergeReport.applied,
     skipped: mergeReport.skipped,
     conflicts: mergeReport.conflicts,
@@ -4267,6 +4402,7 @@ function parseCliArgs(argv) {
     else if (a === '--proxy') opts.proxy = nextVal('--proxy');
     else if (a.startsWith('--proxy=')) opts.proxy = a.slice('--proxy='.length);
     else if (a === '--no-sanitize') opts.sanitize = false;
+    else if (a === '--allow-partial-sources') opts.allowPartialSources = true;
     else throw new Error(`未知参数: ${a}`);
   }
   return opts;
@@ -4320,6 +4456,7 @@ function printHelp() {
   --trust <level>             显式指定可信度: human | official | measured | inferred
   --update                    增量更新模式（保护已有人工拍板配置）
   --force-override            确认后强制覆盖人工拍板冲突项
+  --allow-partial-sources     仅在用户明确确认跳过失效参考源后使用（默认任一指定源失败立即 Fail-Fast 终止）
 `);
 }
 
@@ -4344,27 +4481,38 @@ if (require.main === module) {
       const result = await onboardProduct(opts);
       const urlFailed = Boolean(result.urlFetchStatus && result.urlFetchStatus.requested && !result.urlFetchStatus.ok);
 
-      if (urlFailed) {
+      if (result.aborted || (urlFailed && !opts.allowPartialSources)) {
         const fsInfo = result.urlFetchStatus;
-        console.error(`\n❌ 线上站点抓取失败（0 个目标页抓取成功，当前仅按默认预设生成了降级骨架）: ${result.id}`);
-        console.error(`   目标 URL: ${fsInfo.url}`);
-        console.error(`   失败原因: ${fsInfo.reason || '未知网络错误'}`);
-        if (fsInfo.proxyUsed) {
-          console.error(`   代理通道: ${fsInfo.proxyUsed.server} (${fsInfo.proxyUsed.source})`);
-        } else if (fsInfo.detectedSystemProxy) {
-          const sp =
-            fsInfo.detectedSystemProxy.httpsProxy ||
-            fsInfo.detectedSystemProxy.httpProxy ||
-            fsInfo.detectedSystemProxy.socksProxy;
-          console.error(`   代理状态: 未启用代理（但检测到 macOS 系统代理 ${sp}，可尝试 --proxy "${sp}"）`);
-        } else {
-          console.error('   代理状态: 未使用代理（未配置 --proxy / HTTPS_PROXY，也未检测到启用的系统代理）');
+        const failedList = Array.isArray(result.failedSources) && result.failedSources.length > 0
+          ? result.failedSources
+          : (fsInfo ? [{ type: 'url', target: fsInfo.url, reason: fsInfo.reason || '未知网络错误' }] : []);
+        console.error(`\n🛑 [STOP_AND_ASK_USER] 用户指定的参考源不可用，建档已立即终止（未生成半成品目录）: ${result.id}`);
+        if (urlFailed && fsInfo) {
+          console.error(`❌ 线上站点抓取失败（0 个目标页抓取成功）: ${result.id}`);
+          console.error(`   目标 URL: ${fsInfo.url}`);
+          console.error(`   失败原因: ${fsInfo.reason || '未知网络错误'}`);
+          if (fsInfo.proxyUsed) {
+            console.error(`   代理通道: ${fsInfo.proxyUsed.server} (${fsInfo.proxyUsed.source})`);
+          } else if (fsInfo.detectedSystemProxy) {
+            const sp =
+              fsInfo.detectedSystemProxy.httpsProxy ||
+              fsInfo.detectedSystemProxy.httpProxy ||
+              fsInfo.detectedSystemProxy.socksProxy;
+            console.error(`   代理状态: 未启用代理（但检测到 macOS 系统代理 ${sp}，可尝试 --proxy "${sp}"）`);
+          } else {
+            console.error('   代理状态: 未使用代理（未配置 --proxy / HTTPS_PROXY，也未检测到启用的系统代理）');
+          }
         }
-        console.error(`📁 降级骨架目录: products/${result.id}/（详情已写入 products/${result.id}/source/evidence.md）`);
-        console.error('🔧 排查与重试指引:');
-        console.error('   1. 若目标站需代理或内网访问，请传 --proxy "http://127.0.0.1:7890" 或设置 HTTPS_PROXY；');
-        console.error('   2. 若目标站有登录墙/WAF/证书限制，请复用已登录浏览器: --cdp-url "http://127.0.0.1:9222" 或 --interactive-login；');
-        console.error(`   3. 网络打通后可原地增量重抓: node scripts/onboard-product.js --id ${result.id} --update --url "${fsInfo.url}" --proxy "http://127.0.0.1:7890"\n`);
+        console.error('📋 失效参考源清单:');
+        for (const item of failedList) {
+          console.error(`   - [${item.type}] ${item.target} -> ${item.reason}`);
+        }
+        console.error('\n⚠️  Agent 必须立即停止后续建档、区块抽象与生页流程！');
+        console.error('   严禁擅自替换为其他公开 URL，也严禁未经用户同意直接追加 --allow-partial-sources 降级硬跑。');
+        console.error('🔧 请第一时间向用户说明上述失败原因，并请用户三选一决策:');
+        console.error('   1. 提供新的有效 URL / 分支 / 令牌，或使用 --proxy / --cdp-url / --interactive-login 重试；');
+        console.error('   2. 若用户明确同意放弃失效源，仅基于其余可用源继续，再显式追加 --allow-partial-sources 重跑；');
+        console.error('   3. 取消本次任务。\n');
         process.exit(2);
       }
 

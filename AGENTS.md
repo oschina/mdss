@@ -22,6 +22,8 @@
 | 受控回流导出宿主 PR 交接 4 件套 | `node scripts/export-to-host.js <component.tsx> --product <id> --tier <atom\|common\|module\|page>` |
 
 > **跨产品绝对隔离红线（P0 铁律）**：为 `<id>` 建档、抽象区块或生成页面时，**严禁列举、读取、参考或 import 任何其他产品的 `products/<other-id>/` 或 `output/<other-id>/` 目录与文件**；查询规范或数据结构仅允许读取 `core/`（`core/schemas/`、`core/craft/`、`core/adapters/`）与 `docs/`。任何跨产品 `import` / `require` 均会被 `verify-page.js` 以 **`[P0:cross-product-import]`** 硬拦截。
+>
+> **参考源失效即停红线（P0 Fail-Fast · `[STOP_AND_ASK_USER]`）**：用户显式提供的任意参考源（线上 `--url`、前端仓库 `--repo` 或官方 `--storybook-url`）出现 HTTP 404/401/403/5xx、登录墙、缺令牌、分支不存在或网络不可达，或脚本返回退出码 `2` / `[STOP_AND_ASK_USER]` 时，**Agent 必须第一时间彻底停止后续建档、区块抽象与生页动作**！**严禁擅自替换为其他公开 URL 顶替**，也**严禁未经用户明确同意擅自加 `--allow-partial-sources` 静默降级硬跑**；必须立刻用简短人话向用户汇报失效源与原因，并请用户三选一决策（① 修正地址 / 补令牌 / 登录态重试；② 明确放弃失效源仅用其余有效源继续；③ 取消任务）。
 
 ## 一、通用底座规则（所有 B 端产品适用，详见 `core/craft/`）
 
