@@ -12,6 +12,8 @@ description: 接手任意新产品时，根据用户手头的零散资料（线�
 > **跨产品绝对隔离红线（P0）**：为 `<product-id>` 建档与执行阶段 2 语义抽象期间，**严禁列举、读取、模仿或 import 任何其他产品目录 `products/<other-id>/` 或 `output/<other-id>/`**（包括历史样板或其他已建档产品）；查阅结构规范仅允许读取 `core/schemas/`、`core/craft/` 与 `docs/`。
 >
 > **参考源失效即停红线（P0 Fail-Fast）**：若用户显式指定的 `--url`、`--repo` 或 `--storybook-url` 任一来源返回 404/401/403/5xx、登录墙、缺令牌或不可达，脚本默认会立即以退出码 `2` 终止且不落盘半成品目录（输出 `[STOP_AND_ASK_USER]`）。此时 **Agent 必须第一时间停下来向用户说明失败源和原因，请用户三选一确认（修正地址或登录态重试 / 明确同意放弃失效源后才可追加 `--allow-partial-sources` / 取消任务）**，严禁私自更换其他公开 URL 顶替，严禁未经确认擅自降级继续生页浪费时间与 Token。
+>
+> **宿主机浏览器隐私安全红线（P0）**：排查登录态或权限问题时，**严禁读取或查询宿主机个人浏览器 Profile 目录与 Cookies 数据库**（如 `~/Library/Application Support/Google/Chrome/...`、Edge/Firefox Cookies SQLite 或系统 Keychain）；复用登录态仅允许使用官方 `--cdp-url`、`--storage-state` 或 `--interactive-login`。
 
 ## 执行步骤（强制两阶段闭环）
 1. **收集手头物料（不挑食）**：哪怕只有一个线上网址、几张截图或一段产品描述都能开工。

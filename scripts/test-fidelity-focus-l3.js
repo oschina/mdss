@@ -809,6 +809,62 @@ function testScaffoldZeroHardcodedRing() {
   const allowedTokens = loadAllowedTokens('moark');
   const vShell = verifyPageContent(appShellCode, { filePath: 'blocks/app-shell.tsx', productId: 'moark', allowedTokens });
   assert(vShell.p0Count === 0 && vShell.p1Count === 0, `生成的顶栏搜索 AppShell 通过 verify-page --strict (P0=${vShell.p0Count}, P1=${vShell.p1Count})`);
+
+  // 验证 --font-weight-button L3 推导
+  const derivedBtn = deriveTokensFromStorybookProbe([
+    {
+      role: 'button',
+      name: 'Button',
+      metrics: { tag: 'button', height: 32, borderRadius: '6px', backgroundColor: 'rgb(47, 84, 235)', fontSize: '14px', fontWeight: '400' },
+    },
+  ]);
+  assert(
+    derivedBtn.updates['defaults.layout.--font-weight-button'] === '400',
+    'deriveTokensFromStorybookProbe 自动推导 Button fontWeight 至 defaults.layout.--font-weight-button'
+  );
+
+  // 验证 [P1:demo-state-toolbar-pollution]：业务工具栏中放「状态预览」触发 P1，右下角悬浮 Pill 放行
+  const pollutedPage = `
+    export default function DemoPage() {
+      return (
+        <main>
+          <div className="flex items-center gap-2">
+            <span>状态预览</span>
+            <button type="button" onClick={() => {}}>正常</button>
+          </div>
+        </main>
+      );
+    }
+  `;
+  const vPolluted = verifyPageContent(pollutedPage, { filePath: 'output/moark/demo/page.tsx', productId: 'moark', allowedTokens });
+  assert(
+    vPolluted.findings.some((f) => f.severity === 'P1' && f.rule === 'demo-state-toolbar-pollution'),
+    '业务工具栏主位放置「状态预览」切换器被 [P1:demo-state-toolbar-pollution] 拦截'
+  );
+
+  const cleanFloatingPage = `
+    export default function DemoPage() {
+      return (
+        <main>
+          <div className="fixed bottom-4 right-4 z-40 rounded-full border border-border bg-background px-2 py-1">
+            <span>状态预览</span>
+          </div>
+        </main>
+      );
+    }
+  `;
+  const vCleanFloat = verifyPageContent(cleanFloatingPage, { filePath: 'output/moark/demo/page.tsx', productId: 'moark', allowedTokens });
+  assert(
+    !vCleanFloat.findings.some((f) => f.rule === 'demo-state-toolbar-pollution'),
+    '收纳在右下角 fixed bottom-4 right-4 悬浮 Pill 的状态切换器零误报放行'
+  );
+
+  // 验证 AGENTS.md 包含宿主机浏览器 Cookies 安全红线
+  const agentsContent = fs.readFileSync(path.join(REPO_ROOT, 'AGENTS.md'), 'utf8');
+  assert(
+    agentsContent.includes('宿主机隐私与凭据边界红线') && agentsContent.includes('Cookies'),
+    'AGENTS.md 已明文写入禁止读取宿主机浏览器 Cookies 数据库的 P0 安全红线'
+  );
 }
 
 async function main() {

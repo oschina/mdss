@@ -45,6 +45,7 @@
     "--font-mono",
     "--font-sans",
     "--font-serif",
+    "--font-weight-button",
     "--font-weight-emphasis",
     "--font-weight-medium",
     "--font-weight-normal",
@@ -121,7 +122,7 @@
   ],
   "trustSummary": {
     "human": 0,
-    "official": 69,
+    "official": 70,
     "measured": 42,
     "inferred": 1
   }

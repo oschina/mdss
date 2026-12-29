@@ -4864,17 +4864,41 @@ async function captureStaticSectionSnapshots(page, context, options = {}) {
 
           // 语义内层容器收敛：避免 page-header-tabs / hero / comparison-table 把整页外框或兄弟公告条一并框入
           if (secKind === 'page-header-tabs') {
-            const hasAlertInside = (el) =>
-              Boolean(
-                el &&
-                  Array.from(el.querySelectorAll('[role="alert"], .ant-alert, [class*="announcement" i], [class*="notice-bar" i]')).some((al) => {
-                    const cs = getComputedStyle(al);
-                    const r = al.getBoundingClientRect();
-                    return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 120 && r.height >= 20;
-                  })
+            const isTransientNoticeBanner = (node, containerRect) => {
+              if (!node || !node.matches) return false;
+              const cs = getComputedStyle(node);
+              if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+              const r = node.getBoundingClientRect();
+              if (r.width < 120 || r.height < 20 || r.height > 88) return false;
+              if (node.matches('[role="alert"], .ant-alert, [class*="announcement" i], [class*="notice-bar" i], [class*="banner-notice" i]')) {
+                return true;
+              }
+              // 通用识别无 role="alert" 的顶部可关闭临时提示/警告横条（不含导航/标题，带关闭按钮 × 且宽占容器 >= 65%）
+              if (
+                containerRect &&
+                r.width >= containerRect.width * 0.65 &&
+                !node.querySelector('h1, h2, [role="tablist"], .ant-tabs, nav') &&
+                Boolean(
+                  node.querySelector('button[aria-label*="close" i], button[aria-label*="关闭"], [class*="close" i], svg[class*="close" i]') ||
+                  /未声明|许可证|LICENSE|公告|提醒|维护通知|已过期|Deprecated|Warning/i.test((node.textContent || '').trim())
+                )
+              ) {
+                return true;
+              }
+              return false;
+            };
+            const hasAlertInside = (el) => {
+              if (!el) return false;
+              const er = el.getBoundingClientRect();
+              const explicitAlerts = Array.from(
+                el.querySelectorAll('[role="alert"], .ant-alert, [class*="announcement" i], [class*="notice-bar" i], [class*="banner-notice" i]')
               );
+              if (explicitAlerts.some((al) => isTransientNoticeBanner(al, er))) return true;
+              // 检查直接子元素或浅层子元素中的无 ARIA 可关闭提示横条
+              return Array.from(el.children).some((ch) => isTransientNoticeBanner(ch, er));
+            };
 
-            // 若当前容器混入了 [role="alert"] 公告条或高度偏大，寻找不含公告条的最小公共祖先（LCA）
+            // 若当前容器混入了公告/提示横条或高度偏大，寻找不含公告条的最小公共祖先（LCA）
             if (hasAlertInside(target) || target.getBoundingClientRect().height > 340) {
               const titleAnchor = target.querySelector('h1, h2, [class*="breadcrumb" i], [class*="repo-title" i]');
               const navAnchor = target.querySelector('[role="tablist"], .ant-tabs, [data-slot="tabs"], ul[role="menu"], nav');
@@ -4883,7 +4907,7 @@ async function captureStaticSectionSnapshots(page, context, options = {}) {
 
               if (anchors.length > 0) {
                 const primary = anchors[0];
-                // 向上找同时包含核心锚点但不包含 [role="alert"] 的最紧致容器
+                // 向上找同时包含核心锚点但不包含临时公告条的最紧致容器
                 // 当标题与二级导航同时存在时，严禁只命中标题+按钮行而切丢二级导航
                 let cur = primary.parentElement;
                 let bestLca = null;
@@ -4904,9 +4928,10 @@ async function captureStaticSectionSnapshots(page, context, options = {}) {
                   target = bestLca;
                 } else {
                   // 若兄弟公告条与页头直接共享父元素，优先挑选不含 alert 且同时保留标题与导航的直接子容器
+                  const tr = target.getBoundingClientRect();
                   const cleanChildren = Array.from(target.children).filter((ch) => {
                     if (!isVis(ch) || hasAlertInside(ch)) return false;
-                    if (ch.matches('[role="alert"], .ant-alert, [class*="announcement" i], [class*="notice-bar" i]')) return false;
+                    if (isTransientNoticeBanner(ch, tr)) return false;
                     const cr = ch.getBoundingClientRect();
                     return cr.height >= 56 && cr.height <= 340;
                   });

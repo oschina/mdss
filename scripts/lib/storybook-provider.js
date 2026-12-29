@@ -974,6 +974,10 @@ function deriveTokensFromStorybookProbe(probedStyles = []) {
       setDerived('defaults.layout.--radius-control', `${br}px`, btnItem.name, 'borderRadius');
       setDerived('required.radius.--radius', `${br}px`, btnItem.name, 'borderRadius');
     }
+    const fw = parseInt(String(m.fontWeight || ''), 10);
+    if (Number.isFinite(fw) && fw >= 300 && fw <= 800) {
+      setDerived('defaults.layout.--font-weight-button', String(fw), btnItem.name, 'fontWeight');
+    }
   }
 
   // 2. Input 几何 + 字号 + 真实 click() 聚焦态实测

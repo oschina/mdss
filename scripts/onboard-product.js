@@ -4510,7 +4510,7 @@ if (require.main === module) {
         console.error('\n⚠️  Agent 必须立即停止后续建档、区块抽象与生页流程！');
         console.error('   严禁擅自替换为其他公开 URL，也严禁未经用户同意直接追加 --allow-partial-sources 降级硬跑。');
         console.error('🔧 请第一时间向用户说明上述失败原因，并请用户三选一决策:');
-        console.error('   1. 提供新的有效 URL / 分支 / 令牌，或使用 --proxy / --cdp-url / --interactive-login 重试；');
+        console.error('   1. 核对目标是否为内网/灰度镜像域名或需要代理（传 --proxy），或补充令牌 / 改用 --cdp-url / --interactive-login 登录态重试（严禁读取宿主机浏览器 Cookies 数据库）；');
         console.error('   2. 若用户明确同意放弃失效源，仅基于其余可用源继续，再显式追加 --allow-partial-sources 重跑；');
         console.error('   3. 取消本次任务。\n');
         process.exit(2);

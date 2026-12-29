@@ -855,6 +855,34 @@ function verifyPageContent(
     });
   }
 
+  // P1：四态演示切换器严禁占用业务工具栏主位（须收纳进右下角 fixed bottom-* 极小悬浮 Pill 或仅用 ?state= 触发）
+  const normDemoPath = String(filePath || '').replace(/\\/g, '/');
+  const isLibraryOrStoryPath = /(?:^|\/)(?:blocks|components|stories)\//.test(normDemoPath) || /\.stories\.(?:tsx|jsx|ts|js)$/i.test(normDemoPath);
+  if (!isLibraryOrStoryPath) {
+    const demoSwitchRe = /(?:["'>]\s*(?:状态预览|演示状态|状态切换器|页面状态预览|Demo\s+State|Preview\s+State)\s*[:：]?|aria-label=["'][^"']*(?:状态预览|演示状态|Demo\s+State|Preview\s+State)[^"']*["'])/i;
+    for (let li = 0; li < lines.length; li++) {
+      const trimmed = lines[li].trim();
+      if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*')) continue;
+      if (!demoSwitchRe.test(lines[li])) continue;
+      const ctxStart = Math.max(0, li - 12);
+      const ctxEnd = Math.min(lines.length, li + 6);
+      const nearby = lines.slice(ctxStart, ctxEnd).join('\n');
+      const isFloatingCornerPill = /\bfixed\b/.test(nearby) && /\bbottom-\d/.test(nearby);
+      if (!isFloatingCornerPill) {
+        findings.push({
+          severity: 'P1',
+          rule: 'demo-state-toolbar-pollution',
+          file: filePath,
+          line: li + 1,
+          message: '检测到四态演示切换器（「状态预览 / 演示状态」）直接占用业务页面主内容/工具栏区域',
+          fix: '请改用 URL 查询参数（?state=loading|empty|error）或将四态切换器收纳进页面右下角极小悬浮 Pill（fixed bottom-4 right-4 z-40），保持业务工具栏 100% 生产级纯净。',
+          snippet: trimmed.slice(0, 120),
+        });
+        break;
+      }
+    }
+  }
+
   // P0-7 / P0-8 / P1-4 / P1-8 / P1-9：交互活性、浮层定位、裸原生 select 与表单焦点外扩质检
   const jsxTags = vueSfc && vueSfc.template
     ? extractJsxOpeningTags(vueSfc.template.content).map((t) => ({

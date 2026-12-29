@@ -149,6 +149,7 @@ export default {
       fontWeight: {
         emphasis: "var(--font-weight-emphasis)",
         "token-medium": "var(--font-weight-medium)",
+        button: "var(--font-weight-button)",
       },
       height: {
         control: "var(--control-height)",

@@ -3,11 +3,11 @@
   "productId": "accordee",
   "productName": "Accordee",
   "hasDarkTheme": true,
-  "tokenCount": 112,
+  "tokenCount": 113,
   "sourceSummary": {
     "measured": 42,
     "inferred": 1,
-    "default": 69
+    "default": 70
   },
   "tokens": {
     "--card": {
@@ -640,6 +640,12 @@
       "trustLevel": "measured",
       "source": "measured",
       "light": "440"
+    },
+    "--font-weight-button": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "source": "default",
+      "light": "var(--font-weight-emphasis)"
     },
     "--control-height": {
       "layer": "defaults",

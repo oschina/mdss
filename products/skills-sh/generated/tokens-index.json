@@ -3,11 +3,11 @@
   "productId": "skills-sh",
   "productName": "Skills.sh",
   "hasDarkTheme": true,
-  "tokenCount": 112,
+  "tokenCount": 113,
   "sourceSummary": {
     "measured": 22,
     "inferred": 0,
-    "default": 90
+    "default": 91
   },
   "tokens": {
     "--card": {
@@ -638,6 +638,12 @@
       "trustLevel": "measured",
       "source": "measured",
       "light": "600"
+    },
+    "--font-weight-button": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "source": "default",
+      "light": "var(--font-weight-emphasis)"
     },
     "--control-height": {
       "layer": "defaults-base",

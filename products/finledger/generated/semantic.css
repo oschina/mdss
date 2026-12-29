@@ -104,6 +104,7 @@
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-emphasis: 600;
+  --font-weight-button: var(--font-weight-emphasis);
   --control-height: 36px;
   --button-height: 36px;
   --toolbar-height: 44px;

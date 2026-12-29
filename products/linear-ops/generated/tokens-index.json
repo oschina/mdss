@@ -3,11 +3,11 @@
   "productId": "linear-ops",
   "productName": "星轨研发协同",
   "hasDarkTheme": true,
-  "tokenCount": 112,
+  "tokenCount": 113,
   "sourceSummary": {
     "measured": 0,
     "inferred": 11,
-    "default": 101
+    "default": 102
   },
   "tokens": {
     "--card": {
@@ -638,6 +638,12 @@
       "trustLevel": "official",
       "source": "default",
       "light": "600"
+    },
+    "--font-weight-button": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "source": "default",
+      "light": "var(--font-weight-emphasis)"
     },
     "--control-height": {
       "layer": "defaults-base",

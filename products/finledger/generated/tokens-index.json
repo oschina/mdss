@@ -3,11 +3,11 @@
   "productId": "finledger",
   "productName": "金账通",
   "hasDarkTheme": true,
-  "tokenCount": 112,
+  "tokenCount": 113,
   "sourceSummary": {
     "measured": 2,
     "inferred": 8,
-    "default": 102
+    "default": 103
   },
   "tokens": {
     "--card": {
@@ -638,6 +638,12 @@
       "trustLevel": "official",
       "source": "default",
       "light": "600"
+    },
+    "--font-weight-button": {
+      "layer": "defaults-base",
+      "trustLevel": "official",
+      "source": "default",
+      "light": "var(--font-weight-emphasis)"
     },
     "--control-height": {
       "layer": "defaults-base",

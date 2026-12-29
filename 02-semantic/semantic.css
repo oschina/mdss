@@ -53,6 +53,7 @@
   --focus-input-shadow: 0 0 0 2px hsl(var(--ring) / 0.16);
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
+  --font-weight-button: 600;
 
   /* ---------- 通用表面与字体语义槽位 (跨产品换肤核心) ---------- */
   --surface-subtle: 210 40% 98%;          /* 页头通栏 / 展开明细微凹陷底色 */

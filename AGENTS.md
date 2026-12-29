@@ -24,6 +24,8 @@
 > **跨产品绝对隔离红线（P0 铁律）**：为 `<id>` 建档、抽象区块或生成页面时，**严禁列举、读取、参考或 import 任何其他产品的 `products/<other-id>/` 或 `output/<other-id>/` 目录与文件**；查询规范或数据结构仅允许读取 `core/`（`core/schemas/`、`core/craft/`、`core/adapters/`）与 `docs/`。任何跨产品 `import` / `require` 均会被 `verify-page.js` 以 **`[P0:cross-product-import]`** 硬拦截。
 >
 > **参考源失效即停红线（P0 Fail-Fast · `[STOP_AND_ASK_USER]`）**：用户显式提供的任意参考源（线上 `--url`、前端仓库 `--repo` 或官方 `--storybook-url`）出现 HTTP 404/401/403/5xx、登录墙、缺令牌、分支不存在或网络不可达，或脚本返回退出码 `2` / `[STOP_AND_ASK_USER]` 时，**Agent 必须第一时间彻底停止后续建档、区块抽象与生页动作**！**严禁擅自替换为其他公开 URL 顶替**，也**严禁未经用户明确同意擅自加 `--allow-partial-sources` 静默降级硬跑**；必须立刻用简短人话向用户汇报失效源与原因，并请用户三选一决策（① 修正地址 / 补令牌 / 登录态重试；② 明确放弃失效源仅用其余有效源继续；③ 取消任务）。
+>
+> **宿主机隐私与凭据边界红线（P0 安全铁律）**：需要复用登录态访问私有/受限页面时，**只允许使用官方 `--cdp-url`、`--storage-state` 或 `--interactive-login` 通道**，**严禁执行任何命令读取、查询或探测宿主机个人浏览器数据目录与 Cookies 数据库**（如 `~/Library/Application Support/Google/Chrome/...`、Firefox/Edge Profile、系统 Keychain 等）。
 
 ## 一、通用底座规则（所有 B 端产品适用，详见 `core/craft/`）
 
@@ -83,8 +85,8 @@
 **空状态(Empty)只提供次要/重置操作,不放 Primary 按钮。**
 筛选或搜索无结果时,引导用户"重置筛选条件"应用 outline 或 subtle 变体,保持页面主次逻辑严密。
 
-**数据驱动的列表或卡片网格必须配套 Skeleton 骨架屏。**
-Agent 容易只处理正常数据与 Empty 两个分支,遗漏异步初次加载时的骨架屏会导致页面白屏跳动。骨架屏外框与 padding 应与卡片完全一致。
+**数据驱动的列表或卡片网格必须配套 Skeleton 骨架屏；四态演示切换器严禁占用业务工具栏主位。**
+Agent 容易只处理正常数据与 Empty 两个分支,遗漏异步初次加载时的骨架屏会导致页面白屏跳动。骨架屏外框与 padding 应与卡片完全一致；如需提供四态演示切换器，默认仅通过 URL `?state=loading|empty|error` 或收进右下角极小 `fixed bottom-4 right-4` 悬浮 Pill（放入业务工具栏主位将被 `verify-page.js` 以 `[P1:demo-state-toolbar-pollution]` 拦截）。
 
 **微交互反馈的临时状态色必须限时自动复位。**
 复制成功、保存等轻量反馈若借用绿色图标,必须在 1.5~2 秒内自动恢复初始态,避免被用户误读为对象的常驻运行状态。
